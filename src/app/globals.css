@@ -1109,3 +1109,12 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .alt-self .small{flex:1;min-width:200px}
 .panel .drive-link{display:grid;gap:6px;margin:10px 0 4px}
 .panel .drive-link .input{height:40px}
+.alt-unclear{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px dashed var(--faint);border-radius:var(--r-sm);padding:10px 12px;font-size:13px}
+.alt-unclear span{flex:1 1 260px}
+.print-cli{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.print-cli .shot{background:var(--line-2);border-radius:12px;padding:10px;display:grid;place-items:center;min-height:240px}
+.print-cli .shot img{width:100%;height:auto;border-radius:8px;display:block;max-height:70vh;object-fit:contain}
+.print-cli .side{display:grid;gap:12px}
+.print-cli .steps{margin:0;padding-left:18px;display:grid;gap:4px}
+.print-cli .row{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:760px){.print-cli{grid-template-columns:1fr}}

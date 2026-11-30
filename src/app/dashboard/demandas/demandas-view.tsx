@@ -7,6 +7,7 @@ import { useUI } from '@/components/ui';
 import { useMe } from '@/components/admin/me';
 import { AskBox, ClientTabs, MediaModal, MediaStrip, ObsBox, Thumb, Trail } from '@/components/admin/alteracoes-ui';
 import { UploadForm } from '@/components/admin/upload-form';
+import { PrintCliente } from '@/components/admin/print-cliente';
 import { TYPES } from '@/lib/constants';
 import { firstName } from '@/lib/format';
 import { splitMedia } from '@/lib/media';
@@ -102,6 +103,9 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
   const items = splitMedia([...material.post_media].sort((x, y) => x.order_index - y.order_index)).items;
   const first = items[0] ?? null;
   const [view, setView] = useState(false);
+  const [ask, setAsk] = useState(false);
+  // o print mostra o que o cliente viu quando pediu (a versão publicada, não a que está sendo montada)
+  const seen = useMemo(() => splitMedia([...a.posts.post_media].sort((x, y) => x.order_index - y.order_index)).items, [a.posts.post_media]);
   const fmt = TYPES[a.posts.format as PostFormat]?.label ?? a.posts.format;
 
   const status = state === 'vez'
@@ -137,6 +141,16 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
             </div>
           )}
           <ObsBox text={a.forward_note} by={a.created_by_name} />
+          {state !== 'entregue' && a.request_text && (
+            <div className="alt-unclear">
+              <span><b>Não entendeu o que o cliente pediu?</b> Não precisa esperar a Kim ou o João: gere o print e pergunte direto para o cliente.</span>
+              <button type="button" className="btn line sm" onClick={() => setAsk(true)}><Icon name="image" />Gerar print para o cliente</button>
+            </div>
+          )}
+          {ask && (
+            <PrintCliente client={a.clients} title={a.posts.title} format={fmt} version={a.posts.version}
+              ask={a.request_text} items={seen} me={me.name} onClose={() => setAsk(false)} />
+          )}
           <div className="row">
             {state === 'vez' && (
               <button type="button" className="btn" onClick={() => setOpen(true)}>
