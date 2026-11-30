@@ -1223,3 +1223,9 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 /* ícone dos links pequenos dentro dos cards ("Abrir o texto", "Abrir a arte"…) */
 .alt-body .small svg{width:14px;height:14px;vertical-align:-2px}
 .alt-body a.small{display:inline-flex;align-items:center;gap:6px;align-self:flex-start}
+
+/* Que eu pedi: busca com lupa */
+.subi-busca{position:relative;display:flex;align-items:center;margin-bottom:12px}
+.subi-busca>svg{position:absolute;left:14px;width:18px;height:18px;color:var(--muted);pointer-events:none}
+.subi-busca .input{padding-left:42px;width:100%}
+.subi-busca .btn{position:absolute;right:6px}
