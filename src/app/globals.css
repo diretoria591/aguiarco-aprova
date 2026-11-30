@@ -1229,3 +1229,32 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .subi-busca>svg{position:absolute;left:14px;width:18px;height:18px;color:var(--muted);pointer-events:none}
 .subi-busca .input{padding-left:42px;width:100%}
 .subi-busca .btn{position:absolute;right:6px}
+
+/* Cor de cada cliente nas demandas */
+.cli-cor{border-left:5px solid var(--cli,transparent)}
+.cli-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px 3px 8px;white-space:nowrap}
+.cli-pill i{width:8px;height:8px;border-radius:50%;flex:none}
+.cli-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.cli-chip{display:inline-flex;align-items:center;gap:8px;border:1.5px solid transparent;border-radius:999px;padding:7px 12px 7px 10px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;text-decoration:none;color:var(--ink)}
+.cli-chip i{width:10px;height:10px;border-radius:50%;flex:none}
+.cli-chip .n{font-size:11.5px;font-weight:600;background:rgba(255,255,255,.75);border-radius:999px;padding:0 7px;line-height:18px}
+.cli-chip.on{border-color:currentColor;box-shadow:0 1px 6px rgba(44,44,44,.08)}
+.cli-chip.todos{background:var(--surface);border-color:var(--line)}
+.cli-chip.todos.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.mes-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.mes-nav .mes{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--surface);border-radius:999px;overflow:hidden}
+.mes-nav .mes button,.mes-nav .mes a{border:0;background:none;font:inherit;cursor:pointer;padding:8px 12px;color:var(--ink);display:inline-flex;align-items:center;text-decoration:none}
+.mes-nav .mes svg{width:16px;height:16px}
+.mes-nav .mes b{font-size:14px;font-weight:600;padding:0 6px;min-width:150px;text-align:center}
+
+/* Demanda resumida: abre a demanda inteira no botão */
+.dem-mini{display:flex;align-items:center;gap:14px;padding:14px 16px;flex-wrap:wrap}
+.dem-mini-info{flex:1;min-width:220px;display:flex;flex-direction:column;gap:6px}
+.dem-mini-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dem-mini-top .subi-tag{margin:0}
+.dem-mini-t{font-size:15px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.dem-mini-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
+.dem-wrap{display:flex;flex-direction:column;gap:6px}
+.dem-wrap>.card{border-left:5px solid var(--cli,transparent)}
+.dem-wrap-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.alt-ask a,.alt-obs a{overflow-wrap:anywhere}

@@ -78,10 +78,10 @@ export async function loadEquipeAbertas(supabase: SupabaseClient, today: string)
 
 /**
  * Demandas de todos os tipos numa lista só. `createdBy`: só as que a pessoa pediu (abertas e fechadas
- * dos últimos 60 dias) · `open`: só as abertas, de todo mundo.
+ * dos últimos 6 meses) · `open`: só as abertas, de todo mundo.
  */
 async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { createdBy?: string; open?: boolean }): Promise<{ rows: DemandaRow[]; error: string | null }> {
-  const since = new Date(Date.now() - 60 * 86400e3).toISOString();
+  const since = new Date(Date.now() - 183 * 86400e3).toISOString();
   const ALT = 'id, status, created_at, created_by_name, sent_at, forward_note, publish_date, clients(name), posts(title), alteracao_etapas(id, ordem, name, profile_id, due_date, status, done_at)';
   // filtro comum: quem pediu + recentes, ou só os abertos
   const q = (table: string, sel: string, open: string[], dateCol = 'updated_at') => {

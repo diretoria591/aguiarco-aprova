@@ -1,5 +1,6 @@
 'use client';
 
+import { Linkify } from '@/components/linkify';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -133,7 +134,7 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
     <section className="card alt-card">
       <div className="alt-body">
         <Head p={p} status={<span className="status alt-rev">Entregue {fmtDate(p.delivered_at)}</span>} />
-        {p.briefing && <div className="alt-ask"><b>Briefing:</b> {p.briefing}</div>}
+        {p.briefing && <div className="alt-ask"><b>Briefing:</b> <Linkify text={p.briefing} /></div>}
         {p.entrega_note && <div className="alt-hand"><b>{p.assignee_name}:</b> {p.entrega_note}</div>}
         {soDoc(p.tipo) && p.objetivo && <div className="alt-ask"><b>Objetivo:</b> {p.objetivo}</div>}
         {soDoc(p.tipo) && (p.periodo_inicio || p.periodo_fim) && <div className="alt-ask"><b>Sequência:</b> {periodoLabel(p.periodo_inicio, p.periodo_fim)}</div>}
@@ -194,7 +195,7 @@ function EquipeCard({ p, today }: { p: PedidoRoteiro; today: string }) {
       <div className="alt-body">
         <Head p={p} status={<span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(p.due_date)}` : p.due_date ? `Prazo ${dayLabel(p.due_date)}` : 'Sem prazo'}</span>} />
         <div className="small muted">{feitos ? `Rascunho: ${feitos} de ${p.quantidade}` : 'Ainda não começou'}{p.peer ? ` · pedido entre a equipe (volta para ${p.created_by_name})` : ''}</div>
-        {p.briefing && <div className="alt-ask"><b>Briefing:</b> {p.briefing}</div>}
+        {p.briefing && <div className="alt-ask"><b>Briefing:</b> <Linkify text={p.briefing} /></div>}
         {p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> {p.back_note}</div>}
         <div className="row"><EditarBtn kind="roteiro" id={p.id} /><CancelBtn id={p.id} /></div>
         <Conversa kind="roteiro" id={p.id} label={`Falar com ${(p.assignee_name || 'quem escreve').split(' ')[0]}`} />

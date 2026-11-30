@@ -11,6 +11,10 @@ import { DESIGN_SELECT, loadClientsFull, loadDesignAsked, loadDesignByPedido, lo
 import { PLAN_SELECT, loadEstrategistas } from '@/lib/planejamento-server';
 import { loadEquipeAbertas, loadSubi } from '@/lib/demandas-server';
 import { DemandasView } from './demandas-view';
+import { loadCores } from '@/lib/cliente-cor-server';
+import { etapasOf } from '@/lib/alteracoes';
+import { perfilCliente } from '@/lib/perfil';
+import type { ClienteOpcao } from '@/components/admin/filtros-demanda';
 import { DemandasHub, type HubAba } from './hub';
 
 export const metadata: Metadata = { title: 'Demandas' };
@@ -20,7 +24,7 @@ export const dynamic = 'force-dynamic';
  * Demandas: tudo num lugar só. Para eu fazer · Que eu pedi · Nova demanda
  * e, para Kim e João, Conferir e Equipe.
  */
-export default async function DemandasPage({ searchParams }: { searchParams: Promise<{ cliente?: string; aba?: string; novo?: string }> }) {
+export default async function DemandasPage({ searchParams }: { searchParams: Promise<{ cliente?: string; aba?: string; novo?: string; mes?: string }> }) {
   const v = await currentViewer();
   if (!v) redirect('/login');
   const sp = await searchParams;
@@ -34,6 +38,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
   const clientsRes = await supabase.from('clients').select('id, name, strategist_id, client_type').order('name');
   const allClients = (clientsRes.data ?? []) as { id: string; name: string; strategist_id: string | null; client_type: string | null }[];
   const clients = allClients.map((c) => ({ id: c.id, name: c.name }));
+  const cores = await loadCores(supabase);
 
   /* ---------- Para eu fazer ---------- */
   if (aba === 'fazer') {
@@ -59,16 +64,43 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
       loadClientsFull(supabase, artes.rows.filter((d) => d.status === 'entregue' && !d.post_id).map((d) => d.client_id)),
     ]);
     const p = (prof ?? {}) as { delivery_days?: number[] | null; delivery_hours?: string | null };
+
+    // filtros: cliente (botões coloridos) e mês (pelo prazo; o que já foi entregue, pelo dia da entrega)
+    const cli = sp.cliente ?? '';
+    const mes = /^\d{4}-\d{2}$/.test(sp.mes ?? '') ? sp.mes! : '';
+    type Item = { chave: string; nome: string; quando: string | null; late: boolean };
+    const chave = (id: string | null | undefined, nome: string) => id || `nome:${nome}`;
+    const ym = (d: string | null | undefined) => (d ? d.slice(0, 7) : null);
+    const passa = (i: Item) => (!cli || i.chave === cli) && (!mes || i.quando === mes);
+    const minhaEtapa = (a: (typeof rows)[number]) => etapasOf(a).filter((e) => e.profile_id === me).sort((x, y) => (x.due_date ?? '').localeCompare(y.due_date ?? ''))[0];
+    const itRot = (r: (typeof roteiros.rows)[number]): Item => ({ chave: chave(r.client_id, r.clients?.name ?? 'Interno'), nome: r.clients?.name ?? 'Interno', quando: ym(r.status === 'fazendo' ? r.due_date : r.delivered_at ?? r.due_date), late: r.status === 'fazendo' && !!r.due_date && r.due_date < today });
+    const artesF = (minhasArtes.data ?? []).map((r) => normDesign(r as Record<string, unknown>));
+    const planos = (meusPlanos.data ?? []) as Planejamento[];
+    const perfis = (perfilRes.data ?? []) as PerfilPedido[];
+    const itArte = (d: (typeof artesF)[number]): Item => ({ chave: chave(d.client_id, d.clients?.name ?? 'Cliente'), nome: d.clients?.name ?? 'Cliente', quando: ym(d.due_date), late: ['aguardando', 'fazendo'].includes(d.status) && !!d.due_date && d.due_date < today });
+    const itPlano = (x: Planejamento): Item => ({ chave: chave(x.client_id, x.clients?.name ?? 'Cliente'), nome: x.clients?.name ?? 'Cliente', quando: ym(x.due_date), late: x.status === 'fazendo' && !!x.due_date && x.due_date < today });
+    const itPerfil = (x: PerfilPedido): Item => ({ chave: chave(x.client_id, perfilCliente(x)), nome: perfilCliente(x), quando: ym(x.due_date), late: x.status === 'fazendo' && !!x.due_date && x.due_date < today });
+    const itAlt = (a: (typeof rows)[number]): Item => { const e = minhaEtapa(a); return { chave: chave(a.client_id, a.clients?.name ?? 'Cliente'), nome: a.clients?.name ?? 'Cliente', quando: ym(e?.due_date), late: e?.status === 'fazendo' && !!e.due_date && e.due_date < today }; };
+    const itAsked = (d: (typeof artes.rows)[number]): Item => ({ chave: chave(d.client_id, d.clients?.name ?? 'Cliente'), nome: d.clients?.name ?? 'Cliente', quando: ym(d.due_date), late: false });
+    // botões de cliente: contam o que está no mês escolhido
+    const todosItens: Item[] = [...roteiros.rows.map(itRot), ...roteiros.asked.map(itRot), ...entregues.map(itRot), ...artesF.map(itArte), ...planos.map(itPlano), ...perfis.map(itPerfil), ...rows.map(itAlt), ...artes.rows.map(itAsked)];
+    const porCliente = new Map<string, ClienteOpcao>();
+    for (const i of todosItens.filter((x) => !mes || x.quando === mes)) {
+      const c = porCliente.get(i.chave) ?? { chave: i.chave, nome: i.nome, n: 0, late: 0 };
+      c.n++; if (i.late) c.late = (c.late ?? 0) + 1;
+      porCliente.set(i.chave, c);
+    }
+    const opcoes = [...porCliente.values()].sort((a, b) => (b.late ?? 0) - (a.late ?? 0) || b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR'));
+    const f = <T,>(list: T[], it: (x: T) => Item) => list.filter((x) => passa(it(x)));
+
     return (
-      <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today}
-        fazer={{
-          artes: (minhasArtes.data ?? []).map((r) => normDesign(r as Record<string, unknown>)),
-          planos: (meusPlanos.data ?? []) as Planejamento[],
-        }}>
-        <DemandasView bare rows={rows} error={error} meId={me} name={v.view.name} cliente={sp.cliente ?? null} today={today}
-          pedidos={{ rows: roteiros.rows, asked: roteiros.asked, writers, clients, month }}
-          design={{ entregues, designers, artes: artes.rows, ligadas, clients: artClients, reviewer }}
-          perfil={(perfilRes.data ?? []) as PerfilPedido[]}
+      <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores}
+        filtros={{ opcoes, cliente: cli, mes, atual: month }}
+        fazer={{ artes: f(artesF, itArte), planos: f(planos, itPlano) }}>
+        <DemandasView bare rows={f(rows, itAlt)} error={error} meId={me} name={v.view.name} cliente={null} today={today} cores={cores}
+          pedidos={{ rows: f(roteiros.rows, itRot), asked: f(roteiros.asked, itRot), writers, clients, month }}
+          design={{ entregues: f(entregues, itRot), designers, artes: f(artes.rows, itAsked), ligadas, clients: artClients, reviewer }}
+          perfil={f(perfis, itPerfil)}
           days={p.delivery_days ?? [1, 2, 3, 4, 5]} hours={p.delivery_hours ?? ''} />
       </DemandasHub>
     );
@@ -77,7 +109,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
   /* ---------- Que eu pedi ---------- */
   if (aba === 'pedi') {
     const subi = await loadSubi(supabase, me, today);
-    return <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} pedi={subi} />;
+    return <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} pedi={subi} />;
   }
 
   /* ---------- Nova demanda ---------- */
@@ -86,7 +118,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
       loadWriters(supabase), loadDesigners(supabase), loadDoers(supabase), reviewer ? loadEstrategistas(supabase) : Promise.resolve([]),
     ]);
     return (
-      <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} novo={sp.novo ?? null}
+      <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} novo={sp.novo ?? null}
         nova={{
           writers, designers, doers, estrategistas, clients, month,
           planClients: allClients.filter((c) => c.client_type !== 'pontual').map((c) => ({ id: c.id, name: c.name, strategist_id: c.strategist_id })),
@@ -103,7 +135,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
     ]);
     const { count: altRevisar } = await supabase.from('alteracoes').select('id', { count: 'exact', head: true }).eq('status', 'revisao');
     return (
-      <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today}
+      <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores}
         conferir={{
           textos: board.revisao, artes: (artes.data ?? []).map((r) => normDesign(r as Record<string, unknown>)),
           perfis: (perfis.data ?? []) as PerfilPedido[], alteracoes: altRevisar ?? 0,
@@ -117,7 +149,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
     supabase.from('profiles').select('id, name, nickname, max_por_dia').order('name'),
   ]);
   return (
-    <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today}
+    <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores}
       equipe={{ rows: abertas.rows, team: (team.data ?? []) as { id: string; name: string; nickname: string | null; max_por_dia: number | null }[] }} />
   );
 }

@@ -19,7 +19,9 @@ import type { PedidoRoteiro, Writer } from '@/lib/pedidos-roteiro';
 import { PedidosTexto, type DesignData } from './roteiros-escrever';
 import { Conversa } from '@/components/admin/conversa';
 import { PerfilCard } from '@/components/admin/perfil-ui';
-import type { PerfilPedido } from '@/lib/perfil';
+import { perfilCliente, tipoLabel, type PerfilPedido } from '@/lib/perfil';
+import { DemandaCompacta } from '@/components/admin/demanda-compacta';
+import type { CoresClientes } from '@/lib/cliente-cor';
 
 type AltRow = Alteracao & { posts: Post; clients: Client };
 type State = 'vez' | 'depois' | 'entregue';
@@ -41,7 +43,7 @@ function baseMaterial(a: AltRow): Post {
 
 type Pedidos = { rows: PedidoRoteiro[]; asked: PedidoRoteiro[]; writers: Writer[]; clients: { id: string; name: string }[]; month: string };
 
-export function DemandasView({ rows, error, meId, name, cliente, today, days, hours, pedidos, design, perfil = [], bare = false, topo }: {
+export function DemandasView({ rows, error, meId, name, cliente, today, days, hours, pedidos, design, perfil = [], bare = false, topo, cores }: {
   rows: AltRow[]; error: string | null; meId: string; name: string; cliente: string | null; today: string; days: number[]; hours: string; pedidos?: Pedidos; design?: DesignData;
   /** alterações no perfil da pessoa */
   perfil?: PerfilPedido[];
@@ -49,6 +51,8 @@ export function DemandasView({ rows, error, meId, name, cliente, today, days, ho
   bare?: boolean;
   /** o que mais a pessoa tem para fazer (artes, planejamentos), logo no começo */
   topo?: React.ReactNode;
+  /** cor de cada cliente (cards resumidos) */
+  cores?: CoresClientes;
 }) {
   const roteiros = pedidos?.rows ?? [];
   const [help, setHelp] = useState(false);
@@ -73,7 +77,8 @@ export function DemandasView({ rows, error, meId, name, cliente, today, days, ho
   const current = clients.find((c) => c.id === cliente)?.id ?? clients[0]?.id ?? null;
   const total = list.filter((x) => x.state === 'vez').length;
   const order: Record<State, number> = { vez: 0, depois: 1, entregue: 2 };
-  const shown = list.filter((x) => x.a.client_id === current).sort((x, y) => order[x.state] - order[y.state] || (x.etapa.due_date ?? '').localeCompare(y.etapa.due_date ?? ''));
+  // dentro da aba Demandas o cliente é escolhido nos botões coloridos do topo: aqui mostra todas
+  const shown = list.filter((x) => bare || x.a.client_id === current).sort((x, y) => order[x.state] - order[y.state] || (x.etapa.due_date ?? '').localeCompare(y.etapa.due_date ?? ''));
 
   return (
     <>
@@ -91,18 +96,37 @@ export function DemandasView({ rows, error, meId, name, cliente, today, days, ho
         {bare && <>{' '}<button type="button" className="btn ghost sm" style={{ padding: '0 6px' }} onClick={() => setHelp(true)}>Como funciona</button></>}
       </p>
       {topo}
-      {pedidos && <PedidosTexto rows={pedidos.rows} asked={pedidos.asked} today={today} month={pedidos.month} meId={meId} writers={pedidos.writers} clients={pedidos.clients} design={design} semPedir={bare} />}
+      {pedidos && <PedidosTexto rows={pedidos.rows} asked={pedidos.asked} today={today} month={pedidos.month} meId={meId} writers={pedidos.writers} clients={pedidos.clients} design={design} semPedir={bare} cores={cores} />}
       {perfil.length > 0 && (
         <section className="rp-section">
           <h2>Alterações no perfil{perfil.filter((p) => p.status === 'fazendo').length ? ` · ${perfil.filter((p) => p.status === 'fazendo').length}` : ''}</h2>
-          <div className="alt-list">{perfil.map((p) => <PerfilCard key={p.id} p={p} today={today} meId={meId} reviewer={!!design?.reviewer} />)}</div>
+          <div className="alt-list">{perfil.map((p) => {
+            const late = p.status === 'fazendo' && !!p.due_date && p.due_date < today;
+            return (
+              <DemandaCompacta key={p.id} cliente={perfilCliente(p)} tipo="Perfil" cores={cores} aberta={p.status === 'fazendo' && !!p.back_note}
+                titulo={[(p.redes ?? []).join(', '), (p.itens ?? []).map((i) => tipoLabel(i.tipo).toLowerCase()).join(', ')].filter(Boolean).join(' · ')}
+                status={p.status === 'revisao' ? <span className="status alt-rev">Falta conferir</span>
+                  : <span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(p.due_date)}` : `Prazo ${dayLabel(p.due_date)}`}</span>}>
+                <PerfilCard p={p} today={today} meId={meId} reviewer={!!design?.reviewer} />
+              </DemandaCompacta>
+            );
+          })}</div>
         </section>
       )}
-      {(roteiros.length > 0 || (pedidos?.asked.length ?? 0) > 0) && <h2 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 10px' }}>Alterações</h2>}
-      <ClientTabs clients={clients} current={current} hrefFor={(id) => `/dashboard/demandas?cliente=${id}`} />
-      {!current && <div className="card empty"><p style={{ margin: 0 }}>Quando a Kim ou o João encaminharem uma alteração para você, ela aparece aqui e chega no seu e-mail.</p></div>}
+      {(bare ? shown.length > 0 : roteiros.length > 0 || (pedidos?.asked.length ?? 0) > 0) && <h2 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 10px' }}>Alterações{bare && shown.length ? ` · ${shown.filter((x) => x.state === 'vez').length}` : ''}</h2>}
+      {!bare && <ClientTabs clients={clients} current={current} hrefFor={(id) => `/dashboard/demandas?cliente=${id}`} />}
+      {!current && !bare && <div className="card empty"><p style={{ margin: 0 }}>Quando a Kim ou o João encaminharem uma alteração para você, ela aparece aqui e chega no seu e-mail.</p></div>}
       <div className="alt-list">
-        {shown.map(({ a, etapa, state }) => <DemandaCard key={a.id} a={a} etapa={etapa} state={state} meId={meId} today={today} />)}
+        {shown.map(({ a, etapa, state }) => {
+          const late = state === 'vez' && !!etapa.due_date && etapa.due_date < today;
+          return (
+            <DemandaCompacta key={a.id} cliente={a.clients.name} tipo="Alteração" titulo={a.posts.title} cores={cores} aberta={state === 'vez' && !!etapa.back_note}
+              status={state === 'vez' ? <span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(etapa.due_date)}` : etapa.due_date ? `Prazo ${dayLabel(etapa.due_date)}` : 'Sua vez'}</span>
+                : state === 'depois' ? <span className="status">Depois · {dayLabel(etapa.due_date)}</span> : <span className="status aprovado">Entregue</span>}>
+              <DemandaCard a={a} etapa={etapa} state={state} meId={meId} today={today} />
+            </DemandaCompacta>
+          );
+        })}
       </div>
     </>
   );

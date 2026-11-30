@@ -84,6 +84,10 @@ export function fixoPeriod(month: string, dueDay: number) {
 export const filledItems = (itens: RoteiroItem[] | null | undefined) =>
   (itens ?? []).filter((i) => i.title.trim() || i.content.trim());
 
+const URL_RE = /https?:\/\//i;
+/** O "material" é um link (ex.: post de referência)? */
+export const materialEhLink = (m: string | null | undefined) => URL_RE.test((m ?? '').trim());
+
 /** "01/12 a 07/12" (período da sequência de stories) */
 export function periodoLabel(ini: string | null | undefined, fim: string | null | undefined) {
   const d = (x: string) => `${x.slice(8, 10)}/${x.slice(5, 7)}`;
@@ -99,6 +103,7 @@ export function pedidoTitle(p: Pick<PedidoRoteiro, 'tipo' | 'quantidade' | 'ref_
     t === 'roteiro' ? `${qtdTipo(p.quantidade, t)} de ${monthLabel(p.ref_month)}`
       : t === 'stories' ? `${TIPOS.stories.one} de ${monthLabel(p.ref_month)}` : qtdTipo(p.quantidade, t),
     t === 'stories' ? periodoLabel(p.periodo_inicio, p.periodo_fim) : '',
-    p.material.trim(),
+    // link no "material" não entra no título (aparece como link na demanda)
+    URL_RE.test(p.material.trim()) ? '' : p.material.trim(),
   ].filter(Boolean).join(' · ');
 }
