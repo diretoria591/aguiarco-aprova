@@ -75,11 +75,13 @@ function minusWorkdays(ymd: string, n: number) {
  * antes da publicação, nunca antes do próximo dia de entrega dela. Sem data de publicação, o próximo
  * dia de entrega. `tight` = não coube a folga (prazo apertado para a publicação).
  */
-export function suggestDesignDue(days: number[], today: string, publish: string | null): { due: string; tight: boolean } {
-  const first = nextWorkday(days, today);
+export function suggestDesignDue(days: number[], today: string, publish: string | null, full: (ymd: string) => boolean = () => false): { due: string; tight: boolean } {
+  // próximo dia de entrega que ainda não está no limite de demandas da designer
+  let first = nextWorkday(days, today);
+  for (let i = 0; i < 30 && full(first); i++) first = nextWorkday(days, first);
   if (!publish) return { due: first, tight: false };
   let d = minusWorkdays(publish, FOLGA_PUBLICACAO);
-  for (let i = 0; i < 31 && d >= first; i++, d = addDays(d, -1)) if (worksOn(days, d)) return { due: d, tight: false };
+  for (let i = 0; i < 31 && d >= first; i++, d = addDays(d, -1)) if (worksOn(days, d) && !full(d)) return { due: d, tight: false };
   return { due: first, tight: true };
 }
 

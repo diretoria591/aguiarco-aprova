@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { UploadForm } from '@/components/admin/upload-form';
@@ -12,6 +12,8 @@ import {
   type DesignFormato, type DesignPedido, type Designer,
 } from '@/lib/design';
 import type { Client } from '@/lib/types';
+import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
+import { diaCheio } from '@/lib/carga';
 import { approveDesign, cancelDesign, createDesign, deliverDesign, linkDesignPost, sendBackDesign, startDesign } from '@/app/dashboard/design/actions';
 
 type Res = { ok: true; warning?: string } | { ok: false; error: string };
@@ -36,17 +38,28 @@ export function EnviarDesign({ pedidoId, clientName, docUrl, designers, today, o
   const [obs, setObs] = useState('');
   const [busy, setBusy] = useState(false);
   const w = designers.find((d) => d.id === who) ?? null;
+  // limite de demandas por dia de cada designer
+  const carga = useCarga(designers.map((d) => d.id));
+  const [urgente, setUrgente] = useState(false);
+  const cheio = !!w && diaCheio(carga, w.id, due);
 
   function suggest(d: Designer | null, pub: string) {
-    if (d && !touched) setDue(suggestDesignDue(d.days, today, pub || null).due);
+    setUrgente(false);
+    if (d && !touched) setDue(suggestDesignDue(d.days, today, pub || null, (x) => diaCheio(carga, d.id, x)).due);
   }
+  // a carga chega depois de abrir: refaz a sugestão (se a pessoa ainda não mexeu no prazo)
+  useEffect(() => {
+    if (w && !touched) setDue(suggestDesignDue(w.days, today, publish || null, (x) => diaCheio(carga, w.id, x)).due);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carga]);
   async function submit() {
     if (!who) return toast('Escolha a designer.', 'err');
     if (!publish) return toast('Escolha a data de publicação.', 'err');
     if (!due) return toast('Escolha o prazo.', 'err');
     if (due > publish) return toast('O prazo da arte fica depois da publicação.', 'err');
+    if (cheio && !urgente) return toast(`${w ? designerName(w) : 'A designer'} já está com o dia cheio. Escolha outro dia ou marque “Muito urgente”.`, 'err');
     setBusy(true);
-    const r = await createDesign({ pedidoId, profileId: who, formato, publishDate: publish, due, referencias: refs, observacoes: obs });
+    const r = await createDesign({ pedidoId, profileId: who, formato, publishDate: publish, due, referencias: refs, observacoes: obs, urgente });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast(`Enviado para ${w ? designerName(w) : 'a designer'} · prazo ${dayLabel(due)}`);
@@ -84,7 +97,9 @@ export function EnviarDesign({ pedidoId, clientName, docUrl, designers, today, o
           <input className="input" type="date" value={publish} min={today} onChange={(e) => { setPublish(e.target.value); suggest(w, e.target.value); }} />
         </div>
         <div className="field"><label>Prazo da arte</label>
-          <input className="input" type="date" value={due} min={today} max={publish || undefined} onChange={(e) => { setDue(e.target.value); setTouched(true); }} />
+          <input className="input" type="date" value={due} min={today} max={publish || undefined} onChange={(e) => { setDue(e.target.value); setTouched(true); setUrgente(false); }} />
+          {w && <CargaAviso who={designerName(w)} id={w.id} due={due} carga={carga} urgente={urgente} setUrgente={setUrgente}
+            livre={due ? nextFreeDay(carga, w.id, w.days, due) : undefined} onLivre={() => { setDue(nextFreeDay(carga, w.id, w.days, due)); setTouched(true); }} />}
           {w && due && !worksOn(w.days, due) && <span className="hint" style={{ color: 'var(--late)' }}>{designerName(w)} não entrega nesse dia.</span>}
           {due && publish && isTight(due, publish) && <span className="hint" style={{ color: 'var(--late)' }}>Prazo apertado: sobram menos de {FOLGA_PUBLICACAO} dias úteis para conferir e o cliente aprovar.</span>}
           {due && <span className="hint">Sugerido pelos dias de entrega {w ? `de ${designerName(w)}` : 'da designer'}{publish ? `, ${FOLGA_PUBLICACAO} dias úteis antes da publicação` : ''}.</span>}
@@ -96,7 +111,7 @@ export function EnviarDesign({ pedidoId, clientName, docUrl, designers, today, o
       <div className="field"><label>Observações (opcional)</label>
         <textarea className="textarea" rows={2} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: usar as fotos novas da pasta de dezembro." />
       </div>
-      <button className="btn" disabled={busy} onClick={submit}><Icon name="send" />{busy ? 'Enviando…' : `Enviar para ${w ? designerName(w) : 'design'}`}</button>
+      <button className="btn" disabled={busy || (cheio && !urgente)} onClick={submit}><Icon name="send" />{busy ? 'Enviando…' : `Enviar para ${w ? designerName(w) : 'design'}`}</button>
       <p className="small muted" style={{ margin: '8px 0 0' }}>Quando a arte ficar pronta, volta para você conferir e chega no seu e-mail.</p>
     </div>
   );

@@ -6,12 +6,12 @@ import { useState } from 'react';
 import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { DayStrip } from '@/components/admin/alteracoes-ui';
-import { addDays, dayLabel, doerName, dueWarnings, nextWorkday, worksOn, type Doer, type DueWarning } from '@/lib/alteracoes';
+import { addDays, dayLabel, doerName, dueWarnings, worksOn, type Doer, type DueWarning } from '@/lib/alteracoes';
 import { forwardAlteracao } from '@/app/dashboard/alteracoes/actions';
+import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
+import { diaCheio } from '@/lib/carga';
 
 /** Escolher quem faz a alteração (1ª pessoa e, se quiser, a 2ª) e o prazo de cada uma. */
-/** Sugestão de prazo: o próximo dia de entrega da pessoa depois de `after`. */
-const suggest = (days: number[], after: string) => nextWorkday(days, after);
 
 export function ForwardPicker({ postId, publish, doers, today, onDone }: { postId: string; publish: string | null; doers: Doer[]; today: string; onDone?: () => void }) {
   const router = useRouter();
@@ -24,43 +24,49 @@ export function ForwardPicker({ postId, publish, doers, today, onDone }: { postI
   const [busy, setBusy] = useState(false);
   const pa = doers.find((d) => d.id === a) ?? null;
   const pb = doers.find((d) => d.id === b) ?? null;
+  // limite de demandas por dia: a sugestão pula o dia cheio; dia cheio só vai como "Muito urgente"
+  const carga = useCarga(doers.map((d) => d.id));
+  const [urgente, setUrgente] = useState(false);
+  const cheioA = !!pa && diaCheio(carga, pa.id, dueA);
+  const cheioB = !!pb && diaCheio(carga, pb.id, dueB);
+  const suggest = (d: Doer, after: string) => nextFreeDay(carga, d.id, d.days, after);
 
   function pickA(id: string) {
     const d = doers.find((x) => x.id === id)!;
-    const due = suggest(d.days, today);
-    setA(id); setDueA(due);
+    const due = suggest(d, today);
+    setA(id); setDueA(due); setUrgente(false);
     if (b === id) { setB(null); setDueB(''); }
-    else if (pb && (!dueB || dueB <= due)) setDueB(suggest(pb.days, due));
+    else if (pb && (!dueB || dueB <= due)) setDueB(suggest(pb, due));
   }
   function pickB(id: string | null) {
     setB(id);
     const d = doers.find((x) => x.id === id);
-    setDueB(d ? suggest(d.days, dueA || today) : '');
+    setDueB(d ? suggest(d, dueA || today) : '');
   }
   function changeDueA(v: string) {
-    setDueA(v);
-    if (pb && v && dueB && dueB <= v) setDueB(suggest(pb.days, v));
+    setDueA(v); setUrgente(false);
+    if (pb && v && dueB && dueB <= v) setDueB(suggest(pb, v));
   }
 
   const warns: { who: string; list: DueWarning[]; fix: () => void; fixLabel: string }[] = [];
   if (pa && dueA) {
     const list = dueWarnings({ who: doerName(pa), days: pa.days, due: dueA, publish, today });
-    const s = worksOn(pa.days, dueA) && dueA >= today && (!publish || dueA < publish) ? dueA : suggest(pa.days, today);
+    const s = worksOn(pa.days, dueA) && dueA >= today && (!publish || dueA < publish) ? dueA : suggest(pa, today);
     if (list.length) warns.push({ who: doerName(pa), list, fix: () => changeDueA(s), fixLabel: `Usar ${dayLabel(s)} para ${doerName(pa)}` });
   }
   if (pb && dueB) {
     const list = dueWarnings({ who: doerName(pb), days: pb.days, due: dueB, publish, today });
     if (dueA && dueB <= dueA) list.unshift({ kind: 'off', text: `O prazo de ${doerName(pb)} precisa ser depois do prazo de ${pa ? doerName(pa) : 'quem vem antes'} (${dayLabel(dueA)}).` });
-    const s = suggest(pb.days, dueA || today);
+    const s = suggest(pb, dueA || today);
     if (list.length) warns.push({ who: doerName(pb), list, fix: () => setDueB(s), fixLabel: `Usar ${dayLabel(s)} para ${doerName(pb)}` });
   }
-  const blocking = !!(pb && dueA && dueB && dueB <= dueA);
+  const blocking = !!(pb && dueA && dueB && dueB <= dueA) || ((cheioA || cheioB) && !urgente);
 
   async function go() {
     if (!pa) return toast('Escolha quem altera primeiro.', 'err');
     if (!dueA || (pb && !dueB)) return toast('Escolha o prazo de cada pessoa.', 'err');
     setBusy(true);
-    const r = await forwardAlteracao({ postId, note: obs, steps: [{ profileId: pa.id, due: dueA }, ...(pb ? [{ profileId: pb.id, due: dueB }] : [])] });
+    const r = await forwardAlteracao({ postId, note: obs, urgente, steps: [{ profileId: pa.id, due: dueA }, ...(pb ? [{ profileId: pb.id, due: dueB }] : [])] });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast(`Encaminhado para ${doerName(pa)}${pb ? ` → ${doerName(pb)}` : ''}`);
@@ -89,6 +95,8 @@ export function ForwardPicker({ postId, publish, doers, today, onDone }: { postI
             <label htmlFor={`due-a-${postId}`}>Prazo de {doerName(pa)}</label>
             <input id={`due-a-${postId}`} className="input" type="date" value={dueA} min={today} onChange={(e) => changeDueA(e.target.value)} />
             <DayStrip days={pa.days} hours={pa.hours} />
+            <CargaAviso who={doerName(pa)} id={pa.id} due={dueA} carga={carga} urgente={urgente} setUrgente={setUrgente}
+              livre={dueA ? suggest(pa, dueA) : undefined} onLivre={() => changeDueA(suggest(pa, dueA))} />
           </div>
         )}
       </div>
@@ -109,8 +117,10 @@ export function ForwardPicker({ postId, publish, doers, today, onDone }: { postI
           {pb && (
             <div className="alt-due">
               <label htmlFor={`due-b-${postId}`}>Prazo de {doerName(pb)}</label>
-              <input id={`due-b-${postId}`} className="input" type="date" value={dueB} min={dueA ? addDays(dueA, 1) : today} onChange={(e) => setDueB(e.target.value)} />
+              <input id={`due-b-${postId}`} className="input" type="date" value={dueB} min={dueA ? addDays(dueA, 1) : today} onChange={(e) => { setDueB(e.target.value); setUrgente(false); }} />
               <DayStrip days={pb.days} hours={pb.hours} />
+            <CargaAviso who={doerName(pb)} id={pb.id} due={dueB} carga={carga} urgente={urgente} setUrgente={setUrgente}
+              livre={dueB ? suggest(pb, dueB) : undefined} onLivre={() => { setDueB(suggest(pb, dueB)); setUrgente(false); }} />
             </div>
           )}
         </div>

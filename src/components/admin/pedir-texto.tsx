@@ -7,6 +7,8 @@ import { addMonths, monthLabel } from '@/lib/format';
 import { dayLabel, nextWorkday, worksOn } from '@/lib/alteracoes';
 import { TIPOS, TIPO_KEYS, qtdTipo, writerName, type PedidoTipo, type Writer } from '@/lib/pedidos-roteiro';
 import { createPedido } from '@/app/dashboard/roteiros/pedidos/actions';
+import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
+import { diaCheio } from '@/lib/carga';
 
 export type PedirClient = { id: string; name: string };
 
@@ -39,12 +41,22 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone 
   // roteiro e stories são sempre de um cliente e de um mês
   const doMes = tipo === 'roteiro' || stories;
   const w = people.find((x) => x.id === who) ?? null;
+  // limite de demandas por dia de cada pessoa
+  const carga = useCarga(people.map((x) => x.id));
+  const [urgente, setUrgente] = useState(false);
+  const cheio = !!w && diaCheio(carga, w.id, due);
 
   function pick(id: string) {
     setWho(id);
     const x = people.find((y) => y.id === id);
     // sugestão de prazo: roteiro em 3 dias de entrega da pessoa; copy/legenda/texto no próximo dia de entrega
-    if (x && !due) { let d = today; for (let i = 0; i < (tipo === 'roteiro' ? 3 : 1); i++) d = nextWorkday(x.days, d); setDue(d); }
+    if (x && !due) {
+      let d = today; for (let i = 0; i < (tipo === 'roteiro' ? 3 : 1); i++) d = nextWorkday(x.days, d);
+      // pula os dias em que a pessoa já está no limite
+      if (diaCheio(carga, x.id, d)) d = nextFreeDay(carga, x.id, x.days, d);
+      setDue(d);
+    }
+    setUrgente(false);
   }
   async function submit() {
     if (doMes && !clientId) return toast('Escolha o cliente.', 'err');
@@ -54,17 +66,19 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone 
     if (!who) return toast('Escolha quem faz.', 'err');
     if (!due) return toast('Escolha o prazo para receber.', 'err');
     if (stories && w && !worksOn(w.days, due)) return toast(`${writerName(w)} não entrega nesse dia. Escolha outro prazo.`, 'err');
+    if (cheio && !urgente) return toast(`${w ? writerName(w) : 'A pessoa'} já está com o dia cheio. Escolha outro dia ou marque “Muito urgente”.`, 'err');
     setBusy(true);
     const r = await createPedido({
       tipo, clientId: clientId || null, profileId: who, quantidade: stories ? 1 : q, refMonth: doMes ? ref : null, due, briefing, material,
       ...(stories ? { objetivo, periodoInicio: ini, periodoFim: fim, links } : {}),
+      urgente,
     });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast(`Pedido enviado para ${w ? writerName(w) : 'a pessoa'} · prazo ${dayLabel(due)}`);
     if (r.warning) toast(r.warning, 'err');
     setClientId(''); setWho(null); setQ(1); setDue(''); setBriefing(''); setMaterial('');
-    setObjetivo(''); setIni(''); setFim(''); setLinks('');
+    setObjetivo(''); setIni(''); setFim(''); setLinks(''); setUrgente(false);
     router.refresh();
     onDone?.();
   }
@@ -134,8 +148,10 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone 
           </div>
         )}
         <div className="field"><label>Prazo para você receber</label>
-          <input className="input" type="date" value={due} min={today} onChange={(e) => setDue(e.target.value)} />
+          <input className="input" type="date" value={due} min={today} onChange={(e) => { setDue(e.target.value); setUrgente(false); }} />
           {w && due && !worksOn(w.days, due) && <span className="hint" style={{ color: 'var(--late)' }}>{writerName(w)} não entrega nesse dia.</span>}
+          {w && <CargaAviso who={writerName(w)} id={w.id} due={due} carga={carga} urgente={urgente} setUrgente={setUrgente}
+            livre={due ? nextFreeDay(carga, w.id, w.days, due) : undefined} onLivre={() => setDue(nextFreeDay(carga, w.id, w.days, due))} />}
           {due && <span className="hint">Se passar de {dayLabel(due, true)} sem entrega, {peer ? 'aparece como atrasado para você' : 'você e o João recebem o aviso de atraso'}.</span>}
         </div>
       </div>
@@ -145,7 +161,7 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone 
           : stories ? 'Ex.: 5 dias de sequência, abrir com bastidores, cupom no último dia. Tom leve.'
           : 'Ex.: legenda do carrossel de Natal, tom acolhedor, CTA para agendar pelo WhatsApp.'} />
       </div>
-      <button className="btn" disabled={busy} onClick={submit}>{busy ? 'Enviando…' : `Pedir ${stories ? 'direcionamento de stories' : qtdTipo(q, tipo)}`}</button>
+      <button className="btn" disabled={busy || (cheio && !urgente)} onClick={submit}>{busy ? 'Enviando…' : `Pedir ${stories ? 'direcionamento de stories' : qtdTipo(q, tipo)}`}</button>
       <p className="small muted" style={{ margin: '8px 0 0' }}>
         {peer ? 'Quando ficar pronto, volta para você em Minhas demandas e chega no seu e-mail.' : 'Quando ficar pronto, aparece em “Para revisar” e você recebe um e-mail.'}
       </p>

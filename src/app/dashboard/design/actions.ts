@@ -9,6 +9,7 @@ import { firstName } from '@/lib/format';
 import { writerName, type PedidoRoteiro } from '@/lib/pedidos-roteiro';
 import { FORMATOS, designTitle, type DesignFormato, type DesignPedido } from '@/lib/design';
 import { DESIGN_SELECT, normDesign } from '@/lib/design-server';
+import { checkCarga } from '@/lib/carga-server';
 
 type Result = { ok: true; warning?: string } | { ok: false; error: string };
 type Supa = Awaited<ReturnType<typeof createClient>>;
@@ -65,6 +66,8 @@ function notifyDesigner(supabase: Supa, d: DesignPedido, kind: 'nova' | 'volta',
 export async function createDesign(input: {
   pedidoId: string; profileId: string; formato: DesignFormato; publishDate: string | null; due: string;
   referencias: string; observacoes: string;
+  /** "Muito urgente": libera o dia em que a designer já está no limite */
+  urgente?: boolean;
 }): Promise<Result> {
   const u = await me();
   if (!u) return { ok: false, error: 'Faça login de novo.' };
@@ -85,6 +88,8 @@ export async function createDesign(input: {
     if (!p.client_id) return { ok: false, error: 'Esta demanda não é de um cliente.' };
     const { data: prof } = await supabase.from('profiles').select('name, nickname, does_design').eq('id', input.profileId).maybeSingle();
     if (!prof || !(prof as { does_design?: boolean }).does_design) return { ok: false, error: 'Escolha uma designer da lista.' };
+    const cheio = await checkCarga(supabase, [{ profileId: input.profileId, due: input.due, name: writerName(prof as { name: string; nickname: string | null }) }], !!input.urgente);
+    if (cheio) return { ok: false, error: cheio };
     const { data, error } = await supabase.from('design_pedidos').insert({
       pedido_id: p.id, client_id: p.client_id, doc_url: p.doc_url,
       profile_id: input.profileId, designer_name: writerName(prof as { name: string; nickname: string | null }),

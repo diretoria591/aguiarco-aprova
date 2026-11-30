@@ -5,6 +5,7 @@ import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { currentViewer } from '@/lib/auth';
 import { sendResendEmail } from '@/lib/ideias-email';
+import { checkCarga } from '@/lib/carga-server';
 import { dayLabel, worksOn } from '@/lib/alteracoes';
 import { currentMonth, firstName, monthLabel } from '@/lib/format';
 import {
@@ -118,6 +119,8 @@ export async function createPedido(input: {
   due: string; briefing: string; material: string;
   /** direcionamento de stories */
   objetivo?: string; periodoInicio?: string | null; periodoFim?: string | null; links?: string;
+  /** "Muito urgente": libera o dia em que a pessoa já está no limite */
+  urgente?: boolean;
 }): Promise<Result> {
   const u = await me();
   if (!u) return { ok: false, error: 'Faça login de novo.' };
@@ -146,6 +149,9 @@ export async function createPedido(input: {
     if (stories && !worksOn(days, input.due)) {
       return { ok: false, error: `${prof ? writerName(prof as { name: string; nickname: string | null }) : 'A pessoa'} não entrega ${dayLabel(input.due, true)}. Escolha outro prazo.` };
     }
+    // limite de demandas por dia
+    const cheio = await checkCarga(supabase, [{ profileId: input.profileId, due: input.due, name: prof ? writerName(prof as { name: string; nickname: string | null }) : 'A pessoa' }], !!input.urgente);
+    if (cheio) return { ok: false, error: cheio };
     const { data, error } = await supabase.from('roteiro_pedidos').insert({
       tipo, client_id: input.clientId || null, profile_id: input.profileId,
       assignee_name: prof ? writerName(prof as { name: string; nickname: string | null }) : '',

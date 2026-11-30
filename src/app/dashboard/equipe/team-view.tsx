@@ -168,6 +168,14 @@ function DeliveryRow({ u }: { u: Profile }) {
   const [nick, setNick] = useState(u.nickname ?? '');
   const [job, setJob] = useState(u.job ?? '');
   const [hours, setHours] = useState(u.delivery_hours ?? '');
+  const [max, setMax] = useState(u.max_por_dia ? String(u.max_por_dia) : '');
+  function saveMax() {
+    const n = Math.round(Number(max));
+    const v = max.trim() && n >= 1 ? Math.min(n, 50) : null;
+    if (v === (u.max_por_dia ?? null)) return;
+    setMax(v ? String(v) : '');
+    save({ max_por_dia: v }, v ? `Limite de ${v} demandas por dia` : 'Sem limite por dia');
+  }
   const days = u.delivery_days ?? [1, 2, 3, 4, 5];
   async function save(patch: Partial<Profile>, msg?: string) {
     const { error } = await createClient().from('profiles').update(patch).eq('id', u.id);
@@ -191,12 +199,15 @@ function DeliveryRow({ u }: { u: Profile }) {
         onClick={() => save({ does_design: !u.does_design }, u.does_design ? 'Saiu da lista de quem faz artes' : 'Aparece em “Enviar para design” (libere a aba Design nas permissões)')}>
         {u.does_design ? 'Faz artes ✓' : 'Faz artes'}
       </button>
-      {(u.does_changes || u.does_design) && (
+      {(u.does_changes || u.does_design || u.writes_roteiros) && (
         <>
           <span className="small muted">Entrega:</span>
           {WEEKDAYS.map((w) => (
             <button key={w.n} className={days.includes(w.n) ? 'on' : ''} aria-pressed={days.includes(w.n)} onClick={() => toggleDay(w.n)}>{w.short}</button>
           ))}
+          <span className="small muted">Máx./dia:</span>
+          <input className="input sm" aria-label="Máximo de demandas por dia" type="number" min={1} max={50} placeholder="sem limite" title="Máximo de demandas para entregar no mesmo dia (em branco = sem limite)"
+            style={{ width: 100 }} value={max} onChange={(e) => setMax(e.target.value)} onBlur={saveMax} />
           <input className="input sm" aria-label="Horário" placeholder="Horário (ex.: 13h às 19h)" value={hours}
             onChange={(e) => setHours(e.target.value)} onBlur={() => hours !== (u.delivery_hours ?? '') && save({ delivery_hours: hours.trim() })} />
           <input className="input sm" aria-label="Nome no botão" placeholder="Nome no botão (ex.: Duda)" value={nick}

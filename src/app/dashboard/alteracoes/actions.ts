@@ -11,6 +11,7 @@ import { sendResendEmail } from '@/lib/ideias-email';
 import { demandaEmail } from '@/lib/alteracoes-email';
 import { doerName, etapasOf, prazoAviso, publishDateOf, type Alteracao, type Doer, type Etapa, type Plan } from '@/lib/alteracoes';
 import { loadDoers } from '@/lib/alteracoes-server';
+import { checkCarga } from '@/lib/carga-server';
 import type { Post, PostFormat, PostMedia } from '@/lib/types';
 import { todayYMD } from '@/lib/format';
 
@@ -65,7 +66,7 @@ async function notify(alt: AltFull, etapa: Etapa, kind: 'nova' | 'vez' | 'volta'
 }
 
 /** Kim ou João escolhem quem faz (1ª pessoa e, se quiser, a 2ª) e o prazo de cada uma. */
-export async function forwardAlteracao(input: { postId: string; steps: { profileId: string; due: string }[]; note?: string }): Promise<Result> {
+export async function forwardAlteracao(input: { postId: string; steps: { profileId: string; due: string }[]; note?: string; urgente?: boolean }): Promise<Result> {
   const u = await me();
   if (!u?.reviewer) return { ok: false, error: 'Só a Kim e o João encaminham alterações.' };
   const steps = input.steps.filter((s) => s.profileId).slice(0, 2);
@@ -86,6 +87,9 @@ export async function forwardAlteracao(input: { postId: string; steps: { profile
   const { data: people } = await supabase.from('profiles').select('id, name, nickname, email').in('id', steps.map((s) => s.profileId));
   const person = (id: string) => (people ?? []).find((p) => p.id === id) as { id: string; name: string; nickname: string | null; email: string } | undefined;
   if (steps.some((s) => !person(s.profileId))) return { ok: false, error: 'Pessoa não encontrada na equipe.' };
+  // limite de demandas por dia (o "Muito urgente" libera)
+  const cheio = await checkCarga(supabase, steps.map((s) => ({ ...s, name: doerName(person(s.profileId)!) })), !!input.urgente);
+  if (cheio) return { ok: false, error: cheio };
 
   const { data: alt, error } = await supabase.from('alteracoes').insert({
     client_id: post.client_id, post_id: post.id, request_comment_id: ask?.id ?? null,
