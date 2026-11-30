@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
+import { Linkify } from '@/components/linkify';
 import { Icon } from '@/components/icon';
-import { Mono } from '@/components/ui';
+import { Modal, Mono, Viewer } from '@/components/ui';
 import { embedThumb, isCover, isEmbed } from '@/lib/media';
 import { dayLabel, etapasOf, WEEKDAYS, type Etapa } from '@/lib/alteracoes';
 import type { PostMedia } from '@/lib/types';
@@ -27,8 +29,10 @@ export function ClientTabs({ clients, current, hrefFor }: {
   );
 }
 
-/** Miniatura de um arquivo (foto, vídeo, link ou PDF). */
-export function Thumb({ m, tag }: { m: Pick<PostMedia, 'file_url' | 'file_type' | 'file_name'> | null; tag?: string }) {
+/** Miniatura de um arquivo (foto, vídeo, link ou PDF). Com `onOpen`, vira botão que abre o arquivo. */
+export function Thumb({ m, tag, onOpen, label }: {
+  m: Pick<PostMedia, 'file_url' | 'file_type' | 'file_name'> | null; tag?: string; onOpen?: () => void; label?: string;
+}) {
   let inner: React.ReactNode = <Icon name="image" />;
   if (m) {
     if (m.file_type.startsWith('image/') || isCover(m)) {
@@ -42,8 +46,64 @@ export function Thumb({ m, tag }: { m: Pick<PostMedia, 'file_url' | 'file_type' 
       inner = t ? <img src={t} alt="" loading="lazy" /> : <Icon name="video" />;
     } else inner = <Icon name="doc" />;
   }
+  if (onOpen && m) {
+    return (
+      <button type="button" className="alt-thumb open" onClick={onOpen} title={label ?? 'Abrir'} aria-label={label ?? 'Abrir arquivo'}>
+        {inner}{tag && <small>{tag}</small>}<span className="zoom" aria-hidden><Icon name="eye" /></span>
+      </button>
+    );
+  }
   return <span className="alt-thumb">{inner}{tag && <small>{tag}</small>}</span>;
 }
+
+type Media = Pick<PostMedia, 'id' | 'file_url' | 'file_type' | 'file_name'>;
+
+/** Abre os arquivos do conteúdo em tela grande, começando no que foi clicado. */
+export function MediaModal({ items, start, title, onClose }: { items: Media[]; start: number; title: string; onClose: () => void }) {
+  const isVid = items.length > 0 && items.every((m) => m.file_type.startsWith('video/') || isEmbed(m));
+  return (
+    <Modal title={title} onClose={onClose} wide bodyStyle={{ display: 'grid', placeItems: 'center' }}>
+      <div style={{ width: isVid ? 'min(420px,100%)' : 'min(620px,100%)' }}>
+        <Viewer
+          files={items.map((f) => ({ url: f.file_url, mime: f.file_type, name: f.file_name }))}
+          ratio={isVid ? '9 / 16' : '4 / 5'}
+          maxHeight="72vh"
+          start={start}
+        />
+      </div>
+      <p className="small muted" style={{ margin: '10px 0 0', textAlign: 'center' }}>
+        {items.length > 1 ? 'Arraste ou use as setas para ver os outros arquivos. ' : ''}
+        <a href={items[start]?.file_url} target="_blank" rel="noopener noreferrer">Abrir em outra aba</a>
+      </p>
+    </Modal>
+  );
+}
+
+/**
+ * Fileira de miniaturas numeradas (1, 2, 3…): clicar abre o arquivo em tela grande.
+ * Ajuda a achar “a foto 3” que o cliente pediu para trocar.
+ */
+export function MediaStrip({ items, title, tagFor, small }: {
+  items: Media[]; title: string; tagFor?: (m: Media, i: number) => string | undefined; small?: boolean;
+}) {
+  const [open, setOpen] = useState<number | null>(null);
+  if (!items.length) return <span className="small muted">Sem arquivos</span>;
+  return (
+    <>
+      <div className={`alt-strip${small ? ' sm' : ''}`}>
+        {items.map((m, i) => (
+          <Thumb key={m.id} m={m} tag={tagFor ? tagFor(m, i) : items.length > 1 ? String(i + 1) : undefined}
+            onOpen={() => setOpen(i)} label={items.length > 1 ? `Abrir arquivo ${i + 1}` : 'Abrir arquivo'} />
+        ))}
+      </div>
+      {open !== null && (
+        <MediaModal items={items} start={open} onClose={() => setOpen(null)}
+          title={items.length > 1 ? `${title} · arquivo ${open + 1} de ${items.length}` : title} />
+      )}
+    </>
+  );
+}
+
 
 /** Trilha do pedido: 1ª pessoa → 2ª → revisão → cliente. */
 export function Trail({ etapas, review, today, meId }: { etapas: Etapa[]; review: boolean; today: string; meId?: string }) {
@@ -83,10 +143,10 @@ export function DayStrip({ days, hours }: { days: number[]; hours?: string }) {
 /** Observação de quem encaminhou: "traduz" o pedido do cliente para quem vai fazer. */
 export function ObsBox({ text, by }: { text: string; by?: string }) {
   if (!text) return null;
-  return <div className="alt-obs"><b>Observação{by ? ` da ${by.trim().split(/\s+/)[0]}` : ''}:</b> {text}</div>;
+  return <div className="alt-obs"><b>Observação{by ? ` da ${by.trim().split(/\s+/)[0]}` : ''}:</b> <Linkify text={text} /></div>;
 }
 
 export function AskBox({ text }: { text: string }) {
   if (!text) return null;
-  return <div className="alt-ask"><b>O cliente pediu:</b> “{text}”</div>;
+  return <div className="alt-ask"><b>O cliente pediu:</b> “<Linkify text={text} />”</div>;
 }

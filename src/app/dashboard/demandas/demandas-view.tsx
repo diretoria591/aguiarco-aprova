@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { useMe } from '@/components/admin/me';
-import { AskBox, ClientTabs, ObsBox, Thumb, Trail } from '@/components/admin/alteracoes-ui';
+import { AskBox, ClientTabs, MediaModal, MediaStrip, ObsBox, Thumb, Trail } from '@/components/admin/alteracoes-ui';
 import { UploadForm } from '@/components/admin/upload-form';
 import { TYPES } from '@/lib/constants';
 import { firstName } from '@/lib/format';
@@ -99,7 +99,9 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
   const before = etapas.find((e) => e.ordem < etapa.ordem);
   const late = state === 'vez' && !!etapa.due_date && etapa.due_date < today;
   const material = useMemo(() => baseMaterial(a), [a]);
-  const first = splitMedia([...material.post_media].sort((x, y) => x.order_index - y.order_index)).items[0] ?? null;
+  const items = splitMedia([...material.post_media].sort((x, y) => x.order_index - y.order_index)).items;
+  const first = items[0] ?? null;
+  const [view, setView] = useState(false);
   const fmt = TYPES[a.posts.format as PostFormat]?.label ?? a.posts.format;
 
   const status = state === 'vez'
@@ -111,7 +113,8 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
   return (
     <section className={`card alt-card${state !== 'vez' ? ' quiet' : ''}`}>
       <div className="alt-row">
-        <Thumb m={first} tag={`v${a.posts.version}`} />
+        <Thumb m={first} tag={`v${a.posts.version}`} onOpen={() => setView(true)} label="Abrir o material" />
+        {view && <MediaModal items={items} start={0} title={`“${a.posts.title}”`} onClose={() => setView(false)} />}
         <div className="alt-body">
           <div className="alt-head">
             <div style={{ minWidth: 0 }}>
@@ -127,6 +130,12 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
           ))}
           {state === 'depois' && <p className="small muted" style={{ margin: '0 0 8px' }}>Vem para você quando {before?.name ?? 'a outra pessoa'} terminar. Você recebe um e-mail.</p>}
           <AskBox text={a.request_text} />
+          {items.length > 1 && (
+            <div className="alt-mat">
+              <span className="eyebrow">Material · clique para abrir</span>
+              <MediaStrip items={items} title={`“${a.posts.title}”`} small />
+            </div>
+          )}
           <ObsBox text={a.forward_note} by={a.created_by_name} />
           <div className="row">
             {state === 'vez' && (

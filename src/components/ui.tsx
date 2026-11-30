@@ -146,12 +146,19 @@ export type ViewerFile = { url: string; mime: string; name: string };
 
 /** Visualizador: imagens, vídeos (arquivo ou link), PDFs e carrosséis com swipe. */
 export function Viewer({
-  files, caption = '', ratio = '4 / 5', maxHeight, cover,
-}: { files: ViewerFile[]; caption?: string; ratio?: string; maxHeight?: string; cover?: string | null }) {
+  files, caption = '', ratio = '4 / 5', maxHeight, cover, start = 0,
+}: { files: ViewerFile[]; caption?: string; ratio?: string; maxHeight?: string; cover?: string | null; start?: number }) {
   const track = useRef<HTMLDivElement>(null);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(start);
   const [lb, setLb] = useState<string | null>(null);
   const many = files.length > 1;
+
+  // abre já no arquivo escolhido (ex.: clicou na foto 3)
+  useEffect(() => {
+    const t = track.current;
+    if (t && start > 0) t.scrollLeft = start * t.clientWidth;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!files.length) {
     return (

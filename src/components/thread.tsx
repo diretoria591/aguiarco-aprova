@@ -3,6 +3,7 @@ import type { ActivityLog, Comment } from '@/lib/types';
 import { fmtDate } from '@/lib/format';
 import { roundMap } from '@/lib/rounds';
 import { Icon, type IconName } from './icon';
+import { Linkify } from './linkify';
 
 const KIND_CLASS: Record<Comment['kind'], string> = {
   comment: 'comentario', approval: 'aprovacao', adjustment: 'ajuste', version: 'versao', rejection: 'reprovacao',
@@ -22,7 +23,7 @@ export function Thread({ comments, admin }: {
         const role = c.author_role === 'agency' ? 'equipe' : 'cliente';
         return (
           <div key={c.id} className={`msg ${role} k-${KIND_CLASS[c.kind]}`}>
-            <div className="bubble">{c.content}</div>
+            <div className="bubble"><Linkify text={c.content} /></div>
             {admin && rounds?.get(c.id) && (() => {
               const r = rounds.get(c.id)!;
               return (
