@@ -9,8 +9,9 @@ import { currentViewer } from '@/lib/auth';
 import { TYPES } from '@/lib/constants';
 import { sendResendEmail } from '@/lib/ideias-email';
 import { demandaEmail } from '@/lib/alteracoes-email';
-import { doerName, etapasOf, publishDateOf, type Alteracao, type Etapa, type Plan } from '@/lib/alteracoes';
+import { doerName, etapasOf, prazoAviso, publishDateOf, type Alteracao, type Etapa, type Plan } from '@/lib/alteracoes';
 import type { Post, PostFormat, PostMedia } from '@/lib/types';
+import { todayYMD } from '@/lib/format';
 
 type Result = { ok: true; warning?: string } | { ok: false; error: string };
 
@@ -44,7 +45,10 @@ async function loadAlt(supabase: Awaited<ReturnType<typeof createClient>>, id: s
 async function notify(alt: AltFull, etapa: Etapa, kind: 'nova' | 'vez' | 'volta', by: string, extra: { next?: string | null; prevName?: string; prevNote?: string; backNote?: string } = {}) {
   if (!etapa.email) return `${etapa.name} não tem e-mail cadastrado.`;
   try {
+    const nx = etapasOf(alt).find((e) => e.ordem > etapa.ordem && e.status !== 'feita') ?? null;
+    const aviso = prazoAviso({ due: etapa.due_date, today: todayYMD(), next: nx ? { name: nx.name, due: nx.due_date } : null, publish: alt.publish_date });
     const mail = demandaEmail({
+      aviso,
       to: etapa.name, kind, clientName: alt.clients?.name ?? 'Cliente', title: alt.posts.title,
       format: TYPES[alt.posts.format as PostFormat]?.label ?? alt.posts.format, version: alt.posts.version,
       ask: alt.request_text, obs: alt.forward_note, obsBy: alt.created_by_name, due: etapa.due_date, publish: alt.publish_date, by, next: extra.next ?? null,

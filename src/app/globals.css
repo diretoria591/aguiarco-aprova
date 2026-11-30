@@ -1118,3 +1118,7 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .print-cli .steps{margin:0;padding-left:18px;display:grid;gap:4px}
 .print-cli .row{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:760px){.print-cli{grid-template-columns:1fr}}
+.alt-prazo{display:flex;gap:10px;align-items:flex-start;border-radius:var(--r-sm);padding:10px 12px;font-size:13.5px;background:var(--line-2);color:var(--ink)}
+.alt-prazo svg{width:18px;height:18px;flex:none;margin-top:1px}
+.alt-prazo.soon{background:var(--fix-bg)} .alt-prazo.soon svg,.alt-prazo.soon b{color:var(--fix)}
+.alt-prazo.late{background:var(--late-bg)} .alt-prazo.late svg,.alt-prazo.late b{color:var(--late)}

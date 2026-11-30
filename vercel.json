@@ -1,5 +1,6 @@
 {
   "crons": [
-    { "path": "/api/fechamento", "schedule": "0 11 1 * *" }
+    { "path": "/api/fechamento", "schedule": "0 11 1 * *" },
+    { "path": "/api/alteracoes/lembrete", "schedule": "0 11 * * 1-5" }
   ]
 }
