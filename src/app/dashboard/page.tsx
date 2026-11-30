@@ -1,7 +1,10 @@
 import { requireSection } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { countStatuses } from '@/lib/constants';
-import { addMonths, currentMonth, planMonth } from '@/lib/format';
+import { addMonths, currentMonth, planMonth, todayYMD } from '@/lib/format';
+import { entregaStatus, monthProgress } from '@/lib/entregas';
+import { saudeCliente } from '@/lib/saude-cliente';
+import { writerName } from '@/lib/pedidos-roteiro';
 import type { ActivityLog, Client, PostStatus } from '@/lib/types';
 import { DashboardHome, type ClientCard } from './dashboard-home';
 
@@ -14,7 +17,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // mês mostrado: o atual (vira sozinho no dia 1) ou outro escolhido nas setas
   const month = sp.mes && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mes) && sp.mes >= addMonths(now, -12) && sp.mes <= addMonths(now, 3) ? sp.mes : now;
   const supabase = await createClient();
-  const [clientsRes, postsRes, recentRes] = await Promise.all([
+  const [clientsRes, postsRes, recentRes, profsRes] = await Promise.all([
     supabase.from('clients').select('*').order('name'),
     supabase
       .from('posts')
@@ -26,7 +29,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       .in('type', ['acesso', 'aprovado', 'ajustes', 'reprovado', 'comentario_cliente'])
       .order('created_at', { ascending: false })
       .limit(12),
+    // responsável (estrategista) de cada cliente, para a lista
+    supabase.from('profiles').select('id, name, nickname'),
   ]);
+  const nomes = new Map(((profsRes.data ?? []) as { id: string; name: string | null; nickname: string | null }[]).map((p) => [p.id, writerName({ name: p.name || 'Equipe', nickname: p.nickname })]));
+  const progress = monthProgress(month, todayYMD());
 
   type Row = { client_id: string; status: PostStatus; sent_at: string; scheduled_date: string | null; post_media: { file_url: string; file_type: string; order_index: number }[] };
   const posts = (postsRes.data ?? []) as Row[];
@@ -42,7 +49,24 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     const cover = mine
       .flatMap((p) => [...p.post_media].sort((a, b) => a.order_index - b.order_index))
       .find((m) => m.file_type.startsWith('image/') || m.file_type.startsWith('cover/image/'));
-    return { ...c, counts: countStatuses(mine), cover: cover?.file_url ?? null, openBefore };
+    const counts = countStatuses(mine);
+    // lista de clientes: saúde (só com o que já existe) e dados da ficha
+    const pendentes = all.filter((p) => p.status === 'pending');
+    const totalMes = counts.pendente + counts.ajustes + counts.aprovado;
+    const ritmo = entregaStatus({ metaMin: c.meta_posts_min ?? null, metaMax: c.meta_posts_max ?? null, delivered: counts.aprovado, inProgress: counts.pendente + counts.ajustes }, progress);
+    const lista = {
+      responsavel: c.strategist_id ? nomes.get(c.strategist_id) ?? '' : '',
+      aguardando: pendentes.length,
+      totalMes,
+      saude: saudeCliente({
+        pontual: c.client_type === 'pontual',
+        pendentesDesde: pendentes.map((p) => p.sent_at).filter(Boolean),
+        ajustesAbertos: all.filter((p) => p.status === 'adjustment_requested').length,
+        totalMes, metaMin: c.meta_posts_min ?? null, abaixoDoContrato: ritmo.status === 'atrasado',
+        lastAccess: c.last_accessed_at,
+      }),
+    };
+    return { ...c, counts, cover: cover?.file_url ?? null, openBefore, lista };
   });
 
   return (

@@ -1,0 +1,67 @@
+'use client';
+
+import { useState } from 'react';
+import { ClientePill } from '@/components/admin/filtros-demanda';
+import { addDays, dayLabel } from '@/lib/alteracoes';
+import { fmtDate } from '@/lib/format';
+import { QUADRO_COLS, FEITO_DIAS, type QuadroCard } from '@/lib/quadro';
+import type { CoresClientes } from '@/lib/cliente-cor';
+
+const primeiro = (n: string) => n.trim().split(/\s+/)[0] || n;
+
+/** Prazo em palavras: "hoje", "amanhã", "atrasado 2 dias", "sex, 04/12". */
+function prazo(c: QuadroCard, today: string) {
+  if (c.col === 'feito') return c.feitoEm ? `feito ${fmtDate(c.feitoEm)}` : 'feito';
+  if (!c.due) return 'sem prazo';
+  if (c.late) {
+    const dias = Math.round((Date.parse(today) - Date.parse(c.due)) / 86400e3);
+    return `atrasado ${dias} dia${dias > 1 ? 's' : ''}`;
+  }
+  if (c.due === today) return 'hoje';
+  if (c.due === addDays(today, 1)) return 'amanhã';
+  return dayLabel(c.due);
+}
+
+/**
+ * Quadro da equipe (só leitura): A fazer · Fazendo · Em revisão · Feito, com filtro por pessoa.
+ * As colunas mudam sozinhas conforme cada pessoa marca o andamento nas demandas.
+ */
+export function Quadro({ cards, today, cores, equipe = true }: { cards: QuadroCard[]; today: string; cores?: CoresClientes; /** false: quadro só da pessoa (sem escolher quem) */ equipe?: boolean }) {
+  const [who, setWho] = useState('');
+  const pessoas = [...new Map(cards.filter((c) => c.quemId).map((c) => [c.quemId!, c.quem])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+  const shown = cards.filter((c) => !who || c.quemId === who);
+  return (
+    <>
+      {equipe && <div className="chips" style={{ marginBottom: 14, alignItems: 'center' }} role="group" aria-label="Ver de">
+        <span className="small muted">Ver de:</span>
+        <button type="button" className={`chip-opt${!who ? ' on' : ''}`} onClick={() => setWho('')}>Todos</button>
+        {pessoas.map(([id, nome]) => (
+          <button key={id} type="button" className={`chip-opt${who === id ? ' on' : ''}`} onClick={() => setWho(who === id ? '' : id)}>{primeiro(nome)}</button>
+        ))}
+      </div>}
+      <div className="quadro">
+        {QUADRO_COLS.map((col) => {
+          const list = shown.filter((c) => c.col === col.key)
+            .sort((a, b) => (col.key === 'feito' ? (b.feitoEm ?? '').localeCompare(a.feitoEm ?? '') : Number(b.late) - Number(a.late) || (a.due ?? '9').localeCompare(b.due ?? '9')));
+          return (
+            <section key={col.key} className="quadro-col" aria-label={col.label}>
+              <h3><span>{col.label}</span><span className="cnt">{list.length}</span></h3>
+              {!list.length && <p className="small muted" style={{ margin: '4px 6px' }}>{col.key === 'feito' ? `Nada feito nos últimos ${FEITO_DIAS} dias.` : 'Nada aqui.'}</p>}
+              {list.map((c) => (
+                <article key={c.key} className={`quadro-card${c.late ? ' late' : ''}`}>
+                  <b>{c.titulo}</b>
+                  <div className="quadro-tags"><ClientePill nome={c.cliente} cores={cores} /><span className="small muted">{c.tipo}</span></div>
+                  <div className="quadro-meta">
+                    <span className={c.late ? 'atrasado' : ''} suppressHydrationWarning>{prazo(c, today)}</span>
+                    <span className="quadro-av" title={c.quem}>{primeiro(c.quem).charAt(0).toUpperCase()}</span>
+                  </div>
+                </article>
+              ))}
+            </section>
+          );
+        })}
+      </div>
+    </>
+  );
+}
