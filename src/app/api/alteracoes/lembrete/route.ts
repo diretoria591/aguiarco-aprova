@@ -22,9 +22,9 @@ function authorized(req: NextRequest) {
 type Row = Etapa & {
   alteracoes: {
     id: string; status: string; client_id: string; publish_date: string | null; request_text: string;
-    forward_note: string; created_by_name: string;
+    forward_note: string; created_by_name: string; origem?: string;
     alteracao_etapas: Etapa[];
-    posts: { title: string; format: string; version: number } | null;
+    posts: { title: string; format: string; version: number; internal_request_by?: string } | null;
     clients: { name: string } | null;
   } | null;
 };
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
   const soonLimit = nextWorkday([], today);
 
   const { data, error } = await admin.from('alteracao_etapas')
-    .select('*, alteracoes!inner(id, status, client_id, publish_date, request_text, forward_note, created_by_name, alteracao_etapas(*), posts(title, format, version), clients(name))')
+    .select('*, alteracoes!inner(id, status, origem, client_id, publish_date, request_text, forward_note, created_by_name, alteracao_etapas(*), posts(title, format, version, internal_request_by), clients(name))')
     .eq('status', 'fazendo')
     .eq('alteracoes.status', 'fazendo')
     .gte('due_date', prevWork)
@@ -77,6 +77,7 @@ export async function GET(req: NextRequest) {
         format: TYPES[alt.posts?.format as PostFormat]?.label ?? alt.posts?.format ?? '', version: alt.posts?.version ?? 1,
         ask: alt.request_text, obs: alt.forward_note, obsBy: alt.created_by_name, due: et.due_date, publish: alt.publish_date,
         by: alt.created_by_name, next: nx?.name ?? null,
+        internalBy: alt.origem === 'equipe' ? (alt.posts?.internal_request_by || alt.created_by_name) : null,
         url: `${site}/dashboard/demandas?cliente=${alt.client_id}`,
       });
       await sendResendEmail({ to: [et.email], ...mail }, `lembrete-${et.id}-${today}`);

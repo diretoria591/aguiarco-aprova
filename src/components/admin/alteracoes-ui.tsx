@@ -146,7 +146,9 @@ export function ObsBox({ text, by }: { text: string; by?: string }) {
   return <div className="alt-obs"><b>Observação{by ? ` da ${by.trim().split(/\s+/)[0]}` : ''}:</b> <Linkify text={text} /></div>;
 }
 
-export function AskBox({ text }: { text: string }) {
+/** Pedido de alteração. `by`: quem da equipe pediu (pedido feito antes de enviar ao cliente). */
+export function AskBox({ text, by }: { text: string; by?: string | null }) {
   if (!text) return null;
-  return <div className="alt-ask"><b>O cliente pediu:</b> “<Linkify text={text} />”</div>;
+  const who = by ? `${by.trim().split(/\s+/)[0] || 'A equipe'} pediu (antes de enviar ao cliente)` : 'O cliente pediu';
+  return <div className="alt-ask"><b>{who}:</b> “<Linkify text={text} />”</div>;
 }

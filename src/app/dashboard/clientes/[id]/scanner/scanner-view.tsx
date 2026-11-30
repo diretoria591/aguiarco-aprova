@@ -13,9 +13,14 @@ import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { errMsg, normalizeIg } from '@/components/admin/client-form';
 import { useMe } from '@/components/admin/me';
+import { ForwardPicker } from '@/components/admin/forward-picker';
+import { listDoers } from '@/app/dashboard/alteracoes/actions';
+import type { Doer } from '@/lib/alteracoes';
 
 type Item = Omit<ScanPost, 'media' | 'cover'> & {
   media: Media[]; cover: Media | null; sel: boolean; keepLate: boolean; edited: boolean; pro: string;
+  /** pedir alteração para a equipe antes de ir para o cliente */
+  team: boolean; teamAsk: string;
 };
 type Step = 'link' | 'reading' | 'review' | 'importing' | 'done';
 type Prog = { state: 'wait' | 'run' | 'ok' | 'err'; text: string };
@@ -57,6 +62,10 @@ export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | '
   const [range, setRange] = useState<Range>('mes');
   const [ate, setAte] = useState('');
   const [later, setLater] = useState(0);
+  /** posts que foram para a equipe: key → id do post criado */
+  const [teamPosts, setTeamPosts] = useState<Record<string, string>>({});
+  const [doers, setDoers] = useState<Doer[] | null>(null);
+  const [forwarded, setForwarded] = useState<Record<string, boolean>>({});
   const today = todayIso();
   const thisSun = sundayOf(today);
   const nextSun = addDays(thisSun, 7);
@@ -90,7 +99,7 @@ export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | '
       setFiles(data.files ?? []);
       setItems((data.posts as ScanPost[]).map((p) => ({
         ...p, media: p.media.map(fromScan), cover: p.cover ? fromScan(p.cover) : null,
-        sel: p.state === 'ok', keepLate: false, edited: false, pro: '',
+        sel: p.state === 'ok', keepLate: false, edited: false, pro: '', team: false, teamAsk: '',
       })));
       setFilter('all'); setOpen(null); setSwap(null); setChecked(false);
       setStep('review');
@@ -107,7 +116,10 @@ export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | '
     set('run', 'Criando o material…');
     const pro = normalizeIg(it.pro).slice(0, 80);
     const { data: post, error } = await supabase.from('posts')
-      .insert({ client_id: client.id, title: it.title.trim() || `${TYPES[it.format].label} ${dm(it.date)}`, format: it.format, caption: it.caption, scheduled_date: it.date, created_by: me.id, ...(pro ? { featured_professional: pro } : {}) })
+      .insert({
+        client_id: client.id, title: it.title.trim() || `${TYPES[it.format].label} ${dm(it.date)}`, format: it.format, caption: it.caption, scheduled_date: it.date, created_by: me.id, ...(pro ? { featured_professional: pro } : {}),
+        ...(it.team ? { status: 'interno', internal_request: it.teamAsk.trim().slice(0, 3000), internal_request_by: me.name } : {}),
+      })
       .select('id').single();
     if (error) throw error;
     const rows: { post_id: string; file_url: string; storage_path: string | null; file_type: string; file_name: string; order_index: number }[] = [];
@@ -132,6 +144,15 @@ export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | '
       await supabase.from('posts').delete().eq('id', post.id);
       throw e;
     }
+    if (it.team) {
+      await supabase.from('activity_logs').insert({
+        client_id: client.id, post_id: post.id, type: 'alteracao_interna', actor: me.name,
+        action_text: `${me.name} cadastrou ${it.title} (scanner) e pediu alteração para a equipe antes de enviar ao cliente`,
+      });
+      setTeamPosts((t) => ({ ...t, [it.key]: post.id }));
+      set('ok', 'Foi para a equipe alterar (o cliente ainda não vê)');
+      return;
+    }
     await supabase.from('activity_logs').insert({
       client_id: client.id, post_id: post.id, type: 'enviado', actor: me.name, action_text: `${me.name} enviou ${it.title} (scanner)`,
     });
@@ -142,6 +163,8 @@ export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | '
     const list = items.filter((it) => it.sel);
     setOpen(null); setSwap(null);
     setProg(Object.fromEntries(list.map((it) => [it.key, { state: 'wait', text: 'Na fila' } as Prog])));
+    setTeamPosts({}); setForwarded({});
+    if (list.some((it) => it.team)) listDoers().then(setDoers).catch(() => setDoers([]));
     setStep('importing');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     for (const it of list) {
@@ -190,8 +213,13 @@ export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | '
   const selected = items.filter((it) => it.sel);
   const lateN = selected.filter(isLate).length;
   const emptyN = selected.filter((it) => !it.media.length && !it.caption.trim()).length;
-  const canSend = selected.length > 0 && !lateN && !emptyN && checked;
-  const sendLabel = !selected.length ? 'Marque pelo menos um post' : lateN ? 'Resolva as datas' : emptyN ? 'Tem post sem arquivo e sem texto' : !checked ? 'Confirme que conferiu' : `Enviar ${selected.length} para aprovação`;
+  const teamN = selected.filter((it) => it.team).length;
+  const askN = selected.filter((it) => it.team && !it.teamAsk.trim()).length;
+  const canSend = selected.length > 0 && !lateN && !emptyN && !askN && checked;
+  const toClientN = selected.length - teamN;
+  const sendLabel = !selected.length ? 'Marque pelo menos um post' : lateN ? 'Resolva as datas' : emptyN ? 'Tem post sem arquivo e sem texto'
+    : askN ? 'Escreva o que a equipe vai alterar' : !checked ? 'Confirme que conferiu'
+    : !teamN ? `Enviar ${selected.length} para aprovação` : !toClientN ? `Mandar ${teamN} para a equipe alterar` : `Enviar ${toClientN} ao cliente e ${teamN} para a equipe`;
 
   function swapPanel() {
     if (!swap) return null;
@@ -311,6 +339,21 @@ export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | '
             <input className="input" id={`p-${it.key}`} value={it.pro} placeholder="@ da profissional" onChange={(e) => update(it.key, (x) => ({ ...x, pro: e.target.value }))} />
           </div>
         )}
+        <div className="field">
+          <label>Antes de ir para o cliente</label>
+          <div className="chips" role="radiogroup">
+            <button type="button" role="radio" aria-checked={!it.team} className={`chip-opt${!it.team ? ' on' : ''}`} onClick={() => update(it.key, (x) => ({ ...x, team: false }))}>Enviar para o cliente aprovar</button>
+            <button type="button" role="radio" aria-checked={it.team} className={`chip-opt${it.team ? ' on' : ''}`} onClick={() => update(it.key, (x) => ({ ...x, team: true, sel: true }))}>Pedir alteração para a equipe</button>
+          </div>
+          {it.team && (
+            <>
+              <textarea className="textarea" rows={3} style={{ marginTop: 8 }} aria-label="O que precisa alterar" value={it.teamAsk}
+                onChange={(e) => update(it.key, (x) => ({ ...x, teamAsk: e.target.value }))}
+                placeholder="Ex.: As fotos estão repetidas de conteúdos que já usamos. Trocar por fotos novas." />
+              <span className="hint">O cliente só vê depois da sua revisão. No fim da importação você escolhe quem faz e o prazo.</span>
+            </>
+          )}
+        </div>
         <div className="sc-eactions">
           <button type="button" className="btn line sm" onClick={() => { if (snap) setItems((cur) => cur.map((x) => (x.key === it.key ? snap : x))); setSwap(null); }}>Desfazer alterações</button>
           <button type="button" className="btn sm" onClick={() => { setOpen(null); setSnap(null); setSwap(null); }}>Salvar</button>
@@ -320,7 +363,8 @@ export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | '
   }
 
   const stepIdx = { link: 1, reading: 2, review: 3, importing: 4, done: 5 }[step];
-  const okN = Object.values(prog).filter((p) => p.state === 'ok').length;
+  const teamDoneN = Object.keys(teamPosts).length;
+  const okN = Object.values(prog).filter((p) => p.state === 'ok').length - teamDoneN;
   const errN = Object.values(prog).filter((p) => p.state === 'err').length;
 
   return (
@@ -392,10 +436,12 @@ export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | '
                       <b>{dm(it.date)}</b><span className="sc-fmt">{TYPES[it.format].label}</span>
                       {it.media.length > 1 && <span className="sc-fmt">{it.media.length} arquivos</span>}
                       {it.edited && <span className="sc-edited">Alterado</span>}
+                      {it.team && <span className="sc-team">Vai para a equipe alterar</span>}
                       <span className={`sc-st ${it.state}`}>{LABEL[it.state]}</span>
                     </div>
                     {it.caption && <div className="sc-cap">{it.caption.replace(/\s+/g, ' ')}</div>}
                     <div className="sc-why">{it.why}</div>
+                    {it.team && it.teamAsk.trim() && <div className="sc-why"><b>Pedido para a equipe:</b> {it.teamAsk.trim()}</div>}
                     {it.flags.length > 0 && <div className="sc-flags">{it.flags.map((f) => <span key={f}>{f}</span>)}</div>}
                     {late && !it.keepLate && (
                       <div className="sc-late" role="alert">
@@ -434,7 +480,7 @@ export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | '
         <section className="card sc-pad">
           {step === 'importing'
             ? <h2>Importando <b>{Object.keys(prog).length} posts</b></h2>
-            : <h2><b>{okN} {okN === 1 ? 'material enviado' : 'materiais enviados'}</b> para aprovação{errN ? ` · ${errN} com erro` : ''}</h2>}
+            : <h2><b>{okN} {okN === 1 ? 'material enviado' : 'materiais enviados'}</b> para aprovação{teamDoneN ? ` · ${teamDoneN} com a equipe` : ''}{errN ? ` · ${errN} com erro` : ''}</h2>}
           <p className="small muted" style={{ margin: '4px 0 14px' }}>{step === 'importing' ? 'Baixando do Drive e guardando no Aprova. Deixe esta tela aberta até terminar.' : `${client.name} já vê os materiais no link de sempre.`}</p>
           <div className="sc-prog">
             {items.filter((it) => prog[it.key]).map((it) => (
@@ -445,6 +491,23 @@ export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | '
               </div>
             ))}
           </div>
+          {step === 'done' && Object.keys(teamPosts).length > 0 && (
+            <div className="sc-teamfwd">
+              <h3>Quem faz <b>as alterações</b>?</h3>
+              <p className="small muted" style={{ margin: 0 }}>Esses posts estão salvos, mas {client.name} ainda não vê. Eles vão para o cliente quando a revisão der “Tudo certo”. Se preferir, escolha depois em Alterações › Para encaminhar.</p>
+              {items.filter((it) => teamPosts[it.key]).map((it) => (
+                <div key={it.key} className="sc-teamitem">
+                  <div className="sc-rhead"><b>{dm(it.date)}</b><span className="sc-fmt">{TYPES[it.format].label}</span><span className="sc-ptitle">{it.title}</span></div>
+                  <div className="alt-ask"><b>O que alterar:</b> “{it.teamAsk.trim()}”</div>
+                  {forwarded[it.key]
+                    ? <p className="small" style={{ margin: 0, color: 'var(--ok)' }}>✓ Encaminhado</p>
+                    : doers === null ? <p className="small muted" style={{ margin: 0 }}>Carregando a equipe…</p>
+                    : doers.length ? <ForwardPicker postId={teamPosts[it.key]} publish={it.date} doers={doers} today={today} onDone={() => setForwarded((f) => ({ ...f, [it.key]: true }))} />
+                    : <p className="small muted" style={{ margin: 0 }}>Ficou em <Link href={`/dashboard/alteracoes?aba=encaminhar&cliente=${client.id}`}>Alterações › Para encaminhar</Link> para a Kim ou o João escolherem quem faz.</p>}
+                </div>
+              ))}
+            </div>
+          )}
           {step === 'done' && (
             <div className="sc-actions" style={{ marginTop: 16 }}>
               <Link className="btn" href={`/dashboard/clientes/${client.id}?avisar=1`}><Icon name="bell" />Voltar e avisar o cliente</Link>

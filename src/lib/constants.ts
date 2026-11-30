@@ -14,18 +14,21 @@ export const TYPES: Record<PostFormat, { label: string; icon: IconName }> = {
 
 /** Classe CSS do protótipo para cada status do banco. */
 export const STATUS_CLASS: Record<PostStatus, keyof Counts> = {
+  interno: 'ajustes',
   pending: 'pendente',
   adjustment_requested: 'ajustes',
   approved: 'aprovado',
   rejected: 'reprovado',
 };
 export const STATUS_LABEL: Record<PostStatus, string> = {
+  interno: 'Com a equipe · o cliente ainda não vê',
   pending: 'Aguardando aprovação',
   adjustment_requested: 'Ajustes solicitados',
   approved: 'Aprovado',
   rejected: 'Reprovado · não publicar',
 };
 export const STATUS_SHORT: Record<PostStatus, string> = {
+  interno: 'Com a equipe',
   pending: 'Aguardando',
   adjustment_requested: 'Em ajuste',
   approved: 'Aprovado',

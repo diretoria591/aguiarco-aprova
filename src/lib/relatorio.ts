@@ -136,7 +136,7 @@ export function reportStats(posts: ReportPost[], revisionLimit?: number | null):
     published: approved.filter((p) => p.scheduled_at).length + external.length,
     external: external.length,
     waitingSchedule: approved.filter((p) => !p.scheduled_at).length,
-    inProgress: posts.filter((p) => p.status === 'pending' || p.status === 'adjustment_requested').length,
+    inProgress: posts.filter((p) => p.status === 'pending' || p.status === 'adjustment_requested' || p.status === 'interno').length,
     rejected: posts.filter((p) => p.status === 'rejected').length,
     byFormat: [...fmt.entries()].map(([format, n]) => ({ format, n })).sort((a, b) => b.n - a.n),
     firstTry,

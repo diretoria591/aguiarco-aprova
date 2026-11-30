@@ -1,0 +1,148 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { Icon } from '@/components/icon';
+import { useUI } from '@/components/ui';
+import { DayStrip } from '@/components/admin/alteracoes-ui';
+import { addDays, dayLabel, doerName, dueWarnings, nextWorkday, worksOn, type Doer, type DueWarning } from '@/lib/alteracoes';
+import { forwardAlteracao } from '@/app/dashboard/alteracoes/actions';
+
+/** Escolher quem faz a alteração (1ª pessoa e, se quiser, a 2ª) e o prazo de cada uma. */
+/** Sugestão de prazo: o próximo dia de entrega da pessoa depois de `after`. */
+const suggest = (days: number[], after: string) => nextWorkday(days, after);
+
+export function ForwardPicker({ postId, publish, doers, today, onDone }: { postId: string; publish: string | null; doers: Doer[]; today: string; onDone?: () => void }) {
+  const router = useRouter();
+  const { toast } = useUI();
+  const [a, setA] = useState<string | null>(null);
+  const [b, setB] = useState<string | null>(null);
+  const [dueA, setDueA] = useState('');
+  const [dueB, setDueB] = useState('');
+  const [obs, setObs] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pa = doers.find((d) => d.id === a) ?? null;
+  const pb = doers.find((d) => d.id === b) ?? null;
+
+  function pickA(id: string) {
+    const d = doers.find((x) => x.id === id)!;
+    const due = suggest(d.days, today);
+    setA(id); setDueA(due);
+    if (b === id) { setB(null); setDueB(''); }
+    else if (pb && (!dueB || dueB <= due)) setDueB(suggest(pb.days, due));
+  }
+  function pickB(id: string | null) {
+    setB(id);
+    const d = doers.find((x) => x.id === id);
+    setDueB(d ? suggest(d.days, dueA || today) : '');
+  }
+  function changeDueA(v: string) {
+    setDueA(v);
+    if (pb && v && dueB && dueB <= v) setDueB(suggest(pb.days, v));
+  }
+
+  const warns: { who: string; list: DueWarning[]; fix: () => void; fixLabel: string }[] = [];
+  if (pa && dueA) {
+    const list = dueWarnings({ who: doerName(pa), days: pa.days, due: dueA, publish, today });
+    const s = worksOn(pa.days, dueA) && dueA >= today && (!publish || dueA < publish) ? dueA : suggest(pa.days, today);
+    if (list.length) warns.push({ who: doerName(pa), list, fix: () => changeDueA(s), fixLabel: `Usar ${dayLabel(s)} para ${doerName(pa)}` });
+  }
+  if (pb && dueB) {
+    const list = dueWarnings({ who: doerName(pb), days: pb.days, due: dueB, publish, today });
+    if (dueA && dueB <= dueA) list.unshift({ kind: 'off', text: `O prazo de ${doerName(pb)} precisa ser depois do prazo de ${pa ? doerName(pa) : 'quem vem antes'} (${dayLabel(dueA)}).` });
+    const s = suggest(pb.days, dueA || today);
+    if (list.length) warns.push({ who: doerName(pb), list, fix: () => setDueB(s), fixLabel: `Usar ${dayLabel(s)} para ${doerName(pb)}` });
+  }
+  const blocking = !!(pb && dueA && dueB && dueB <= dueA);
+
+  async function go() {
+    if (!pa) return toast('Escolha quem altera primeiro.', 'err');
+    if (!dueA || (pb && !dueB)) return toast('Escolha o prazo de cada pessoa.', 'err');
+    setBusy(true);
+    const r = await forwardAlteracao({ postId, note: obs, steps: [{ profileId: pa.id, due: dueA }, ...(pb ? [{ profileId: pb.id, due: dueB }] : [])] });
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast(`Encaminhado para ${doerName(pa)}${pb ? ` → ${doerName(pb)}` : ''}`);
+    if (r.warning) toast(r.warning, 'err');
+    router.refresh();
+    onDone?.();
+  }
+
+  if (!doers.length) {
+    return <p className="small muted alt-pick">Ninguém está marcado para fazer alterações. Marque na aba <Link href="/dashboard/equipe">Equipe</Link>.</p>;
+  }
+
+  return (
+    <div className="alt-pick">
+      <div>
+        <p className="q">1º · Quem altera primeiro?</p>
+        <div className="alt-people">
+          {doers.map((d) => (
+            <button key={d.id} type="button" className={`person${a === d.id ? ' on' : ''}`} onClick={() => pickA(d.id)} aria-pressed={a === d.id}>
+              <b>{doerName(d)}{a === d.id ? ' ✓' : ''}</b>{d.job && <span>{d.job}</span>}
+            </button>
+          ))}
+        </div>
+        {pa && (
+          <div className="alt-due">
+            <label htmlFor={`due-a-${postId}`}>Prazo de {doerName(pa)}</label>
+            <input id={`due-a-${postId}`} className="input" type="date" value={dueA} min={today} onChange={(e) => changeDueA(e.target.value)} />
+            <DayStrip days={pa.days} hours={pa.hours} />
+          </div>
+        )}
+      </div>
+
+      {pa && (
+        <div>
+          <p className="q">2º · Depois passa para… <span>(opcional)</span></p>
+          <div className="alt-people">
+            {doers.filter((d) => d.id !== a).map((d) => (
+              <button key={d.id} type="button" className={`person${b === d.id ? ' on' : ''}`} onClick={() => pickB(d.id)} aria-pressed={b === d.id}>
+                <b>{doerName(d)}{b === d.id ? ' ✓' : ''}</b>{d.job && <span>{d.job}</span>}
+              </button>
+            ))}
+            <button type="button" className={`person ghost${!b ? ' on' : ''}`} onClick={() => pickB(null)} aria-pressed={!b}>
+              <b>Ninguém{!b ? ' ✓' : ''}</b><span>só uma pessoa</span>
+            </button>
+          </div>
+          {pb && (
+            <div className="alt-due">
+              <label htmlFor={`due-b-${postId}`}>Prazo de {doerName(pb)}</label>
+              <input id={`due-b-${postId}`} className="input" type="date" value={dueB} min={dueA ? addDays(dueA, 1) : today} onChange={(e) => setDueB(e.target.value)} />
+              <DayStrip days={pb.days} hours={pb.hours} />
+            </div>
+          )}
+        </div>
+      )}
+
+      {pa && (
+        <div className="field" style={{ margin: 0 }}>
+          <label htmlFor={`obs-${postId}`}>Observação para a equipe <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
+          <textarea id={`obs-${postId}`} className="textarea" rows={2} value={obs} onChange={(e) => setObs(e.target.value)}
+            placeholder="Ex.: Quando ela fala “a foto da entrada”, é a fachada nova que está na pasta do Drive." />
+          <span className="hint">Use para explicar melhor o pedido. Aparece no e-mail e na demanda de cada pessoa.</span>
+        </div>
+      )}
+
+      {warns.length > 0 && (
+        <div className="alt-warn" role="alert">
+          <b className="t"><Icon name="alert" /> Atenção</b>
+          <ul>{warns.flatMap((w) => w.list.map((x, i) => <li key={`${w.who}-${i}`}>{x.text}</li>))}</ul>
+          <div className="row">
+            {warns.map((w) => <button key={w.who} type="button" className="btn sm" onClick={w.fix}>{w.fixLabel}</button>)}
+          </div>
+        </div>
+      )}
+
+      {pa && (
+        <div className="row">
+          <button type="button" className="btn" disabled={busy || blocking} onClick={go}>
+            <Icon name="send" />{warns.length && !blocking ? 'Tudo bem, seguir assim' : `Encaminhar: ${doerName(pa)}${pb ? ` → ${doerName(pb)}` : ''}`}
+          </button>
+          <span className="small muted">{doerName(pa)} recebe o e-mail agora.{pb ? ` ${doerName(pb)} recebe quando ${doerName(pa)} terminar.` : ''}</span>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -55,7 +55,7 @@ export function ClientView({ client, posts, events }: { client: Client; posts: P
   const months = Array.from(new Set([...posts.map(planMonth), nowMonth, addMonths(nowMonth, 1)])).sort();
   const monthList = posts.filter((p) => planMonth(p) === month);
   // o que o cliente enxerga hoje no link: enviados neste mês + pendências anteriores
-  const clientSees = posts.filter((p) => sentMonth(p) === nowMonth || p.status === 'pending' || p.status === 'adjustment_requested');
+  const clientSees = posts.filter((p) => p.status !== 'interno' && (sentMonth(p) === nowMonth || p.status === 'pending' || p.status === 'adjustment_requested'));
   const seen = countStatuses(clientSees);
 
   const counts = countStatuses(monthList);
@@ -64,7 +64,8 @@ export function ClientView({ client, posts, events }: { client: Client; posts: P
   const tabs: [Filter, string, number][] = [
     ['todos', 'Todos', monthList.length],
     ['pending', 'Aguardando', counts.pendente],
-    ['adjustment_requested', 'Em ajuste', counts.ajustes],
+    ...(monthList.some((p) => p.status === 'interno') ? [['interno', 'Com a equipe', monthList.filter((p) => p.status === 'interno').length] as [Filter, string, number]] : []),
+    ['adjustment_requested', 'Em ajuste', monthList.filter((p) => p.status === 'adjustment_requested').length],
     ['approved', 'Aprovados', counts.aprovado],
     ...(counts.reprovado ? [['rejected', 'Reprovados', counts.reprovado] as [Filter, string, number]] : []),
   ];
@@ -404,6 +405,13 @@ function PostDetail({ m, limit, onClose, onNewVersion }: { m: Post; limit: numbe
               <button className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="x" /></button>
             </div>
             <div><span className={`status ${STATUS_CLASS[m.status]}`}>{STATUS_LABEL[m.status]}</span></div>
+            {m.status === 'interno' && (
+              <div className="note" style={{ margin: 0 }}>
+                <span className="h"><Icon name="alert" />O cliente ainda não vê este conteúdo</span>
+                {m.internal_request && <>Alteração pedida{m.internal_request_by ? ` por ${m.internal_request_by}` : ''}: “{m.internal_request}”<br /></>}
+                Ele vai para o cliente quando a revisão der “Tudo certo” em <Link href="/dashboard/alteracoes">Alterações</Link>.
+              </div>
+            )}
             <div className="facts" suppressHydrationWarning>
               <div className="fact"><div className="k">Enviado</div><div className="v">{fmtDate(m.sent_at)}</div></div>
               <div className="fact"><div className="k">Cliente viu</div><div className="v">{m.first_viewed_at ? fmtDate(m.first_viewed_at) : '—'}</div></div>
@@ -445,7 +453,7 @@ function PostDetail({ m, limit, onClose, onNewVersion }: { m: Post; limit: numbe
               {m.status === 'approved' && (
                 <button className="btn line" onClick={openNote}><Icon name="edit" />{curNote ? 'Editar observação para a Duda' : 'Adicionar observação para a Duda'}</button>
               )}
-              <button className="btn sand" onClick={onNewVersion}><Icon name="refresh" />Enviar nova versão</button>
+              {m.status !== 'interno' && <button className="btn sand" onClick={onNewVersion}><Icon name="refresh" />Enviar nova versão</button>}
               <button className="btn danger" onClick={del}><Icon name="trash" />Excluir</button>
             </div>}
           </div>
