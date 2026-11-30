@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { TYPES } from '@/lib/constants';
-import { monthLabel, monthName } from '@/lib/format';
+import { monthName } from '@/lib/format';
 import { embedThumb, isEmbed, splitMedia } from '@/lib/media';
 import type { PostFormat } from '@/lib/types';
 import { Icon } from '@/components/icon';
@@ -37,13 +37,11 @@ function whenLabel(iso: string) {
   return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${pad(p.d)}/${pad(p.m)} às ${pad(p.h)}:${pad(p.min)}`;
 }
 
-type Period = 'week' | 'month';
-
-function periodLabel(period: Period, isos: string[]) {
+/** Período coberto pelos conteúdos (ex.: "1 a 7 de dezembro"). */
+function periodLabel(isos: string[]) {
   const ps = isos.map(partsOf).sort((a, b) => a.y - b.y || a.m - b.m || a.d - b.d);
   const a = ps[0], b = ps[ps.length - 1];
   const sameMonth = a.y === b.y && a.m === b.m;
-  if (period === 'month' && sameMonth) return monthLabel(`${a.y}-${pad(a.m)}`).replace(/^(\S+) /, '$1 de ');
   if (a.d === b.d && sameMonth) return `${a.d} de ${monthName(`${a.y}-${pad(a.m)}`)}`;
   if (sameMonth) return `${a.d} a ${b.d} de ${monthName(`${a.y}-${pad(a.m)}`)}`;
   return `${a.d} de ${MON_SHORT[a.m - 1]} a ${b.d} de ${MON_SHORT[b.m - 1]}`;
@@ -111,7 +109,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number, maxLine
 
 type Item = { title: string; format: PostFormat; whenISO: string; img: HTMLImageElement | null; extra: boolean };
 
-async function renderMockup(opts: { clientName: string; period: Period; rows: (Row & { img: HTMLImageElement | null })[] }): Promise<Blob> {
+async function renderMockup(opts: { clientName: string; rows: (Row & { img: HTMLImageElement | null })[] }): Promise<Blob> {
   const fam = getComputedStyle(document.body).fontFamily || 'sans-serif';
   await Promise.all(['300', '400', '500', '600'].map((w) => document.fonts.load(`${w} 20px ${fam}`).catch(() => null)));
 
@@ -147,7 +145,7 @@ async function renderMockup(opts: { clientName: string; period: Period; rows: (R
   ctx.fillText('Aguiar', PAD, PAD + 36);
   const aw = ctx.measureText('Aguiar').width;
   ctx.font = font(600, 40); ctx.fillText('&co', PAD + aw, PAD + 36);
-  const plabel = periodLabel(opts.period, items.map((i) => i.whenISO));
+  const plabel = periodLabel(items.map((i) => i.whenISO));
   ctx.font = font(400, 26); ctx.fillStyle = '#555250'; ctx.textAlign = 'right';
   ctx.fillText(plabel, W - PAD, PAD + 34); ctx.textAlign = 'left';
 
@@ -158,7 +156,7 @@ async function renderMockup(opts: { clientName: string; period: Period; rows: (R
   ctx.fillText('Conteúdos ', PAD, 252);
   const cw = ctx.measureText('Conteúdos ').width;
   ctx.font = font(600, 58);
-  ctx.fillText(`agendados ${opts.period === 'week' ? 'da semana' : 'do mês'}`, PAD + cw, 252);
+  ctx.fillText('agendados', PAD + cw, 252);
 
   // cartões
   items.forEach((it, i) => {
@@ -221,7 +219,6 @@ export function MockupModal({ clientName, posts, onClose, onChanged }: {
 }) {
   const { toast } = useUI();
   const [step, setStep] = useState<Step>('details');
-  const [period, setPeriod] = useState<Period>(posts.length > 5 ? 'month' : 'week');
   const [rows, setRows] = useState<Row[]>(() => posts.map(rowFromPost));
   const [extras, setExtras] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
@@ -236,10 +233,7 @@ export function MockupModal({ clientName, posts, onClose, onChanged }: {
   const setExtra = (key: string, patch: Partial<Row>) => setExtras((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const detailsOk = rows.every(validRow);
   const extrasOk = extras.length > 0 && extras.every(validRow);
-  const message = useMemo(
-    () => `Oi! Seguem os conteúdos já agendados ${period === 'week' ? 'da semana' : 'do mês'}, com data e horário. Qualquer ajuste é só avisar.`,
-    [period],
-  );
+  const message = 'Oi! Seguem os conteúdos já agendados pela nossa equipe, com data e horário. Qualquer ajuste é só avisar.';
 
   async function generate(withExtras: boolean) {
     setBusy(true);
@@ -252,7 +246,7 @@ export function MockupModal({ clientName, posts, onClose, onChanged }: {
       }
       const all = withExtras ? [...rows, ...extras] : rows;
       const withImg = await Promise.all(all.map(async (r) => ({ ...r, img: await loadImage(r.imageUrl) })));
-      const b = await renderMockup({ clientName, period, rows: withImg });
+      const b = await renderMockup({ clientName, rows: withImg });
       if (preview) URL.revokeObjectURL(preview);
       setBlob(b); setPreview(URL.createObjectURL(b));
       setStep('result');
@@ -261,7 +255,7 @@ export function MockupModal({ clientName, posts, onClose, onChanged }: {
     setBusy(false);
   }
 
-  const fileName = `agendados-${clientName.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${period === 'week' ? 'semana' : 'mes'}.png`;
+  const fileName = `agendados-${clientName.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.png`;
 
   function save() {
     if (!preview) return;
@@ -328,13 +322,6 @@ export function MockupModal({ clientName, posts, onClose, onChanged }: {
     >
       {step === 'details' && (
         <div style={{ display: 'grid', gap: 18 }}>
-          <div>
-            <p className="eyebrow" style={{ marginBottom: 8 }}>Esse mockup é</p>
-            <div className="chips">
-              <button type="button" className={`chip-opt ${period === 'week' ? 'on' : ''}`} onClick={() => setPeriod('week')}>Conteúdos da semana</button>
-              <button type="button" className={`chip-opt ${period === 'month' ? 'on' : ''}`} onClick={() => setPeriod('month')}>Conteúdos do mês</button>
-            </div>
-          </div>
           <div style={{ display: 'grid', gap: 8 }}>
             <p className="eyebrow">Confirme data e horário de cada publicação</p>
             {rows.map((r) => (
