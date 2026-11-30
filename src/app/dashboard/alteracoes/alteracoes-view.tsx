@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { UploadForm } from '@/components/admin/upload-form';
-import { AskBox, ClientTabs, DayStrip, ObsBox, Thumb, Trail } from '@/components/admin/alteracoes-ui';
+import { AskBox, ClientTabs, DayStrip, MediaModal, MediaStrip, ObsBox, Thumb, Trail } from '@/components/admin/alteracoes-ui';
 import { TYPES } from '@/lib/constants';
 import { fmtDate } from '@/lib/format';
 import { splitMedia } from '@/lib/media';
@@ -95,6 +95,29 @@ export function AlteracoesView({ aba, cliente, board, doers, today, counts }: {
 const fmtLabel = (f: string) => TYPES[f as PostFormat]?.label ?? f;
 const sortedItems = (media: PostMedia[]) => splitMedia([...media].sort((a, b) => a.order_index - b.order_index));
 
+/** Miniatura principal (clicável) + fileira com todos os arquivos para achar o que o cliente pediu. */
+function CoverThumb({ post }: { post: Post }) {
+  const [open, setOpen] = useState(false);
+  const items = sortedItems(post.post_media).items;
+  return (
+    <>
+      <Thumb m={items[0] ?? null} tag={`v${post.version}`} onOpen={() => setOpen(true)} label="Abrir o material" />
+      {open && <MediaModal items={items} start={0} title={`“${post.title}” · versão ${post.version}`} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function Material({ post }: { post: Post }) {
+  const items = sortedItems(post.post_media).items;
+  if (items.length < 2) return null;
+  return (
+    <div className="alt-mat">
+      <span className="eyebrow">Material da versão {post.version} · clique para abrir</span>
+      <MediaStrip items={items} title={`“${post.title}”`} small />
+    </div>
+  );
+}
+
 function PostHead({ post, status }: { post: Post; status: React.ReactNode }) {
   return (
     <div className="alt-head">
@@ -112,11 +135,10 @@ function PostHead({ post, status }: { post: Post; status: React.ReactNode }) {
 function PedidoCard({ p, doers, today }: { p: Pedido; doers: Doer[]; today: string }) {
   const { toast } = useUI();
   const [mine, setMine] = useState(false);
-  const first = sortedItems(p.post.post_media).items[0] ?? null;
   return (
     <section className="card alt-card">
       <div className="alt-row">
-        <Thumb m={first} tag={`v${p.post.version}`} />
+        <CoverThumb post={p.post} />
         <div className="alt-body">
           <PostHead post={p.post} status={<span className="status pendente">Escolher quem faz</span>} />
           <div className="small muted">
@@ -125,6 +147,7 @@ function PedidoCard({ p, doers, today }: { p: Pedido; doers: Doer[]; today: stri
             {' · '}<Link href={`/dashboard/clientes/${p.client.id}?post=${p.post.id}`}>Ver conteúdo e conversa</Link>
           </div>
           <AskBox text={p.ask?.content ?? ''} />
+          <Material post={p.post} />
           <div className="alt-self">
             <button type="button" className="btn line sm" onClick={() => setMine(true)}><Icon name="check" />Já reeditei o material</button>
             <span className="small muted">Você mesma fez a alteração? Suba a versão nova e escolha: reenviar para o cliente aprovar ou já validar e mandar para agendar.</span>
@@ -293,7 +316,6 @@ function ForwardPicker({ postId, publish, doers, today }: { postId: string; publ
 function EquipeCard({ a, today }: { a: AltRow; today: string }) {
   const router = useRouter();
   const { toast, confirm } = useUI();
-  const first = sortedItems(a.posts.post_media).items[0] ?? null;
   const e = currentEtapa(a);
   const late = !!e?.due_date && e.due_date < today;
   async function cancel() {
@@ -306,12 +328,13 @@ function EquipeCard({ a, today }: { a: AltRow; today: string }) {
   return (
     <section className="card alt-card">
       <div className="alt-row">
-        <Thumb m={first} tag={`v${a.posts.version}`} />
+        <CoverThumb post={a.posts} />
         <div className="alt-body">
           <PostHead post={a.posts} status={late ? <span className="status atraso">Atrasada</span> : <span className="status ajustes">Com {e?.name ?? 'a equipe'}</span>} />
           <div className="small muted">Encaminhado por {a.created_by_name} {fmtDate(a.created_at)}{a.publish_date ? <> · Publicação <b>{dayLabel(a.publish_date, true)}</b></> : null}</div>
           <Trail etapas={a.alteracao_etapas} review={false} today={today} />
           <AskBox text={a.request_text} />
+          <Material post={a.posts} />
           <ObsBox text={a.forward_note} by={a.created_by_name} />
           {a.review_note && <div className="alt-back"><b>Recado da revisão:</b> {a.review_note}</div>}
           <div className="row">
@@ -380,12 +403,13 @@ function RevisarCard({ a, today }: { a: AltRow; today: string }) {
         <div className="alt-compare">
           <div>
             <span className="eyebrow">Antes · v{a.posts.version}</span>
-            <div className="strip">{before.length ? before.map((m) => <Thumb key={m.id} m={m} />) : <span className="small muted">Sem arquivos</span>}</div>
+            <MediaStrip items={before} title={`Antes · versão ${a.posts.version}`} small />
           </div>
           <span className="arrow" aria-hidden>→</span>
           <div>
             <span className="eyebrow">Depois · v{a.posts.version + 1}</span>
-            <div className="strip">{after.length ? after.map((m) => <Thumb key={m.id} m={m} tag={live.has(m.id) ? undefined : 'novo'} />) : <span className="small muted">Sem arquivos</span>}</div>
+            <MediaStrip items={after} title={`Depois · versão ${a.posts.version + 1}`} small
+              tagFor={(m, i) => (live.has(m.id) ? (after.length > 1 ? String(i + 1) : undefined) : `${after.length > 1 ? `${i + 1} · ` : ''}novo`)} />
           </div>
         </div>
         {captionChanged && (

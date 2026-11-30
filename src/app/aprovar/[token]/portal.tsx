@@ -248,6 +248,7 @@ function PostCard({
   const isVideo = m.format === 'reels' || m.format === 'stories' || m.format === 'destaque' || (items.length > 0 && items.every(isVideoLike));
   const [panel, setPanel] = useState<null | 'changes' | 'comment' | 'reject'>(null);
   const [text, setText] = useState('');
+  const [drive, setDrive] = useState('');
   const [busy, setBusy] = useState(false);
   const [fading, setFading] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -273,12 +274,19 @@ function PostCard({
     const body = text.trim();
     if (panel === 'reject') return reject(body);
     if (!body) return ta.current?.focus();
+    const isChange = panel === 'changes';
+    // link opcional do Drive com a foto/vídeo novo: vai junto no pedido (a equipe clica e abre)
+    const link = isChange ? drive.trim() : '';
+    if (link && !/^https?:\/\/\S+\.\S+/i.test(link.startsWith('http') ? link : `https://${link}`)) {
+      return toast('O link parece incompleto. Copie o link inteiro do Drive (começa com https://).', 'err');
+    }
     const name = await askName();
     if (!name) return;
     setBusy(true);
-    const isChange = panel === 'changes';
+    const url = link && !/^https?:\/\//i.test(link) ? `https://${link}` : link;
+    const content = url ? `${body}\n\nArquivo novo no Drive: ${url}` : body;
     const { error } = await supabase.rpc(isChange ? 'portal_request_changes' : 'portal_comment', {
-      p_token: token, p_post_id: m.id, p_name: name, p_content: body,
+      p_token: token, p_post_id: m.id, p_name: name, p_content: content,
     });
     if (error) { setBusy(false); return toast(rpcError(error), 'err'); }
     toast(isChange ? 'Pedido de alteração enviado' : 'Comentário enviado');
@@ -379,6 +387,16 @@ function PostCard({
           ) : null)}
           <textarea ref={ta} className="textarea" value={text} maxLength={5000} onChange={(e) => setText(e.target.value)}
             placeholder={panel === 'changes' ? 'Ex.: Trocar a foto da 3ª tela e deixar o título mais curto.' : panel === 'reject' ? 'Ex.: Não combina com a campanha deste mês.' : 'Escreva para a equipe…'} />
+          {panel === 'changes' && (
+            <div className="drive-link">
+              <label className="small" htmlFor={`drive-${m.id}`} style={{ fontWeight: 500 }}>
+                Quer trocar uma foto ou um vídeo? Cole aqui o link do Google Drive com o arquivo novo <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span>
+              </label>
+              <input id={`drive-${m.id}`} className="input" type="url" inputMode="url" value={drive} maxLength={1000}
+                onChange={(e) => setDrive(e.target.value)} placeholder="https://drive.google.com/…" />
+              <span className="small muted">Deixe o arquivo compartilhado como “Qualquer pessoa com o link” para nossa equipe conseguir abrir.</span>
+            </div>
+          )}
           <div className="row">
             <button className="btn line sm" onClick={() => setPanel(null)}>Cancelar</button>
             <button className={`btn sm${panel === 'reject' ? ' danger' : ''}`} onClick={submitPanel} disabled={busy}>
