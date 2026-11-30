@@ -22,7 +22,7 @@ const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x)
 type Cli = { name: string } | { name: string }[] | null;
 const semCliente = (t: string) => t.split(' · ').slice(1).join(' · ') || t;
 
-/** Cartões do quadro. Quem não é Kim/João vê só o que é dela ou o que ela pediu (o mesmo das listas dela). */
+/** Cartões do quadro. Quem não é Kim/João vê só as demandas dela (o que ela faz). */
 export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer: boolean, today: string): Promise<QuadroCard[]> {
   const since = new Date(Date.now() - FEITO_DIAS * 86400e3).toISOString();
   const late = (d: string | null | undefined) => !!d && d < today;
@@ -89,5 +89,6 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
       quem: p.assignee_name || 'Equipe', quemId: p.profile_id, pedidoPorId: p.created_by,
     });
   }
-  return reviewer ? cards : cards.filter((c) => c.quemId === me || c.pedidoPorId === me);
+  // Kim e João veem a equipe toda; as outras pessoas, só as demandas delas (o que fazem)
+  return reviewer ? cards : cards.filter((c) => c.quemId === me);
 }

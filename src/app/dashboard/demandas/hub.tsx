@@ -72,11 +72,13 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
       <div className="tabs" role="tablist">
         {abas.map((k) => (
           <Link key={k} href={`/dashboard/demandas?aba=${k}`} className={`tab${k === aba ? ' on' : ''}`} role="tab" aria-selected={k === aba}>
-            {ABAS[k].label}
+            {k === 'quadro' && !reviewer ? 'Meu quadro' : ABAS[k].label}
           </Link>
         ))}
       </div>
-      {ABAS[aba].hint && aba !== 'fazer' && <p className="muted small" style={{ margin: '-8px 0 14px' }}>{ABAS[aba].hint}</p>}
+      {ABAS[aba].hint && aba !== 'fazer' && <p className="muted small" style={{ margin: '-8px 0 14px' }}>
+        {aba === 'quadro' && !reviewer ? 'Suas demandas em colunas: o que você precisa fazer, o que está fazendo, o que está em revisão e o que já foi feito. Vermelho = atrasado.' : ABAS[aba].hint}
+      </p>}
 
       {aba === 'fazer' && fazer && (
         <>
@@ -128,7 +130,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
 
       {aba === 'conferir' && conferir && <Conferir c={conferir} today={today} meId={meId} />}
 
-      {aba === 'quadro' && quadro && <Quadro cards={quadro} today={today} cores={cores} />}
+      {aba === 'quadro' && quadro && <Quadro cards={quadro} today={today} cores={cores} equipe={reviewer} />}
 
       {aba === 'equipe' && equipe && <Equipe rows={equipe.rows} team={equipe.team} today={today} cores={cores} />}
     </>

@@ -26,20 +26,20 @@ function prazo(c: QuadroCard, today: string) {
  * Quadro da equipe (só leitura): A fazer · Fazendo · Em revisão · Feito, com filtro por pessoa.
  * As colunas mudam sozinhas conforme cada pessoa marca o andamento nas demandas.
  */
-export function Quadro({ cards, today, cores }: { cards: QuadroCard[]; today: string; cores?: CoresClientes }) {
+export function Quadro({ cards, today, cores, equipe = true }: { cards: QuadroCard[]; today: string; cores?: CoresClientes; /** false: quadro só da pessoa (sem escolher quem) */ equipe?: boolean }) {
   const [who, setWho] = useState('');
   const pessoas = [...new Map(cards.filter((c) => c.quemId).map((c) => [c.quemId!, c.quem])).entries()]
     .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
   const shown = cards.filter((c) => !who || c.quemId === who);
   return (
     <>
-      <div className="chips" style={{ marginBottom: 14, alignItems: 'center' }} role="group" aria-label="Ver de">
+      {equipe && <div className="chips" style={{ marginBottom: 14, alignItems: 'center' }} role="group" aria-label="Ver de">
         <span className="small muted">Ver de:</span>
         <button type="button" className={`chip-opt${!who ? ' on' : ''}`} onClick={() => setWho('')}>Todos</button>
         {pessoas.map(([id, nome]) => (
           <button key={id} type="button" className={`chip-opt${who === id ? ' on' : ''}`} onClick={() => setWho(who === id ? '' : id)}>{primeiro(nome)}</button>
         ))}
-      </div>
+      </div>}
       <div className="quadro">
         {QUADRO_COLS.map((col) => {
           const list = shown.filter((c) => c.col === col.key)
