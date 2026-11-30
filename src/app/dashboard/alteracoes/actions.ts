@@ -9,7 +9,8 @@ import { currentViewer } from '@/lib/auth';
 import { TYPES } from '@/lib/constants';
 import { sendResendEmail } from '@/lib/ideias-email';
 import { demandaEmail } from '@/lib/alteracoes-email';
-import { doerName, etapasOf, prazoAviso, publishDateOf, type Alteracao, type Etapa, type Plan } from '@/lib/alteracoes';
+import { doerName, etapasOf, prazoAviso, publishDateOf, type Alteracao, type Doer, type Etapa, type Plan } from '@/lib/alteracoes';
+import { loadDoers } from '@/lib/alteracoes-server';
 import type { Post, PostFormat, PostMedia } from '@/lib/types';
 import { todayYMD } from '@/lib/format';
 
@@ -53,6 +54,7 @@ async function notify(alt: AltFull, etapa: Etapa, kind: 'nova' | 'vez' | 'volta'
       format: TYPES[alt.posts.format as PostFormat]?.label ?? alt.posts.format, version: alt.posts.version,
       ask: alt.request_text, obs: alt.forward_note, obsBy: alt.created_by_name, due: etapa.due_date, publish: alt.publish_date, by, next: extra.next ?? null,
       prevName: extra.prevName, prevNote: extra.prevNote, backNote: extra.backNote,
+      internalBy: alt.origem === 'equipe' ? (alt.posts.internal_request_by || alt.created_by_name) : null,
       url: `${await siteUrl()}/dashboard/demandas?cliente=${alt.client_id}`,
     });
     await sendResendEmail({ to: [etapa.email], ...mail }, `alteracao-${etapa.id}-${kind}-${Date.now()}`);
@@ -77,7 +79,8 @@ export async function forwardAlteracao(input: { postId: string; steps: { profile
   const { count } = await supabase.from('alteracoes').select('id', { count: 'exact', head: true })
     .eq('post_id', input.postId).in('status', ['fazendo', 'revisao']);
   if (count) return { ok: false, error: 'Esse pedido já foi encaminhado.' };
-  const ask = [...((post.comments ?? []) as { author_role: string; kind: string; created_at: string; id: string; content: string }[])]
+  const internal = post.status === 'interno';
+  const ask = internal ? null : [...((post.comments ?? []) as { author_role: string; kind: string; created_at: string; id: string; content: string }[])]
     .filter((c) => c.author_role === 'client' && c.kind === 'adjustment').sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
 
   const { data: people } = await supabase.from('profiles').select('id, name, nickname, email').in('id', steps.map((s) => s.profileId));
@@ -85,7 +88,8 @@ export async function forwardAlteracao(input: { postId: string; steps: { profile
   if (steps.some((s) => !person(s.profileId))) return { ok: false, error: 'Pessoa não encontrada na equipe.' };
 
   const { data: alt, error } = await supabase.from('alteracoes').insert({
-    client_id: post.client_id, post_id: post.id, request_comment_id: ask?.id ?? null, request_text: ask?.content ?? '',
+    client_id: post.client_id, post_id: post.id, request_comment_id: ask?.id ?? null,
+    request_text: internal ? String(post.internal_request ?? '') : ask?.content ?? '', origem: internal ? 'equipe' : 'cliente',
     publish_date: publishDateOf(post), created_by: u.id, created_by_name: u.name,
     forward_note: String(input.note ?? '').trim().slice(0, 1500),
   }).select('id').single();
@@ -204,6 +208,26 @@ export async function approveAlteracao(input: { alteracaoId: string; message: st
   if (removePaths.length) await supabase.storage.from(MEDIA_BUCKET).remove(removePaths);
   await supabase.from('alteracao_media').delete().eq('alteracao_id', alt.id);
 
+  // pedido da equipe antes de enviar: o cliente recebe a primeira versão (sem "nova versão")
+  if (alt.origem === 'equipe' || post.status === 'interno') {
+    const { error: e4 } = await supabase.from('posts').update({
+      caption: plan.caption, status: 'pending', sent_at: new Date().toISOString(),
+      first_viewed_at: null, decided_at: null, decided_by: null,
+    }).eq('id', post.id);
+    if (e4) return { ok: false, error: e4.message };
+    if (input.message.trim()) {
+      await supabase.from('comments').insert({ post_id: post.id, author_name: u.name, author_role: 'agency', kind: 'comment', content: input.message.trim().slice(0, 5000), version: post.version });
+    }
+    await supabase.from('alteracoes').update({ status: 'enviada', sent_at: new Date().toISOString(), sent_by: u.name }).eq('id', alt.id);
+    await supabase.from('activity_logs').insert({
+      client_id: alt.client_id, post_id: post.id, type: 'enviado', actor: u.name,
+      action_text: `${u.name} revisou e enviou ${post.title} para aprovação (alterado antes por ${etapasOf(alt).map((e) => e.name).join(' e ')})`,
+    });
+    refresh();
+    revalidatePath(`/dashboard/clientes/${alt.client_id}`);
+    return { ok: true };
+  }
+
   const v = post.version + 1;
   const { error: e3 } = await supabase.from('posts').update({
     version: v, caption: plan.caption, status: 'pending', sent_at: new Date().toISOString(),
@@ -299,4 +323,32 @@ export async function validarReeditado(input: { postId: string; note?: string })
   revalidatePath('/dashboard/agendamento');
   revalidatePath(`/dashboard/clientes/${post.client_id}`);
   return { ok: true, warning };
+}
+
+/** Material que estava com a equipe (pedido interno) vai para o cliente do jeito que está. */
+export async function sendInternalToClient(postId: string): Promise<Result> {
+  const u = await me();
+  if (!u?.reviewer) return { ok: false, error: 'Só a Kim e o João enviam para o cliente.' };
+  const supabase = await createClient();
+  const { count } = await supabase.from('alteracoes').select('id', { count: 'exact', head: true })
+    .eq('post_id', postId).in('status', ['fazendo', 'revisao']);
+  if (count) return { ok: false, error: 'Esse material está com a equipe. Cancele o encaminhamento antes.' };
+  const { data: post, error } = await supabase.from('posts')
+    .update({ status: 'pending', sent_at: new Date().toISOString() })
+    .eq('id', postId).eq('status', 'interno').select('client_id, title').maybeSingle();
+  if (error) return { ok: false, error: error.message };
+  if (!post) return { ok: false, error: 'Esse material não está mais com a equipe.' };
+  await supabase.from('activity_logs').insert({
+    client_id: post.client_id, post_id: postId, type: 'enviado', actor: u.name, action_text: `${u.name} enviou ${post.title} para aprovação`,
+  });
+  refresh();
+  revalidatePath(`/dashboard/clientes/${post.client_id}`);
+  return { ok: true };
+}
+
+/** Quem pode receber alterações (para encaminhar direto de onde o material foi cadastrado). */
+export async function listDoers(): Promise<Doer[]> {
+  const u = await me();
+  if (!u?.reviewer) return [];
+  return loadDoers(await createClient());
 }

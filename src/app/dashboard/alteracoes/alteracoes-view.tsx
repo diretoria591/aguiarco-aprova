@@ -6,23 +6,21 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { UploadForm } from '@/components/admin/upload-form';
-import { AskBox, ClientTabs, DayStrip, MediaModal, MediaStrip, ObsBox, Thumb, Trail } from '@/components/admin/alteracoes-ui';
+import { AskBox, ClientTabs, MediaModal, MediaStrip, ObsBox, Thumb, Trail } from '@/components/admin/alteracoes-ui';
 import { TYPES } from '@/lib/constants';
 import { fmtDate } from '@/lib/format';
 import { splitMedia } from '@/lib/media';
-import {
-  addDays, currentEtapa, dayLabel, doerName, dueWarnings, etapasOf, nextWorkday, worksOn,
-  type Alteracao, type Doer, type DueWarning,
-} from '@/lib/alteracoes';
+import { currentEtapa, dayLabel, etapasOf, type Alteracao, type Doer } from '@/lib/alteracoes';
 import type { Client, Post, PostFormat, PostMedia } from '@/lib/types';
-import { approveAlteracao, cancelAlteracao, forwardAlteracao, sendBack, validarReeditado } from './actions';
+import { approveAlteracao, cancelAlteracao, sendBack, sendInternalToClient, validarReeditado } from './actions';
+import { ForwardPicker } from '@/components/admin/forward-picker';
 
 export type Aba = 'encaminhar' | 'equipe' | 'revisar';
 type AltRow = Alteracao & { posts: Post & { publish_at?: string | null }; clients: Client };
-type Pedido = { post: Post & { publish_at?: string | null }; client: Client; ask: { content: string; author_name: string; created_at: string } | null; publish: string | null };
+type Pedido = { post: Post & { publish_at?: string | null }; client: Client; ask: { content: string; author_name: string; created_at: string } | null; publish: string | null; internal?: boolean };
 
 const ABAS: { key: Aba; label: string; hint: string }[] = [
-  { key: 'encaminhar', label: 'Para encaminhar', hint: 'Pedidos do cliente esperando você escolher quem faz.' },
+  { key: 'encaminhar', label: 'Para encaminhar', hint: 'Pedidos do cliente (e os da equipe, antes de enviar) esperando você escolher quem faz.' },
   { key: 'equipe', label: 'Com a equipe', hint: 'Alterações que alguém está fazendo agora.' },
   { key: 'revisar', label: 'Para revisar', hint: 'A equipe terminou: confira e envie ao cliente.' },
 ];
@@ -55,7 +53,7 @@ export function AlteracoesView({ aba, cliente, board, doers, today, counts }: {
   return (
     <>
       <div className="hello">
-        <div><p className="eyebrow">Pedidos dos clientes</p><h1><b>Alterações</b></h1></div>
+        <div><p className="eyebrow">Pedidos dos clientes e da equipe</p><h1><b>Alterações</b></h1></div>
       </div>
       {board.error && <div className="card empty" style={{ marginBottom: 16 }}><p style={{ margin: 0 }}>Não foi possível carregar: {board.error}</p></div>}
 
@@ -72,7 +70,7 @@ export function AlteracoesView({ aba, cliente, board, doers, today, counts }: {
 
       {!current && (
         <div className="card empty"><p style={{ margin: 0 }}>
-          {aba === 'encaminhar' ? 'Nenhum pedido de alteração esperando. Quando um cliente pedir, ele aparece aqui.'
+          {aba === 'encaminhar' ? 'Nenhum pedido de alteração esperando. Quando um cliente (ou a equipe, ao cadastrar um material) pedir, ele aparece aqui.'
             : aba === 'equipe' ? 'Ninguém está fazendo alteração agora.' : 'Nada para revisar agora.'}
         </p></div>
       )}
@@ -133,25 +131,38 @@ function PostHead({ post, status }: { post: Post; status: React.ReactNode }) {
 /* ---------- Para encaminhar ---------- */
 
 function PedidoCard({ p, doers, today }: { p: Pedido; doers: Doer[]; today: string }) {
-  const { toast } = useUI();
+  const router = useRouter();
+  const { toast, confirm } = useUI();
   const [mine, setMine] = useState(false);
+  async function sendAsIs() {
+    if (!(await confirm({ title: 'Enviar ao cliente sem alterar?', text: `“${p.post.title}” vai para aguardando aprovação do jeito que foi cadastrado.`, okLabel: 'Enviar ao cliente' }))) return;
+    const r = await sendInternalToClient(p.post.id);
+    if (!r.ok) return toast(r.error, 'err');
+    toast('Enviado ao cliente');
+    router.refresh();
+  }
   return (
     <section className="card alt-card">
       <div className="alt-row">
         <CoverThumb post={p.post} />
         <div className="alt-body">
-          <PostHead post={p.post} status={<span className="status pendente">Escolher quem faz</span>} />
+          <PostHead post={p.post} status={p.internal ? <span className="status ajustes">Pedido da equipe · o cliente não vê</span> : <span className="status pendente">Escolher quem faz</span>} />
           <div className="small muted">
-            {p.ask ? <>Pedido {fmtDate(p.ask.created_at)} por {p.ask.author_name}</> : null}
+            {p.ask ? <>Pedido {fmtDate(p.ask.created_at)} por {p.ask.author_name}</> : p.internal ? <>Cadastrado {fmtDate(p.post.created_at)}</> : null}
             {p.publish ? <> · Publicação <b>{dayLabel(p.publish, true)}</b></> : <> · Sem data de publicação</>}
             {' · '}<Link href={`/dashboard/clientes/${p.client.id}?post=${p.post.id}`}>Ver conteúdo e conversa</Link>
           </div>
-          <AskBox text={p.ask?.content ?? ''} />
+          <AskBox text={p.ask?.content ?? ''} by={p.internal ? p.ask?.author_name ?? 'Equipe' : null} />
           <Material post={p.post} />
-          <div className="alt-self">
+          {p.internal ? (
+            <div className="alt-self">
+              <button type="button" className="btn line sm" onClick={sendAsIs}><Icon name="send" />Enviar ao cliente assim mesmo</button>
+              <span className="small muted">O cliente ainda não vê este material. Encaminhe para a equipe alterar ou, se mudou de ideia, envie como está.</span>
+            </div>
+          ) : <div className="alt-self">
             <button type="button" className="btn line sm" onClick={() => setMine(true)}><Icon name="check" />Já reeditei o material</button>
             <span className="small muted">Você mesma fez a alteração? Suba a versão nova e escolha: reenviar para o cliente aprovar ou já validar e mandar para agendar.</span>
-          </div>
+          </div>}
           <ForwardPicker postId={p.post.id} publish={p.publish} doers={doers} today={today} />
         </div>
       </div>
@@ -175,141 +186,8 @@ function PedidoCard({ p, doers, today }: { p: Pedido; doers: Doer[]; today: stri
   );
 }
 
-/** Sugestão de prazo: o próximo dia de entrega da pessoa depois de `after`. */
-const suggest = (days: number[], after: string) => nextWorkday(days, after);
-
-function ForwardPicker({ postId, publish, doers, today }: { postId: string; publish: string | null; doers: Doer[]; today: string }) {
-  const router = useRouter();
-  const { toast } = useUI();
-  const [a, setA] = useState<string | null>(null);
-  const [b, setB] = useState<string | null>(null);
-  const [dueA, setDueA] = useState('');
-  const [dueB, setDueB] = useState('');
-  const [obs, setObs] = useState('');
-  const [busy, setBusy] = useState(false);
-  const pa = doers.find((d) => d.id === a) ?? null;
-  const pb = doers.find((d) => d.id === b) ?? null;
-
-  function pickA(id: string) {
-    const d = doers.find((x) => x.id === id)!;
-    const due = suggest(d.days, today);
-    setA(id); setDueA(due);
-    if (b === id) { setB(null); setDueB(''); }
-    else if (pb && (!dueB || dueB <= due)) setDueB(suggest(pb.days, due));
-  }
-  function pickB(id: string | null) {
-    setB(id);
-    const d = doers.find((x) => x.id === id);
-    setDueB(d ? suggest(d.days, dueA || today) : '');
-  }
-  function changeDueA(v: string) {
-    setDueA(v);
-    if (pb && v && dueB && dueB <= v) setDueB(suggest(pb.days, v));
-  }
-
-  const warns: { who: string; list: DueWarning[]; fix: () => void; fixLabel: string }[] = [];
-  if (pa && dueA) {
-    const list = dueWarnings({ who: doerName(pa), days: pa.days, due: dueA, publish, today });
-    const s = worksOn(pa.days, dueA) && dueA >= today && (!publish || dueA < publish) ? dueA : suggest(pa.days, today);
-    if (list.length) warns.push({ who: doerName(pa), list, fix: () => changeDueA(s), fixLabel: `Usar ${dayLabel(s)} para ${doerName(pa)}` });
-  }
-  if (pb && dueB) {
-    const list = dueWarnings({ who: doerName(pb), days: pb.days, due: dueB, publish, today });
-    if (dueA && dueB <= dueA) list.unshift({ kind: 'off', text: `O prazo de ${doerName(pb)} precisa ser depois do prazo de ${pa ? doerName(pa) : 'quem vem antes'} (${dayLabel(dueA)}).` });
-    const s = suggest(pb.days, dueA || today);
-    if (list.length) warns.push({ who: doerName(pb), list, fix: () => setDueB(s), fixLabel: `Usar ${dayLabel(s)} para ${doerName(pb)}` });
-  }
-  const blocking = !!(pb && dueA && dueB && dueB <= dueA);
-
-  async function go() {
-    if (!pa) return toast('Escolha quem altera primeiro.', 'err');
-    if (!dueA || (pb && !dueB)) return toast('Escolha o prazo de cada pessoa.', 'err');
-    setBusy(true);
-    const r = await forwardAlteracao({ postId, note: obs, steps: [{ profileId: pa.id, due: dueA }, ...(pb ? [{ profileId: pb.id, due: dueB }] : [])] });
-    setBusy(false);
-    if (!r.ok) return toast(r.error, 'err');
-    toast(`Encaminhado para ${doerName(pa)}${pb ? ` → ${doerName(pb)}` : ''}`);
-    if (r.warning) toast(r.warning, 'err');
-    router.refresh();
-  }
-
-  if (!doers.length) {
-    return <p className="small muted alt-pick">Ninguém está marcado para fazer alterações. Marque na aba <Link href="/dashboard/equipe">Equipe</Link>.</p>;
-  }
-
-  return (
-    <div className="alt-pick">
-      <div>
-        <p className="q">1º · Quem altera primeiro?</p>
-        <div className="alt-people">
-          {doers.map((d) => (
-            <button key={d.id} type="button" className={`person${a === d.id ? ' on' : ''}`} onClick={() => pickA(d.id)} aria-pressed={a === d.id}>
-              <b>{doerName(d)}{a === d.id ? ' ✓' : ''}</b>{d.job && <span>{d.job}</span>}
-            </button>
-          ))}
-        </div>
-        {pa && (
-          <div className="alt-due">
-            <label htmlFor={`due-a-${postId}`}>Prazo de {doerName(pa)}</label>
-            <input id={`due-a-${postId}`} className="input" type="date" value={dueA} min={today} onChange={(e) => changeDueA(e.target.value)} />
-            <DayStrip days={pa.days} hours={pa.hours} />
-          </div>
-        )}
-      </div>
-
-      {pa && (
-        <div>
-          <p className="q">2º · Depois passa para… <span>(opcional)</span></p>
-          <div className="alt-people">
-            {doers.filter((d) => d.id !== a).map((d) => (
-              <button key={d.id} type="button" className={`person${b === d.id ? ' on' : ''}`} onClick={() => pickB(d.id)} aria-pressed={b === d.id}>
-                <b>{doerName(d)}{b === d.id ? ' ✓' : ''}</b>{d.job && <span>{d.job}</span>}
-              </button>
-            ))}
-            <button type="button" className={`person ghost${!b ? ' on' : ''}`} onClick={() => pickB(null)} aria-pressed={!b}>
-              <b>Ninguém{!b ? ' ✓' : ''}</b><span>só uma pessoa</span>
-            </button>
-          </div>
-          {pb && (
-            <div className="alt-due">
-              <label htmlFor={`due-b-${postId}`}>Prazo de {doerName(pb)}</label>
-              <input id={`due-b-${postId}`} className="input" type="date" value={dueB} min={dueA ? addDays(dueA, 1) : today} onChange={(e) => setDueB(e.target.value)} />
-              <DayStrip days={pb.days} hours={pb.hours} />
-            </div>
-          )}
-        </div>
-      )}
-
-      {pa && (
-        <div className="field" style={{ margin: 0 }}>
-          <label htmlFor={`obs-${postId}`}>Observação para a equipe <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
-          <textarea id={`obs-${postId}`} className="textarea" rows={2} value={obs} onChange={(e) => setObs(e.target.value)}
-            placeholder="Ex.: Quando ela fala “a foto da entrada”, é a fachada nova que está na pasta do Drive." />
-          <span className="hint">Use para explicar o que o cliente quis dizer. Aparece no e-mail e na demanda de cada pessoa.</span>
-        </div>
-      )}
-
-      {warns.length > 0 && (
-        <div className="alt-warn" role="alert">
-          <b className="t"><Icon name="alert" /> Atenção</b>
-          <ul>{warns.flatMap((w) => w.list.map((x, i) => <li key={`${w.who}-${i}`}>{x.text}</li>))}</ul>
-          <div className="row">
-            {warns.map((w) => <button key={w.who} type="button" className="btn sm" onClick={w.fix}>{w.fixLabel}</button>)}
-          </div>
-        </div>
-      )}
-
-      {pa && (
-        <div className="row">
-          <button type="button" className="btn" disabled={busy || blocking} onClick={go}>
-            <Icon name="send" />{warns.length && !blocking ? 'Tudo bem, seguir assim' : `Encaminhar: ${doerName(pa)}${pb ? ` → ${doerName(pb)}` : ''}`}
-          </button>
-          <span className="small muted">{doerName(pa)} recebe o e-mail agora.{pb ? ` ${doerName(pb)} recebe quando ${doerName(pa)} terminar.` : ''}</span>
-        </div>
-      )}
-    </div>
-  );
-}
+/** Quem da equipe pediu (pedido feito antes de enviar ao cliente). */
+const askBy = (a: AltRow) => (a.origem === 'equipe' ? a.posts.internal_request_by || a.created_by_name : null);
 
 /* ---------- Com a equipe ---------- */
 
@@ -333,7 +211,7 @@ function EquipeCard({ a, today }: { a: AltRow; today: string }) {
           <PostHead post={a.posts} status={late ? <span className="status atraso">Atrasada</span> : <span className="status ajustes">Com {e?.name ?? 'a equipe'}</span>} />
           <div className="small muted">Encaminhado por {a.created_by_name} {fmtDate(a.created_at)}{a.publish_date ? <> · Publicação <b>{dayLabel(a.publish_date, true)}</b></> : null}</div>
           <Trail etapas={a.alteracao_etapas} review={false} today={today} />
-          <AskBox text={a.request_text} />
+          <AskBox text={a.request_text} by={askBy(a)} />
           <Material post={a.posts} />
           <ObsBox text={a.forward_note} by={a.created_by_name} />
           {a.review_note && <div className="alt-back"><b>Recado da revisão:</b> {a.review_note}</div>}
@@ -371,13 +249,16 @@ function RevisarCard({ a, today }: { a: AltRow; today: string }) {
   const live = new Set(a.posts.post_media.map((m) => m.id));
   const captionChanged = !!a.plan && a.plan.caption !== a.posts.caption;
   const etapas = etapasOf(a);
+  const internal = a.origem === 'equipe';
+  const beforeLabel = internal ? 'Como foi cadastrado' : `Antes · v${a.posts.version}`;
+  const afterLabel = internal ? 'Como vai para o cliente' : `Depois · v${a.posts.version + 1}`;
 
   async function approve() {
     setBusy(true);
     const r = await approveAlteracao({ alteracaoId: a.id, message: msg });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
-    toast('Nova versão enviada ao cliente');
+    toast(internal ? 'Enviado ao cliente para aprovação' : 'Nova versão enviada ao cliente');
     router.refresh();
   }
   async function sendBackTo() {
@@ -394,21 +275,21 @@ function RevisarCard({ a, today }: { a: AltRow; today: string }) {
   return (
     <section className="card alt-card">
       <div className="alt-body">
-        <PostHead post={a.posts} status={<span className="status alt-rev">Para revisar</span>} />
+        <PostHead post={a.posts} status={<span className="status alt-rev">{internal ? 'Para revisar · o cliente ainda não viu' : 'Para revisar'}</span>} />
         <div className="small muted">{a.publish_date ? <>Publicação <b>{dayLabel(a.publish_date, true)}</b> · </> : null}<Link href={`/dashboard/clientes/${a.client_id}?post=${a.post_id}`}>Ver conteúdo e conversa</Link></div>
         <Trail etapas={a.alteracao_etapas} review today={today} />
-        <AskBox text={a.request_text} />
+        <AskBox text={a.request_text} by={askBy(a)} />
         <ObsBox text={a.forward_note} by={a.created_by_name} />
 
         <div className="alt-compare">
           <div>
-            <span className="eyebrow">Antes · v{a.posts.version}</span>
-            <MediaStrip items={before} title={`Antes · versão ${a.posts.version}`} small />
+            <span className="eyebrow">{beforeLabel}</span>
+            <MediaStrip items={before} title={beforeLabel} small />
           </div>
           <span className="arrow" aria-hidden>→</span>
           <div>
-            <span className="eyebrow">Depois · v{a.posts.version + 1}</span>
-            <MediaStrip items={after} title={`Depois · versão ${a.posts.version + 1}`} small
+            <span className="eyebrow">{afterLabel}</span>
+            <MediaStrip items={after} title={afterLabel} small
               tagFor={(m, i) => (live.has(m.id) ? (after.length > 1 ? String(i + 1) : undefined) : `${after.length > 1 ? `${i + 1} · ` : ''}novo`)} />
           </div>
         </div>
@@ -426,7 +307,7 @@ function RevisarCard({ a, today }: { a: AltRow; today: string }) {
 
         <div className="field" style={{ margin: '4px 0 10px' }}>
           <label htmlFor={`msg-${a.id}`}>Recado para o cliente <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
-          <input id={`msg-${a.id}`} className="input" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Ex.: Fizemos a alteração que você pediu." />
+          <input id={`msg-${a.id}`} className="input" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder={internal ? 'Ex.: Segue o carrossel de dezembro para você aprovar.' : 'Ex.: Fizemos a alteração que você pediu.'} />
         </div>
         <div className="row">
           <button type="button" className="btn ok2" disabled={busy} onClick={approve}><Icon name="check" />Tudo certo, enviar ao cliente</button>

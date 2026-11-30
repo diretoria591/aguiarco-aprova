@@ -1,4 +1,5 @@
-export type PostStatus = 'pending' | 'adjustment_requested' | 'approved' | 'rejected';
+/** interno: a equipe pediu alteração antes de enviar (o cliente ainda não vê). */
+export type PostStatus = 'interno' | 'pending' | 'adjustment_requested' | 'approved' | 'rejected';
 export type ClientSegment = '' | 'saude' | 'gastronomia' | 'beleza' | 'empresas' | 'marca_pessoal' | 'outra';
 export type PostFormat = 'foto' | 'video' | 'reels' | 'carrossel' | 'arte' | 'stories' | 'destaque' | 'texto';
 
@@ -87,6 +88,9 @@ export interface Post {
   schedule_note_updated_at?: string | null;
   schedule_note_updated_by?: string | null;
   featured_professional?: string;
+  /** Alteração pedida pela equipe antes de enviar (status interno). */
+  internal_request?: string;
+  internal_request_by?: string;
   post_media: PostMedia[];
   comments: Comment[];
 }

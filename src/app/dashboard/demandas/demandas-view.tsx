@@ -134,7 +134,7 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
             <div key={p.id} className="alt-hand"><b>{p.name} já fez a parte dela.</b>{p.note ? ` “${p.note}”` : ''}</div>
           ))}
           {state === 'depois' && <p className="small muted" style={{ margin: '0 0 8px' }}>Vem para você quando {before?.name ?? 'a outra pessoa'} terminar. Você recebe um e-mail.</p>}
-          <AskBox text={a.request_text} />
+          <AskBox text={a.request_text} by={a.origem === 'equipe' ? (a.posts.internal_request_by || a.created_by_name) : null} />
           {items.length > 1 && (
             <div className="alt-mat">
               <span className="eyebrow">Material · clique para abrir</span>
@@ -142,7 +142,7 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
             </div>
           )}
           <ObsBox text={a.forward_note} by={a.created_by_name} />
-          {state !== 'entregue' && a.request_text && (
+          {state !== 'entregue' && a.request_text && a.origem !== 'equipe' && (
             <div className="alt-unclear">
               <span><b>Não entendeu o que o cliente pediu?</b> Não precisa esperar a Kim ou o João: gere o print e pergunte direto para o cliente.</span>
               <button type="button" className="btn line sm" onClick={() => setAsk(true)}><Icon name="image" />Gerar print para o cliente</button>
@@ -177,6 +177,7 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
             submitLabel: next ? `Terminei, passar para ${next.name}` : 'Entregar para revisão',
             goesTo: next ? `para ${next.name}` : 'para a revisão da Kim ou do João',
             obs: a.forward_note, obsBy: a.created_by_name,
+            ...(a.origem === 'equipe' ? { ask: { text: a.request_text, by: a.posts.internal_request_by || a.created_by_name } } : {}),
             onFinish: async (plan, note, summary) => {
               const r = await finishEtapa({ etapaId: etapa.id, plan, note, summary });
               if (!r.ok) { toast(r.error, 'err'); return false; }

@@ -11,7 +11,10 @@ import { Icon } from '@/components/icon';
 import { Modal, useUI } from '@/components/ui';
 import { errMsg, normalizeIg } from './client-form';
 import { useMe } from './me';
-import { STAGED_PREFIX, type Plan, type PlanRef } from '@/lib/alteracoes';
+import { STAGED_PREFIX, type Doer, type Plan, type PlanRef } from '@/lib/alteracoes';
+import { todayYMD } from '@/lib/format';
+import { listDoers } from '@/app/dashboard/alteracoes/actions';
+import { ForwardPicker } from './forward-picker';
 
 const ACCEPT = /^(image|video)\/|application\/pdf/;
 /** Formatos que aceitam capa personalizada. */
@@ -86,6 +89,8 @@ export type StageMode = {
   /** observação da Kim/João ao encaminhar */
   obs?: string;
   obsBy?: string;
+  /** pedido feito pela equipe antes de enviar (no lugar do pedido do cliente) */
+  ask?: { text: string; by: string };
   onFinish: (plan: Plan, note: string, summary: string) => Promise<boolean>;
 };
 
@@ -130,6 +135,12 @@ export function UploadForm({
   /** só no modo direto: para onde vai a versão nova */
   const [after, setAfter] = useState<After>('cliente');
   const validate = !!direct && after === 'agendar';
+  /** material novo: vai direto para o cliente ou passa antes por uma alteração da equipe */
+  const [dest, setDest] = useState<'cliente' | 'equipe'>('cliente');
+  const [teamAsk, setTeamAsk] = useState('');
+  /** depois de salvar com "equipe": escolher quem faz ali mesmo */
+  const [fwd, setFwd] = useState<{ id: string; publish: string | null; doers: Doer[] } | null>(null);
+  const toTeam = !isVersion && dest === 'equipe';
 
   function validFiles(list: FileList | null) {
     const ok: File[] = [];
@@ -261,6 +272,7 @@ export function UploadForm({
       setLink('');
     }
     if (!items.length && !caption.trim()) return toast('Envie pelo menos um arquivo, um link ou um texto.', 'err');
+    if (toTeam && !teamAsk.trim()) return toast('Escreva o que a equipe precisa alterar.', 'err');
 
     const supabase = createClient();
     setProgress(0);
@@ -270,7 +282,10 @@ export function UploadForm({
         const pro = normalizeIg(String(fd.get('featured_professional') ?? '')).slice(0, 80);
         const { data: post, error } = await supabase
           .from('posts')
-          .insert({ client_id: client.id, title, format: type, caption, scheduled_date: scheduled, created_by: me.id, ...(pro ? { featured_professional: pro } : {}) })
+          .insert({
+            client_id: client.id, title, format: type, caption, scheduled_date: scheduled, created_by: me.id, ...(pro ? { featured_professional: pro } : {}),
+            ...(toTeam ? { status: 'interno', internal_request: teamAsk.trim().slice(0, 3000), internal_request_by: me.name } : {}),
+          })
           .select('id')
           .single();
         if (error) throw error;
@@ -283,6 +298,22 @@ export function UploadForm({
         } catch (e) {
           await supabase.from('posts').delete().eq('id', post.id);
           throw e;
+        }
+        if (toTeam) {
+          await supabase.from('activity_logs').insert({
+            client_id: client.id, post_id: post.id, type: 'alteracao_interna', actor: me.name,
+            action_text: `${me.name} cadastrou ${title} e pediu alteração para a equipe antes de enviar ao cliente`,
+          });
+          const doers = await listDoers().catch(() => [] as Doer[]);
+          setProgress(null);
+          router.refresh();
+          if (!doers.length) {
+            toast('Salvo. O pedido está em Alterações › Para encaminhar (o cliente ainda não vê).');
+            onClose(); onDone?.();
+            return;
+          }
+          setFwd({ id: post.id, publish: scheduled, doers });
+          return;
         }
         await supabase.from('activity_logs').insert({
           client_id: client.id, post_id: post.id, type: 'enviado', actor: me.name, action_text: `${me.name} enviou ${title}`,
@@ -425,6 +456,21 @@ export function UploadForm({
     );
   }
 
+  if (fwd) {
+    const close = () => { router.refresh(); onClose(); onDone?.(); };
+    return (
+      <Modal title={<>Quem faz a <b>alteração</b>?</>} onClose={close}
+        foot={<button className="btn line" onClick={close}>Escolher depois</button>}>
+        <p className="muted small" style={{ margin: '0 0 14px' }}>
+          Material salvo. <b>{client.name} ainda não vê</b>: ele vai para o cliente quando a revisão der “Tudo certo”.
+          Se preferir escolher depois, o pedido fica em Alterações › Para encaminhar.
+        </p>
+        <div className="alt-ask" style={{ marginBottom: 14 }}><b>O que alterar:</b> “{teamAsk.trim()}”</div>
+        <ForwardPicker postId={fwd.id} publish={fwd.publish} doers={fwd.doers} today={todayYMD()} onDone={close} />
+      </Modal>
+    );
+  }
+
   return (
     <Modal
       title={stage ? <>Fazer a <b>alteração</b></> : isVersion ? <>Nova <b>versão</b></> : <>Enviar para <b>{client.name}</b></>}
@@ -433,7 +479,7 @@ export function UploadForm({
         <>
           <button className="btn line" onClick={onClose} disabled={busy}>Cancelar</button>
           <button className="btn" onClick={submit} disabled={busy}>
-            <Icon name={stage || validate ? 'check' : 'send'} />{stage ? stage.submitLabel : validate ? 'Validar e mandar para agendar' : direct ? 'Reenviar para o cliente aprovar' : isVersion ? 'Enviar nova versão' : 'Enviar para aprovação'}
+            <Icon name={stage || validate ? 'check' : toTeam ? 'edit' : 'send'} />{stage ? stage.submitLabel : validate ? 'Validar e mandar para agendar' : direct ? 'Reenviar para o cliente aprovar' : isVersion ? 'Enviar nova versão' : toTeam ? 'Salvar e pedir alteração' : 'Enviar para aprovação'}
           </button>
         </>
       }
@@ -444,7 +490,7 @@ export function UploadForm({
             {stage ? (
               <p className="muted small" style={{ margin: '0 0 14px' }}>
                 <b>O cliente ainda não vê</b> o que você fizer aqui. Quando terminar, a alteração vai {stage.goesTo}.
-                Troque só o que o cliente pediu: o resto continua como está.
+                Troque só o que foi pedido: o resto continua como está.
               </p>
             ) : direct ? (
               <p className="muted small" style={{ margin: '0 0 14px' }}>
@@ -457,7 +503,13 @@ export function UploadForm({
                 Troque só o que o cliente pediu: o resto continua como está.
               </p>
             )}
-            {lastAsk && (
+            {stage?.ask && (
+              <div className="ask-box">
+                <span className="eyebrow">O que {stage.ask.by.trim().split(/\s+/)[0] || 'a equipe'} pediu (antes de enviar ao cliente)</span>
+                <p>{stage.ask.text}</p>
+              </div>
+            )}
+            {lastAsk && !stage?.ask && (
               <div className="ask-box">
                 <span className="eyebrow">O que o cliente pediu</span>
                 <p>{lastAsk.content}</p>
@@ -606,6 +658,25 @@ export function UploadForm({
                 <span className="hint">Se ficar em branco, quem agenda recebe o aviso para conferir quem aparece.</span>
               </div>
             )}
+            <div className="field">
+              <label>Antes de ir para o cliente</label>
+              <div className="alt-people" role="radiogroup">
+                <button type="button" role="radio" className={`person${dest === 'cliente' ? ' on' : ''}`} aria-checked={dest === 'cliente'} onClick={() => setDest('cliente')}>
+                  <b>Enviar para o cliente aprovar{dest === 'cliente' ? ' ✓' : ''}</b><span>o cliente já vê no link</span>
+                </button>
+                <button type="button" role="radio" className={`person${dest === 'equipe' ? ' on' : ''}`} aria-checked={dest === 'equipe'} onClick={() => setDest('equipe')}>
+                  <b>Pedir alteração para a equipe{dest === 'equipe' ? ' ✓' : ''}</b><span>o cliente só vê depois da sua revisão</span>
+                </button>
+              </div>
+              {dest === 'equipe' && (
+                <div style={{ marginTop: 10 }}>
+                  <label htmlFor="uf-team">O que precisa alterar?</label>
+                  <textarea className="textarea" id="uf-team" rows={3} value={teamAsk} onChange={(e) => setTeamAsk(e.target.value)}
+                    placeholder="Ex.: As fotos 2 e 4 já usamos muito. Trocar por fotos novas da pasta de novembro." />
+                  <span className="hint">Depois de salvar, você escolhe quem faz (uma pessoa ou duas, uma depois da outra) e o prazo.</span>
+                </div>
+              )}
+            </div>
           </>
         )}
 

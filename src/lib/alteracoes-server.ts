@@ -5,8 +5,14 @@ import { publishDateOf, type Alteracao, type Doer } from './alteracoes';
 
 export type AltPost = Post & { publish_at?: string | null };
 export type AltRow = Alteracao & { posts: AltPost; clients: Client };
-/** Pedido do cliente que ainda não foi encaminhado. */
-export type Pedido = { post: AltPost; client: Client; ask: Comment | null; publish: string | null };
+/** Pedido que ainda não foi encaminhado: do cliente ou da equipe (antes de enviar, `internal`). */
+export type Pedido = { post: AltPost; client: Client; ask: Comment | null; publish: string | null; internal: boolean };
+
+/** Pedido feito pela equipe ao cadastrar o material, no formato de um comentário. */
+const internalAsk = (p: Post): Comment | null => (p.internal_request ? {
+  id: `interno-${p.id}`, post_id: p.id, author_name: p.internal_request_by || 'Equipe', author_role: 'agency', kind: 'adjustment',
+  content: p.internal_request, version: p.version, created_at: p.created_at,
+} : null);
 
 const lastAsk = (p: Post) => [...(p.comments ?? [])]
   .sort((a, b) => a.created_at.localeCompare(b.created_at))
@@ -24,14 +30,17 @@ const ALT_SELECT = '*, alteracao_etapas(*), alteracao_media(*), posts(*, post_me
 /** Pedidos para encaminhar + alterações abertas (com a equipe e para revisar). */
 export async function loadBoard(supabase: SupabaseClient) {
   const [{ data: posts, error: e1 }, { data: alts, error: e2 }] = await Promise.all([
-    supabase.from('posts').select('*, post_media(*), comments(*), clients(*)').eq('status', 'adjustment_requested').order('decided_at', { ascending: false }),
+    supabase.from('posts').select('*, post_media(*), comments(*), clients(*)').in('status', ['adjustment_requested', 'interno']).order('decided_at', { ascending: false }),
     supabase.from('alteracoes').select(ALT_SELECT).in('status', ['fazendo', 'revisao']).order('created_at'),
   ]);
   const open = (alts ?? []) as AltRow[];
   const busy = new Set(open.map((a) => a.post_id));
   const pedidos: Pedido[] = ((posts ?? []) as (AltPost & { clients: Client })[])
     .filter((p) => !busy.has(p.id))
-    .map(({ clients, ...p }) => ({ post: p as AltPost, client: clients, ask: lastAsk(p), publish: publishDateOf(p) }));
+    .map(({ clients, ...p }) => {
+      const internal = p.status === 'interno';
+      return { post: p as AltPost, client: clients, ask: internal ? internalAsk(p) : lastAsk(p), publish: publishDateOf(p), internal };
+    });
   return {
     pedidos,
     fazendo: open.filter((a) => a.status === 'fazendo'),
@@ -70,7 +79,7 @@ export async function loadAltCounts(supabase: SupabaseClient, profileId: string,
   }
   const [m, posts, open, rev] = await Promise.all([
     mineQ,
-    supabase.from('posts').select('id').eq('status', 'adjustment_requested'),
+    supabase.from('posts').select('id').in('status', ['adjustment_requested', 'interno']),
     supabase.from('alteracoes').select('post_id').in('status', ['fazendo', 'revisao']),
     supabase.from('alteracoes').select('id', { count: 'exact', head: true }).eq('status', 'revisao'),
   ]);

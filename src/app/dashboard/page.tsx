@@ -37,7 +37,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     const mine = all.filter((p) => planMonth(p) === month);
     // de meses anteriores, só o que ainda está em aberto (aguardando o cliente ou em ajuste)
     const openBefore = month === now
-      ? all.filter((p) => planMonth(p) < month && (p.status === 'pending' || p.status === 'adjustment_requested')).length
+      ? all.filter((p) => planMonth(p) < month && (p.status === 'pending' || p.status === 'adjustment_requested' || p.status === 'interno')).length
       : 0;
     const cover = mine
       .flatMap((p) => [...p.post_media].sort((a, b) => a.order_index - b.order_index))

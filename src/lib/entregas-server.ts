@@ -37,7 +37,7 @@ export async function loadEntregas(supabase: SupabaseClient, supervisorId: strin
     if (reportMonth(p) !== month) continue;
     const a = add(p.client_id);
     if (p.status === 'approved') { a.delivered++; if (VIDEO.has(p.format)) a.videos++; }
-    else if (p.status === 'pending' || p.status === 'adjustment_requested') a.inProgress++;
+    else if (p.status === 'pending' || p.status === 'adjustment_requested' || p.status === 'interno') a.inProgress++;
   }
   // entregas informadas à mão (sem detalhes dos posts)
   type Extra = { id: string; client_id: string; quantidade: number; nota: string; created_by: string; created_at: string };
