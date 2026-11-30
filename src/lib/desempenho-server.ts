@@ -39,7 +39,7 @@ export async function loadDesempenho(supabase: SupabaseClient, month: string) {
     supabase.from('alteracao_etapas').select('profile_id, due_date, done_at').eq('status', 'feita').gte('done_at', fromIso).lt('done_at', toIso),
     current ? supabase.from('alteracao_etapas').select('profile_id, due_date, alteracoes!inner(status, posts(title), clients(name))').eq('status', 'fazendo').eq('alteracoes.status', 'fazendo').lt('due_date', today) : Promise.resolve({ data: [] }),
     supabase.from('roteiro_pedidos').select('profile_id, tipo, quantidade, due_date, delivered_at, back_note').not('delivered_at', 'is', null).gte('delivered_at', fromIso).lt('delivered_at', toIso).neq('status', 'cancelado'),
-    current ? supabase.from('roteiro_pedidos').select('profile_id, tipo, quantidade, ref_month, material, clients(name)').eq('status', 'fazendo').lt('due_date', today) : Promise.resolve({ data: [] }),
+    current ? supabase.from('roteiro_pedidos').select('profile_id, tipo, quantidade, ref_month, material, periodo_inicio, periodo_fim, clients(name)').eq('status', 'fazendo').lt('due_date', today) : Promise.resolve({ data: [] }),
     supabase.from('clients').select('id, name, strategist_id, client_type'),
     supabase.from('posts').select('client_id, scheduled_date, sent_at').eq('status', 'approved').eq('is_roteiro', false),
     supabase.from('relatorios').select('client_id, status, reviewed_at, metrics_by, metrics_at').eq('ref_month', prev),
@@ -111,7 +111,7 @@ export async function loadDesempenho(supabase: SupabaseClient, month: string) {
     // pedidos de texto (roteiro, copy, legenda, texto)
     const peds = ((pedidos.data ?? []) as { profile_id: string; tipo: string; quantidade: number; due_date: string | null; delivered_at: string; back_note: string }[]).filter((x) => x.profile_id === p.id);
     const pedOpen = ((pedidosOpen as { data: unknown[] | null }).data ?? []).filter((x) => (x as { profile_id: string }).profile_id === p.id) as
-      { tipo: string; quantidade: number; ref_month: string; material: string; clients: { name: string } | { name: string }[] | null }[];
+      { tipo: string; quantidade: number; ref_month: string; material: string; periodo_inicio?: string | null; periodo_fim?: string | null; clients: { name: string } | { name: string }[] | null }[];
     if (peds.length || pedOpen.length) {
       const ok = peds.filter((x) => !x.due_date || ymdOf(x.delivered_at) <= x.due_date).length;
       const qty = new Map<string, number>();

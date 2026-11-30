@@ -5,14 +5,18 @@
 import { addMonths, monthLabel } from './format';
 
 export type PedidoStatus = 'fazendo' | 'revisao' | 'enviado' | 'concluido' | 'cancelado';
-export type PedidoTipo = 'roteiro' | 'copy' | 'legenda' | 'texto';
+export type PedidoTipo = 'roteiro' | 'copy' | 'legenda' | 'texto' | 'stories';
 
 export const TIPOS: Record<PedidoTipo, { label: string; one: string; many: string; item: string; hint: string }> = {
   roteiro: { label: 'Roteiro de vídeo', one: 'roteiro', many: 'roteiros', item: 'Roteiro', hint: 'Gancho:\nDesenvolvimento:\nCTA:' },
   copy: { label: 'Copy', one: 'copy', many: 'copies', item: 'Copy', hint: 'Texto da arte, do anúncio ou da página' },
   legenda: { label: 'Legenda', one: 'legenda', many: 'legendas', item: 'Legenda', hint: 'Legenda do post, com CTA e hashtags' },
   texto: { label: 'Texto', one: 'texto', many: 'textos', item: 'Texto', hint: 'Texto pedido' },
+  // feito no Google Docs, fora do Aprova: aqui só vai o link do Doc
+  stories: { label: 'Direcionamento de Stories', one: 'direcionamento', many: 'direcionamentos', item: 'Direcionamento', hint: 'Link do Google Doc' },
 };
+/** Tipos entregues só pelo link do Google Doc (sem texto dentro do Aprova). */
+export const soDoc = (t: string | null | undefined) => tipoOf(t) === 'stories';
 export const TIPO_KEYS = Object.keys(TIPOS) as PedidoTipo[];
 export const tipoOf = (t: string | null | undefined): PedidoTipo => (t && t in TIPOS ? (t as PedidoTipo) : 'roteiro');
 /** "3 roteiros", "1 legenda" */
@@ -45,6 +49,11 @@ export interface PedidoRoteiro {
   sent_at: string | null;
   sent_by: string;
   post_ids: string[];
+  /** direcionamento de stories: objetivo, período da sequência e material/links */
+  objetivo?: string;
+  periodo_inicio?: string | null;
+  periodo_fim?: string | null;
+  links?: string;
   clients?: { id: string; name: string; logo_url: string | null } | null;
 }
 
@@ -75,12 +84,21 @@ export function fixoPeriod(month: string, dueDay: number) {
 export const filledItems = (itens: RoteiroItem[] | null | undefined) =>
   (itens ?? []).filter((i) => i.title.trim() || i.content.trim());
 
-/** "Valéria · 3 legendas · carrossel de Natal" (roteiro mostra o mês) */
-export function pedidoTitle(p: Pick<PedidoRoteiro, 'tipo' | 'quantidade' | 'ref_month' | 'material'> & { clients?: { name: string } | null }) {
+/** "01/12 a 07/12" (período da sequência de stories) */
+export function periodoLabel(ini: string | null | undefined, fim: string | null | undefined) {
+  const d = (x: string) => `${x.slice(8, 10)}/${x.slice(5, 7)}`;
+  if (ini && fim) return ini === fim ? d(ini) : `${d(ini)} a ${d(fim)}`;
+  return ini ? `a partir de ${d(ini)}` : fim ? `até ${d(fim)}` : '';
+}
+
+/** "Valéria · 3 legendas · carrossel de Natal" (roteiro mostra o mês; stories, o período) */
+export function pedidoTitle(p: Pick<PedidoRoteiro, 'tipo' | 'quantidade' | 'ref_month' | 'material'> & { periodo_inicio?: string | null; periodo_fim?: string | null; clients?: { name: string } | null }) {
   const t = tipoOf(p.tipo);
   return [
-    p.clients?.name ?? (t === 'roteiro' ? 'Cliente' : 'Interno'),
-    t === 'roteiro' ? `${qtdTipo(p.quantidade, t)} de ${monthLabel(p.ref_month)}` : qtdTipo(p.quantidade, t),
+    p.clients?.name ?? (t === 'roteiro' || t === 'stories' ? 'Cliente' : 'Interno'),
+    t === 'roteiro' ? `${qtdTipo(p.quantidade, t)} de ${monthLabel(p.ref_month)}`
+      : t === 'stories' ? `${TIPOS.stories.one} de ${monthLabel(p.ref_month)}` : qtdTipo(p.quantidade, t),
+    t === 'stories' ? periodoLabel(p.periodo_inicio, p.periodo_fim) : '',
     p.material.trim(),
   ].filter(Boolean).join(' · ');
 }

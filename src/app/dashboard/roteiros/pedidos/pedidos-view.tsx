@@ -8,9 +8,11 @@ import { useUI } from '@/components/ui';
 import { RoteirosLive } from '@/components/admin/roteiros-live';
 import { addMonths, fmtDate, monthLabel } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
-import { TIPOS, filledItems, fixoPeriod, pedidoTitle, qtdTipo, tipoOf, writerName, type PedidoRoteiro, type RoteiroFixo, type RoteiroItem, type Writer } from '@/lib/pedidos-roteiro';
+import { TIPOS, filledItems, fixoPeriod, pedidoTitle, periodoLabel, qtdTipo, soDoc, tipoOf, writerName, type PedidoRoteiro, type RoteiroFixo, type RoteiroItem, type Writer } from '@/lib/pedidos-roteiro';
 import { useMe } from '@/components/admin/me';
 import { PedirTexto } from '@/components/admin/pedir-texto';
+import { Conversa } from '@/components/admin/conversa';
+import { EditarBtn } from '@/components/admin/editar-demanda';
 import { cancelPedido, concluirPedido, deleteFixo, saveFixo, sendBackPedido, sendPedidoToClient } from './actions';
 
 export type PedidosAba = 'pedir' | 'revisar' | 'equipe' | 'enviados' | 'fixos';
@@ -133,7 +135,9 @@ function RevisarCard({ p }: { p: PedidoRoteiro }) {
         <Head p={p} status={<span className="status alt-rev">Entregue {fmtDate(p.delivered_at)}</span>} />
         {p.briefing && <div className="alt-ask"><b>Briefing:</b> {p.briefing}</div>}
         {p.entrega_note && <div className="alt-hand"><b>{p.assignee_name}:</b> {p.entrega_note}</div>}
-        {p.doc_url && <div className="small"><a href={p.doc_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Abrir documento dos roteiros</a></div>}
+        {soDoc(p.tipo) && p.objetivo && <div className="alt-ask"><b>Objetivo:</b> {p.objetivo}</div>}
+        {soDoc(p.tipo) && (p.periodo_inicio || p.periodo_fim) && <div className="alt-ask"><b>Sequência:</b> {periodoLabel(p.periodo_inicio, p.periodo_fim)}</div>}
+        {p.doc_url && <div className="small"><a href={p.doc_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> {soDoc(p.tipo) ? 'Abrir direcionamento (Google Doc)' : 'Abrir documento dos roteiros'}</a></div>}
         {itens.map((it, i) => (
           <div key={i} className="rp-item">
             <input className="input" value={it.title} maxLength={200} onChange={(e) => set(i, { title: e.target.value })} placeholder={`${TIPOS[tipoOf(p.tipo)].item} ${i + 1}`} />
@@ -160,6 +164,7 @@ function RevisarCard({ p }: { p: PedidoRoteiro }) {
             </>
           )}
         </div>
+        <Conversa kind="roteiro" id={p.id} label={`Falar com ${(p.assignee_name || 'quem escreveu').split(' ')[0]}`} />
       </div>
     </section>
   );
@@ -191,7 +196,8 @@ function EquipeCard({ p, today }: { p: PedidoRoteiro; today: string }) {
         <div className="small muted">{feitos ? `Rascunho: ${feitos} de ${p.quantidade}` : 'Ainda não começou'}{p.peer ? ` · pedido entre a equipe (volta para ${p.created_by_name})` : ''}</div>
         {p.briefing && <div className="alt-ask"><b>Briefing:</b> {p.briefing}</div>}
         {p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> {p.back_note}</div>}
-        <div className="row"><CancelBtn id={p.id} /></div>
+        <div className="row"><EditarBtn kind="roteiro" id={p.id} /><CancelBtn id={p.id} /></div>
+        <Conversa kind="roteiro" id={p.id} label={`Falar com ${(p.assignee_name || 'quem escreve').split(' ')[0]}`} />
       </div>
     </section>
   );

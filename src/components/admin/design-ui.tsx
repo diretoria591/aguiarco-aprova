@@ -1,0 +1,258 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { Icon } from '@/components/icon';
+import { useUI } from '@/components/ui';
+import { UploadForm } from '@/components/admin/upload-form';
+import { fmtDate } from '@/lib/format';
+import { dayLabel, worksOn } from '@/lib/alteracoes';
+import {
+  DESIGN_STATUS, FOLGA_PUBLICACAO, FORMATOS, FORMATO_KEYS, defaultDesigner, designTitle, designerName, formatoOf, isTight, suggestDesignDue,
+  type DesignFormato, type DesignPedido, type Designer,
+} from '@/lib/design';
+import type { Client } from '@/lib/types';
+import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
+import { diaCheio } from '@/lib/carga';
+import { Conversa } from '@/components/admin/conversa';
+import { EditarBtn } from '@/components/admin/editar-demanda';
+import { approveDesign, cancelDesign, createDesign, deliverDesign, linkDesignPost, sendBackDesign, startDesign } from '@/app/dashboard/design/actions';
+
+type Res = { ok: true; warning?: string } | { ok: false; error: string };
+
+/**
+ * Enviar para design: a partir de uma demanda de texto entregue (com o link do Google Doc).
+ * O cliente e o link do Doc vão junto, sozinhos.
+ */
+export function EnviarDesign({ pedidoId, clientName, docUrl, designers, today, onDone }: {
+  pedidoId: string; clientName: string; docUrl: string; designers: Designer[]; today: string; onDone?: () => void;
+}) {
+  const router = useRouter();
+  const { toast } = useUI();
+  const first = defaultDesigner(designers);
+  const [who, setWho] = useState<string | null>(first?.id ?? null);
+  const [formato, setFormato] = useState<DesignFormato>('feed');
+  const [publish, setPublish] = useState('');
+  const [due, setDue] = useState(() => (first ? suggestDesignDue(first.days, today, null).due : ''));
+  /** a pessoa mexeu no prazo: não sugere de novo por cima */
+  const [touched, setTouched] = useState(false);
+  const [refs, setRefs] = useState('');
+  const [obs, setObs] = useState('');
+  const [busy, setBusy] = useState(false);
+  const w = designers.find((d) => d.id === who) ?? null;
+  // limite de demandas por dia de cada designer
+  const carga = useCarga(designers.map((d) => d.id));
+  const [urgente, setUrgente] = useState(false);
+  const cheio = !!w && diaCheio(carga, w.id, due);
+
+  function suggest(d: Designer | null, pub: string) {
+    setUrgente(false);
+    if (d && !touched) setDue(suggestDesignDue(d.days, today, pub || null, (x) => diaCheio(carga, d.id, x)).due);
+  }
+  // a carga chega depois de abrir: refaz a sugestão (se a pessoa ainda não mexeu no prazo)
+  useEffect(() => {
+    if (w && !touched) setDue(suggestDesignDue(w.days, today, publish || null, (x) => diaCheio(carga, w.id, x)).due);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carga]);
+  async function submit() {
+    if (!who) return toast('Escolha a designer.', 'err');
+    if (!publish) return toast('Escolha a data de publicação.', 'err');
+    if (!due) return toast('Escolha o prazo.', 'err');
+    if (due > publish) return toast('O prazo da arte fica depois da publicação.', 'err');
+    if (cheio && !urgente) return toast(`${w ? designerName(w) : 'A designer'} já está com o dia cheio. Escolha outro dia ou marque “Muito urgente”.`, 'err');
+    setBusy(true);
+    const r = await createDesign({ pedidoId, profileId: who, formato, publishDate: publish, due, referencias: refs, observacoes: obs, urgente });
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast(`Enviado para ${w ? designerName(w) : 'a designer'} · prazo ${dayLabel(due)}`);
+    if (r.warning) toast(r.warning, 'err');
+    router.refresh();
+    onDone?.();
+  }
+
+  if (!designers.length) {
+    return <div className="card empty"><p style={{ margin: 0 }}>Ninguém está marcado como “faz artes”. Marque a pessoa na aba Equipe.</p></div>;
+  }
+  return (
+    <div className="card rt-pad">
+      <div className="alt-ask" style={{ marginBottom: 14 }}>
+        <b>Vai junto:</b> {clientName} · <a href={docUrl} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Google Doc</a>
+      </div>
+      <div className="field"><label>Designer</label>
+        <div className="alt-people">
+          {designers.map((x) => (
+            <button key={x.id} type="button" className={`person${who === x.id ? ' on' : ''}`} onClick={() => { setWho(x.id); suggest(x, publish); }}>
+              <b>{designerName(x)}</b><span>{x.hours || 'entrega nos dias marcados'}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field"><label>Formato da arte</label>
+        <div className="chips">
+          {FORMATO_KEYS.map((k) => (
+            <button key={k} type="button" className={`chip-opt${formato === k ? ' on' : ''}`} onClick={() => setFormato(k)}>{FORMATOS[k].label}</button>
+          ))}
+        </div>
+      </div>
+      <div className="row2">
+        <div className="field"><label>Data de publicação</label>
+          <input className="input" type="date" value={publish} min={today} onChange={(e) => { setPublish(e.target.value); suggest(w, e.target.value); }} />
+        </div>
+        <div className="field"><label>Prazo da arte</label>
+          <input className="input" type="date" value={due} min={today} max={publish || undefined} onChange={(e) => { setDue(e.target.value); setTouched(true); setUrgente(false); }} />
+          {w && <CargaAviso who={designerName(w)} id={w.id} due={due} carga={carga} urgente={urgente} setUrgente={setUrgente}
+            livre={due ? nextFreeDay(carga, w.id, w.days, due) : undefined} onLivre={() => { setDue(nextFreeDay(carga, w.id, w.days, due)); setTouched(true); }} />}
+          {w && due && !worksOn(w.days, due) && <span className="hint" style={{ color: 'var(--late)' }}>{designerName(w)} não entrega nesse dia.</span>}
+          {due && publish && isTight(due, publish) && <span className="hint" style={{ color: 'var(--late)' }}>Prazo apertado: sobram menos de {FOLGA_PUBLICACAO} dias úteis para conferir e o cliente aprovar.</span>}
+          {due && <span className="hint">Sugerido pelos dias de entrega {w ? `de ${designerName(w)}` : 'da designer'}{publish ? `, ${FOLGA_PUBLICACAO} dias úteis antes da publicação` : ''}.</span>}
+        </div>
+      </div>
+      <div className="field"><label>Referências (opcional)</label>
+        <textarea className="textarea" rows={2} value={refs} onChange={(e) => setRefs(e.target.value)} placeholder="Links de referência, posts parecidos, paleta…" />
+      </div>
+      <div className="field"><label>Observações (opcional)</label>
+        <textarea className="textarea" rows={2} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: usar as fotos novas da pasta de dezembro." />
+      </div>
+      <button className="btn" disabled={busy || (cheio && !urgente)} onClick={submit}><Icon name="send" />{busy ? 'Enviando…' : `Enviar para ${w ? designerName(w) : 'design'}`}</button>
+      <p className="small muted" style={{ margin: '8px 0 0' }}>Quando a arte ficar pronta, volta para você conferir e chega no seu e-mail.</p>
+    </div>
+  );
+}
+
+/** Selo de status/prazo da arte. */
+export function DesignStatusTag({ d, today }: { d: DesignPedido; today: string }) {
+  if (d.status === 'revisao') return <span className="status alt-rev">Revisão · entregue {fmtDate(d.delivered_at)}</span>;
+  if (d.status === 'entregue') return <span className="status aprovado">{d.post_id ? 'Com o cliente' : 'Entregue'}</span>;
+  if (d.status === 'cancelado') return <span className="status">Cancelado</span>;
+  const late = !!d.due_date && d.due_date < today;
+  const label = `${DESIGN_STATUS[d.status]} · ${late ? `atrasado, era ${dayLabel(d.due_date)}` : d.due_date === today ? 'prazo hoje' : d.due_date ? `prazo ${dayLabel(d.due_date)}` : 'sem prazo'}`;
+  return <span className={`status ${late ? 'atraso' : 'ajustes'}`}>{label}</span>;
+}
+
+/**
+ * Card de uma arte. A designer começa e entrega (com o link da arte); quem pediu, a Kim ou o João
+ * conferem, pedem ajuste e enviam para o cliente aprovar pelo formulário atual de materiais.
+ */
+export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
+  d: DesignPedido; today: string; meId: string; reviewer: boolean; client?: Client | null; showDesigner?: boolean;
+}) {
+  const router = useRouter();
+  const { toast, confirm } = useUI();
+  const mine = d.profile_id === meId;
+  const confer = d.created_by === meId || reviewer;
+  const open = ['aguardando', 'fazendo'].includes(d.status);
+  const [arte, setArte] = useState(d.arte_url ?? '');
+  const [note, setNote] = useState(d.entrega_note ?? '');
+  const [back, setBack] = useState<string | null>(null);
+  const [upload, setUpload] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function run(fn: () => Promise<Res>, msg: string) {
+    setBusy(true);
+    const r = await fn();
+    setBusy(false);
+    if (!r.ok) { toast(r.error, 'err'); return false; }
+    toast(msg);
+    if (r.warning) toast(r.warning, 'err');
+    setBack(null);
+    router.refresh();
+    return true;
+  }
+  async function cancel() {
+    const ok = await confirm({ title: 'Cancelar esta arte?', text: `Sai da fila de ${d.designer_name || 'quem ia fazer'}.`, okLabel: 'Cancelar arte', danger: true });
+    if (ok) run(() => cancelDesign(d.id), 'Arte cancelada');
+  }
+
+  return (
+    <section className={`card alt-card${open || d.status === 'revisao' ? '' : ' quiet'}`}>
+      <div className="alt-body">
+        <div className="alt-head">
+          <div style={{ minWidth: 0 }}>
+            <div className="alt-title">{designTitle(d)}</div>
+            <div className="small muted">
+              {FORMATOS[formatoOf(d.formato)].label}
+              {showDesigner || !mine ? <> · faz: <b>{d.designer_name || 'sem designer'}</b></> : null}
+              {d.created_by_name ? ` · pedido por ${d.created_by_name}` : ''}
+              {d.origem ? ` · texto: ${d.origem}` : ''}
+            </div>
+          </div>
+          <DesignStatusTag d={d} today={today} />
+        </div>
+        {open && d.back_note && <div className="alt-back"><b>Ajuste pedido:</b> {d.back_note}</div>}
+        <div className="row" style={{ gap: 14 }}>
+          {d.doc_url && <a className="small" href={d.doc_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Abrir o texto (Google Doc)</a>}
+          {d.arte_url && <a className="small" href={d.arte_url} target="_blank" rel="noopener noreferrer"><Icon name="image" /> Abrir a arte</a>}
+        </div>
+        {d.referencias && <div className="alt-ask"><b>Referências:</b> {d.referencias}</div>}
+        {d.observacoes && <div className="alt-ask"><b>Observações:</b> {d.observacoes}</div>}
+        {!open && d.entrega_note && <div className="alt-hand"><b>{d.designer_name || 'Designer'}:</b> {d.entrega_note}</div>}
+
+        {/* designer: começar e entregar com o link da arte */}
+        {mine && open && (
+          <>
+            <div className="field" style={{ marginBottom: 0 }}><label>Link da arte (Canva ou Drive)</label>
+              <input className="input" type="url" value={arte} onChange={(e) => setArte(e.target.value)} placeholder="https://www.canva.com/… ou https://drive.google.com/…" />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}><label>Recado para {d.created_by_name || 'quem pediu'} (opcional)</label>
+              <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
+            </div>
+            <div className="row">
+              {d.status === 'aguardando' && <button className="btn line" disabled={busy} onClick={() => run(() => startDesign(d.id), 'Agora está em “fazendo”')}><Icon name="pen" />Começar</button>}
+              <button className="btn" disabled={busy} onClick={() => run(() => deliverDesign({ id: d.id, arteUrl: arte, note, deliver: true }), `Entregue para ${d.created_by_name || 'conferência'}`)}><Icon name="send" />Entregar para conferência</button>
+              <button className="btn line" disabled={busy} onClick={() => run(() => deliverDesign({ id: d.id, arteUrl: arte, note, deliver: false }), 'Link salvo')}>Salvar link</button>
+            </div>
+          </>
+        )}
+
+        {/* quem pediu (Renata), Kim ou João: conferir */}
+        {confer && d.status === 'revisao' && back === null && (
+          <div className="row">
+            <button className="btn" disabled={busy} onClick={() => run(() => approveDesign(d.id), 'Arte entregue ✓')}><Icon name="check" />Arte ok, marcar como entregue</button>
+            <button className="btn line" disabled={busy} onClick={() => setBack('')}>Pedir ajuste</button>
+          </div>
+        )}
+        {back !== null && (
+          <>
+            <div className="field" style={{ marginBottom: 0 }}><label>O que precisa ajustar?</label>
+              <textarea className="textarea" value={back} onChange={(e) => setBack(e.target.value)} autoFocus />
+            </div>
+            <div className="row">
+              <button className="btn" disabled={busy} onClick={() => run(() => sendBackDesign(d.id, back), `Voltou para ${d.designer_name || 'a designer'}`)}>Devolver para {d.designer_name || 'a designer'}</button>
+              <button className="btn ghost" onClick={() => setBack(null)}>Voltar</button>
+            </div>
+          </>
+        )}
+
+        {/* arte entregue: segue para o cliente aprovar pelo fluxo atual de materiais */}
+        {confer && d.status === 'entregue' && !d.post_id && client && (
+          <div className="row">
+            <button className="btn" onClick={() => setUpload(true)}><Icon name="upload" />Enviar para o cliente aprovar</button>
+          </div>
+        )}
+
+        {confer && (open || d.status === 'revisao') && back === null && (
+          <div className="row">
+            <EditarBtn kind="design" id={d.id} />
+            <button className="btn sm ghost" onClick={cancel}><Icon name="trash" />Cancelar arte</button>
+          </div>
+        )}
+        {/* conversa entre quem pediu e a designer */}
+        <Conversa kind="design" id={d.id} label={mine ? `Falar com ${(d.created_by_name || 'quem pediu').split(' ')[0]}` : `Falar com ${(d.designer_name || 'a designer').split(' ')[0]}`} />
+      </div>
+      {upload && client && (
+        <UploadForm
+          client={client}
+          onClose={() => setUpload(false)}
+          onDone={() => router.refresh()}
+          preset={{
+            title: `${FORMATOS[formatoOf(d.formato)].label}${d.origem ? ` · ${d.origem.split(' · ').slice(1).join(' · ')}` : ''}`.slice(0, 200),
+            format: FORMATOS[formatoOf(d.formato)].post,
+            scheduled: d.publish_date,
+            artUrl: d.arte_url,
+            onCreated: (postId) => linkDesignPost(d.id, postId),
+          }}
+        />
+      )}
+    </section>
+  );
+}

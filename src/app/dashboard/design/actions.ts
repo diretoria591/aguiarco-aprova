@@ -1,0 +1,234 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { createClient } from '@/lib/supabase/server';
+import { currentViewer } from '@/lib/auth';
+import { teamMail } from '@/lib/team-mail';
+import { dayLabel } from '@/lib/alteracoes';
+import { firstName } from '@/lib/format';
+import { writerName, type PedidoRoteiro } from '@/lib/pedidos-roteiro';
+import { FORMATOS, designTitle, type DesignFormato, type DesignPedido } from '@/lib/design';
+import { DESIGN_SELECT, normDesign } from '@/lib/design-server';
+import { checkCarga } from '@/lib/carga-server';
+
+type Result = { ok: true; warning?: string } | { ok: false; error: string };
+type Supa = Awaited<ReturnType<typeof createClient>>;
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+const URL_OK = /^https?:\/\/\S+$/i;
+
+async function me() {
+  const v = await currentViewer();
+  if (!v) return null;
+  // Kim e João (quem revisa) acompanham tudo
+  return { ...v.real, reviewer: v.real.owner || v.real.sections.includes('alteracoes') };
+}
+type Me = NonNullable<Awaited<ReturnType<typeof me>>>;
+/** Quem confere a arte e envia ao cliente: quem pediu (Renata), a Kim ou o João. */
+const canConfer = (u: Me, d: Pick<DesignPedido, 'created_by'>) => d.created_by === u.id || u.reviewer;
+/** Quem mexe na arte: a designer da demanda (ou Kim/João). */
+const canWork = (u: Me, d: Pick<DesignPedido, 'profile_id'>) => d.profile_id === u.id || u.reviewer;
+
+function refresh() {
+  revalidatePath('/dashboard/design');
+  revalidatePath('/dashboard/demandas');
+  revalidatePath('/dashboard', 'layout');
+}
+const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e) });
+
+async function loadDesign(supabase: Supa, id: string) {
+  const { data } = await supabase.from('design_pedidos').select(DESIGN_SELECT).eq('id', id).maybeSingle();
+  return data ? normDesign(data as Record<string, unknown>) : null;
+}
+
+/** Para a designer: pedido novo ou ajuste pedido. */
+function notifyDesigner(supabase: Supa, d: DesignPedido, kind: 'nova' | 'volta', by: string) {
+  const what = designTitle(d);
+  const prazo = d.due_date ? ` Prazo: ${dayLabel(d.due_date, true)}.` : '';
+  return teamMail(supabase, d.profile_id, {
+    tag: kind === 'volta' ? 'AJUSTE NA ARTE' : 'ARTE PARA CRIAR',
+    subject: kind === 'volta' ? `Ajuste na arte: ${what}` : `Arte para criar: ${what}${d.due_date ? ` · prazo ${dayLabel(d.due_date)}` : ''}`,
+    lead: kind === 'volta' ? `${firstName(by)} conferiu a arte de ${what} e pediu um ajuste.${prazo}` : `${firstName(by)} pediu uma arte para você: ${what}.${prazo}`,
+    extra: kind === 'volta' ? (d.back_note ? `Recado: ${d.back_note}` : '') : [
+      d.doc_url ? `Texto (Google Doc): ${d.doc_url}` : '',
+      d.referencias ? `Referências: ${d.referencias}` : '',
+      d.observacoes ? `Observações: ${d.observacoes}` : '',
+    ].filter(Boolean).join('\n'),
+    button: 'Abrir Design', path: '/dashboard/design',
+    foot: 'Quando terminar, cole o link da arte (Canva/Drive) no Aprova e entregue para conferência.',
+    key: `design-${d.id}-${kind}`,
+  });
+}
+
+/**
+ * Enviar para design: cria a demanda de arte ligada à demanda de texto entregue.
+ * O cliente e o link do Google Doc vêm da demanda de texto.
+ */
+export async function createDesign(input: {
+  pedidoId: string; profileId: string; formato: DesignFormato; publishDate: string | null; due: string;
+  referencias: string; observacoes: string;
+  /** "Muito urgente": libera o dia em que a designer já está no limite */
+  urgente?: boolean;
+}): Promise<Result> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  if (!input.profileId) return { ok: false, error: 'Escolha a designer.' };
+  if (!(input.formato in FORMATOS)) return { ok: false, error: 'Escolha o formato da arte.' };
+  if (!input.due || !YMD.test(input.due)) return { ok: false, error: 'Escolha o prazo.' };
+  const publish = input.publishDate && YMD.test(input.publishDate) ? input.publishDate : null;
+  if (!publish) return { ok: false, error: 'Escolha a data de publicação.' };
+  if (input.due > publish) return { ok: false, error: 'O prazo da arte fica depois da publicação.' };
+  try {
+    const supabase = await createClient();
+    const { data: ped } = await supabase.from('roteiro_pedidos').select('*, clients(id, name, logo_url)').eq('id', input.pedidoId).maybeSingle();
+    const p = ped as PedidoRoteiro | null;
+    if (!p) return { ok: false, error: 'Demanda não encontrada.' };
+    if (!(p.profile_id === u.id || p.created_by === u.id || u.reviewer)) return { ok: false, error: 'Só quem fez o texto (ou a Kim e o João) envia para design.' };
+    if (!['revisao', 'enviado', 'concluido'].includes(p.status)) return { ok: false, error: 'Marque a demanda como entregue antes de enviar para design.' };
+    if (!p.doc_url) return { ok: false, error: 'Esta demanda não tem o link do Google Doc.' };
+    if (!p.client_id) return { ok: false, error: 'Esta demanda não é de um cliente.' };
+    const { data: prof } = await supabase.from('profiles').select('name, nickname, does_design').eq('id', input.profileId).maybeSingle();
+    if (!prof || !(prof as { does_design?: boolean }).does_design) return { ok: false, error: 'Escolha uma designer da lista.' };
+    const cheio = await checkCarga(supabase, [{ profileId: input.profileId, due: input.due, name: writerName(prof as { name: string; nickname: string | null }) }], !!input.urgente);
+    if (cheio) return { ok: false, error: cheio };
+    const { data, error } = await supabase.from('design_pedidos').insert({
+      pedido_id: p.id, client_id: p.client_id, doc_url: p.doc_url,
+      profile_id: input.profileId, designer_name: writerName(prof as { name: string; nickname: string | null }),
+      formato: input.formato, publish_date: publish, due_date: input.due,
+      referencias: input.referencias.trim().slice(0, 4000), observacoes: input.observacoes.trim().slice(0, 4000),
+      created_by: u.id, created_by_name: u.name,
+    }).select(DESIGN_SELECT).single();
+    if (error) throw error;
+    const warning = await notifyDesigner(supabase, normDesign(data as Record<string, unknown>), 'nova', u.name);
+    refresh();
+    return { ok: true, warning };
+  } catch (e) { return fail(e); }
+}
+
+/** Designer: aguardando → fazendo. */
+export async function startDesign(id: string): Promise<Result> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  try {
+    const supabase = await createClient();
+    const cur = await loadDesign(supabase, id);
+    if (!cur) return { ok: false, error: 'Demanda não encontrada.' };
+    if (!canWork(u, cur)) return { ok: false, error: 'Esta arte é de outra designer.' };
+    if (cur.status !== 'aguardando') return { ok: false, error: 'Esta arte já começou.' };
+    const now = new Date().toISOString();
+    const { error } = await supabase.from('design_pedidos').update({ status: 'fazendo', started_at: now, updated_at: now }).eq('id', id).eq('status', 'aguardando');
+    if (error) throw error;
+    refresh();
+    return { ok: true };
+  } catch (e) { return fail(e); }
+}
+
+/** Designer: salva o link da arte e, se `deliver`, entrega para conferência (avisa quem pediu). */
+export async function deliverDesign(input: { id: string; arteUrl: string; note: string; deliver: boolean }): Promise<Result> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  const arte = (input.arteUrl ?? '').trim();
+  if (arte && !URL_OK.test(arte)) return { ok: false, error: 'O link da arte precisa começar com https://.' };
+  if (input.deliver && !arte) return { ok: false, error: 'Cole o link da arte (Canva ou Drive) para entregar.' };
+  try {
+    const supabase = await createClient();
+    const cur = await loadDesign(supabase, input.id);
+    if (!cur) return { ok: false, error: 'Demanda não encontrada.' };
+    if (!canWork(u, cur)) return { ok: false, error: 'Esta arte é de outra designer.' };
+    if (!['aguardando', 'fazendo'].includes(cur.status)) return { ok: false, error: 'Esta arte já foi entregue.' };
+    const now = new Date().toISOString();
+    const values = {
+      arte_url: arte, entrega_note: (input.note ?? '').trim().slice(0, 2000), updated_at: now,
+      ...(cur.started_at ? {} : { started_at: now }),
+      ...(input.deliver ? { status: 'revisao' as const, delivered_at: now } : cur.status === 'aguardando' ? { status: 'fazendo' as const } : {}),
+    };
+    const { error } = await supabase.from('design_pedidos').update(values).eq('id', input.id);
+    if (error) throw error;
+    let warning: string | undefined;
+    if (input.deliver) {
+      const d = { ...cur, ...values };
+      const what = designTitle(d);
+      warning = await teamMail(supabase, cur.created_by, {
+        tag: 'ARTE PARA CONFERIR',
+        subject: `Arte pronta: ${what} (${cur.designer_name || 'design'})`,
+        lead: `${cur.designer_name || 'A designer'} entregou a arte de ${what}.${cur.due_date ? ` O prazo era ${dayLabel(cur.due_date, true)}.` : ''}`,
+        extra: [`Arte: ${arte}`, d.entrega_note ? `Recado: ${d.entrega_note}` : ''].filter(Boolean).join('\n'),
+        button: 'Conferir a arte', path: '/dashboard/demandas',
+        foot: 'Confira e marque como entregue, ou peça ajuste. Depois, envie para o cliente aprovar.',
+        key: `design-${cur.id}-entregue`,
+      });
+    }
+    refresh();
+    return { ok: true, warning };
+  } catch (e) { return fail(e); }
+}
+
+/** Quem pediu (Renata), Kim ou João: arte conferida → entregue. */
+export async function approveDesign(id: string): Promise<Result> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  try {
+    const supabase = await createClient();
+    const cur = await loadDesign(supabase, id);
+    if (!cur || cur.status !== 'revisao') return { ok: false, error: 'Esta arte não está esperando conferência.' };
+    if (!canConfer(u, cur)) return { ok: false, error: 'Só quem pediu a arte (ou a Kim e o João) confere.' };
+    const now = new Date().toISOString();
+    const { error } = await supabase.from('design_pedidos').update({ status: 'entregue', done_at: now, updated_at: now }).eq('id', id).eq('status', 'revisao');
+    if (error) throw error;
+    refresh();
+    return { ok: true };
+  } catch (e) { return fail(e); }
+}
+
+/** Devolve a arte para a designer, com recado. */
+export async function sendBackDesign(id: string, note: string): Promise<Result> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  if (!note.trim()) return { ok: false, error: 'Explique o que precisa ajustar.' };
+  try {
+    const supabase = await createClient();
+    const cur = await loadDesign(supabase, id);
+    if (!cur || cur.status !== 'revisao') return { ok: false, error: 'Esta arte não está esperando conferência.' };
+    if (!canConfer(u, cur)) return { ok: false, error: 'Só quem pediu a arte (ou a Kim e o João) confere.' };
+    const back = note.trim().slice(0, 2000);
+    const { error } = await supabase.from('design_pedidos').update({ status: 'fazendo', back_note: back, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) throw error;
+    const warning = await notifyDesigner(supabase, { ...cur, back_note: back }, 'volta', u.name);
+    refresh();
+    return { ok: true, warning };
+  } catch (e) { return fail(e); }
+}
+
+export async function cancelDesign(id: string): Promise<Result> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  try {
+    const supabase = await createClient();
+    const cur = await loadDesign(supabase, id);
+    if (!cur) return { ok: false, error: 'Demanda não encontrada.' };
+    if (!canConfer(u, cur)) return { ok: false, error: 'Só quem pediu (ou a Kim e o João) cancela.' };
+    const { error } = await supabase.from('design_pedidos').update({ status: 'cancelado', updated_at: new Date().toISOString() })
+      .eq('id', id).in('status', ['aguardando', 'fazendo', 'revisao']);
+    if (error) throw error;
+    refresh();
+    return { ok: true };
+  } catch (e) { return fail(e); }
+}
+
+/** Depois que a arte vira material para o cliente aprovar (fluxo atual de posts), guarda o vínculo. */
+export async function linkDesignPost(id: string, postId: string): Promise<Result> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  try {
+    const supabase = await createClient();
+    const cur = await loadDesign(supabase, id);
+    if (!cur || cur.status !== 'entregue') return { ok: false, error: 'Esta arte ainda não foi conferida.' };
+    if (!canConfer(u, cur)) return { ok: false, error: 'Só a Renata, a Kim ou o João enviam para o cliente.' };
+    const { data: post } = await supabase.from('posts').select('id, client_id').eq('id', postId).maybeSingle();
+    if (!post || post.client_id !== cur.client_id) return { ok: false, error: 'Material não encontrado.' };
+    const { error } = await supabase.from('design_pedidos').update({ post_id: postId, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) throw error;
+    refresh();
+    if (cur.client_id) revalidatePath(`/dashboard/clientes/${cur.client_id}`);
+    return { ok: true };
+  } catch (e) { return fail(e); }
+}

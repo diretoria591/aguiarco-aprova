@@ -46,8 +46,19 @@ export type ShellAlt = {
 
 export type ShellFeedback = { id: string; message: string; tone: string; sent_by_name: string; created_at: string; ref_month: string } | null;
 
-export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null }: {
-  feedback?: ShellFeedback;
+/** Artes: fila da designer, para conferir (quem pediu) e atrasadas (Kim e João). */
+export type ShellDesign = { fila: number; conferir: number; atrasadas: number } | null;
+
+/** Planejamento estratégico: o que precisa da estrategista agora, abertos dela e atrasados (Kim e João). */
+export type ShellPlan = { acao: number; abertos: number; atrasados: number } | null;
+
+/** Demandas que a pessoa subiu, mensagens novas (como quem pediu / como quem faz) e alterações no perfil. */
+export type ShellExtra = {
+  subi: { abertas: number; conferir: number }; msgPediu: number; msgFaz: number; perfilMinhas: number; perfilConferir: number;
+} | null;
+
+export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null }: {
+  feedback?: ShellFeedback; design?: ShellDesign; plan?: ShellPlan; extra?: ShellExtra;
   children: ReactNode; queueCount?: number; cobrarCount?: number; tasks?: ShellTasks; team?: TeamOption[] | null; pautas?: ShellPauta[]; entregas?: ShellEntregas; alt?: ShellAlt | null;
 }) {
   const me = useMe();
@@ -60,6 +71,10 @@ export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = 
     : path.startsWith('/dashboard/desempenho') ? 'desempenho'
     : path.startsWith('/dashboard/projetos') ? 'projetos'
     : path.startsWith('/dashboard/roteiros/pedidos') ? 'pedidos'
+    : path.startsWith('/dashboard/design') ? 'design'
+    : path.startsWith('/dashboard/planejamento') ? 'planejamento'
+    : path.startsWith('/dashboard/perfil') ? 'perfil'
+    : path.startsWith('/dashboard/subi') ? 'subi'
     : path.startsWith('/dashboard/alteracoes') ? 'alteracoes'
     : path.startsWith('/dashboard/demandas') ? 'demandas'
     : path.startsWith('/dashboard/agendamento') ? 'agendamento'
@@ -121,13 +136,26 @@ export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = 
     ...l,
     href: l.key === 'numeros' && tasks ? `/dashboard/numeros?mes=${tasks.month}` : l.href,
     extra: l.key === 'agendamento' ? badge(queueCount) : l.key === 'cobrar' ? badge(cobrarCount) : l.key === 'numeros' ? badge(tasks?.numbersMissing ?? 0)
-      : l.key === 'alteracoes' ? badge((alt?.encaminhar ?? 0) + (alt?.revisar ?? 0)) : null,
-    show: l.key === 'numeros' ? showNumeros : can(l.key),
+      : l.key === 'alteracoes' ? badge((alt?.encaminhar ?? 0) + (alt?.revisar ?? 0))
+      : l.key === 'design' ? badge((design?.fila ?? 0) + (can('alteracoes') ? design?.atrasadas ?? 0 : 0))
+      : l.key === 'planejamento' ? badge((plan?.acao ?? 0) + (can('alteracoes') ? plan?.atrasados ?? 0 : 0))
+      : l.key === 'perfil' ? badge(can('alteracoes') ? extra?.perfilConferir ?? 0 : 0) : null,
+    // Design: quem faz arte e quem acompanha a equipe (Kim e João)
+    show: l.key === 'numeros' ? showNumeros : l.key === 'design' ? can('design') || can('alteracoes')
+      // Planejamento: estrategistas, Kim e João (e quem recebeu um planejamento)
+      : l.key === 'planejamento' ? can('planejamento') || can('alteracoes') || (plan?.abertos ?? 0) > 0
+      : l.key === 'perfil' ? can('perfil') || can('alteracoes') : can(l.key),
   }));
   // "Minhas demandas" para quem faz alterações (ou recebeu uma), no topo do menu
-  const escrever = (alt?.roteiros?.escrever ?? 0) + (alt?.roteiros?.recebidos ?? 0);
+  const escrever = (alt?.roteiros?.escrever ?? 0) + (alt?.roteiros?.recebidos ?? 0) + (design?.conferir ?? 0) + (extra?.perfilMinhas ?? 0) + (extra?.msgFaz ?? 0);
   if (alt && (alt.doesChanges || alt.minhas > 0 || escrever > 0)) {
     links.unshift({ key: 'demandas', href: '/dashboard/demandas', label: 'Minhas demandas', extra: badge(alt.minhas + escrever), show: true });
+  }
+  // "Demandas que eu subi": para quem já pediu algo para a equipe (e sempre para Kim e João), logo depois de Minhas demandas
+  const subiN = (extra?.subi.abertas ?? 0) + (extra?.subi.conferir ?? 0);
+  if (extra && (subiN > 0 || extra.msgPediu > 0 || can('alteracoes'))) {
+    const at = links[0]?.key === 'demandas' ? 1 : 0;
+    links.splice(at, 0, { key: 'subi', href: '/dashboard/subi', label: 'Demandas que eu subi', extra: badge(extra.subi.conferir + extra.msgPediu), show: true });
   }
   // pedidos de roteiro (Kim e João): logo depois de Alterações
   const altIdx = links.findIndex((l) => l.key === 'alteracoes');

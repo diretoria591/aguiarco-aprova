@@ -1,0 +1,263 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { createClient } from '@/lib/supabase/server';
+import { currentViewer } from '@/lib/auth';
+import { teamMail } from '@/lib/team-mail';
+import { checkCarga } from '@/lib/carga-server';
+import { firstName } from '@/lib/format';
+import { tipoOf } from '@/lib/pedidos-roteiro';
+import { FORMATOS } from '@/lib/design';
+import { REDES, TIPOS_PERFIL, type PerfilItem } from '@/lib/perfil';
+import { ASSIGNEE_PATH, demandaInfo, loadNaoLidas } from '@/lib/demandas-server';
+import { isKind, type Comentario, type DemandaKind } from '@/lib/demandas';
+
+type Result = { ok: true; warning?: string } | { ok: false; error: string };
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e) });
+
+async function me() {
+  const v = await currentViewer();
+  if (!v) return null;
+  return { ...v.real, reviewer: v.real.owner || v.real.sections.includes('alteracoes') };
+}
+function refresh() {
+  for (const p of ['/dashboard/subi', '/dashboard/demandas', '/dashboard/design', '/dashboard/planejamento', '/dashboard/perfil', '/dashboard/roteiros/pedidos', '/dashboard/alteracoes']) revalidatePath(p);
+  revalidatePath('/dashboard', 'layout');
+}
+
+/* ------------------------------------------------------------------ */
+/* Conversa                                                            */
+/* ------------------------------------------------------------------ */
+
+/** Mensagens da demanda (marca como lidas para quem abriu). */
+export async function listComentarios(kind: DemandaKind, id: string): Promise<{ ok: true; rows: Comentario[] } | { ok: false; error: string }> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  if (!isKind(kind)) return { ok: false, error: 'Demanda inválida.' };
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.from('demanda_comentarios').select('id, author_id, author_name, body, created_at, read_by')
+      .eq('kind', kind).eq('ref_id', id).order('created_at');
+    if (error) throw error;
+    const rows = (data ?? []) as (Comentario & { read_by: string[] })[];
+    const unread = rows.filter((c) => c.author_id !== u.id && !(c.read_by ?? []).includes(u.id));
+    if (unread.length) {
+      await Promise.all(unread.map((c) => supabase.from('demanda_comentarios').update({ read_by: [...(c.read_by ?? []), u.id] }).eq('id', c.id)));
+      revalidatePath('/dashboard', 'layout');
+    }
+    return { ok: true, rows: rows.map(({ read_by: _r, ...c }) => { void _r; return c; }) };
+  } catch (e) { return fail(e) as { ok: false; error: string }; }
+}
+
+/** Manda uma mensagem: de quem pediu para quem faz, ou de quem faz para quem pediu (com e-mail). */
+export async function sendComentario(kind: DemandaKind, id: string, body: string): Promise<Result> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  if (!isKind(kind)) return { ok: false, error: 'Demanda inválida.' };
+  const text = (body ?? '').trim().slice(0, 4000);
+  if (!text) return { ok: false, error: 'Escreva a mensagem.' };
+  try {
+    const supabase = await createClient();
+    const info = await demandaInfo(supabase, kind, id);
+    if (!info) return { ok: false, error: 'Demanda não encontrada.' };
+    const souQuemFaz = info.assigneeIds.includes(u.id) && info.creatorId !== u.id;
+    if (!(souQuemFaz || info.creatorId === u.id || u.reviewer)) return { ok: false, error: 'Só quem pediu e quem faz conversam nesta demanda.' };
+    const { error } = await supabase.from('demanda_comentarios').insert({
+      kind, ref_id: id, author_id: u.id, author_name: u.name, body: text,
+      creator_id: info.creatorId, assignee_ids: info.assigneeIds, to_creator: souQuemFaz, read_by: [u.id],
+    });
+    if (error) throw error;
+    // e-mail para o outro lado
+    const para = souQuemFaz ? [info.creatorId] : info.assigneeIds.filter((x) => x !== u.id);
+    const warns = await Promise.all(para.filter((x): x is string => !!x).map((pid) => teamMail(supabase, pid, {
+      tag: 'MENSAGEM NA DEMANDA',
+      subject: `${firstName(u.name)} comentou: ${info.title}`,
+      lead: `${firstName(u.name)} escreveu na demanda ${info.title}:`,
+      extra: text,
+      button: 'Responder no Aprova', path: souQuemFaz ? '/dashboard/subi' : ASSIGNEE_PATH[kind],
+      foot: 'Responda pelo Aprova, na própria demanda, para a conversa ficar junto com ela.',
+      key: `coment-${kind}-${id}`,
+    })));
+    refresh();
+    return { ok: true, warning: warns.find(Boolean) };
+  } catch (e) { return fail(e); }
+}
+
+/** Não lidas da pessoa ("kind:id" → n), para os botões de mensagem. */
+export async function naoLidas(): Promise<Record<string, number>> {
+  const u = await me();
+  if (!u) return {};
+  try { return (await loadNaoLidas(await createClient(), u.id)).map; } catch { return {}; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Editar depois de subir                                              */
+/* ------------------------------------------------------------------ */
+
+/** O que dá para mudar em cada tipo (o formulário mostra só o que existe). */
+export type EditDados = {
+  kind: DemandaKind;
+  title: string;
+  /** quem faz (para conferir o limite por dia ao mudar o prazo) */
+  assignee: { id: string; name: string; days: number[] } | null;
+  due?: string | null;
+  briefing?: string;
+  material?: string;
+  quantidade?: number;
+  tipo?: string;
+  objetivo?: string; periodo_inicio?: string | null; periodo_fim?: string | null; links?: string;
+  formato?: string; publish_date?: string | null; referencias?: string; observacoes?: string;
+  ref_month?: string;
+  forward_note?: string;
+  etapas?: { id: string; name: string; profile_id: string | null; due: string | null; feita: boolean }[];
+  client_name?: string; sem_cadastro?: boolean; redes?: string[]; itens?: PerfilItem[]; observacao?: string;
+};
+
+const ABERTO: Record<DemandaKind, string[]> = {
+  roteiro: ['fazendo', 'revisao'], alteracao: ['fazendo', 'revisao'], design: ['aguardando', 'fazendo', 'revisao'],
+  planejamento: ['fazendo', 'entregue'], perfil: ['fazendo', 'revisao'],
+};
+const TABLE: Record<Exclude<DemandaKind, 'alteracao'>, string> = {
+  roteiro: 'roteiro_pedidos', design: 'design_pedidos', planejamento: 'planejamentos', perfil: 'perfil_pedidos',
+};
+
+/** Dados atuais para o formulário de edição. */
+export async function getEditDados(kind: DemandaKind, id: string): Promise<{ ok: true; dados: EditDados } | { ok: false; error: string }> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  if (!isKind(kind)) return { ok: false, error: 'Demanda inválida.' };
+  const supabase = await createClient();
+  const info = await demandaInfo(supabase, kind, id);
+  if (!info) return { ok: false, error: 'Demanda não encontrada.' };
+  if (!(info.creatorId === u.id || u.reviewer)) return { ok: false, error: 'Só quem subiu a demanda (ou a Kim e o João) edita.' };
+  if (!info.open) return { ok: false, error: 'Esta demanda já foi fechada.' };
+  if (kind === 'alteracao') {
+    const { data } = await supabase.from('alteracoes').select('forward_note, alteracao_etapas(id, ordem, name, profile_id, due_date, status)').eq('id', id).maybeSingle();
+    const et = ((data?.alteracao_etapas ?? []) as { id: string; ordem: number; name: string; profile_id: string | null; due_date: string | null; status: string }[]).sort((a, b) => a.ordem - b.ordem);
+    return { ok: true, dados: { kind, title: info.title, assignee: null, forward_note: data?.forward_note ?? '', etapas: et.map((e) => ({ id: e.id, name: e.name, profile_id: e.profile_id, due: e.due_date, feita: e.status === 'feita' })) } };
+  }
+  const { data: r } = await supabase.from(TABLE[kind]).select('*').eq('id', id).maybeSingle();
+  if (!r) return { ok: false, error: 'Demanda não encontrada.' };
+  let assignee: EditDados['assignee'] = null;
+  if (r.profile_id) {
+    const { data: pf } = await supabase.from('profiles').select('delivery_days').eq('id', r.profile_id).maybeSingle();
+    assignee = { id: r.profile_id as string, name: (r.assignee_name ?? r.designer_name ?? '') as string, days: (pf?.delivery_days as number[] | null) ?? [1, 2, 3, 4, 5] };
+  }
+  const base = { kind, title: info.title, assignee, due: r.due_date as string | null };
+  if (kind === 'roteiro') return { ok: true, dados: { ...base, tipo: tipoOf(r.tipo), briefing: r.briefing, material: r.material, quantidade: r.quantidade, objetivo: r.objetivo ?? '', periodo_inicio: r.periodo_inicio, periodo_fim: r.periodo_fim, links: r.links ?? '' } };
+  if (kind === 'design') return { ok: true, dados: { ...base, formato: r.formato, publish_date: r.publish_date, referencias: r.referencias, observacoes: r.observacoes } };
+  if (kind === 'planejamento') return { ok: true, dados: { ...base, briefing: r.briefing, ref_month: r.ref_month } };
+  return { ok: true, dados: { ...base, client_name: r.client_name, sem_cadastro: !r.client_id, redes: r.redes ?? [], itens: r.itens ?? [], observacao: r.observacao } };
+}
+
+/** Salva a edição e avisa quem faz o que mudou. Mudar o prazo confere o limite por dia. */
+export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, urgente = false): Promise<Result> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  if (!isKind(kind)) return { ok: false, error: 'Demanda inválida.' };
+  try {
+    const supabase = await createClient();
+    const info = await demandaInfo(supabase, kind, id);
+    if (!info) return { ok: false, error: 'Demanda não encontrada.' };
+    if (!(info.creatorId === u.id || u.reviewer)) return { ok: false, error: 'Só quem subiu a demanda (ou a Kim e o João) edita.' };
+    if (!info.open) return { ok: false, error: 'Esta demanda já foi fechada.' };
+    const cur = await getEditDados(kind, id);
+    if (!cur.ok) return cur;
+    const old = cur.dados;
+    const mudou: string[] = [];
+    const s = (x: unknown, max = 4000) => String(x ?? '').trim().slice(0, max);
+    const date = (x: unknown) => (typeof x === 'string' && YMD.test(x) ? x : null);
+
+    if (kind === 'alteracao') {
+      const note = s(v.forward_note, 1500);
+      if (note !== (old.forward_note ?? '')) {
+        const { error } = await supabase.from('alteracoes').update({ forward_note: note }).eq('id', id);
+        if (error) throw error;
+        mudou.push('observação');
+      }
+      for (const e of old.etapas ?? []) {
+        const nv = date(v.etapas?.find((x) => x.id === e.id)?.due);
+        if (e.feita || !nv || nv === e.due) continue;
+        if (e.profile_id) {
+          const cheio = await checkCarga(supabase, [{ profileId: e.profile_id, due: nv, name: e.name }], urgente);
+          if (cheio) return { ok: false, error: cheio };
+        }
+        const { error } = await supabase.from('alteracao_etapas').update({ due_date: nv }).eq('id', e.id);
+        if (error) throw error;
+        mudou.push(`prazo de ${e.name}`);
+      }
+    } else {
+      const patch: Record<string, unknown> = {};
+      const set = (k: string, val: unknown, label: string, was: unknown) => {
+        if (JSON.stringify(val ?? null) !== JSON.stringify(was ?? null)) { patch[k] = val; mudou.push(label); }
+      };
+      const due = date(v.due);
+      if (!due) return { ok: false, error: 'Escolha o prazo.' };
+      set('due_date', due, 'prazo', old.due);
+      if (kind === 'roteiro') {
+        set('briefing', s(v.briefing), 'briefing', old.briefing);
+        if (old.tipo === 'stories') {
+          const ini = date(v.periodo_inicio), fim = date(v.periodo_fim);
+          if (!s(v.objetivo)) return { ok: false, error: 'Escreva o objetivo da sequência.' };
+          if (!ini || !fim || fim < ini) return { ok: false, error: 'Confira o período da sequência.' };
+          set('objetivo', s(v.objetivo, 1000), 'objetivo', old.objetivo);
+          set('periodo_inicio', ini, 'período', old.periodo_inicio);
+          set('periodo_fim', fim, 'período', old.periodo_fim);
+          set('links', s(v.links), 'material e links', old.links);
+        } else {
+          const q = Math.round(Number(v.quantidade));
+          if (!(q >= 1 && q <= 60)) return { ok: false, error: 'Quantidade entre 1 e 60.' };
+          set('quantidade', q, 'quantidade', old.quantidade);
+          set('material', s(v.material, 200), 'material', old.material);
+        }
+      } else if (kind === 'design') {
+        if (!v.formato || !(v.formato in FORMATOS)) return { ok: false, error: 'Escolha o formato.' };
+        const pub = date(v.publish_date);
+        if (!pub) return { ok: false, error: 'Escolha a data de publicação.' };
+        if (due > pub) return { ok: false, error: 'O prazo da arte fica depois da publicação.' };
+        set('formato', v.formato, 'formato', old.formato);
+        set('publish_date', pub, 'data de publicação', old.publish_date);
+        set('referencias', s(v.referencias), 'referências', old.referencias);
+        set('observacoes', s(v.observacoes), 'observações', old.observacoes);
+      } else if (kind === 'planejamento') {
+        if (!v.ref_month || !MONTH.test(v.ref_month)) return { ok: false, error: 'Escolha o mês.' };
+        set('briefing', s(v.briefing), 'briefing', old.briefing);
+        set('ref_month', v.ref_month, 'mês', old.ref_month);
+      } else if (kind === 'perfil') {
+        const redes = (v.redes ?? []).filter((r) => (REDES as readonly string[]).includes(r));
+        const itens = (v.itens ?? []).filter((i) => TIPOS_PERFIL.some((t) => t.key === i.tipo))
+          .map((i) => ({ tipo: i.tipo, detalhe: s(i.detalhe, 1000), feito: !!i.feito })).slice(0, 20);
+        if (!redes.length) return { ok: false, error: 'Escolha pelo menos uma rede.' };
+        if (!itens.length) return { ok: false, error: 'Escolha o que precisa mudar.' };
+        if (old.sem_cadastro) {
+          if (!s(v.client_name)) return { ok: false, error: 'Escreva o nome do cliente.' };
+          set('client_name', s(v.client_name, 200), 'cliente', old.client_name);
+        }
+        set('redes', redes, 'redes', old.redes);
+        set('itens', itens, 'o que mudar', old.itens);
+        set('observacao', s(v.observacao), 'observação', old.observacao);
+      }
+      if (!Object.keys(patch).length) return { ok: true };
+      if ('due_date' in patch && old.assignee) {
+        const cheio = await checkCarga(supabase, [{ profileId: old.assignee.id, due, name: old.assignee.name || 'A pessoa' }], urgente);
+        if (cheio) return { ok: false, error: cheio };
+      }
+      const { error } = await supabase.from(TABLE[kind]).update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id);
+      if (error) throw error;
+    }
+    if (!mudou.length) return { ok: true };
+    const lista = [...new Set(mudou)];
+    const warns = await Promise.all(info.assigneeIds.filter((x) => x !== u.id).map((pid) => teamMail(supabase, pid, {
+      tag: 'DEMANDA EDITADA',
+      subject: `${firstName(u.name)} editou: ${info.title}`,
+      lead: `${firstName(u.name)} mudou ${lista.join(', ')} da demanda ${info.title}.`,
+      button: 'Ver a demanda', path: ASSIGNEE_PATH[kind],
+      foot: 'Confira o que mudou antes de continuar.',
+      key: `edit-${kind}-${id}`,
+    })));
+    refresh();
+    return { ok: true, warning: warns.find(Boolean) };
+  } catch (e) { return fail(e); }
+}

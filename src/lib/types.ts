@@ -123,6 +123,10 @@ export interface Profile {
   does_changes?: boolean;
   /** Aparece em "quem escreve" nos pedidos de roteiro. */
   writes_roteiros?: boolean;
+  /** faz artes (aparece em "Enviar para design" e tem a seção Design) */
+  does_design?: boolean;
+  /** limite de entregas no mesmo dia (null = sem limite) */
+  max_por_dia?: number | null;
   nickname?: string;
   job?: string;
   /** 1 = segunda … 5 = sexta (ninguém entrega no fim de semana). */

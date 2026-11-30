@@ -72,6 +72,18 @@ export async function loadMyPedidos(supabase: SupabaseClient, profileId: string)
   };
 }
 
+/**
+ * Textos que a pessoa já entregou (com link do Google Doc) e que saíram da revisão nos últimos 30 dias:
+ * continuam à mão para "Enviar para design".
+ */
+export async function loadMyEntregues(supabase: SupabaseClient, profileId: string) {
+  const since = new Date(Date.now() - 30 * 86400e3).toISOString();
+  const { data } = await supabase.from('roteiro_pedidos').select(SELECT).eq('profile_id', profileId)
+    .in('status', ['enviado', 'concluido']).neq('doc_url', '').not('client_id', 'is', null).gte('delivered_at', since)
+    .order('delivered_at', { ascending: false });
+  return (data ?? []) as PedidoRoteiro[];
+}
+
 export type PedidoCounts = {
   escrever: number; revisar: number;
   /** pedidos entre a equipe que chegaram para a pessoa conferir */
@@ -84,12 +96,12 @@ export type PedidoCounts = {
 /** Para o menu e o aviso do topo. */
 export async function loadPedidoCounts(supabase: SupabaseClient, profileId: string, reviewer: boolean, today: string): Promise<PedidoCounts> {
   const [mine, rev, rec, late] = await Promise.all([
-    supabase.from('roteiro_pedidos').select('tipo, quantidade, ref_month, material, due_date, clients(name)').eq('profile_id', profileId).eq('status', 'fazendo').order('due_date'),
+    supabase.from('roteiro_pedidos').select('tipo, quantidade, ref_month, material, periodo_inicio, periodo_fim, due_date, clients(name)').eq('profile_id', profileId).eq('status', 'fazendo').order('due_date'),
     reviewer ? supabase.from('roteiro_pedidos').select('id', { count: 'exact', head: true }).eq('status', 'revisao').eq('peer', false) : Promise.resolve({ count: 0 }),
     supabase.from('roteiro_pedidos').select('id', { count: 'exact', head: true }).eq('status', 'revisao').eq('peer', true).eq('created_by', profileId),
-    reviewer ? supabase.from('roteiro_pedidos').select('tipo, quantidade, ref_month, material, assignee_name, clients(name)').eq('status', 'fazendo').eq('peer', false).lt('due_date', today) : Promise.resolve({ data: [] }),
+    reviewer ? supabase.from('roteiro_pedidos').select('tipo, quantidade, ref_month, material, periodo_inicio, periodo_fim, assignee_name, clients(name)').eq('status', 'fazendo').eq('peer', false).lt('due_date', today) : Promise.resolve({ data: [] }),
   ]);
-  type R = { tipo: string; quantidade: number; ref_month: string; material: string; due_date?: string | null; assignee_name?: string; clients: { name: string } | { name: string }[] | null };
+  type R = { tipo: string; quantidade: number; ref_month: string; material: string; periodo_inicio?: string | null; periodo_fim?: string | null; due_date?: string | null; assignee_name?: string; clients: { name: string } | { name: string }[] | null };
   const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
   const norm = (r: R) => ({ ...r, tipo: tipoOf(r.tipo), clients: one(r.clients) });
   const lista = ((mine.data ?? []) as R[]).map((r) => ({ client: pedidoTitle(norm(r)), due: r.due_date ?? null }));

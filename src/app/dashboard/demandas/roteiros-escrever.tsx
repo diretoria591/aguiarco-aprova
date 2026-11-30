@@ -7,16 +7,30 @@ import { useUI } from '@/components/ui';
 import { PedirTexto, type PedirClient } from '@/components/admin/pedir-texto';
 import { fmtDate } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
-import { TIPOS, filledItems, pedidoTitle, tipoOf, type PedidoRoteiro, type RoteiroItem, type Writer } from '@/lib/pedidos-roteiro';
+import { TIPOS, filledItems, pedidoTitle, periodoLabel, soDoc, tipoOf, type PedidoRoteiro, type RoteiroItem, type Writer } from '@/lib/pedidos-roteiro';
+import { DesignCard, EnviarDesign } from '@/components/admin/design-ui';
+import { Conversa } from '@/components/admin/conversa';
+import { EditarBtn } from '@/components/admin/editar-demanda';
+import { DesignLive } from '@/components/admin/design-live';
+import { FORMATOS, formatoOf, type DesignPedido, type Designer } from '@/lib/design';
+import type { Client } from '@/lib/types';
+
+/** Design: textos entregues que podem ir para a designer e as artes que a pessoa pediu. */
+export type DesignData = {
+  entregues: PedidoRoteiro[]; designers: Designer[]; artes: DesignPedido[]; ligadas: DesignPedido[]; clients: Client[]; reviewer: boolean;
+};
 import { cancelPedido, concluirPedido, savePedido, sendBackPedido } from '../roteiros/pedidos/actions';
 
 /**
  * Pedidos de texto em Minhas demandas: o que a pessoa tem para escrever, o que ela pediu
  * para outra pessoa da equipe e o botão para pedir.
  */
-export function PedidosTexto({ rows, asked, today, month, meId, writers, clients }: {
-  rows: PedidoRoteiro[]; asked: PedidoRoteiro[]; today: string; month: string; meId: string; writers: Writer[]; clients: PedirClient[];
+export function PedidosTexto({ rows, asked, today, month, meId, writers, clients, design }: {
+  rows: PedidoRoteiro[]; asked: PedidoRoteiro[]; today: string; month: string; meId: string; writers: Writer[]; clients: PedirClient[]; design?: DesignData;
 }) {
+  const ligadas = (id: string) => (design?.ligadas ?? []).filter((d) => d.pedido_id === id);
+  const conferir = (design?.artes ?? []).filter((d) => d.status === 'revisao').length;
+  const clientById = new Map((design?.clients ?? []).map((c) => [c.id, c]));
   const [pedir, setPedir] = useState(false);
   const vez = rows.filter((r) => r.status === 'fazendo').length;
   const chegou = asked.filter((r) => r.status === 'revisao').length;
@@ -26,7 +40,7 @@ export function PedidosTexto({ rows, asked, today, month, meId, writers, clients
       {canAsk && (
         <div className="rp-section">
           {!pedir
-            ? <button className="btn line" onClick={() => setPedir(true)}><Icon name="plus" />Pedir roteiro, copy, legenda ou texto para alguém</button>
+            ? <button className="btn line" onClick={() => setPedir(true)}><Icon name="plus" />Pedir roteiro, copy, legenda, texto ou stories para alguém</button>
             : (
               <>
                 <div className="rp-head" style={{ marginBottom: 8 }}><h2 style={{ margin: 0, fontSize: 16, color: 'var(--ink)' }}>Pedir para alguém da equipe</h2>
@@ -39,7 +53,20 @@ export function PedidosTexto({ rows, asked, today, month, meId, writers, clients
       {rows.length > 0 && (
         <section className="rp-section">
           <h2>Para escrever{vez ? ` · ${vez}` : ''}</h2>
-          <div className="alt-list">{rows.map((p) => <EscreverCard key={p.id} p={p} today={today} />)}</div>
+          <div className="alt-list">{rows.map((p) => <EscreverCard key={p.id} p={p} today={today} meId={meId} design={design} ligadas={ligadas(p.id)} />)}</div>
+        </section>
+      )}
+      {(design?.entregues.length ?? 0) > 0 && (
+        <section className="rp-section">
+          <h2>Entregues · enviar para design</h2>
+          <div className="alt-list">{design!.entregues.map((p) => <EscreverCard key={p.id} p={p} today={today} meId={meId} design={design} ligadas={ligadas(p.id)} />)}</div>
+        </section>
+      )}
+      {(design?.artes.length ?? 0) > 0 && (
+        <section className="rp-section">
+          <DesignLive />
+          <h2>Artes que pedi{conferir ? ` · ${conferir} para conferir` : ''}</h2>
+          <div className="alt-list">{design!.artes.map((d) => <DesignCard key={d.id} d={d} today={today} meId={meId} reviewer={design!.reviewer} showDesigner client={d.client_id ? clientById.get(d.client_id) : null} />)}</div>
         </section>
       )}
       {asked.length > 0 && (
@@ -64,7 +91,7 @@ function DueStatus({ p, today }: { p: PedidoRoteiro; today: string }) {
   return <span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(p.due_date)}` : hoje ? 'Prazo hoje' : p.due_date ? `Prazo ${dayLabel(p.due_date)}` : 'Sem prazo'}</span>;
 }
 
-function EscreverCard({ p, today }: { p: PedidoRoteiro; today: string }) {
+function EscreverCard({ p, today, meId, design, ligadas = [] }: { p: PedidoRoteiro; today: string; meId?: string; design?: DesignData; ligadas?: DesignPedido[] }) {
   const router = useRouter();
   const { toast } = useUI();
   const t = TIPOS[tipoOf(p.tipo)];
@@ -75,6 +102,11 @@ function EscreverCard({ p, today }: { p: PedidoRoteiro; today: string }) {
   const [note, setNote] = useState(p.entrega_note ?? '');
   const [busy, setBusy] = useState(false);
   const feitos = filledItems(itens).length;
+  // direcionamento de stories: só o link do Google Doc
+  const doc0 = soDoc(p.tipo);
+  const [toDesign, setToDesign] = useState(false);
+  // texto entregue com link do Doc: pode ir para a designer
+  const podeDesign = !!design && !doing && !!p.doc_url && !!p.client_id && (p.profile_id === meId || design.reviewer);
   const backTo = p.peer ? p.created_by_name || 'quem pediu' : 'a revisão da Kim ou do João';
   const set = (i: number, patch: Partial<RoteiroItem>) => setItens((all) => all.map((x, k) => (k === i ? { ...x, ...patch } : x)));
 
@@ -95,18 +127,54 @@ function EscreverCard({ p, today }: { p: PedidoRoteiro; today: string }) {
         <div className="alt-head">
           <div style={{ minWidth: 0 }}>
             <div className="alt-title">{pedidoTitle(p)}</div>
-            <div className="small muted">{t.label} · {p.fixo_id ? 'demanda fixa do contrato' : `pedido por ${p.created_by_name || 'Kim ou João'}`}{doing && feitos ? ` · rascunho: ${feitos} de ${p.quantidade}` : ''}</div>
+            <div className="small muted">{t.label} · {p.fixo_id ? 'demanda fixa do contrato' : `pedido por ${p.created_by_name || 'Kim ou João'}`}{doing && feitos && !doc0 ? ` · rascunho: ${feitos} de ${p.quantidade}` : ''}</div>
           </div>
-          {doing ? <DueStatus p={p} today={today} /> : <span className="status alt-rev">{p.peer ? `Com ${p.created_by_name || 'quem pediu'}` : 'Em revisão'} · entregue {fmtDate(p.delivered_at)}</span>}
+          {doing ? <DueStatus p={p} today={today} />
+            : p.status === 'revisao' ? <span className="status alt-rev">{p.peer ? `Com ${p.created_by_name || 'quem pediu'}` : 'Em revisão'} · entregue {fmtDate(p.delivered_at)}</span>
+            : <span className="status aprovado">{p.status === 'enviado' ? 'Enviado ao cliente' : 'Concluído'} · entregue {fmtDate(p.delivered_at)}</span>}
         </div>
         {doing && p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> {p.back_note}</div>}
+        {doc0 && p.objetivo && <div className="alt-ask"><b>Objetivo:</b> {p.objetivo}</div>}
+        {doc0 && (p.periodo_inicio || p.periodo_fim) && <div className="alt-ask"><b>Sequência:</b> {periodoLabel(p.periodo_inicio, p.periodo_fim)}</div>}
+        {doc0 && p.links && <div className="alt-ask" style={{ whiteSpace: 'pre-wrap' }}><b>Material e links:</b> {p.links}</div>}
         {p.briefing && <div className="alt-ask"><b>Briefing:</b> {p.briefing}</div>}
+        {!doing && p.doc_url && <div className="small"><a href={p.doc_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Abrir documento</a></div>}
+        {ligadas.map((d) => (
+          <div key={d.id} className="small muted">Em design com <b>{d.designer_name || 'a designer'}</b> · {FORMATOS[formatoOf(d.formato)].label}</div>
+        ))}
+        {podeDesign && !toDesign && (
+          <div className="row"><button className="btn line" onClick={() => setToDesign(true)}><Icon name="image" />Enviar para design</button></div>
+        )}
+        {podeDesign && toDesign && (
+          <>
+            <div className="rp-head"><b style={{ color: 'var(--ink)' }}>Enviar para design</b>
+              <button className="btn sm ghost" onClick={() => setToDesign(false)}><Icon name="x" />Fechar</button></div>
+            <EnviarDesign pedidoId={p.id} clientName={p.clients?.name ?? 'Cliente'} docUrl={p.doc_url} designers={design!.designers} today={today} onDone={() => setToDesign(false)} />
+          </>
+        )}
         {doing && !open && (
           <div className="row">
-            <button className="btn" onClick={() => setOpen(true)}><Icon name="pen" />{feitos ? 'Continuar escrevendo' : 'Escrever agora'}</button>
+            {doc0
+              ? <button className="btn" onClick={() => setOpen(true)}><Icon name="send" />Entregar</button>
+              : <button className="btn" onClick={() => setOpen(true)}><Icon name="pen" />{feitos ? 'Continuar escrevendo' : 'Escrever agora'}</button>}
           </div>
         )}
-        {doing && open && (
+        {doing && open && doc0 && (
+          <>
+            <div className="field" style={{ marginBottom: 0 }}><label>Link do Google Doc com o direcionamento</label>
+              <input className="input" type="url" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="https://docs.google.com/…" />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}><label>Recado para {p.peer ? p.created_by_name || 'quem pediu' : 'a revisão'} (opcional)</label>
+              <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
+            </div>
+            <div className="row">
+              <button className="btn" disabled={busy || !doc.trim()} onClick={() => save(true)}><Icon name="send" />Marcar como entregue</button>
+              <button className="btn ghost" onClick={() => setOpen(false)}>Fechar</button>
+            </div>
+            <p className="small muted" style={{ margin: 0 }}>O direcionamento fica no Google Doc. Ao entregar, vai para {backTo}{p.peer ? '' : ' antes de chegar ao cliente'}, com aviso por e-mail.</p>
+          </>
+        )}
+        {doing && open && !doc0 && (
           <>
             {itens.map((it, i) => (
               <div key={i} className="rp-item">
@@ -134,6 +202,8 @@ function EscreverCard({ p, today }: { p: PedidoRoteiro; today: string }) {
             <p className="small muted" style={{ margin: 0 }}>Ao entregar, vai para {backTo}{p.peer ? '' : ' antes de chegar ao cliente'}, com aviso por e-mail.</p>
           </>
         )}
+        {/* conversa com quem pediu */}
+        {p.created_by && <Conversa kind="roteiro" id={p.id} label={`Falar com ${(p.created_by_name || 'quem pediu').split(' ')[0]}`} />}
       </div>
     </section>
   );
@@ -203,8 +273,10 @@ function PedidoFeitoCard({ p, today }: { p: PedidoRoteiro; today: string }) {
               <button className="btn ghost" onClick={() => setBack(null)}>Voltar</button>
             </>
           )}
+          {back === null && <EditarBtn kind="roteiro" id={p.id} />}
           {back === null && <button className="btn sm ghost" onClick={cancel}><Icon name="trash" />Cancelar pedido</button>}
         </div>
+        <Conversa kind="roteiro" id={p.id} label={`Falar com ${(p.assignee_name || 'quem faz').split(' ')[0]}`} />
       </div>
     </section>
   );
