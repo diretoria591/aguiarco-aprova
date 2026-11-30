@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { removeFiles } from '@/lib/upload';
 import { MAX_UPLOAD_MB, TYPES } from '@/lib/constants';
@@ -32,6 +32,10 @@ function retitle(it: Item, date: string, format: PostFormat): string {
   const old = `${TYPES[it.format].label} ${dm(it.date)}`;
   return it.title.startsWith(old) ? `${TYPES[format].label} ${dm(date)}${it.title.slice(old.length)}` : it.title;
 }
+/** Domingo da semana de `iso` (a semana vai de segunda a domingo). */
+const sundayOf = (iso: string) => addDays(iso, (7 - new Date(`${iso}T12:00:00`).getDay()) % 7);
+type Range = 'mes' | 'ate';
+const rangeKey = (clientId: string) => `aprova:scanner-ate:${clientId}`;
 const locked = (it: Item) => it.state === 'gone' || it.state === 'dup';
 
 export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | 'segment'> }) {
@@ -50,7 +54,21 @@ export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | '
   const [swapLink, setSwapLink] = useState('');
   const [checked, setChecked] = useState(false);
   const [prog, setProg] = useState<Record<string, Prog>>({});
+  const [range, setRange] = useState<Range>('mes');
+  const [ate, setAte] = useState('');
+  const [later, setLater] = useState(0);
   const today = todayIso();
+  const thisSun = sundayOf(today);
+  const nextSun = addDays(thisSun, 7);
+
+  // lembra, por cliente, se o envio é semanal (só neste navegador)
+  useEffect(() => {
+    try { if (localStorage.getItem(rangeKey(client.id)) === 'ate') setRange('ate'); } catch { /* sem armazenamento */ }
+  }, [client.id]);
+  function chooseRange(v: Range) {
+    setRange(v);
+    try { if (v === 'ate') localStorage.setItem(rangeKey(client.id), 'ate'); else localStorage.removeItem(rangeKey(client.id)); } catch { /* sem armazenamento */ }
+  }
   const beauty = client.segment === 'beleza';
 
   const isLate = (it: Item) => it.sel && it.date < today && !it.keepLate;
@@ -61,12 +79,14 @@ export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | '
     setError('');
     if (driveRef(url)?.folder) { setError('Esse é o link de uma pasta do Drive. Para destaques, volte e escolha “Destaques pelo scanner”.'); return; }
     if (!/docs\.google\.com\/document\//.test(url)) { setError('Cole o link de um documento do Google Docs (docs.google.com/document/…).'); return; }
+    if (range === 'ate' && !ate) { setError('Escolha até que data escanear.'); return; }
     setStep('reading');
     try {
-      const res = await fetch('/api/scanner/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: client.id, url }) });
+      const res = await fetch('/api/scanner/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: client.id, url, ate: range === 'ate' ? ate : '' }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Não consegui ler o calendário.');
       setDocTitle(data.title || 'Calendário');
+      setLater(Number(data.later) || 0);
       setFiles(data.files ?? []);
       setItems((data.posts as ScanPost[]).map((p) => ({
         ...p, media: p.media.map(fromScan), cover: p.cover ? fromScan(p.cover) : null,
@@ -322,8 +342,25 @@ export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | '
               onKeyDown={(e) => { if (e.key === 'Enter') read(); }} />
             <span className="hint">O doc e os arquivos do Drive precisam estar abertos para “qualquer pessoa com o link”.</span>
           </div>
+          <div className="field">
+            <label>O que escanear</label>
+            <div className="chips" role="radiogroup" aria-label="O que escanear">
+              <button type="button" role="radio" aria-checked={range === 'mes'} className={`chip-opt${range === 'mes' ? ' on' : ''}`} onClick={() => chooseRange('mes')}>O mês inteiro</button>
+              <button type="button" role="radio" aria-checked={range === 'ate'} className={`chip-opt${range === 'ate' ? ' on' : ''}`} onClick={() => chooseRange('ate')}>Só até uma data</button>
+            </div>
+            {range === 'ate' && (
+              <div className="sc-range">
+                <div className="sc-pick">
+                  <button type="button" className={ate === thisSun ? 'on' : ''} onClick={() => setAte(thisSun)}>Esta semana (até {dm(thisSun)})</button>
+                  <button type="button" className={ate === nextSun ? 'on' : ''} onClick={() => setAte(nextSun)}>Até a próxima semana ({dm(nextSun)})</button>
+                </div>
+                <input className="input" type="date" aria-label="Escanear até" value={ate} onChange={(e) => setAte(e.target.value)} />
+                <span className="hint">{ate ? `Só entram os posts até ${dm(ate)}. Os depois disso ficam para o próximo envio: é só colar o mesmo link de novo.` : 'Para clientes que recebem o envio por semana.'}</span>
+              </div>
+            )}
+          </div>
           {error && <p className="sc-err">{error}</p>}
-          <div className="sc-actions"><button className="btn" onClick={read} disabled={!url.trim()}><Icon name="doc" />Ler calendário</button></div>
+          <div className="sc-actions"><button className="btn" onClick={read} disabled={!url.trim() || (range === 'ate' && !ate)}><Icon name="doc" />Ler calendário</button></div>
         </section>
       )}
 
@@ -334,13 +371,13 @@ export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | '
       {step === 'review' && (
         <>
           <div className="sc-warn"><b>Confira cada post antes de enviar.</b> Abra em Editar e veja data, arquivos, capa e legenda. O cliente recebe exatamente o que estiver aqui.</div>
-          <p className="small muted" style={{ margin: 0 }}>{docTitle} · {items.length} posts encontrados</p>
+          <p className="small muted" style={{ margin: 0 }}>{docTitle} · {items.length} posts encontrados{range === 'ate' && ate ? ` até ${dm(ate)}` : ''}{later > 0 ? ` · ${later} ${later === 1 ? 'post depois dessa data ficou' : 'posts depois dessa data ficaram'} para o próximo envio` : ''}</p>
           <div className="sc-sum">
             {([['all', 'Todos', items.length], ['ok', 'Prontos, já marcados', counts.ok], ['raw', 'Material bruto ou em alteração', counts.raw], ['gone', 'Já foram ou já estão no Aprova', counts.gone]] as const).map(([k, l, n]) => (
               <button key={k} className={`sc-sumb ${k} ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)}><span className="n">{n}</span><span className="l">{l}</span></button>
             ))}
           </div>
-          {!items.length && <div className="card sc-pad"><p className="muted" style={{ margin: 0 }}>Não achei nenhum post. Cada post precisa começar por uma data (ex.: 04/12) e ter os campos Formato, Material e Legenda.</p></div>}
+          {!items.length && <div className="card sc-pad"><p className="muted" style={{ margin: 0 }}>{later > 0 ? `Não tem nenhum post até ${dm(ate)} nesse calendário. Volte e escolha uma data mais para frente.` : 'Não achei nenhum post. Cada post precisa começar por uma data (ex.: 04/12) e ter os campos Formato, Material e Legenda.'}</p></div>}
           <div className="sc-list">
             {shown.map((it) => {
               const lk = locked(it);
