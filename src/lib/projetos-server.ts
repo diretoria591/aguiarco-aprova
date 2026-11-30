@@ -55,13 +55,16 @@ export async function loadProjeto(supabase: SupabaseClient, slug: string) {
 
 export async function loadProjetoData(supabase: SupabaseClient, p: Projeto) {
   const since = new Date(Date.now() - 30 * 86400e3).toISOString();
-  const [tarefas, emails] = await Promise.all([
-    supabase.from('projeto_tarefas').select('*, projeto_itens(*), projeto_movs(*)').eq('projeto_id', p.id).neq('status', 'cancelada')
-      .order('due_date', { ascending: true, nullsFirst: false }),
+  const q = (sel: string) => supabase.from('projeto_tarefas').select(sel).eq('projeto_id', p.id).neq('status', 'cancelada')
+    .order('due_date', { ascending: true, nullsFirst: false });
+  const [first, emails] = await Promise.all([
+    q('*, projeto_itens(*), projeto_movs(*), projeto_arquivos(*)'),
     supabase.from('projeto_emails').select('*').eq('projeto_id', p.id).gte('sent_at', since).order('sent_at', { ascending: false }).limit(300),
   ]);
+  // enquanto a migração dos arquivos (2026-11-30_projeto_arquivos.sql) não roda, o painel segue sem eles
+  const tarefas = first.error && /projeto_arquivos/.test(first.error.message) ? await q('*, projeto_itens(*), projeto_movs(*)') : first;
   return {
-    tarefas: (tarefas.data ?? []) as Tarefa[],
+    tarefas: (tarefas.data ?? []) as unknown as Tarefa[],
     emails: (emails.data ?? []) as ProjEmail[],
     error: tarefas.error?.message ?? emails.error?.message ?? null,
   };

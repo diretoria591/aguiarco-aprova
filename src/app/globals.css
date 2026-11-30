@@ -1097,6 +1097,12 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .pj-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px;align-items:center;font-size:13.5px}
 .pj-item label{display:flex;gap:8px;align-items:center}
 .pj-item.done label{color:var(--muted);text-decoration:line-through}
+.pj-drop{display:flex;gap:10px;align-items:center;border:1.5px dashed var(--line);border-radius:var(--r-sm);padding:14px 16px;cursor:pointer;font-size:13px;color:var(--muted);background:var(--surface)}
+.pj-drop b{color:var(--ink)} .pj-drop:hover,.pj-drop.over{border-color:var(--ink);background:var(--bg)}
+.pj-files{display:grid;gap:4px}
+.pj-file{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;background:var(--bg);border-radius:var(--r-sm);padding:6px 10px;margin-top:4px}
+.pj-file a,.pj-file span{display:flex;gap:6px;align-items:center;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pj-file i{font-style:normal;color:var(--muted);font-size:12px}
 .pj-mov{background:var(--bg);border-radius:var(--r-sm);padding:8px 12px;font-size:13px}
 .pj-quote{background:var(--bg);border-radius:var(--r-sm);padding:8px 12px;font-size:13.5px}
 .pj-gmail{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 16px;margin:0 0 8px;font-size:13.5px}
