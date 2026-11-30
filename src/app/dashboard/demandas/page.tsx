@@ -6,6 +6,7 @@ import { currentMonth, todayYMD } from '@/lib/format';
 import { loadDoers, loadMine } from '@/lib/alteracoes-server';
 import { ensureFixos, loadMyEntregues, loadMyPedidos, loadPedidosBoard, loadWriters } from '@/lib/pedidos-roteiro-server';
 import type { PerfilPedido } from '@/lib/perfil';
+import type { PedidoRoteiro } from '@/lib/pedidos-roteiro';
 import type { Planejamento } from '@/lib/planejamento';
 import { DESIGN_SELECT, loadClientsFull, loadDesignAsked, loadDesignByPedido, loadDesigners, normDesign } from '@/lib/design-server';
 import { PLAN_SELECT, loadEstrategistas } from '@/lib/planejamento-server';
@@ -59,9 +60,12 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
       supabase.from('perfil_pedidos').select('*, clients(id, name, logo_url)')
         .or(`profile_id.eq.${me},and(created_by.eq.${me},status.eq.revisao)`).in('status', ['fazendo', 'revisao']).order('due_date', { nullsFirst: false }),
     ]);
-    const [ligadas, artClients] = await Promise.all([
-      loadDesignByPedido(supabase, [...roteiros.rows, ...entregues].map((r) => r.id)).catch(() => []),
+    const origens = [...roteiros.rows, ...entregues].map((r) => r.id);
+    const [ligadas, artClients, legendasRes] = await Promise.all([
+      loadDesignByPedido(supabase, origens).catch(() => []),
       loadClientsFull(supabase, artes.rows.filter((d) => d.status === 'entregue' && !d.post_id).map((d) => d.client_id)),
+      // legendas pedidas a partir desses textos
+      origens.length ? supabase.from('roteiro_pedidos').select('*').in('origem_id', origens).neq('status', 'cancelado') : Promise.resolve({ data: [] }),
     ]);
     const p = (prof ?? {}) as { delivery_days?: number[] | null; delivery_hours?: string | null };
 
@@ -99,7 +103,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
         fazer={{ artes: f(artesF, itArte), planos: f(planos, itPlano) }}>
         <DemandasView bare rows={f(rows, itAlt)} error={error} meId={me} name={v.view.name} cliente={null} today={today} cores={cores}
           pedidos={{ rows: f(roteiros.rows, itRot), asked: f(roteiros.asked, itRot), writers, clients, month }}
-          design={{ entregues: f(entregues, itRot), designers, artes: f(artes.rows, itAsked), ligadas, clients: artClients, reviewer }}
+          design={{ entregues: f(entregues, itRot), designers, artes: f(artes.rows, itAsked), ligadas, clients: artClients, reviewer, legendas: (legendasRes.data ?? []) as PedidoRoteiro[] }}
           perfil={f(perfis, itPerfil)}
           days={p.delivery_days ?? [1, 2, 3, 4, 5]} hours={p.delivery_hours ?? ''} />
       </DemandasHub>

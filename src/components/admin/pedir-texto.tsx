@@ -4,11 +4,12 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useUI } from '@/components/ui';
 import { addMonths, monthLabel } from '@/lib/format';
-import { dayLabel, nextWorkday, worksOn } from '@/lib/alteracoes';
-import { TIPOS, TIPO_KEYS, qtdTipo, writerName, type PedidoTipo, type Writer } from '@/lib/pedidos-roteiro';
+import { addDays, dayLabel, nextWorkday, worksOn } from '@/lib/alteracoes';
+import { TIPOS, TIPO_KEYS, qtdTipo, writerName, type PedidoRoteiro, type PedidoTipo, type Writer } from '@/lib/pedidos-roteiro';
 import { createPedido } from '@/app/dashboard/roteiros/pedidos/actions';
 import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
-import { diaCheio } from '@/lib/carga';
+import { diaCheio, type Carga } from '@/lib/carga';
+import { Icon } from '@/components/icon';
 
 export type PedirClient = { id: string; name: string };
 
@@ -169,6 +170,100 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone,
       <p className="small muted" style={{ margin: '8px 0 0' }}>
         {peer ? 'Quando ficar pronto, volta para você em Minhas demandas e chega no seu e-mail.' : 'Quando ficar pronto, aparece em “Para revisar” e você recebe um e-mail.'}
       </p>
+    </div>
+  );
+}
+
+/** Último dia de entrega da pessoa antes de `antes` (e depois de hoje) que não está cheio. */
+function diaAntes(carga: Carga, w: Writer, today: string, antes: string) {
+  let d = addDays(antes, -1);
+  for (let i = 0; i < 40 && d > today; i++, d = addDays(d, -1)) if (worksOn(w.days, d) && !diaCheio(carga, w.id, d)) return d;
+  return null;
+}
+
+/**
+ * Enviar para legenda: a partir de um texto entregue (link do Google Doc), pedir a legenda para
+ * outra pessoa (Carol, Eduarda…). Vai junto com o design, não antes: só o prazo da legenda
+ * precisa ficar antes do prazo da arte.
+ */
+export function EnviarLegenda({ origem, writers, meId, today, antesDe, onDone }: {
+  origem: PedidoRoteiro; writers: Writer[]; meId: string; today: string;
+  /** prazo mais cedo das artes desse texto (a legenda precisa ficar pronta antes) */
+  antesDe: string | null;
+  onDone?: () => void;
+}) {
+  const router = useRouter();
+  const { toast } = useUI();
+  const people = writers.filter((x) => x.id !== meId);
+  const carga = useCarga(people.map((x) => x.id));
+  const [who, setWho] = useState<string | null>(null);
+  const [due, setDue] = useState('');
+  const [q, setQ] = useState(1);
+  const [obs, setObs] = useState('');
+  const [urgente, setUrgente] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const w = people.find((x) => x.id === who) ?? null;
+  const cheio = !!w && diaCheio(carga, w.id, due);
+  const depoisDaArte = !!antesDe && !!due && due >= antesDe;
+
+  function pick(id: string) {
+    setWho(id); setUrgente(false);
+    const x = people.find((y) => y.id === id);
+    if (!x) return;
+    // antes da arte (se já tem arte pedida); senão, o próximo dia livre da pessoa
+    setDue((antesDe && diaAntes(carga, x, today, antesDe)) || nextFreeDay(carga, x.id, x.days, today));
+  }
+  async function submit() {
+    if (!who) return toast('Escolha quem escreve a legenda.', 'err');
+    if (!due) return toast('Escolha o prazo.', 'err');
+    if (depoisDaArte) return toast(`A legenda precisa ficar pronta antes da arte (${dayLabel(antesDe)}).`, 'err');
+    if (cheio && !urgente) return toast('O dia está cheio. Escolha outro dia ou marque “Muito urgente”.', 'err');
+    setBusy(true);
+    const r = await createPedido({
+      tipo: 'legenda', clientId: origem.client_id, profileId: who, quantidade: q, refMonth: origem.ref_month, due,
+      briefing: obs, material: origem.doc_url.slice(0, 200), origemId: origem.id, urgente,
+    });
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast(`Legenda pedida para ${w ? writerName(w) : 'a pessoa'} · prazo ${dayLabel(due)}`);
+    if (r.warning) toast(r.warning, 'err');
+    router.refresh();
+    onDone?.();
+  }
+
+  if (!people.length) return <div className="card empty"><p style={{ margin: 0 }}>Ninguém mais está marcado como “escreve roteiros e textos”.</p></div>;
+  return (
+    <div className="card rt-pad">
+      <div className="alt-ask" style={{ marginBottom: 14 }}>
+        <b>Vai junto:</b> {origem.clients?.name ?? 'Cliente'} · <a href={origem.doc_url} target="_blank" rel="noopener noreferrer">Google Doc</a>
+        {antesDe ? <> · a arte é para <b>{dayLabel(antesDe)}</b>, então a legenda fica pronta antes</> : null}
+      </div>
+      <div className="field"><label>Quem escreve a legenda</label>
+        <div className="alt-people">
+          {people.map((x) => (
+            <button key={x.id} type="button" className={`person${who === x.id ? ' on' : ''}`} onClick={() => pick(x.id)}>
+              <b>{writerName(x)}{who === x.id ? ' ✓' : ''}</b><span>{x.hours || 'entrega nos dias marcados'}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="row2">
+        <div className="field"><label>Quantas legendas</label>
+          <input className="input" type="number" min={1} max={60} value={q} onChange={(e) => setQ(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} />
+        </div>
+        <div className="field"><label>Prazo da legenda</label>
+          <input className="input" type="date" value={due} min={today} max={antesDe ? addDays(antesDe, -1) : undefined} onChange={(e) => { setDue(e.target.value); setUrgente(false); }} />
+          {depoisDaArte && <span className="hint" style={{ color: 'var(--late)' }}>Precisa ser antes do prazo da arte ({dayLabel(antesDe)}).</span>}
+          {w && due && !worksOn(w.days, due) && <span className="hint" style={{ color: 'var(--late)' }}>{writerName(w)} não entrega nesse dia.</span>}
+          {w && <CargaAviso who={writerName(w)} id={w.id} due={due} carga={carga} urgente={urgente} setUrgente={setUrgente}
+            livre={due ? nextFreeDay(carga, w.id, w.days, due) : undefined} onLivre={() => setDue(nextFreeDay(carga, w.id, w.days, due))} />}
+        </div>
+      </div>
+      <div className="field"><label>Como deve ser a copy (opcional)</label>
+        <textarea className="textarea" rows={3} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: tom leve, CTA para agendar pelo WhatsApp, usar as hashtags da marca." />
+      </div>
+      <button className="btn" disabled={busy || depoisDaArte || (cheio && !urgente)} onClick={submit}><Icon name="send" />{busy ? 'Enviando…' : `Pedir legenda${w ? ` para ${writerName(w)}` : ''}`}</button>
+      <p className="small muted" style={{ margin: '8px 0 0' }}>Quando ficar pronta, volta para você. Ao enviar a arte para o cliente, a legenda já entra junto.</p>
     </div>
   );
 }

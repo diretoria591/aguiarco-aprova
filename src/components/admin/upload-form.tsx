@@ -110,6 +110,8 @@ type After = 'cliente' | 'agendar';
  */
 export type UploadPreset = {
   title: string; format: PostFormat; scheduled: string | null; artUrl: string;
+  /** legenda que já veio pronta (pedido de legenda ligado ao mesmo texto) */
+  caption?: string;
   onCreated: (postId: string) => Promise<unknown> | void;
 };
 
@@ -626,7 +628,7 @@ export function UploadForm({
 
         <div className="field">
           <label>Legenda / texto para aprovação</label>
-          <textarea className="textarea" name="caption" placeholder="Cole aqui a legenda, o roteiro ou o texto." defaultValue={material?.caption ?? ''} />
+          <textarea className="textarea" name="caption" placeholder="Cole aqui a legenda, o roteiro ou o texto." defaultValue={material?.caption ?? preset?.caption ?? ''} />
         </div>
 
         {isVersion ? (

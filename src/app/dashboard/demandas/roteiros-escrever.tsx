@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
-import { PedirTexto, type PedirClient } from '@/components/admin/pedir-texto';
+import { EnviarLegenda, PedirTexto, type PedirClient } from '@/components/admin/pedir-texto';
 import { fmtDate } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
 import { TIPOS, filledItems, materialEhLink, pedidoTitle, periodoLabel, soDoc, tipoOf, type PedidoRoteiro, type RoteiroItem, type Writer } from '@/lib/pedidos-roteiro';
@@ -22,6 +22,8 @@ import type { Client } from '@/lib/types';
 /** Design: textos entregues que podem ir para a designer e as artes que a pessoa pediu. */
 export type DesignData = {
   entregues: PedidoRoteiro[]; designers: Designer[]; artes: DesignPedido[]; ligadas: DesignPedido[]; clients: Client[]; reviewer: boolean;
+  /** legendas pedidas a partir dos textos (origem_id) */
+  legendas?: PedidoRoteiro[];
 };
 import { cancelPedido, concluirPedido, savePedido, sendBackPedido } from '../roteiros/pedidos/actions';
 
@@ -64,18 +66,18 @@ export function PedidosTexto({ rows, asked, today, month, meId, writers, clients
           <div className="alt-list">{rows.map((p) => (
             <DemandaCompacta key={p.id} cliente={p.clients?.name ?? 'Interno'} tipo={TIPOS[tipoOf(p.tipo)].label} titulo={semCliente(pedidoTitle(p))} cores={cores}
               aberta={p.status === 'fazendo' && !!p.back_note} status={p.status === 'fazendo' ? <DueStatus p={p} today={today} /> : <span className="status alt-rev">Entregue</span>}>
-              <EscreverCard p={p} today={today} meId={meId} design={design} ligadas={ligadas(p.id)} />
+              <EscreverCard p={p} today={today} meId={meId} design={design} ligadas={ligadas(p.id)} writers={writers} />
             </DemandaCompacta>
           ))}</div>
         </section>
       )}
       {(design?.entregues.length ?? 0) > 0 && (
         <section className="rp-section">
-          <h2>Entregues · enviar para design</h2>
+          <h2>Entregues · enviar para design ou legenda</h2>
           <div className="alt-list">{design!.entregues.map((p) => (
             <DemandaCompacta key={p.id} cliente={p.clients?.name ?? 'Interno'} tipo={TIPOS[tipoOf(p.tipo)].label} titulo={semCliente(pedidoTitle(p))} cores={cores}
               status={<span className="status aprovado">{ligadas(p.id).length ? 'Em design' : 'Pode ir para design'}</span>}>
-              <EscreverCard p={p} today={today} meId={meId} design={design} ligadas={ligadas(p.id)} />
+              <EscreverCard p={p} today={today} meId={meId} design={design} ligadas={ligadas(p.id)} writers={writers} />
             </DemandaCompacta>
           ))}</div>
         </section>
@@ -121,7 +123,7 @@ function DueStatus({ p, today }: { p: PedidoRoteiro; today: string }) {
   return <span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(p.due_date)}` : hoje ? 'Prazo hoje' : p.due_date ? `Prazo ${dayLabel(p.due_date)}` : 'Sem prazo'}</span>;
 }
 
-function EscreverCard({ p, today, meId, design, ligadas = [] }: { p: PedidoRoteiro; today: string; meId?: string; design?: DesignData; ligadas?: DesignPedido[] }) {
+function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { p: PedidoRoteiro; today: string; meId?: string; design?: DesignData; ligadas?: DesignPedido[]; writers?: Writer[] }) {
   const router = useRouter();
   const { toast } = useUI();
   const t = TIPOS[tipoOf(p.tipo)];
@@ -134,7 +136,11 @@ function EscreverCard({ p, today, meId, design, ligadas = [] }: { p: PedidoRotei
   const feitos = filledItems(itens).length;
   // direcionamento de stories: só o link do Google Doc
   const doc0 = soDoc(p.tipo);
-  const [toDesign, setToDesign] = useState(false);
+  // depois de entregar: mandar para design e/ou para legenda (ao mesmo tempo; a legenda fica pronta antes da arte)
+  const [envio, setEnvio] = useState<'' | 'design' | 'legenda'>('');
+  const legendas = (design?.legendas ?? []).filter((x) => x.origem_id === p.id && x.status !== 'cancelado');
+  const prazoLegenda = legendas.map((x) => x.due_date).filter((x): x is string => !!x).sort().pop() ?? null;
+  const prazoArte = ligadas.map((x) => x.due_date).filter((x): x is string => !!x).sort()[0] ?? null;
   // texto entregue com link do Doc: pode ir para a designer
   const podeDesign = !!design && !doing && !!p.doc_url && !!p.client_id && (p.profile_id === meId || design.reviewer);
   const backTo = p.peer ? p.created_by_name || 'quem pediu' : 'a revisão da Kim ou do João';
@@ -152,7 +158,7 @@ function EscreverCard({ p, today, meId, design, ligadas = [] }: { p: PedidoRotei
   }
 
   return (
-    <section className={`card alt-card${doing ? '' : ' quiet'}`}>
+    <section className={`card alt-card${doing || envio ? '' : ' quiet'}`}>
       <div className="alt-body">
         <div className="alt-head">
           <div style={{ minWidth: 0 }}>
@@ -170,17 +176,25 @@ function EscreverCard({ p, today, meId, design, ligadas = [] }: { p: PedidoRotei
         {materialEhLink(p.material) && <div className="alt-ask"><b>Material:</b> <Linkify text={p.material} /></div>}
         {p.briefing && <div className="alt-ask" style={{ whiteSpace: 'pre-wrap' }}><b>Briefing:</b> <Linkify text={p.briefing} /></div>}
         {!doing && p.doc_url && <div className="small"><a href={p.doc_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Abrir documento</a></div>}
-        {ligadas.map((d) => (
-          <div key={d.id} className="small muted">Em design com <b>{d.designer_name || 'a designer'}</b> · {FORMATOS[formatoOf(d.formato)].label}</div>
+        {legendas.map((x) => (
+          <div key={x.id} className="small muted">Legenda com <b>{x.assignee_name || 'a equipe'}</b>{x.due_date ? ` · prazo ${dayLabel(x.due_date)}` : ''} · {x.status === 'fazendo' ? 'escrevendo' : 'pronta'}</div>
         ))}
-        {podeDesign && !toDesign && (
-          <div className="row"><button className="btn line" onClick={() => setToDesign(true)}><Icon name="image" />Enviar para design</button></div>
+        {ligadas.map((d) => (
+          <div key={d.id} className="small muted">Em design com <b>{d.designer_name || 'a designer'}</b> · {FORMATOS[formatoOf(d.formato)].label}{d.due_date ? ` · prazo ${dayLabel(d.due_date)}` : ''}</div>
+        ))}
+        {podeDesign && !envio && (
+          <div className="row">
+            <button className="btn line" onClick={() => setEnvio('design')}><Icon name="image" />Enviar para design</button>
+            {writers.some((w) => w.id !== meId) && <button className="btn line" onClick={() => setEnvio('legenda')}><Icon name="text" />Enviar para legenda</button>}
+          </div>
         )}
-        {podeDesign && toDesign && (
+        {podeDesign && envio && (
           <>
-            <div className="rp-head"><b style={{ color: 'var(--ink)' }}>Enviar para design</b>
-              <button className="btn sm ghost" onClick={() => setToDesign(false)}><Icon name="x" />Fechar</button></div>
-            <EnviarDesign pedidoId={p.id} clientName={p.clients?.name ?? 'Cliente'} docUrl={p.doc_url} designers={design!.designers} today={today} onDone={() => setToDesign(false)} />
+            <div className="rp-head"><b style={{ color: 'var(--ink)' }}>{envio === 'design' ? 'Enviar para design' : 'Enviar para legenda'}</b>
+              <button className="btn sm ghost" onClick={() => setEnvio('')}><Icon name="x" />Fechar</button></div>
+            {envio === 'design'
+              ? <EnviarDesign pedidoId={p.id} clientName={p.clients?.name ?? 'Cliente'} docUrl={p.doc_url} designers={design!.designers} today={today} depoisDe={prazoLegenda} onDone={() => setEnvio('')} />
+              : <EnviarLegenda origem={p} writers={writers} meId={meId ?? ''} today={today} antesDe={prazoArte} onDone={() => setEnvio('')} />}
           </>
         )}
         {doing && !open && (

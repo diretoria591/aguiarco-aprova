@@ -6,6 +6,7 @@ import { currentViewer } from '@/lib/auth';
 import { teamMail } from '@/lib/team-mail';
 import { checkCarga } from '@/lib/carga-server';
 import { firstName } from '@/lib/format';
+import { dayLabel } from '@/lib/alteracoes';
 import { tipoOf } from '@/lib/pedidos-roteiro';
 import { FORMATOS } from '@/lib/design';
 import { REDES, TIPOS_PERFIL, type PerfilItem } from '@/lib/perfil';
@@ -240,6 +241,23 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
         set('observacao', s(v.observacao), 'observação', old.observacao);
       }
       if (!Object.keys(patch).length) return { ok: true };
+      // legenda × arte do mesmo texto: a legenda fica pronta antes da arte
+      if ('due_date' in patch && kind === 'roteiro') {
+        const { data: r } = await supabase.from('roteiro_pedidos').select('origem_id').eq('id', id).maybeSingle();
+        if (r?.origem_id) {
+          const { data: art } = await supabase.from('design_pedidos').select('due_date').eq('pedido_id', r.origem_id).neq('status', 'cancelado').not('due_date', 'is', null).order('due_date').limit(1);
+          const antes = art?.[0]?.due_date as string | undefined;
+          if (antes && due >= antes) return { ok: false, error: `A legenda precisa ficar pronta antes da arte (prazo da arte: ${dayLabel(antes, true)}).` };
+        }
+      }
+      if ('due_date' in patch && kind === 'design') {
+        const { data: d } = await supabase.from('design_pedidos').select('pedido_id').eq('id', id).maybeSingle();
+        if (d?.pedido_id) {
+          const { data: leg } = await supabase.from('roteiro_pedidos').select('due_date').eq('origem_id', d.pedido_id).neq('status', 'cancelado').not('due_date', 'is', null).order('due_date', { ascending: false }).limit(1);
+          const depois = leg?.[0]?.due_date as string | undefined;
+          if (depois && due <= depois) return { ok: false, error: `O prazo da arte precisa ser depois do prazo da legenda (${dayLabel(depois, true)}).` };
+        }
+      }
       if ('due_date' in patch && old.assignee) {
         const cheio = await checkCarga(supabase, [{ profileId: old.assignee.id, due, name: old.assignee.name || 'A pessoa' }], urgente);
         if (cheio) return { ok: false, error: cheio };
