@@ -6,6 +6,7 @@ export const SECTIONS = [
   { key: 'alteracoes', label: 'Alterações', href: '/dashboard/alteracoes' },
   { key: 'agendamento', label: 'Agendamento', href: '/dashboard/agendamento' },
   { key: 'roteiros', label: 'Roteiros', href: '/dashboard/roteiros' },
+  { key: 'design', label: 'Design', href: '/dashboard/design' },
   { key: 'cobrar', label: 'Cobrar hoje', href: '/dashboard/cobrar' },
   { key: 'entregas', label: 'Entregas', href: '/dashboard/entregas' },
   { key: 'numeros', label: 'Números', href: '/dashboard/numeros' },

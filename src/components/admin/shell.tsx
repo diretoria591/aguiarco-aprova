@@ -46,8 +46,11 @@ export type ShellAlt = {
 
 export type ShellFeedback = { id: string; message: string; tone: string; sent_by_name: string; created_at: string; ref_month: string } | null;
 
-export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null }: {
-  feedback?: ShellFeedback;
+/** Artes: fila da designer, para conferir (quem pediu) e atrasadas (Kim e João). */
+export type ShellDesign = { fila: number; conferir: number; atrasadas: number } | null;
+
+export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null }: {
+  feedback?: ShellFeedback; design?: ShellDesign;
   children: ReactNode; queueCount?: number; cobrarCount?: number; tasks?: ShellTasks; team?: TeamOption[] | null; pautas?: ShellPauta[]; entregas?: ShellEntregas; alt?: ShellAlt | null;
 }) {
   const me = useMe();
@@ -60,6 +63,7 @@ export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = 
     : path.startsWith('/dashboard/desempenho') ? 'desempenho'
     : path.startsWith('/dashboard/projetos') ? 'projetos'
     : path.startsWith('/dashboard/roteiros/pedidos') ? 'pedidos'
+    : path.startsWith('/dashboard/design') ? 'design'
     : path.startsWith('/dashboard/alteracoes') ? 'alteracoes'
     : path.startsWith('/dashboard/demandas') ? 'demandas'
     : path.startsWith('/dashboard/agendamento') ? 'agendamento'
@@ -121,11 +125,13 @@ export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = 
     ...l,
     href: l.key === 'numeros' && tasks ? `/dashboard/numeros?mes=${tasks.month}` : l.href,
     extra: l.key === 'agendamento' ? badge(queueCount) : l.key === 'cobrar' ? badge(cobrarCount) : l.key === 'numeros' ? badge(tasks?.numbersMissing ?? 0)
-      : l.key === 'alteracoes' ? badge((alt?.encaminhar ?? 0) + (alt?.revisar ?? 0)) : null,
-    show: l.key === 'numeros' ? showNumeros : can(l.key),
+      : l.key === 'alteracoes' ? badge((alt?.encaminhar ?? 0) + (alt?.revisar ?? 0))
+      : l.key === 'design' ? badge((design?.fila ?? 0) + (can('alteracoes') ? design?.atrasadas ?? 0 : 0)) : null,
+    // Design: quem faz arte e quem acompanha a equipe (Kim e João)
+    show: l.key === 'numeros' ? showNumeros : l.key === 'design' ? can('design') || can('alteracoes') : can(l.key),
   }));
   // "Minhas demandas" para quem faz alterações (ou recebeu uma), no topo do menu
-  const escrever = (alt?.roteiros?.escrever ?? 0) + (alt?.roteiros?.recebidos ?? 0);
+  const escrever = (alt?.roteiros?.escrever ?? 0) + (alt?.roteiros?.recebidos ?? 0) + (design?.conferir ?? 0);
   if (alt && (alt.doesChanges || alt.minhas > 0 || escrever > 0)) {
     links.unshift({ key: 'demandas', href: '/dashboard/demandas', label: 'Minhas demandas', extra: badge(alt.minhas + escrever), show: true });
   }

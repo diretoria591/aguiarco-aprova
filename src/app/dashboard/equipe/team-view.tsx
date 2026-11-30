@@ -187,7 +187,11 @@ function DeliveryRow({ u }: { u: Profile }) {
         onClick={() => save({ writes_roteiros: !u.writes_roteiros }, u.writes_roteiros ? 'Saiu da lista de quem escreve' : 'Aparece em quem escreve roteiros e textos')}>
         {u.writes_roteiros ? 'Escreve roteiros e textos ✓' : 'Escreve roteiros e textos'}
       </button>
-      {u.does_changes && (
+      <button className={u.does_design ? 'on' : ''} aria-pressed={!!u.does_design}
+        onClick={() => save({ does_design: !u.does_design }, u.does_design ? 'Saiu da lista de quem faz artes' : 'Aparece em “Enviar para design” (libere a aba Design nas permissões)')}>
+        {u.does_design ? 'Faz artes ✓' : 'Faz artes'}
+      </button>
+      {(u.does_changes || u.does_design) && (
         <>
           <span className="small muted">Entrega:</span>
           {WEEKDAYS.map((w) => (

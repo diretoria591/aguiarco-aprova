@@ -104,9 +104,18 @@ export type DirectMode = {
 };
 type After = 'cliente' | 'agendar';
 
+/**
+ * Material novo já preenchido (ex.: arte que veio da seção Design). Opcional: sem ele o formulário
+ * funciona como sempre. `onCreated` recebe o id do material criado.
+ */
+export type UploadPreset = {
+  title: string; format: PostFormat; scheduled: string | null; artUrl: string;
+  onCreated: (postId: string) => Promise<unknown> | void;
+};
+
 export function UploadForm({
-  client, material, onClose, onDone, stage, direct,
-}: { client: Client; material?: Post; onClose: () => void; onDone?: () => void; stage?: StageMode; direct?: DirectMode }) {
+  client, material, onClose, onDone, stage, direct, preset,
+}: { client: Client; material?: Post; onClose: () => void; onDone?: () => void; stage?: StageMode; direct?: DirectMode; preset?: UploadPreset }) {
   const isVersion = !!material;
   const router = useRouter();
   const me = useMe();
@@ -119,7 +128,12 @@ export function UploadForm({
     () => (material ? splitMedia([...material.post_media].sort((a, b) => a.order_index - b.order_index)).items : []),
     [material],
   );
-  const [itemsState, setItems] = useState<Item[]>(() => oldItems.map((media) => ({ kind: 'keep' as const, media })));
+  const [itemsState, setItems] = useState<Item[]>(() => {
+    const keep = oldItems.map((media) => ({ kind: 'keep' as const, media }));
+    // arte que veio do Design: link do Drive já entra como arquivo (Canva fica só como link para abrir)
+    const embed = !material && preset?.artUrl ? parseVideoLink(preset.artUrl) : null;
+    return embed && embed.provider === 'drive' ? [...keep, { kind: 'link' as const, embed }] : keep;
+  });
   const items = itemsState;
   const [link, setLink] = useState('');
   /** posição que está sendo trocada (mostra a barra "trocar por arquivo ou link") */
@@ -129,7 +143,7 @@ export function UploadForm({
   const lastAsk = material ? [...material.comments].reverse().find((c) => c.author_role === 'client' && c.kind === 'adjustment') : undefined;
   const [cover, setCover] = useState<File | null>(null);
   const [dropOldCover, setDropOldCover] = useState(false);
-  const [type, setType] = useState<PostFormat>(material?.format ?? 'carrossel');
+  const [type, setType] = useState<PostFormat>(material?.format ?? preset?.format ?? 'carrossel');
   const [over, setOver] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   /** só no modo direto: para onde vai a versão nova */
@@ -299,6 +313,7 @@ export function UploadForm({
           await supabase.from('posts').delete().eq('id', post.id);
           throw e;
         }
+        if (preset) await Promise.resolve(preset.onCreated(post.id)).catch(() => {});
         if (toTeam) {
           await supabase.from('activity_logs').insert({
             client_id: client.id, post_id: post.id, type: 'alteracao_interna', actor: me.name,
@@ -525,7 +540,7 @@ export function UploadForm({
           <>
             <div className="field">
               <label>Título</label>
-              <input className="input" name="title" required placeholder="Ex.: Carrossel — 5 sinais de que…" />
+              <input className="input" name="title" required placeholder="Ex.: Carrossel — 5 sinais de que…" defaultValue={preset?.title} />
             </div>
             <div className="field">
               <label>Formato</label>
@@ -537,6 +552,12 @@ export function UploadForm({
                 ))}
               </div>
             </div>
+            {preset?.artUrl && (
+              <div className="alt-ask" style={{ marginBottom: 14 }}>
+                <b>Arte:</b> <a href={preset.artUrl} target="_blank" rel="noopener noreferrer">abrir o link da arte</a>
+                {parseVideoLink(preset.artUrl)?.provider === 'drive' ? ' (já está nos arquivos abaixo).' : '. Baixe os arquivos e envie aqui.'}
+              </div>
+            )}
           </>
         )}
 
@@ -649,7 +670,7 @@ export function UploadForm({
           <>
             <div className="field" style={{ maxWidth: 220 }}>
               <label>Data prevista de publicação <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
-              <input className="input" type="date" name="scheduled_date" />
+              <input className="input" type="date" name="scheduled_date" defaultValue={preset?.scheduled ?? undefined} />
             </div>
             {client.segment === 'beleza' && (
               <div className="field">

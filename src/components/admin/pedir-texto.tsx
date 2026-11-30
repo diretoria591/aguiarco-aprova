@@ -29,7 +29,15 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone 
   const [due, setDue] = useState('');
   const [material, setMaterial] = useState('');
   const [briefing, setBriefing] = useState('');
+  // direcionamento de stories
+  const [objetivo, setObjetivo] = useState('');
+  const [ini, setIni] = useState('');
+  const [fim, setFim] = useState('');
+  const [links, setLinks] = useState('');
   const [busy, setBusy] = useState(false);
+  const stories = tipo === 'stories';
+  // roteiro e stories são sempre de um cliente e de um mês
+  const doMes = tipo === 'roteiro' || stories;
   const w = people.find((x) => x.id === who) ?? null;
 
   function pick(id: string) {
@@ -39,16 +47,24 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone 
     if (x && !due) { let d = today; for (let i = 0; i < (tipo === 'roteiro' ? 3 : 1); i++) d = nextWorkday(x.days, d); setDue(d); }
   }
   async function submit() {
-    if (tipo === 'roteiro' && !clientId) return toast('Escolha o cliente.', 'err');
+    if (doMes && !clientId) return toast('Escolha o cliente.', 'err');
+    if (stories && !objetivo.trim()) return toast('Escreva o objetivo da sequência.', 'err');
+    if (stories && (!ini || !fim)) return toast('Escolha o período da sequência (data inicial e final).', 'err');
+    if (stories && fim < ini) return toast('A data final do período vem antes da inicial.', 'err');
     if (!who) return toast('Escolha quem faz.', 'err');
     if (!due) return toast('Escolha o prazo para receber.', 'err');
+    if (stories && w && !worksOn(w.days, due)) return toast(`${writerName(w)} não entrega nesse dia. Escolha outro prazo.`, 'err');
     setBusy(true);
-    const r = await createPedido({ tipo, clientId: clientId || null, profileId: who, quantidade: q, refMonth: tipo === 'roteiro' ? ref : null, due, briefing, material });
+    const r = await createPedido({
+      tipo, clientId: clientId || null, profileId: who, quantidade: stories ? 1 : q, refMonth: doMes ? ref : null, due, briefing, material,
+      ...(stories ? { objetivo, periodoInicio: ini, periodoFim: fim, links } : {}),
+    });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast(`Pedido enviado para ${w ? writerName(w) : 'a pessoa'} · prazo ${dayLabel(due)}`);
     if (r.warning) toast(r.warning, 'err');
     setClientId(''); setWho(null); setQ(1); setDue(''); setBriefing(''); setMaterial('');
+    setObjetivo(''); setIni(''); setFim(''); setLinks('');
     router.refresh();
     onDone?.();
   }
@@ -66,14 +82,14 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone 
         </div>
       </div>
       <div className="row2">
-        <div className="field"><label>Cliente{tipo === 'roteiro' ? '' : ' (opcional)'}</label>
+        <div className="field"><label>Cliente{doMes ? '' : ' (opcional)'}</label>
           <select className="input" value={clientId} onChange={(e) => setClientId(e.target.value)}>
-            <option value="">{tipo === 'roteiro' ? 'Escolha…' : 'Sem cliente / interno'}</option>
+            <option value="">{doMes ? 'Escolha…' : 'Sem cliente / interno'}</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
-        {tipo === 'roteiro' ? (
-          <div className="field"><label>Roteiros de (mês em que vão ao ar)</label>
+        {doMes ? (
+          <div className="field"><label>{stories ? 'Mês de referência' : 'Roteiros de (mês em que vão ao ar)'}</label>
             <select className="input" value={ref} onChange={(e) => setRef(e.target.value)}>
               {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
             </select>
@@ -84,6 +100,24 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone 
           </div>
         )}
       </div>
+      {stories && (
+        <>
+          <div className="field"><label>Objetivo</label>
+            <input className="input" value={objetivo} maxLength={1000} onChange={(e) => setObjetivo(e.target.value)} placeholder="Ex.: gerar vendas da parceria com a loja X" />
+          </div>
+          <div className="row2">
+            <div className="field"><label>Sequência começa em</label>
+              <input className="input" type="date" value={ini} onChange={(e) => { setIni(e.target.value); if (fim && e.target.value > fim) setFim(e.target.value); }} />
+            </div>
+            <div className="field"><label>Sequência termina em</label>
+              <input className="input" type="date" value={fim} min={ini || undefined} onChange={(e) => setFim(e.target.value)} />
+            </div>
+          </div>
+          <div className="field"><label>Material e links</label>
+            <textarea className="textarea" rows={3} value={links} onChange={(e) => setLinks(e.target.value)} placeholder="Cole os links (Drive, site da parceria, referências) e o que já existe de material." />
+          </div>
+        </>
+      )}
       <div className="field"><label>Quem faz</label>
         <div className="alt-people">
           {people.map((x) => (
@@ -94,9 +128,11 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone 
         </div>
       </div>
       <div className="row2">
-        <div className="field"><label>Quantos</label>
-          <input className="input" type="number" min={1} max={60} value={q} onChange={(e) => setQ(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} />
-        </div>
+        {!stories && (
+          <div className="field"><label>Quantos</label>
+            <input className="input" type="number" min={1} max={60} value={q} onChange={(e) => setQ(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} />
+          </div>
+        )}
         <div className="field"><label>Prazo para você receber</label>
           <input className="input" type="date" value={due} min={today} onChange={(e) => setDue(e.target.value)} />
           {w && due && !worksOn(w.days, due) && <span className="hint" style={{ color: 'var(--late)' }}>{writerName(w)} não entrega nesse dia.</span>}
@@ -106,9 +142,10 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone 
       <div className="field"><label>Briefing (tema, objetivo, referências, tom)</label>
         <textarea className="textarea" value={briefing} onChange={(e) => setBriefing(e.target.value)} placeholder={tipo === 'roteiro'
           ? 'Ex.: 2 vídeos sobre cuidados pós-procedimento e 1 de bastidores. Tom leve, até 40 segundos.'
+          : stories ? 'Ex.: 5 dias de sequência, abrir com bastidores, cupom no último dia. Tom leve.'
           : 'Ex.: legenda do carrossel de Natal, tom acolhedor, CTA para agendar pelo WhatsApp.'} />
       </div>
-      <button className="btn" disabled={busy} onClick={submit}>{busy ? 'Enviando…' : `Pedir ${qtdTipo(q, tipo)}`}</button>
+      <button className="btn" disabled={busy} onClick={submit}>{busy ? 'Enviando…' : `Pedir ${stories ? 'direcionamento de stories' : qtdTipo(q, tipo)}`}</button>
       <p className="small muted" style={{ margin: '8px 0 0' }}>
         {peer ? 'Quando ficar pronto, volta para você em Minhas demandas e chega no seu e-mail.' : 'Quando ficar pronto, aparece em “Para revisar” e você recebe um e-mail.'}
       </p>

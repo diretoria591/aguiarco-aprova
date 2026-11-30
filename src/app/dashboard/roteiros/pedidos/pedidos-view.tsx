@@ -8,7 +8,7 @@ import { useUI } from '@/components/ui';
 import { RoteirosLive } from '@/components/admin/roteiros-live';
 import { addMonths, fmtDate, monthLabel } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
-import { TIPOS, filledItems, fixoPeriod, pedidoTitle, qtdTipo, tipoOf, writerName, type PedidoRoteiro, type RoteiroFixo, type RoteiroItem, type Writer } from '@/lib/pedidos-roteiro';
+import { TIPOS, filledItems, fixoPeriod, pedidoTitle, periodoLabel, qtdTipo, soDoc, tipoOf, writerName, type PedidoRoteiro, type RoteiroFixo, type RoteiroItem, type Writer } from '@/lib/pedidos-roteiro';
 import { useMe } from '@/components/admin/me';
 import { PedirTexto } from '@/components/admin/pedir-texto';
 import { cancelPedido, concluirPedido, deleteFixo, saveFixo, sendBackPedido, sendPedidoToClient } from './actions';
@@ -133,7 +133,9 @@ function RevisarCard({ p }: { p: PedidoRoteiro }) {
         <Head p={p} status={<span className="status alt-rev">Entregue {fmtDate(p.delivered_at)}</span>} />
         {p.briefing && <div className="alt-ask"><b>Briefing:</b> {p.briefing}</div>}
         {p.entrega_note && <div className="alt-hand"><b>{p.assignee_name}:</b> {p.entrega_note}</div>}
-        {p.doc_url && <div className="small"><a href={p.doc_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Abrir documento dos roteiros</a></div>}
+        {soDoc(p.tipo) && p.objetivo && <div className="alt-ask"><b>Objetivo:</b> {p.objetivo}</div>}
+        {soDoc(p.tipo) && (p.periodo_inicio || p.periodo_fim) && <div className="alt-ask"><b>Sequência:</b> {periodoLabel(p.periodo_inicio, p.periodo_fim)}</div>}
+        {p.doc_url && <div className="small"><a href={p.doc_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> {soDoc(p.tipo) ? 'Abrir direcionamento (Google Doc)' : 'Abrir documento dos roteiros'}</a></div>}
         {itens.map((it, i) => (
           <div key={i} className="rp-item">
             <input className="input" value={it.title} maxLength={200} onChange={(e) => set(i, { title: e.target.value })} placeholder={`${TIPOS[tipoOf(p.tipo)].item} ${i + 1}`} />

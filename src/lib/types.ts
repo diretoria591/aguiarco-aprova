@@ -123,6 +123,8 @@ export interface Profile {
   does_changes?: boolean;
   /** Aparece em "quem escreve" nos pedidos de roteiro. */
   writes_roteiros?: boolean;
+  /** faz artes (aparece em "Enviar para design" e tem a seção Design) */
+  does_design?: boolean;
   nickname?: string;
   job?: string;
   /** 1 = segunda … 5 = sexta (ninguém entrega no fim de semana). */

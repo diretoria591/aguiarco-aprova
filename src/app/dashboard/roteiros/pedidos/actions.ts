@@ -5,10 +5,10 @@ import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { currentViewer } from '@/lib/auth';
 import { sendResendEmail } from '@/lib/ideias-email';
-import { dayLabel } from '@/lib/alteracoes';
+import { dayLabel, worksOn } from '@/lib/alteracoes';
 import { currentMonth, firstName, monthLabel } from '@/lib/format';
 import {
-  TIPOS, filledItems, fixoPeriod, pedidoTitle, tipoOf, writerName,
+  TIPOS, filledItems, fixoPeriod, pedidoTitle, periodoLabel, soDoc, tipoOf, writerName,
   type PedidoRoteiro, type PedidoTipo, type RoteiroItem,
 } from '@/lib/pedidos-roteiro';
 
@@ -82,7 +82,12 @@ function notifyWriter(supabase: Supa, p: PedidoRoteiro, kind: 'nova' | 'volta', 
     tag: kind === 'volta' ? 'AJUSTE PEDIDO' : `${t.many.toUpperCase()} PARA ESCREVER`,
     subject: kind === 'volta' ? `Ajuste pedido: ${what}` : `${t.label} para escrever: ${what}${p.due_date ? ` · prazo ${dayLabel(p.due_date)}` : ''}`,
     lead: kind === 'volta' ? `${firstName(by)} conferiu ${what} e pediu um ajuste.${prazo}` : `${firstName(by)} pediu ${what} para você.${prazo}`,
-    extra: kind === 'volta' ? (p.back_note ? `Recado: ${p.back_note}` : '') : (p.briefing ? `Briefing: ${p.briefing}` : ''),
+    extra: kind === 'volta' ? (p.back_note ? `Recado: ${p.back_note}` : '') : [
+      p.objetivo ? `Objetivo: ${p.objetivo}` : '',
+      p.periodo_inicio || p.periodo_fim ? `Sequência: ${periodoLabel(p.periodo_inicio, p.periodo_fim)}` : '',
+      p.links ? `Material e links: ${p.links}` : '',
+      p.briefing ? `Briefing: ${p.briefing}` : '',
+    ].filter(Boolean).join('\n'),
     button: 'Abrir minhas demandas', path: '/dashboard/demandas',
     foot: p.peer ? 'Quando terminar, entregue pelo Aprova: volta para quem pediu.' : 'Quando terminar, entregue pelo Aprova. Passa pela revisão da Kim ou do João antes de ir para o cliente.',
     key: `pedido-${p.id}-${kind}`,
@@ -111,6 +116,8 @@ function notifyRequester(supabase: Supa, p: PedidoRoteiro) {
 export async function createPedido(input: {
   tipo: PedidoTipo; clientId: string | null; profileId: string; quantidade: number; refMonth: string | null;
   due: string; briefing: string; material: string;
+  /** direcionamento de stories */
+  objetivo?: string; periodoInicio?: string | null; periodoFim?: string | null; links?: string;
 }): Promise<Result> {
   const u = await me();
   if (!u) return { ok: false, error: 'Faça login de novo.' };
@@ -122,14 +129,32 @@ export async function createPedido(input: {
   if (!(q >= 1 && q <= 60)) return { ok: false, error: 'Quantidade entre 1 e 60.' };
   if (!input.due || !YMD.test(input.due)) return { ok: false, error: 'Escolha o prazo para receber.' };
   const ref = input.refMonth && MONTH.test(input.refMonth) ? input.refMonth : input.due.slice(0, 7);
+  const stories = tipo === 'stories';
+  const ini = stories && input.periodoInicio && YMD.test(input.periodoInicio) ? input.periodoInicio : null;
+  const fim = stories && input.periodoFim && YMD.test(input.periodoFim) ? input.periodoFim : null;
+  if (stories) {
+    if (!input.clientId) return { ok: false, error: 'Escolha o cliente.' };
+    if (!(input.objetivo ?? '').trim()) return { ok: false, error: 'Escreva o objetivo da sequência.' };
+    if (!ini || !fim) return { ok: false, error: 'Escolha o período da sequência (data inicial e final).' };
+    if (fim < ini) return { ok: false, error: 'A data final do período vem antes da inicial.' };
+  }
   try {
     const supabase = await createClient();
-    const { data: prof } = await supabase.from('profiles').select('name, nickname').eq('id', input.profileId).maybeSingle();
+    const { data: prof } = await supabase.from('profiles').select('name, nickname, delivery_days').eq('id', input.profileId).maybeSingle();
+    // direcionamento de stories: o prazo precisa cair num dia em que a pessoa entrega
+    const days = ((prof as { delivery_days?: number[] | null } | null)?.delivery_days) ?? [1, 2, 3, 4, 5];
+    if (stories && !worksOn(days, input.due)) {
+      return { ok: false, error: `${prof ? writerName(prof as { name: string; nickname: string | null }) : 'A pessoa'} não entrega ${dayLabel(input.due, true)}. Escolha outro prazo.` };
+    }
     const { data, error } = await supabase.from('roteiro_pedidos').insert({
       tipo, client_id: input.clientId || null, profile_id: input.profileId,
       assignee_name: prof ? writerName(prof as { name: string; nickname: string | null }) : '',
-      quantidade: q, ref_month: ref, due_date: input.due, briefing: input.briefing.trim().slice(0, 4000),
+      quantidade: stories ? 1 : q, ref_month: ref, due_date: input.due, briefing: input.briefing.trim().slice(0, 4000),
       material: input.material.trim().slice(0, 200), peer: !u.reviewer,
+      ...(stories ? {
+        objetivo: (input.objetivo ?? '').trim().slice(0, 1000), periodo_inicio: ini, periodo_fim: fim,
+        links: (input.links ?? '').trim().slice(0, 4000),
+      } : {}),
       created_by: u.id, created_by_name: u.name,
     }).select(SELECT).single();
     if (error) throw error;
@@ -153,9 +178,11 @@ export async function savePedido(input: { id: string; itens: RoteiroItem[]; docU
     if (!cur) return { ok: false, error: 'Pedido não encontrado.' };
     if (cur.status !== 'fazendo') return { ok: false, error: 'Este pedido já foi entregue.' };
     if (cur.profile_id !== u.id && !u.reviewer) return { ok: false, error: 'Este pedido é de outra pessoa.' };
+    // direcionamento de stories: feito no Google Docs; no Aprova só o link (obrigatório para entregar)
+    if (soDoc(cur.tipo) && input.deliver && !doc) return { ok: false, error: 'Cole o link do Google Doc para marcar como entregue.' };
     const now = new Date().toISOString();
     const values = {
-      itens, doc_url: doc, entrega_note: (input.note ?? '').trim().slice(0, 2000), updated_at: now,
+      itens: soDoc(cur.tipo) ? [] : itens, doc_url: doc, entrega_note: (input.note ?? '').trim().slice(0, 2000), updated_at: now,
       ...(input.deliver ? { status: 'revisao' as const, delivered_at: now } : {}),
     };
     const { error } = await supabase.from('roteiro_pedidos').update(values).eq('id', input.id);
@@ -223,12 +250,20 @@ export async function sendPedidoToClient(input: { id: string; itens: RoteiroItem
     let itens = filledItems(input.itens?.length ? input.itens : p.itens)
       .map((i) => ({ title: i.title.trim().slice(0, 200), content: i.content.slice(0, 20000) }));
     if (!itens.length && p.doc_url) itens = [{ title: '', content: p.doc_url }];
+    // direcionamento de stories: vai só o link do Doc (com objetivo e período para o cliente se situar)
+    if (soDoc(p.tipo)) {
+      if (!p.doc_url) return { ok: false, error: 'Falta o link do Google Doc.' };
+      itens = [{
+        title: '',
+        content: [p.objetivo ? `Objetivo: ${p.objetivo}` : '', p.periodo_inicio || p.periodo_fim ? `Sequência: ${periodoLabel(p.periodo_inicio, p.periodo_fim)}` : '', p.doc_url].filter(Boolean).join('\n'),
+      }];
+    }
     if (!itens.length) return { ok: false, error: 'Não há texto para enviar.' };
-    const fallback = (k: number) => [t.item, itens.length > 1 ? String(k + 1) : '', p.material || (p.tipo === 'roteiro' ? monthLabel(p.ref_month) : '')].filter(Boolean).join(' ');
+    const fallback = (k: number) => [t.item, itens.length > 1 ? String(k + 1) : '', p.material || (p.tipo === 'roteiro' ? monthLabel(p.ref_month) : p.tipo === 'stories' ? `de stories ${periodoLabel(p.periodo_inicio, p.periodo_fim)}` : '')].filter(Boolean).join(' ');
     const rows = itens.map((i, k) => ({
       client_id: p.client_id, format: 'texto', created_by: u.id, is_roteiro: true,
       title: (i.title || fallback(k)).slice(0, 200),
-      caption: i.content + (p.doc_url && i.content !== p.doc_url && k === 0 ? `\n\nDocumento: ${p.doc_url}` : ''),
+      caption: i.content + (p.doc_url && i.content !== p.doc_url && !soDoc(p.tipo) && k === 0 ? `\n\nDocumento: ${p.doc_url}` : ''),
     }));
     const { data: posts, error } = await supabase.from('posts').insert(rows).select('id, title');
     if (error) throw error;

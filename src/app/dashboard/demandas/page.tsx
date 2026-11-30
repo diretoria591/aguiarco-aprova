@@ -4,7 +4,8 @@ import { currentViewer } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { currentMonth, todayYMD } from '@/lib/format';
 import { loadMine } from '@/lib/alteracoes-server';
-import { ensureFixos, loadMyPedidos, loadWriters } from '@/lib/pedidos-roteiro-server';
+import { ensureFixos, loadMyEntregues, loadMyPedidos, loadWriters } from '@/lib/pedidos-roteiro-server';
+import { loadClientsFull, loadDesignAsked, loadDesignByPedido, loadDesigners } from '@/lib/design-server';
 import { DemandasView } from './demandas-view';
 
 export const metadata: Metadata = { title: 'Minhas demandas' };
@@ -25,6 +26,18 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
     supabase.from('clients').select('id, name').order('name'),
   ]);
   const p = (prof ?? {}) as { delivery_days?: number[] | null; delivery_hours?: string | null };
+  // design: textos entregues que podem ir para a designer e as artes que a pessoa pediu
+  const [entregues, designers, artes] = await Promise.all([
+    loadMyEntregues(supabase, v.view.id),
+    loadDesigners(supabase),
+    loadDesignAsked(supabase, v.view.id).catch(() => ({ rows: [], error: null })),
+  ]);
+  const [ligadas, artClients] = await Promise.all([
+    loadDesignByPedido(supabase, [...roteiros.rows, ...entregues].map((r) => r.id)).catch(() => []),
+    loadClientsFull(supabase, artes.rows.filter((d) => d.status === 'entregue' && !d.post_id).map((d) => d.client_id)),
+  ]);
+  const reviewer = v.view.owner || v.view.sections.includes('alteracoes');
   return <DemandasView rows={rows} error={error} meId={v.view.id} name={v.view.name} cliente={sp.cliente ?? null} today={todayYMD()} pedidos={{ rows: roteiros.rows, asked: roteiros.asked, writers, clients: (clientsRes.data ?? []) as { id: string; name: string }[], month: currentMonth() }}
+    design={{ entregues, designers, artes: artes.rows, ligadas, clients: artClients, reviewer }}
     days={p.delivery_days ?? [1, 2, 3, 4, 5]} hours={p.delivery_hours ?? ''} />;
 }
