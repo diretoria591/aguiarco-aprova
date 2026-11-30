@@ -122,7 +122,7 @@ export async function deliverPerfil(id: string, note: string): Promise<Result> {
       subject: `Feito: ${perfilTitle(p)} (${p.assignee_name || 'equipe'})`,
       lead: `${p.assignee_name || 'A equipe'} terminou a alteração no perfil: ${perfilTitle(p)}.`,
       extra: n ? `Recado: ${n}` : '',
-      button: 'Conferir', path: '/dashboard/perfil',
+      button: 'Conferir', path: '/dashboard/demandas?aba=conferir',
       foot: 'Confira o perfil e marque como concluído, ou peça ajuste.',
       key: `perfil-${p.id}-feito`,
     });

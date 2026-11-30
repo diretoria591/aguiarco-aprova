@@ -11,8 +11,8 @@ type Cli = { name: string } | { name: string }[] | null;
 
 /** Onde quem faz vê a demanda (link dos e-mails). */
 export const ASSIGNEE_PATH: Record<DemandaKind, string> = {
-  roteiro: '/dashboard/demandas', alteracao: '/dashboard/demandas', design: '/dashboard/design',
-  planejamento: '/dashboard/planejamento', perfil: '/dashboard/demandas',
+  roteiro: '/dashboard/demandas', alteracao: '/dashboard/demandas', design: '/dashboard/demandas',
+  planejamento: '/dashboard/demandas', perfil: '/dashboard/demandas',
 };
 
 /** Quem pediu, quem faz e o título de uma demanda (para a conversa, a edição e os e-mails). */
@@ -68,21 +68,42 @@ const isLate = (due: string | null | undefined, today: string) => !!due && due <
  * Demandas que a pessoa subiu (de todos os tipos): abertas e as fechadas dos últimos 60 dias.
  */
 export async function loadSubi(supabase: SupabaseClient, me: string, today: string): Promise<{ rows: DemandaRow[]; error: string | null }> {
+  return loadDemandaRows(supabase, today, { createdBy: me });
+}
+
+/** Tudo o que está aberto na equipe (de qualquer pessoa que pediu), para o painel da Kim e do João. */
+export async function loadEquipeAbertas(supabase: SupabaseClient, today: string) {
+  return loadDemandaRows(supabase, today, { open: true });
+}
+
+/**
+ * Demandas de todos os tipos numa lista só. `createdBy`: só as que a pessoa pediu (abertas e fechadas
+ * dos últimos 60 dias) · `open`: só as abertas, de todo mundo.
+ */
+async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { createdBy?: string; open?: boolean }): Promise<{ rows: DemandaRow[]; error: string | null }> {
   const since = new Date(Date.now() - 60 * 86400e3).toISOString();
+  const ALT = 'id, status, created_at, created_by_name, sent_at, forward_note, publish_date, clients(name), posts(title), alteracao_etapas(id, ordem, name, profile_id, due_date, status, done_at)';
+  // filtro comum: quem pediu + recentes, ou só os abertos
+  const q = (table: string, sel: string, open: string[], dateCol = 'updated_at') => {
+    let x = supabase.from(table).select(sel);
+    if (o.createdBy) x = x.eq('created_by', o.createdBy).gte(dateCol, since);
+    if (o.open) x = x.in('status', open);
+    return x.order('created_at', { ascending: false });
+  };
   const [rot, alt, des, pla, per] = await Promise.all([
-    supabase.from('roteiro_pedidos').select('*, clients(name)').eq('created_by', me).gte('updated_at', since).order('created_at', { ascending: false }),
-    supabase.from('alteracoes').select('id, status, created_at, sent_at, forward_note, publish_date, clients(name), posts(title), alteracao_etapas(id, ordem, name, profile_id, due_date, status, done_at)').eq('created_by', me).gte('created_at', since).order('created_at', { ascending: false }),
-    supabase.from('design_pedidos').select('*, clients(name)').eq('created_by', me).gte('updated_at', since).order('created_at', { ascending: false }),
-    supabase.from('planejamentos').select('*, clients(name)').eq('created_by', me).gte('updated_at', since).order('created_at', { ascending: false }),
-    supabase.from('perfil_pedidos').select('*, clients(name)').eq('created_by', me).gte('updated_at', since).order('created_at', { ascending: false }),
-  ]);
+    q('roteiro_pedidos', '*, clients(name)', ['fazendo', 'revisao']),
+    q('alteracoes', ALT, ['fazendo', 'revisao'], 'created_at'),
+    q('design_pedidos', '*, clients(name)', ['aguardando', 'fazendo', 'revisao']),
+    q('planejamentos', '*, clients(name)', ['fazendo', 'entregue']),
+    q('perfil_pedidos', '*, clients(name)', ['fazendo', 'revisao']),
+  ]) as unknown as { data: any[] | null; error: { message: string } | null }[]; // eslint-disable-line @typescript-eslint/no-explicit-any
   const rows: DemandaRow[] = [];
   const estado = (open: boolean, conferir: boolean, done: boolean): DemandaEstado => (conferir ? 'conferir' : open ? 'aberta' : done ? 'concluida' : 'cancelada');
 
   for (const p of rot.data ?? []) {
     const t = tipoOf(p.tipo);
     rows.push({
-      kind: 'roteiro', id: p.id, tipo: TIPOS[t].label, title: pedidoTitle({ ...p, tipo: t, clients: one(p.clients as Cli) }),
+      kind: 'roteiro', id: p.id, paraIds: p.profile_id ? [p.profile_id] : [], pedidoPor: p.created_by_name, tipo: TIPOS[t].label, title: pedidoTitle({ ...p, tipo: t, clients: one(p.clients as Cli) }),
       cliente: one(p.clients as Cli)?.name ?? 'Interno', para: p.assignee_name || 'Equipe', due: p.due_date,
       entregue: p.delivered_at, criado: p.created_at,
       estado: estado(p.status === 'fazendo', p.status === 'revisao', ['enviado', 'concluido'].includes(p.status)),
@@ -91,12 +112,12 @@ export async function loadSubi(supabase: SupabaseClient, me: string, today: stri
     });
   }
   for (const a of alt.data ?? []) {
-    const etapas = ((a.alteracao_etapas ?? []) as { ordem: number; name: string; due_date: string | null; status: string; done_at: string | null }[]).sort((x, y) => x.ordem - y.ordem);
+    const etapas = ((a.alteracao_etapas ?? []) as { ordem: number; name: string; profile_id: string | null; due_date: string | null; status: string; done_at: string | null }[]).sort((x, y) => x.ordem - y.ordem);
     const vez = etapas.find((e) => e.status === 'fazendo') ?? etapas.find((e) => e.status === 'aguardando');
     const last = etapas[etapas.length - 1];
     const doneAt = etapas.filter((e) => e.done_at).map((e) => e.done_at!).sort().pop() ?? null;
     rows.push({
-      kind: 'alteracao', id: a.id, tipo: 'Alteração', title: [one(a.clients as Cli)?.name, one(a.posts as unknown as { title: string } | null)?.title].filter(Boolean).join(' · '),
+      kind: 'alteracao', id: a.id, paraIds: vez?.profile_id ? [vez.profile_id] : [], pedidoPor: a.created_by_name, tipo: 'Alteração', title: [one(a.clients as Cli)?.name, one(a.posts as unknown as { title: string } | null)?.title].filter(Boolean).join(' · '),
       cliente: one(a.clients as Cli)?.name ?? 'Cliente', para: etapas.map((e) => e.name).join(' → ') || 'Equipe',
       due: (a.status === 'fazendo' ? vez?.due_date : last?.due_date) ?? null, entregue: a.status === 'fazendo' ? null : doneAt, criado: a.created_at,
       estado: estado(a.status === 'fazendo', a.status === 'revisao', a.status === 'enviada'),
@@ -106,7 +127,7 @@ export async function loadSubi(supabase: SupabaseClient, me: string, today: stri
   }
   for (const d of des.data ?? []) {
     rows.push({
-      kind: 'design', id: d.id, tipo: `Arte · ${FORMATOS[formatoOf(d.formato)].label}`, title: designTitle({ ...d, clients: one(d.clients as Cli) }),
+      kind: 'design', id: d.id, paraIds: d.profile_id ? [d.profile_id] : [], pedidoPor: d.created_by_name, tipo: `Arte · ${FORMATOS[formatoOf(d.formato)].label}`, title: designTitle({ ...d, clients: one(d.clients as Cli) }),
       cliente: one(d.clients as Cli)?.name ?? 'Cliente', para: d.designer_name || 'Design', due: d.due_date, entregue: d.delivered_at, criado: d.created_at,
       estado: estado(['aguardando', 'fazendo'].includes(d.status), d.status === 'revisao', d.status === 'entregue'),
       status: d.status === 'aguardando' ? `Na fila de ${d.designer_name}` : d.status === 'fazendo' ? `${d.designer_name} está fazendo` : d.status === 'revisao' ? 'Arte pronta · falta conferir' : d.status === 'entregue' ? (d.post_id ? 'Com o cliente' : 'Entregue') : 'Cancelada',
@@ -115,7 +136,7 @@ export async function loadSubi(supabase: SupabaseClient, me: string, today: stri
   }
   for (const p of pla.data ?? []) {
     rows.push({
-      kind: 'planejamento', id: p.id, tipo: 'Planejamento', title: `${one(p.clients as Cli)?.name ?? 'Cliente'} · ${planTitle(p)}`,
+      kind: 'planejamento', id: p.id, paraIds: p.profile_id ? [p.profile_id] : [], pedidoPor: p.created_by_name, tipo: 'Planejamento', title: `${one(p.clients as Cli)?.name ?? 'Cliente'} · ${planTitle(p)}`,
       cliente: one(p.clients as Cli)?.name ?? 'Cliente', para: p.assignee_name || 'Estrategista', due: p.due_date, entregue: p.delivered_at, criado: p.created_at,
       estado: estado(['fazendo', 'entregue'].includes(p.status), false, p.status === 'concluido'),
       status: p.status === 'fazendo' ? `Com ${p.assignee_name}` : p.status === 'entregue' ? 'Entregue · falta apresentar' : p.status === 'concluido' ? 'Concluído' : 'Cancelado',
@@ -125,7 +146,7 @@ export async function loadSubi(supabase: SupabaseClient, me: string, today: stri
   for (const p of per.data ?? []) {
     const itens = (p.itens ?? []) as PerfilItem[];
     rows.push({
-      kind: 'perfil', id: p.id, tipo: 'Perfil', title: perfilTitle({ ...p, clients: one(p.clients as Cli) }),
+      kind: 'perfil', id: p.id, paraIds: p.profile_id ? [p.profile_id] : [], pedidoPor: p.created_by_name, tipo: 'Perfil', title: perfilTitle({ ...p, clients: one(p.clients as Cli) }),
       cliente: perfilCliente({ ...p, clients: one(p.clients as Cli) }), para: p.assignee_name || 'Equipe', due: p.due_date, entregue: p.delivered_at, criado: p.created_at,
       estado: estado(p.status === 'fazendo', p.status === 'revisao', p.status === 'concluido'),
       status: p.status === 'fazendo' ? `Com ${p.assignee_name} · ${itens.filter((i) => i.feito).length} de ${itens.length} feitos` : p.status === 'revisao' ? 'Feito · falta conferir' : p.status === 'concluido' ? 'Concluído' : 'Cancelado',

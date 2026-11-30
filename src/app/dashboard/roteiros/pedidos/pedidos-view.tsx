@@ -91,7 +91,7 @@ function Head({ p, status }: { p: PedidoRoteiro; status: React.ReactNode }) {
 
 /* ---------- Revisar ---------- */
 
-function RevisarCard({ p }: { p: PedidoRoteiro }) {
+export function RevisarCard({ p }: { p: PedidoRoteiro }) {
   const router = useRouter();
   const { toast, confirm } = useUI();
   const [itens, setItens] = useState<RoteiroItem[]>(filledItems(p.itens));

@@ -1209,3 +1209,17 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .pf-check .t b{font-weight:600}
 .pf-item{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--sand-3)}
 .pf-item b{font-size:13px}
+
+/* Demandas: "Nova demanda" em cartões grandes */
+.nova-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+@media (max-width:980px){.nova-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:480px){.nova-grid{grid-template-columns:1fr}}
+.nova-grid .plan-tile{padding:18px 16px;gap:6px;min-height:112px}
+.nova-grid .plan-tile svg{width:26px;height:26px}
+.nova-grid .plan-tile b{font-size:15.5px}
+.equipe-pessoa{margin-bottom:22px}
+.equipe-pessoa>h2{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:16px;font-weight:600;margin:0 0 10px;color:var(--ink)}
+.equipe-pessoa>h2 .small{font-weight:400}
+/* ícone dos links pequenos dentro dos cards ("Abrir o texto", "Abrir a arte"…) */
+.alt-body .small svg{width:14px;height:14px;vertical-align:-2px}
+.alt-body a.small{display:inline-flex;align-items:center;gap:6px;align-self:flex-start}

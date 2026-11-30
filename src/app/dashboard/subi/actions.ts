@@ -76,7 +76,7 @@ export async function sendComentario(kind: DemandaKind, id: string, body: string
       subject: `${firstName(u.name)} comentou: ${info.title}`,
       lead: `${firstName(u.name)} escreveu na demanda ${info.title}:`,
       extra: text,
-      button: 'Responder no Aprova', path: souQuemFaz ? '/dashboard/subi' : ASSIGNEE_PATH[kind],
+      button: 'Responder no Aprova', path: souQuemFaz ? '/dashboard/demandas?aba=pedi' : ASSIGNEE_PATH[kind],
       foot: 'Responda pelo Aprova, na própria demanda, para a conversa ficar junto com ela.',
       key: `coment-${kind}-${id}`,
     })));

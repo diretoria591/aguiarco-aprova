@@ -93,7 +93,7 @@ export function PlanejamentoView({ rows, reviewer, meId, estrategistas, clients,
 }
 
 /** Kim/João: cliente → estrategista do cliente (pode trocar) → mês → prazo (pula dia cheio) → briefing. */
-function NovoPlan({ estrategistas, clients, today, month, onDone }: { estrategistas: Estrategista[]; clients: C[]; today: string; month: string; onDone: () => void }) {
+export function NovoPlan({ estrategistas, clients, today, month, onDone }: { estrategistas: Estrategista[]; clients: C[]; today: string; month: string; onDone: () => void }) {
   const router = useRouter();
   const { toast } = useUI();
   const [clientId, setClientId] = useState('');
@@ -173,7 +173,7 @@ function NovoPlan({ estrategistas, clients, today, month, onDone }: { estrategis
   );
 }
 
-function PlanCard({ p, today, meId, reviewer }: { p: Planejamento; today: string; meId: string; reviewer: boolean }) {
+export function PlanCard({ p, today, meId, reviewer }: { p: Planejamento; today: string; meId: string; reviewer: boolean }) {
   const router = useRouter();
   const { toast, confirm } = useUI();
   const mine = p.profile_id === meId;

@@ -25,8 +25,10 @@ import { cancelPedido, concluirPedido, savePedido, sendBackPedido } from '../rot
  * Pedidos de texto em Minhas demandas: o que a pessoa tem para escrever, o que ela pediu
  * para outra pessoa da equipe e o botão para pedir.
  */
-export function PedidosTexto({ rows, asked, today, month, meId, writers, clients, design }: {
+export function PedidosTexto({ rows, asked, today, month, meId, writers, clients, design, semPedir = false }: {
   rows: PedidoRoteiro[]; asked: PedidoRoteiro[]; today: string; month: string; meId: string; writers: Writer[]; clients: PedirClient[]; design?: DesignData;
+  /** sem o botão "Pedir…" (dentro da aba Demandas, pedir fica em "Nova demanda") */
+  semPedir?: boolean;
 }) {
   const ligadas = (id: string) => (design?.ligadas ?? []).filter((d) => d.pedido_id === id);
   const conferir = (design?.artes ?? []).filter((d) => d.status === 'revisao').length;
@@ -34,7 +36,7 @@ export function PedidosTexto({ rows, asked, today, month, meId, writers, clients
   const [pedir, setPedir] = useState(false);
   const vez = rows.filter((r) => r.status === 'fazendo').length;
   const chegou = asked.filter((r) => r.status === 'revisao').length;
-  const canAsk = writers.some((w) => w.id !== meId);
+  const canAsk = !semPedir && writers.some((w) => w.id !== meId);
   return (
     <>
       {canAsk && (
