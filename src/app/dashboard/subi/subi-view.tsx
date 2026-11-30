@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { Conversa } from '@/components/admin/conversa';
 import { EditarBtn } from '@/components/admin/editar-demanda';
@@ -20,7 +20,24 @@ function hrefFor(r: DemandaRow, reviewer: boolean) {
   return '/dashboard/demandas?aba=equipe';
 }
 
-export function SubiView({ rows, error, today, reviewer, bare = false }: { rows: DemandaRow[]; error: string | null; today: string; reviewer: boolean; bare?: boolean }) {
+/** Sem acento e minúsculo, para a busca achar "Valeria" em "Valéria". */
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Pessoas de uma demanda ("Duda → Brenda" vira as duas). */
+const pessoasDe = (r: DemandaRow) => r.para.split('→').map((x) => x.trim()).filter(Boolean);
+
+export function SubiView({ rows: todas, error, today, reviewer, bare = false }: { rows: DemandaRow[]; error: string | null; today: string; reviewer: boolean; bare?: boolean }) {
+  // filtro por pessoa e busca (os números dos quadrados seguem o filtro)
+  const [pessoa, setPessoa] = useState('');
+  const [busca, setBusca] = useState('');
+  const pessoas = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const r of todas) for (const p of pessoasDe(r)) n.set(p, (n.get(p) ?? 0) + 1);
+    return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR')).map(([p]) => p);
+  }, [todas]);
+  const termos = norm(busca).split(/\s+/).filter(Boolean);
+  const rows = todas
+    .filter((r) => !pessoa || pessoasDe(r).includes(pessoa))
+    .filter((r) => !termos.length || termos.every((t) => norm([r.title, r.cliente, r.tipo, r.para, r.status].join(' ')).includes(t)));
   const andamento = rows.filter((r) => r.estado === 'aberta');
   const conferir = rows.filter((r) => r.estado === 'conferir');
   const concluidas = rows.filter((r) => r.estado === 'concluida');
@@ -40,6 +57,18 @@ export function SubiView({ rows, error, today, reviewer, bare = false }: { rows:
       {error && <div className="card empty" style={{ marginBottom: 16 }}><p style={{ margin: 0 }}>Algumas demandas não carregaram: {error}</p></div>}
       <p className="muted small" style={{ margin: bare ? '-8px 0 16px' : '-14px 0 16px' }}>Tudo o que você pediu para a equipe nos últimos 60 dias. Dá para editar enquanto não fechou e conversar com quem está fazendo.</p>
 
+      <div className="subi-busca">
+        <Icon name="search" />
+        <input className="input" type="text" inputMode="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar: cliente, título, tipo…" aria-label="Pesquisar nas demandas que eu pedi" />
+        {busca && <button type="button" className="btn sm ghost" onClick={() => setBusca('')} aria-label="Limpar a busca"><Icon name="x" /></button>}
+      </div>
+      {pessoas.length > 1 && (
+        <div className="chips" style={{ marginBottom: 14 }} role="group" aria-label="Filtrar por pessoa">
+          <button type="button" className={`chip-opt${!pessoa ? ' on' : ''}`} onClick={() => setPessoa('')}>Todas as pessoas</button>
+          {pessoas.map((p) => <button key={p} type="button" className={`chip-opt${pessoa === p ? ' on' : ''}`} onClick={() => setPessoa(pessoa === p ? '' : p)}>{p}</button>)}
+        </div>
+      )}
+
       <div className="subi-sum">
         <button type="button" className={`${late ? 'late' : ''}${filtro === 'andamento' ? ' on' : ''}`} onClick={() => setFiltro('andamento')}>
           <b>{andamento.length}</b><span>Em andamento{late ? ` · ${late} atrasada${late > 1 ? 's' : ''}` : ''}</span>
@@ -55,7 +84,12 @@ export function SubiView({ rows, error, today, reviewer, bare = false }: { rows:
         </button>
       </div>
 
-      {!list.length && <div className="card empty"><p style={{ margin: 0 }}>{rows.length ? 'Nada aqui agora.' : 'Quando você pedir alguma coisa para a equipe, ela aparece aqui.'}</p></div>}
+      {!list.length && (
+        <div className="card empty"><p style={{ margin: 0 }}>
+          {pessoa || termos.length ? <>Nada encontrado{pessoa ? ` para ${pessoa}` : ''}{termos.length ? ` com “${busca.trim()}”` : ''}. <button type="button" className="btn sm ghost" onClick={() => { setPessoa(''); setBusca(''); }}>Limpar filtros</button></>
+            : todas.length ? 'Nada aqui agora.' : 'Quando você pedir alguma coisa para a equipe, ela aparece aqui.'}
+        </p></div>
+      )}
       <div className="alt-list">
         {list.map((r) => <DemandaRowCard key={`${r.kind}:${r.id}`} r={r} today={today} reviewer={reviewer} />)}
       </div>
