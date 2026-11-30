@@ -35,6 +35,7 @@ ${o.ask ? `<div style="background:#FFF3E0;border-radius:10px;padding:10px 12px;m
 ${o.obs ? `<div style="background:#F3EAE3;border-left:4px solid #7A5A47;border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:14px"><b style="color:#7A5A47">Observação ${o.obsBy ? `da ${esc(firstName(o.obsBy))}` : 'da revisão'}:</b> ${esc(o.obs)}</div>` : ''}
 ${o.prevNote ? `<div style="background:#F7F6F4;border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:14px"><b>${esc(o.prevName ?? '')}:</b> ${esc(o.prevNote)}</div>` : ''}
 ${o.backNote ? `<div style="background:#FDEBDD;border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:14px"><b style="color:#C2560C">Recado da revisão:</b> ${esc(o.backNote)}</div>` : ''}
+${o.ask ? `<p style="margin:0 0 14px;font-size:13.5px;background:#F7F6F4;border-radius:10px;padding:10px 12px"><b>Não entendeu o que o cliente pediu?</b> Não precisa esperar a Kim ou o João: em Minhas demandas, clique em <b>“Gerar print para o cliente”</b> e pergunte direto para ele.</p>` : ''}
 <p style="margin:16px 0 10px"><a href="${esc(o.url)}" style="display:inline-block;background:#E1CABA;color:#2C2C2C;text-decoration:none;font-weight:600;font-size:14px;padding:12px 20px;border-radius:999px">Abrir minhas demandas</a></p>
 <p style="margin:0;font-size:12.5px;color:#8C8781">Quando terminar, entregue pelo Aprova. A nova versão passa pela revisão da Kim ou do João antes de ir para o cliente.</p>
 </td></tr></table>
@@ -51,6 +52,7 @@ ${o.backNote ? `<div style="background:#FDEBDD;border-radius:10px;padding:10px 1
     o.obs ? `Observação${o.obsBy ? ` da ${firstName(o.obsBy)}` : ''}: ${o.obs}` : '',
     o.prevNote ? `${o.prevName ?? ''}: ${o.prevNote}` : '',
     o.backNote ? `Recado da revisão: ${o.backNote}` : '',
+    o.ask ? '\nNão entendeu o que o cliente pediu? Em Minhas demandas, clique em “Gerar print para o cliente” e pergunte direto para ele.' : '',
     '', `Abrir minhas demandas: ${o.url}`,
   ].filter((l, k, a) => l !== '' || a[k - 1] !== '').join('\n');
   return { subject, html, text };
