@@ -49,8 +49,11 @@ export type ShellFeedback = { id: string; message: string; tone: string; sent_by
 /** Artes: fila da designer, para conferir (quem pediu) e atrasadas (Kim e João). */
 export type ShellDesign = { fila: number; conferir: number; atrasadas: number } | null;
 
-export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null }: {
-  feedback?: ShellFeedback; design?: ShellDesign;
+/** Planejamento estratégico: o que precisa da estrategista agora, abertos dela e atrasados (Kim e João). */
+export type ShellPlan = { acao: number; abertos: number; atrasados: number } | null;
+
+export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null }: {
+  feedback?: ShellFeedback; design?: ShellDesign; plan?: ShellPlan;
   children: ReactNode; queueCount?: number; cobrarCount?: number; tasks?: ShellTasks; team?: TeamOption[] | null; pautas?: ShellPauta[]; entregas?: ShellEntregas; alt?: ShellAlt | null;
 }) {
   const me = useMe();
@@ -64,6 +67,7 @@ export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = 
     : path.startsWith('/dashboard/projetos') ? 'projetos'
     : path.startsWith('/dashboard/roteiros/pedidos') ? 'pedidos'
     : path.startsWith('/dashboard/design') ? 'design'
+    : path.startsWith('/dashboard/planejamento') ? 'planejamento'
     : path.startsWith('/dashboard/alteracoes') ? 'alteracoes'
     : path.startsWith('/dashboard/demandas') ? 'demandas'
     : path.startsWith('/dashboard/agendamento') ? 'agendamento'
@@ -126,9 +130,12 @@ export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = 
     href: l.key === 'numeros' && tasks ? `/dashboard/numeros?mes=${tasks.month}` : l.href,
     extra: l.key === 'agendamento' ? badge(queueCount) : l.key === 'cobrar' ? badge(cobrarCount) : l.key === 'numeros' ? badge(tasks?.numbersMissing ?? 0)
       : l.key === 'alteracoes' ? badge((alt?.encaminhar ?? 0) + (alt?.revisar ?? 0))
-      : l.key === 'design' ? badge((design?.fila ?? 0) + (can('alteracoes') ? design?.atrasadas ?? 0 : 0)) : null,
+      : l.key === 'design' ? badge((design?.fila ?? 0) + (can('alteracoes') ? design?.atrasadas ?? 0 : 0))
+      : l.key === 'planejamento' ? badge((plan?.acao ?? 0) + (can('alteracoes') ? plan?.atrasados ?? 0 : 0)) : null,
     // Design: quem faz arte e quem acompanha a equipe (Kim e João)
-    show: l.key === 'numeros' ? showNumeros : l.key === 'design' ? can('design') || can('alteracoes') : can(l.key),
+    show: l.key === 'numeros' ? showNumeros : l.key === 'design' ? can('design') || can('alteracoes')
+      // Planejamento: estrategistas, Kim e João (e quem recebeu um planejamento)
+      : l.key === 'planejamento' ? can('planejamento') || can('alteracoes') || (plan?.abertos ?? 0) > 0 : can(l.key),
   }));
   // "Minhas demandas" para quem faz alterações (ou recebeu uma), no topo do menu
   const escrever = (alt?.roteiros?.escrever ?? 0) + (alt?.roteiros?.recebidos ?? 0) + (design?.conferir ?? 0);

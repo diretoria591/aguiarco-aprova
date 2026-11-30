@@ -6,7 +6,7 @@ import type { Carga } from './carga';
 
 /**
  * Entregas abertas de cada pessoa por dia (a partir de hoje): etapas de alteração aguardando ou fazendo
- * (de alterações em andamento), pedidos de texto fazendo e artes aguardando ou fazendo.
+ * (de alterações em andamento), pedidos de texto fazendo, artes aguardando ou fazendo e planejamentos fazendo.
  * Nunca derruba a tela: tabela que ainda não existe conta zero.
  */
 export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promise<Carga> {
@@ -14,17 +14,18 @@ export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promis
   if (!list.length) return { max: {}, dias: {} };
   const today = todayYMD();
   type R = { profile_id: string; due_date: string | null };
-  const [profs, alts, peds, arts] = await Promise.all([
+  const [profs, alts, peds, arts, plans] = await Promise.all([
     supabase.from('profiles').select('id, max_por_dia').in('id', list),
     supabase.from('alteracao_etapas').select('profile_id, due_date, alteracoes!inner(status)')
       .in('profile_id', list).in('status', ['aguardando', 'fazendo']).eq('alteracoes.status', 'fazendo').gte('due_date', today),
     supabase.from('roteiro_pedidos').select('profile_id, due_date').in('profile_id', list).eq('status', 'fazendo').gte('due_date', today),
     supabase.from('design_pedidos').select('profile_id, due_date').in('profile_id', list).in('status', ['aguardando', 'fazendo']).gte('due_date', today),
+    supabase.from('planejamentos').select('profile_id, due_date').in('profile_id', list).eq('status', 'fazendo').gte('due_date', today),
   ]);
   const max: Carga['max'] = {};
   for (const p of (profs.data ?? []) as { id: string; max_por_dia: number | null }[]) max[p.id] = p.max_por_dia ?? null;
   const dias: Carga['dias'] = {};
-  for (const r of [...(alts.data ?? []), ...(peds.data ?? []), ...(arts.data ?? [])] as R[]) {
+  for (const r of [...(alts.data ?? []), ...(peds.data ?? []), ...(arts.data ?? []), ...(plans.data ?? [])] as R[]) {
     if (!r.due_date) continue;
     const d = (dias[r.profile_id] ??= {});
     d[r.due_date] = (d[r.due_date] ?? 0) + 1;

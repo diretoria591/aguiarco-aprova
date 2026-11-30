@@ -15,6 +15,7 @@ import { loadAltCounts } from '@/lib/alteracoes-server';
 import { ensureFixos, loadPedidoCounts } from '@/lib/pedidos-roteiro-server';
 import { loadUnseenFeedback } from '@/lib/desempenho-server';
 import { loadDesignCounts } from '@/lib/design-server';
+import { loadPlanCounts } from '@/lib/planejamento-server';
 import type { TeamRole } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -55,7 +56,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   // quantos clientes estão para cobrar (número na aba Cobrar hoje); quem só agenda não vê a aba
   // demandas fixas: cria os pedidos de roteiro do mês (uma vez por mês, sem duplicar)
   await ensureFixos(supabase);
-  const [cobrarCount, tasks, pautas, entregas, altCounts, doer, rotCounts, feedback, designCounts] = await Promise.all([
+  const [cobrarCount, tasks, pautas, entregas, altCounts, doer, rotCounts, feedback, designCounts, planCounts] = await Promise.all([
     view.sections.includes('cobrar') ? loadCobrar(supabase).then((r) => r.items.length) : 0,
     loadMonthTasks(supabase, view.owner ? null : view.id),
     // pautas de sábado: lembrete na segunda para quem cuida da estratégia (aba Relatórios)
@@ -72,6 +73,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     loadUnseenFeedback(supabase, view.id).catch(() => null),
     // artes: fila da designer, artes para a pessoa conferir e atrasadas (Kim e João)
     loadDesignCounts(supabase, view.id, view.owner || view.sections.includes('alteracoes'), todayYMD()),
+    // planejamento estratégico: o que precisa da estrategista e atrasados (Kim e João)
+    loadPlanCounts(supabase, view.id, view.owner || view.sections.includes('alteracoes'), todayYMD()),
   ]);
   const entregasAlert = entregas && entregas.rows.length ? {
     atrasado: entregas.rows.filter((r) => r.status === 'atrasado').map((r) => r.name),
@@ -89,7 +92,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           tutorial: !!doer.does_changes && !doer.tutorial_demandas_at && view.id === real.id,
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
-        design={designCounts}
+        design={designCounts} plan={planCounts}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
     </MeProvider>
   );

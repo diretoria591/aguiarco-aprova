@@ -1,6 +1,6 @@
 /*
  * Limite de demandas por dia: cada pessoa tem um máximo de entregas no mesmo dia (perfil, aba Equipe).
- * Contam alterações, pedidos de texto e artes ainda abertos, pelo prazo; cada pedido vale 1.
+ * Contam alterações, pedidos de texto, artes e planejamentos ainda abertos, pelo prazo; cada pedido vale 1.
  * Dia cheio fica bloqueado, a não ser que quem passa marque "Muito urgente".
  */
 import { dayLabel } from './alteracoes';

@@ -7,6 +7,7 @@ export const SECTIONS = [
   { key: 'agendamento', label: 'Agendamento', href: '/dashboard/agendamento' },
   { key: 'roteiros', label: 'Roteiros', href: '/dashboard/roteiros' },
   { key: 'design', label: 'Design', href: '/dashboard/design' },
+  { key: 'planejamento', label: 'Planejamento', href: '/dashboard/planejamento' },
   { key: 'cobrar', label: 'Cobrar hoje', href: '/dashboard/cobrar' },
   { key: 'entregas', label: 'Entregas', href: '/dashboard/entregas' },
   { key: 'numeros', label: 'Números', href: '/dashboard/numeros' },
