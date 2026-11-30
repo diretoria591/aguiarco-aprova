@@ -16,6 +16,8 @@ import type { DesignPedido, Designer } from '@/lib/design';
 import type { Estrategista, Planejamento } from '@/lib/planejamento';
 import type { PerfilPedido } from '@/lib/perfil';
 import type { DemandaRow } from '@/lib/demandas';
+import type { QuadroCard } from '@/lib/quadro';
+import { Quadro } from '@/components/admin/quadro';
 import type { CoresClientes } from '@/lib/cliente-cor';
 import { ClienteChips, MesNav, type ClienteOpcao } from '@/components/admin/filtros-demanda';
 import { DemandaCompacta } from '@/components/admin/demanda-compacta';
@@ -24,12 +26,13 @@ import { designTitle } from '@/lib/design';
 import { colunaOf, dataApresentacao, planTitle } from '@/lib/planejamento';
 import { dayLabel } from '@/lib/alteracoes';
 
-export type HubAba = 'fazer' | 'pedi' | 'nova' | 'conferir' | 'equipe';
+export type HubAba = 'fazer' | 'pedi' | 'nova' | 'quadro' | 'conferir' | 'equipe';
 
 const ABAS: Record<HubAba, { label: string; icon: IconName; hint: string }> = {
   fazer: { label: 'Para eu fazer', icon: 'check', hint: 'Tudo o que está com você: textos, artes, alterações, perfil e planejamento.' },
   pedi: { label: 'Que eu pedi', icon: 'send', hint: '' },
   nova: { label: 'Nova demanda', icon: 'plus', hint: 'Escolha o que você precisa.' },
+  quadro: { label: 'Quadro da equipe', icon: 'layers', hint: 'A equipe toda em colunas. As colunas mudam sozinhas conforme cada pessoa marca o andamento. Vermelho = atrasado.' },
   conferir: { label: 'Conferir', icon: 'eye', hint: 'Entregas esperando você ou o João conferirem.' },
   equipe: { label: 'Equipe', icon: 'users', hint: 'O que cada pessoa tem aberto agora. Atrasadas primeiro.' },
 };
@@ -46,7 +49,7 @@ const NOVAS: { key: NovaKey; icon: IconName; title: string; sub: string; reviewe
 ];
 const TEXTO_TIPOS: Record<'texto' | 'roteiro' | 'stories', PedidoTipo[]> = { texto: ['copy', 'legenda', 'texto'], roteiro: ['roteiro'], stories: ['stories'] };
 
-export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe, cores, filtros }: {
+export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe, cores, filtros, quadro }: {
   aba: HubAba; abas: HubAba[]; reviewer: boolean; meId: string; today: string; children?: ReactNode;
   /** cor de cada cliente */
   cores?: CoresClientes;
@@ -58,6 +61,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
   novo?: string | null;
   conferir?: { textos: PedidoRoteiro[]; artes: DesignPedido[]; perfis: PerfilPedido[]; alteracoes: number };
   equipe?: { rows: DemandaRow[]; team: { id: string; name: string; nickname: string | null; max_por_dia: number | null }[] };
+  quadro?: QuadroCard[];
 }) {
   return (
     <>
@@ -123,6 +127,8 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
       {aba === 'nova' && nova && <Nova nova={nova} reviewer={reviewer} meId={meId} today={today} novo={novo ?? null} />}
 
       {aba === 'conferir' && conferir && <Conferir c={conferir} today={today} meId={meId} />}
+
+      {aba === 'quadro' && quadro && <Quadro cards={quadro} today={today} cores={cores} />}
 
       {aba === 'equipe' && equipe && <Equipe rows={equipe.rows} team={equipe.team} today={today} cores={cores} />}
     </>

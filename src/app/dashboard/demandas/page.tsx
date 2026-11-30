@@ -13,6 +13,7 @@ import { PLAN_SELECT, loadEstrategistas } from '@/lib/planejamento-server';
 import { loadEquipeAbertas, loadSubi } from '@/lib/demandas-server';
 import { DemandasView } from './demandas-view';
 import { loadCores } from '@/lib/cliente-cor-server';
+import { loadQuadro } from '@/lib/quadro-server';
 import { etapasOf } from '@/lib/alteracoes';
 import { perfilCliente } from '@/lib/perfil';
 import type { ClienteOpcao } from '@/components/admin/filtros-demanda';
@@ -34,7 +35,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
   const today = todayYMD();
   const month = currentMonth();
   const reviewer = v.view.owner || v.view.sections.includes('alteracoes');
-  const abas: HubAba[] = reviewer ? ['fazer', 'pedi', 'nova', 'conferir', 'equipe'] : ['fazer', 'pedi', 'nova'];
+  const abas: HubAba[] = reviewer ? ['fazer', 'pedi', 'nova', 'quadro', 'conferir', 'equipe'] : ['fazer', 'pedi', 'nova', 'quadro'];
   const aba: HubAba = (abas as string[]).includes(sp.aba ?? '') ? (sp.aba as HubAba) : 'fazer';
   const clientsRes = await supabase.from('clients').select('id, name, strategist_id, client_type').order('name');
   const allClients = (clientsRes.data ?? []) as { id: string; name: string; strategist_id: string | null; client_type: string | null }[];
@@ -128,6 +129,12 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
           planClients: allClients.filter((c) => c.client_type !== 'pontual').map((c) => ({ id: c.id, name: c.name, strategist_id: c.strategist_id })),
         }} />
     );
+  }
+
+  /* ---------- Quadro da equipe (só leitura) ---------- */
+  if (aba === 'quadro') {
+    const cards = await loadQuadro(supabase, me, reviewer, today);
+    return <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} quadro={cards} />;
   }
 
   /* ---------- Conferir (Kim e João) ---------- */

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Client, Counts, ActivityLog } from '@/lib/types';
 import { addMonths, fmtAgo, firstName, greet, monthLabel, monthName } from '@/lib/format';
 import { Icon } from '@/components/icon';
@@ -10,8 +10,14 @@ import { Timeline } from '@/components/thread';
 import { ClientForm } from '@/components/admin/client-form';
 import { LiveRefresh } from '@/components/admin/live-refresh';
 import { useMe } from '@/components/admin/me';
+import { ClientesLista } from '@/components/admin/clientes-lista';
+import type { Saude } from '@/lib/saude-cliente';
 
-export type ClientCard = Client & { counts: Counts; cover: string | null; openBefore: number };
+export type ClientCard = Client & {
+  counts: Counts; cover: string | null; openBefore: number;
+  /** lista de clientes: responsável, posts aguardando, total do mês e saúde */
+  lista?: { responsavel: string; aguardando: number; totalMes: number; saude: Saude };
+};
 
 /** Conteúdos que valem para o mês (reprovado não conta). */
 const monthTotal = (c: Counts) => c.pendente + c.ajustes + c.aprovado;
@@ -21,6 +27,16 @@ export function DashboardHome({ clients, recent, error, month, now }: { clients:
   // "Só vê" (função Agendamento): olha os clientes, mas não cadastra nem edita
   const ro = me.role === 'scheduler';
   const [newOpen, setNewOpen] = useState(false);
+  // Cartões (padrão) ou Lista; guarda a escolha neste navegador
+  const [vista, setVista] = useState<'cartoes' | 'lista'>('cartoes');
+  useEffect(() => { try { if (localStorage.getItem('aprova_vista_clientes') === 'lista') setVista('lista'); } catch { /* noop */ } }, []);
+  const trocarVista = (v: 'cartoes' | 'lista') => { setVista(v); try { localStorage.setItem('aprova_vista_clientes', v); } catch { /* noop */ } };
+  const toggle = (
+    <div className="vista-toggle" role="group" aria-label="Ver clientes em">
+      <button type="button" className={vista === 'cartoes' ? 'on' : ''} aria-pressed={vista === 'cartoes'} onClick={() => trocarVista('cartoes')}>Cartões</button>
+      <button type="button" className={vista === 'lista' ? 'on' : ''} aria-pressed={vista === 'lista'} onClick={() => trocarVista('lista')}>Lista</button>
+    </div>
+  );
   const tot = clients.reduce(
     (a, c) => ({ p: a.p + c.counts.pendente, f: a.f + c.counts.ajustes, o: a.o + c.counts.aprovado }),
     { p: 0, f: 0, o: 0 },
@@ -74,11 +90,24 @@ export function DashboardHome({ clients, recent, error, month, now }: { clients:
         </div>
       )}
 
-      <div className="layout">
+      {vista === 'lista' && (
         <section>
           <div className="sec-head">
             <h2>Clientes</h2>
-            <span className="muted small">{clients.length} ativo{clients.length === 1 ? '' : 's'}</span>
+            {toggle}
+          </div>
+          <ClientesLista clients={clients} mes={mes} />
+        </section>
+      )}
+
+      {vista === 'cartoes' && <div className="layout">
+        <section>
+          <div className="sec-head">
+            <h2>Clientes</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span className="muted small">{clients.length} ativo{clients.length === 1 ? '' : 's'}</span>
+              {toggle}
+            </div>
           </div>
           <div className="clients">
             {clients.map((c) => (
@@ -130,7 +159,7 @@ export function DashboardHome({ clients, recent, error, month, now }: { clients:
               : <p className="muted small" style={{ margin: 0 }}>Quando os clientes acessarem, aprovarem ou comentarem, aparece aqui.</p>}
           </div>
         </aside>
-      </div>
+      </div>}
 
       {newOpen && <ClientForm onClose={() => setNewOpen(false)} />}
     </>

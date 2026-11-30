@@ -34,6 +34,9 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
   // novo cliente: escolha obrigatória; quem já existe é recorrente até alguém mudar
   const [clientType, setClientType] = useState<'' | 'recorrente' | 'pontual'>(client ? (client.client_type ?? 'recorrente') : '');
   const [strategist, setStrategist] = useState<string>(client?.strategist_id ?? '');
+  // lista de clientes: situação (ativo/pausado) e serviço
+  const [situacao, setSituacao] = useState<'ativo' | 'pausado'>(client?.situacao ?? 'ativo');
+  const [servico, setServico] = useState<'' | 'consultoria' | 'gestao'>(client?.servico ?? '');
   const [team, setTeam] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
     createClient().from('profiles').select('id,name').order('name')
@@ -61,6 +64,8 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
       revision_limit: Math.min(20, Math.max(0, Math.round(Number(f.revision_limit)) || 0)),
       ...(clientType ? { client_type: clientType } : {}),
       strategist_id: clientType === 'recorrente' ? (strategist || null) : (client?.strategist_id ?? null),
+      situacao,
+      servico: servico || null,
     };
     if (!fields.name) return toast('Dê um nome para o cliente.', 'err');
     if (!clientType) return toast('Escolha se o cliente é recorrente ou pontual.', 'err');
@@ -239,6 +244,23 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
             <span className="hint">Ela recebe as pautas, os relatórios e os lembretes deste cliente.</span>
           </div>
         )}
+        <div className="row2">
+          <div className="field">
+            <label>Serviço</label>
+            <div className="chips">
+              <button type="button" className={`chip-opt ${servico === 'gestao' ? 'on' : ''}`} onClick={() => setServico(servico === 'gestao' ? '' : 'gestao')}>Gestão e execução</button>
+              <button type="button" className={`chip-opt ${servico === 'consultoria' ? 'on' : ''}`} onClick={() => setServico(servico === 'consultoria' ? '' : 'consultoria')}>Consultoria</button>
+            </div>
+          </div>
+          <div className="field">
+            <label>Situação</label>
+            <div className="chips">
+              <button type="button" className={`chip-opt ${situacao === 'ativo' ? 'on' : ''}`} onClick={() => setSituacao('ativo')}>Ativo</button>
+              <button type="button" className={`chip-opt ${situacao === 'pausado' ? 'on' : ''}`} onClick={() => setSituacao('pausado')}>Pausado</button>
+            </div>
+            <span className="hint">Pausado só sai da lista de ativos; o cliente continua funcionando normal.</span>
+          </div>
+        </div>
         <div className="field">
           <label>Pessoa de contato</label>
           <input className="input" name="contact_name" defaultValue={client?.contact_name ?? ''} placeholder="Quem aprova os conteúdos" />

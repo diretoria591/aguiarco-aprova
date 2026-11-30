@@ -40,6 +40,10 @@ export interface Client {
   briefing_answered_at?: string | null;
   briefing_doc_url?: string;
   briefing_shared_at?: string | null;
+  /** Lista de clientes: ativo (padrão) ou pausado. Os cartões do painel mostram todos. */
+  situacao?: 'ativo' | 'pausado';
+  /** Serviço contratado: consultoria ou gestao (Gestão e execução). */
+  servico?: 'consultoria' | 'gestao' | null;
 }
 
 export interface PostMedia {
