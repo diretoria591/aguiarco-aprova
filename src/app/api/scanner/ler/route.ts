@@ -8,7 +8,8 @@ export const maxDuration = 60;
 
 /**
  * Scanner: lê o calendário do Google Docs e devolve os posts para a revisão.
- * Body: { clientId, url }. Não grava nada.
+ * Body: { clientId, url, ate? }. Com `ate` (AAAA-MM-DD), só entram os posts até essa data
+ * (clientes que recebem o envio por semana). Não grava nada.
  */
 export async function POST(req: NextRequest) {
   const supabase = await createClient();
@@ -18,6 +19,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const clientId = String(body.clientId ?? '');
   const docId = docIdFromUrl(String(body.url ?? ''));
+  const ate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.ate ?? '')) ? String(body.ate) : '';
   if (!docId) return NextResponse.json({ error: 'Cole o link de um documento do Google Docs (docs.google.com/document/…).' }, { status: 400 });
 
   // a política do banco só mostra o cliente para a equipe
@@ -33,6 +35,14 @@ export async function POST(req: NextRequest) {
   }
 
   const result = parseCalendar(md, new Date());
+
+  // envio semanal: o que vem depois da data escolhida fica para o próximo scanner
+  let later = 0;
+  if (ate) {
+    const keep = result.posts.filter((p) => p.date <= ate);
+    later = result.posts.length - keep.length;
+    result.posts = keep;
+  }
 
   // pastas: abre e usa os arquivos de dentro (na ordem dos nomes) nos posts que vão entrar
   const withFolder = result.posts.filter((p) => p.state === 'ok' && p.media.some((m) => m.folder)).slice(0, 12);
@@ -65,5 +75,5 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ docId, ...result });
+  return NextResponse.json({ docId, ...result, ate, later });
 }
