@@ -11,7 +11,7 @@ import { PrintCliente } from '@/components/admin/print-cliente';
 import { TYPES } from '@/lib/constants';
 import { firstName } from '@/lib/format';
 import { splitMedia } from '@/lib/media';
-import { dayLabel, etapasOf, STAGED_PREFIX, type Alteracao, type Etapa } from '@/lib/alteracoes';
+import { dayLabel, etapasOf, prazoAviso, STAGED_PREFIX, type Alteracao, type Etapa } from '@/lib/alteracoes';
 import type { Client, Post, PostFormat, PostMedia } from '@/lib/types';
 import { finishEtapa } from '../alteracoes/actions';
 import { DemandasTutorial } from '@/components/admin/demandas-tutorial';
@@ -128,6 +128,7 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
             {status}
           </div>
           <Trail etapas={a.alteracao_etapas} review={a.status === 'revisao'} today={today} meId={meId} />
+          {state === 'vez' && <PrazoBox aviso={prazoAviso({ due: etapa.due_date, today, next: next ? { name: next.name, due: next.due_date } : null, publish: a.publish_date })} />}
           {state === 'vez' && etapa.back_note && <div className="alt-back"><b>Recado da revisão:</b> {etapa.back_note}</div>}
           {state === 'vez' && prev.map((p) => (
             <div key={p.id} className="alt-hand"><b>{p.name} já fez a parte dela.</b>{p.note ? ` “${p.note}”` : ''}</div>
@@ -187,5 +188,16 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
         />
       )}
     </section>
+  );
+}
+
+/** Lembrete de prazo: quanto falta e o que um atraso causa para a próxima pessoa. */
+function PrazoBox({ aviso }: { aviso: ReturnType<typeof prazoAviso> }) {
+  if (!aviso) return null;
+  return (
+    <div className={`alt-prazo ${aviso.tone}`} role={aviso.tone === 'ok' ? undefined : 'status'}>
+      <Icon name={aviso.tone === 'ok' ? 'clock' : 'alert'} />
+      <div><b>{aviso.title}</b> {aviso.text}</div>
+    </div>
   );
 }

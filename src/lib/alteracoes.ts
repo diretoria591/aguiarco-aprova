@@ -100,3 +100,55 @@ export function publishDateOf(p: { publish_at?: string | null; scheduled_date?: 
   }
   return p.scheduled_date ? p.scheduled_date.slice(0, 10) : null;
 }
+
+/** Dias corridos de `a` até `b` (YYYY-MM-DD). */
+export function daysBetween(a: string, b: string): number {
+  const t = (s: string) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  return Math.round((t(b) - t(a)) / 86400000);
+}
+
+/** "hoje", "amanhã" ou "sex, 05/12". */
+export function whenLabel(ymd: string, today: string): string {
+  const n = daysBetween(today, ymd);
+  return n === 0 ? 'hoje' : n === 1 ? 'amanhã' : dayLabel(ymd, true);
+}
+
+export type PrazoAviso = { tone: 'ok' | 'soon' | 'late'; title: string; text: string };
+
+/**
+ * Recado para quem está fazendo a alteração: quanto falta e o que um atraso
+ * causa para a próxima pessoa (ou para a revisão e a publicação, se for a última).
+ */
+export function prazoAviso(o: { due: string | null; today: string; next: { name: string; due: string | null } | null; publish: string | null }): PrazoAviso | null {
+  if (!o.due) return null;
+  const late = o.due < o.today;
+  // "falta pouco": o prazo é hoje ou o próximo dia útil (sexta para uma entrega na segunda)
+  const soon = !late && (o.due === o.today || o.due <= nextWorkday([], o.today));
+  const nx = o.next;
+  const nextTxt = nx
+    ? nx.due
+      ? `Depois de você, ${nx.name} tem até ${dayLabel(nx.due, true)} para fazer a parte que falta.`
+      : `Depois de você, a demanda passa para ${nx.name}.`
+    : `Depois de você vem a revisão da Kim ou do João${o.publish ? `, e a publicação é ${dayLabel(o.publish, true)}` : ''}.`;
+  if (late) {
+    const atraso = daysBetween(o.due, o.today);
+    return {
+      tone: 'late',
+      title: `Seu prazo era ${dayLabel(o.due, true)}: ${atraso === 1 ? '1 dia' : `${atraso} dias`} de atraso.`,
+      text: nx
+        ? `${nextTxt} Cada dia de atraso seu é um dia a menos para ${nx.name}${nx.due && nx.due <= o.today ? `, e o prazo de ${nx.name} já chegou` : ''}. Se não der para entregar hoje, avise a Kim ou o João.`
+        : `${nextTxt} Com o atraso, a revisão${o.publish ? ' e a publicação ficam' : ' fica'} apertada${o.publish ? 's' : ''}. Se não der para entregar hoje, avise a Kim ou o João.`,
+    };
+  }
+  if (soon) {
+    return {
+      tone: 'soon',
+      title: `Falta pouco: seu prazo é ${whenLabel(o.due, o.today)}.`,
+      text: nx
+        ? `${nextTxt} Se você atrasar, ${nx.name} fica com menos tempo.`
+        : `${nextTxt} Se você atrasar, tudo fica apertado até a publicação.`,
+    };
+  }
+  if (!nx) return null;
+  return { tone: 'ok', title: `Seu prazo é ${dayLabel(o.due, true)}.`, text: `${nextTxt} Entregando no seu prazo, ${nx.name} tem o tempo combinado.` };
+}
