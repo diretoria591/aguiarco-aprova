@@ -54,6 +54,8 @@ export interface PedidoRoteiro {
   periodo_inicio?: string | null;
   periodo_fim?: string | null;
   links?: string;
+  /** legenda pedida a partir de um texto entregue (o texto de origem) */
+  origem_id?: string | null;
   clients?: { id: string; name: string; logo_url: string | null } | null;
 }
 

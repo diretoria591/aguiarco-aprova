@@ -17,6 +17,7 @@ import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
 import { diaCheio } from '@/lib/carga';
 import { Conversa } from '@/components/admin/conversa';
 import { EditarBtn } from '@/components/admin/editar-demanda';
+import { legendaDaArte } from '@/app/dashboard/design/actions';
 import { approveDesign, cancelDesign, createDesign, deliverDesign, linkDesignPost, sendBackDesign, startDesign } from '@/app/dashboard/design/actions';
 
 type Res = { ok: true; warning?: string } | { ok: false; error: string };
@@ -25,11 +26,15 @@ type Res = { ok: true; warning?: string } | { ok: false; error: string };
  * Enviar para design: a partir de uma demanda de texto entregue (com o link do Google Doc).
  * O cliente e o link do Doc vão junto, sozinhos.
  */
-export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', clients = [], designers, today, onDone }: {
+export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', clients = [], designers, today: hoje, onDone, depoisDe = null }: {
   /** sem pedidoId: pedido de arte direto (escolhe o cliente; link do texto opcional) */
   pedidoId?: string | null; clientName?: string; docUrl?: string; clients?: { id: string; name: string }[];
   designers: Designer[]; today: string; onDone?: () => void;
+  /** prazo da legenda desse texto: a arte fica para depois */
+  depoisDe?: string | null;
 }) {
+  // a sugestão de prazo começa depois da legenda (se já tem legenda pedida)
+  const today = depoisDe && depoisDe > hoje ? depoisDe : hoje;
   const direto = !pedidoId;
   const [clientId, setClientId] = useState('');
   const [doc, setDoc] = useState('');
@@ -66,6 +71,7 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
     if (!publish) return toast('Escolha a data de publicação.', 'err');
     if (!due) return toast('Escolha o prazo.', 'err');
     if (due > publish) return toast('O prazo da arte fica depois da publicação.', 'err');
+    if (depoisDe && due <= depoisDe) return toast(`O prazo da arte precisa ser depois do prazo da legenda (${dayLabel(depoisDe)}).`, 'err');
     if (cheio && !urgente) return toast(`${w ? designerName(w) : 'A designer'} já está com o dia cheio. Escolha outro dia ou marque “Muito urgente”.`, 'err');
     setBusy(true);
     const r = await createDesign({ pedidoId, clientId: direto ? clientId : null, docUrl: direto ? doc : undefined, profileId: who, formato, publishDate: publish, due, referencias: refs, observacoes: obs, urgente });
@@ -97,6 +103,7 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
       ) : (
         <div className="alt-ask" style={{ marginBottom: 14 }}>
           <b>Vai junto:</b> {clientName} · <a href={docUrl} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Google Doc</a>
+          {depoisDe ? <> · a legenda fica pronta <b>{dayLabel(depoisDe)}</b>, então a arte vem depois</> : null}
         </div>
       )}
       <div className="field"><label>Designer</label>
@@ -121,6 +128,7 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
         </div>
         <div className="field"><label>Prazo da arte</label>
           <input className="input" type="date" value={due} min={today} max={publish || undefined} onChange={(e) => { setDue(e.target.value); setTouched(true); setUrgente(false); }} />
+          {depoisDe && due && due <= depoisDe && <span className="hint" style={{ color: 'var(--late)' }}>Precisa ser depois do prazo da legenda ({dayLabel(depoisDe)}).</span>}
           {w && <CargaAviso who={designerName(w)} id={w.id} due={due} carga={carga} urgente={urgente} setUrgente={setUrgente}
             livre={due ? nextFreeDay(carga, w.id, w.days, due) : undefined} onLivre={() => { setDue(nextFreeDay(carga, w.id, w.days, due)); setTouched(true); }} />}
           {w && due && !worksOn(w.days, due) && <span className="hint" style={{ color: 'var(--late)' }}>{designerName(w)} não entrega nesse dia.</span>}
@@ -134,7 +142,7 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
       <div className="field"><label>Observações (opcional)</label>
         <textarea className="textarea" rows={2} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: usar as fotos novas da pasta de dezembro." />
       </div>
-      <button className="btn" disabled={busy || (cheio && !urgente)} onClick={submit}><Icon name="send" />{busy ? 'Enviando…' : `Enviar para ${w ? designerName(w) : 'design'}`}</button>
+      <button className="btn" disabled={busy || (cheio && !urgente) || (!!depoisDe && !!due && due <= depoisDe)} onClick={submit}><Icon name="send" />{busy ? 'Enviando…' : `Enviar para ${w ? designerName(w) : 'design'}`}</button>
       <p className="small muted" style={{ margin: '8px 0 0' }}>Quando a arte ficar pronta, volta para você conferir e chega no seu e-mail.</p>
     </div>
   );
@@ -165,7 +173,18 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
   const [arte, setArte] = useState(d.arte_url ?? '');
   const [note, setNote] = useState(d.entrega_note ?? '');
   const [back, setBack] = useState<string | null>(null);
-  const [upload, setUpload] = useState(false);
+  /** envio ao cliente aberto, com a legenda que já veio pronta (se tiver) */
+  const [upload, setUpload] = useState<{ caption: string } | null>(null);
+  async function abrirEnvio() {
+    setBusy(true);
+    const leg = await legendaDaArte(d.id);
+    setBusy(false);
+    if (leg.pendente) {
+      const ok = await confirm({ title: 'A legenda ainda não chegou', text: `${leg.pendente} ainda está escrevendo a legenda desta arte. Enviar para o cliente sem a legenda?`, okLabel: 'Enviar sem legenda' });
+      if (!ok) return;
+    }
+    setUpload({ caption: leg.caption });
+  }
   const [busy, setBusy] = useState(false);
 
   async function run(fn: () => Promise<Res>, msg: string) {
@@ -247,7 +266,7 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
         {/* arte entregue: segue para o cliente aprovar pelo fluxo atual de materiais */}
         {confer && d.status === 'entregue' && !d.post_id && client && (
           <div className="row">
-            <button className="btn" onClick={() => setUpload(true)}><Icon name="upload" />Enviar para o cliente aprovar</button>
+            <button className="btn" disabled={busy} onClick={abrirEnvio}><Icon name="upload" />Enviar para o cliente aprovar</button>
           </div>
         )}
 
@@ -263,13 +282,14 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
       {upload && client && (
         <UploadForm
           client={client}
-          onClose={() => setUpload(false)}
+          onClose={() => setUpload(null)}
           onDone={() => router.refresh()}
           preset={{
             title: `${FORMATOS[formatoOf(d.formato)].label}${d.origem ? ` · ${d.origem.split(' · ').slice(1).join(' · ')}` : ''}`.slice(0, 200),
             format: FORMATOS[formatoOf(d.formato)].post,
             scheduled: d.publish_date,
             artUrl: d.arte_url,
+            caption: upload.caption,
             onCreated: (postId) => linkDesignPost(d.id, postId),
           }}
         />

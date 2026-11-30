@@ -1258,3 +1258,4 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .dem-wrap>.card{border-left:5px solid var(--cli,transparent)}
 .dem-wrap-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .alt-ask a,.alt-obs a{overflow-wrap:anywhere}
+.alt-body .small>a{display:inline-flex;align-items:center;gap:6px}

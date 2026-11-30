@@ -47,6 +47,12 @@ async function loadPedido(supabase: Supa, id: string) {
   return data as PedidoRoteiro | null;
 }
 
+/** Prazo mais cedo das artes pedidas a partir deste texto (a legenda precisa ficar antes). */
+async function prazoArte(supabase: Supa, pedidoId: string) {
+  const { data } = await supabase.from('design_pedidos').select('due_date').eq('pedido_id', pedidoId).neq('status', 'cancelado').not('due_date', 'is', null).order('due_date').limit(1);
+  return (data?.[0]?.due_date as string | undefined) ?? null;
+}
+
 /** E-mail simples no padrão do Aprova. Falha no e-mail nunca desfaz nada: volta como aviso. */
 async function mail(supabase: Supa, profileId: string | null, o: { tag: string; subject: string; lead: string; extra?: string; button: string; path: string; foot: string; key: string }) {
   if (!profileId) return undefined;
@@ -121,6 +127,8 @@ export async function createPedido(input: {
   objetivo?: string; periodoInicio?: string | null; periodoFim?: string | null; links?: string;
   /** "Muito urgente": libera o dia em que a pessoa já está no limite */
   urgente?: boolean;
+  /** legenda pedida a partir de um texto entregue: o prazo dela fica antes do prazo da arte */
+  origemId?: string | null;
 }): Promise<Result> {
   const u = await me();
   if (!u) return { ok: false, error: 'Faça login de novo.' };
@@ -149,6 +157,14 @@ export async function createPedido(input: {
     if (stories && !worksOn(days, input.due)) {
       return { ok: false, error: `${prof ? writerName(prof as { name: string; nickname: string | null }) : 'A pessoa'} não entrega ${dayLabel(input.due, true)}. Escolha outro prazo.` };
     }
+    // legenda de um texto entregue: precisa ficar pronta antes da arte
+    if (input.origemId) {
+      const { data: orig } = await supabase.from('roteiro_pedidos').select('id, profile_id, created_by, status').eq('id', input.origemId).maybeSingle();
+      if (!orig) return { ok: false, error: 'Texto de origem não encontrado.' };
+      if (!(orig.profile_id === u.id || orig.created_by === u.id || u.reviewer)) return { ok: false, error: 'Só quem fez o texto (ou a Kim e o João) pede a legenda.' };
+      const antes = await prazoArte(supabase, input.origemId);
+      if (antes && input.due >= antes) return { ok: false, error: `A legenda precisa ficar pronta antes da arte (prazo da arte: ${dayLabel(antes, true)}).` };
+    }
     // limite de demandas por dia
     const cheio = await checkCarga(supabase, [{ profileId: input.profileId, due: input.due, name: prof ? writerName(prof as { name: string; nickname: string | null }) : 'A pessoa' }], !!input.urgente);
     if (cheio) return { ok: false, error: cheio };
@@ -162,6 +178,7 @@ export async function createPedido(input: {
         links: (input.links ?? '').trim().slice(0, 4000),
       } : {}),
       created_by: u.id, created_by_name: u.name,
+      ...(input.origemId ? { origem_id: input.origemId } : {}),
     }).select(SELECT).single();
     if (error) throw error;
     const warning = await notifyWriter(supabase, data as PedidoRoteiro, 'nova', u.name);

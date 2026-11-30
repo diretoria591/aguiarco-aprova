@@ -92,6 +92,13 @@ export async function createDesign(input: {
       if (!p.doc_url) return { ok: false, error: 'Esta demanda não tem o link do Google Doc.' };
       if (!p.client_id) return { ok: false, error: 'Esta demanda não é de um cliente.' };
       origem = { pedido_id: p.id, client_id: p.client_id, doc_url: p.doc_url };
+      // a legenda desse texto precisa ficar pronta antes da arte
+      const { data: leg } = await supabase.from('roteiro_pedidos').select('due_date, assignee_name').eq('origem_id', p.id)
+        .neq('status', 'cancelado').not('due_date', 'is', null).order('due_date', { ascending: false }).limit(1);
+      const ultima = leg?.[0] as { due_date: string; assignee_name: string } | undefined;
+      if (ultima && input.due <= ultima.due_date) {
+        return { ok: false, error: `O prazo da arte precisa ser depois do prazo da legenda (${ultima.assignee_name || 'legenda'}: ${dayLabel(ultima.due_date, true)}).` };
+      }
     } else {
       if (!input.clientId) return { ok: false, error: 'Escolha o cliente.' };
       const doc = (input.docUrl ?? '').trim();
@@ -243,4 +250,27 @@ export async function linkDesignPost(id: string, postId: string): Promise<Result
     if (cur.client_id) revalidatePath(`/dashboard/clientes/${cur.client_id}`);
     return { ok: true };
   } catch (e) { return fail(e); }
+}
+
+/**
+ * Legenda que a Carol ou a Eduarda escreveu para o mesmo texto da arte (pedido de legenda ligado ao
+ * texto de origem): entra pronta no envio ao cliente. `pendente`: a legenda ainda não chegou.
+ */
+export async function legendaDaArte(id: string): Promise<{ caption: string; pendente: string | null }> {
+  const u = await me();
+  if (!u) return { caption: '', pendente: null };
+  try {
+    const supabase = await createClient();
+    const { data: d } = await supabase.from('design_pedidos').select('pedido_id').eq('id', id).maybeSingle();
+    if (!d?.pedido_id) return { caption: '', pendente: null };
+    const { data } = await supabase.from('roteiro_pedidos').select('status, itens, doc_url, assignee_name')
+      .eq('origem_id', d.pedido_id).eq('tipo', 'legenda').neq('status', 'cancelado').order('created_at', { ascending: false });
+    const rows = (data ?? []) as { status: string; itens: { title: string; content: string }[] | null; doc_url: string; assignee_name: string }[];
+    const pronta = rows.find((r) => r.status !== 'fazendo');
+    if (!pronta) return { caption: '', pendente: rows[0] ? rows[0].assignee_name || 'a equipe' : null };
+    const texto = (pronta.itens ?? []).map((i) => i.content.trim()).filter(Boolean).join('\n\n');
+    return { caption: texto || pronta.doc_url, pendente: null };
+  } catch {
+    return { caption: '', pendente: null };
+  }
 }
