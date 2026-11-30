@@ -71,10 +71,8 @@ export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = 
     : path.startsWith('/dashboard/desempenho') ? 'desempenho'
     : path.startsWith('/dashboard/projetos') ? 'projetos'
     : path.startsWith('/dashboard/roteiros/pedidos') ? 'pedidos'
-    : path.startsWith('/dashboard/design') ? 'design'
-    : path.startsWith('/dashboard/planejamento') ? 'planejamento'
-    : path.startsWith('/dashboard/perfil') ? 'perfil'
-    : path.startsWith('/dashboard/subi') ? 'subi'
+    // design, planejamento, perfil e "que eu pedi" ficam dentro de Demandas no menu
+    : path.startsWith('/dashboard/design') || path.startsWith('/dashboard/planejamento') || path.startsWith('/dashboard/perfil') || path.startsWith('/dashboard/subi') ? 'demandas'
     : path.startsWith('/dashboard/alteracoes') ? 'alteracoes'
     : path.startsWith('/dashboard/demandas') ? 'demandas'
     : path.startsWith('/dashboard/agendamento') ? 'agendamento'
@@ -132,36 +130,21 @@ export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = 
     window.location.assign('/login');
   }
 
+  const reviewer = can('alteracoes');
   const links = links0.map((l) => ({
     ...l,
     href: l.key === 'numeros' && tasks ? `/dashboard/numeros?mes=${tasks.month}` : l.href,
     extra: l.key === 'agendamento' ? badge(queueCount) : l.key === 'cobrar' ? badge(cobrarCount) : l.key === 'numeros' ? badge(tasks?.numbersMissing ?? 0)
-      : l.key === 'alteracoes' ? badge((alt?.encaminhar ?? 0) + (alt?.revisar ?? 0))
-      : l.key === 'design' ? badge((design?.fila ?? 0) + (can('alteracoes') ? design?.atrasadas ?? 0 : 0))
-      : l.key === 'planejamento' ? badge((plan?.acao ?? 0) + (can('alteracoes') ? plan?.atrasados ?? 0 : 0))
-      : l.key === 'perfil' ? badge(can('alteracoes') ? extra?.perfilConferir ?? 0 : 0) : null,
-    // Design: quem faz arte e quem acompanha a equipe (Kim e João)
-    show: l.key === 'numeros' ? showNumeros : l.key === 'design' ? can('design') || can('alteracoes')
-      // Planejamento: estrategistas, Kim e João (e quem recebeu um planejamento)
-      : l.key === 'planejamento' ? can('planejamento') || can('alteracoes') || (plan?.abertos ?? 0) > 0
-      : l.key === 'perfil' ? can('perfil') || can('alteracoes') : can(l.key),
+      : l.key === 'alteracoes' ? badge((alt?.encaminhar ?? 0) + (alt?.revisar ?? 0)) : null,
+    // Design, Planejamento e Alterações no perfil ficam dentro de Demandas (as permissões continuam valendo para as telas)
+    show: l.key === 'numeros' ? showNumeros : ['design', 'planejamento', 'perfil'].includes(l.key) ? false : can(l.key),
   }));
-  // "Minhas demandas" para quem faz alterações (ou recebeu uma), no topo do menu
-  const escrever = (alt?.roteiros?.escrever ?? 0) + (alt?.roteiros?.recebidos ?? 0) + (design?.conferir ?? 0) + (extra?.perfilMinhas ?? 0) + (extra?.msgFaz ?? 0);
-  if (alt && (alt.doesChanges || alt.minhas > 0 || escrever > 0)) {
-    links.unshift({ key: 'demandas', href: '/dashboard/demandas', label: 'Minhas demandas', extra: badge(alt.minhas + escrever), show: true });
-  }
-  // "Demandas que eu subi": para quem já pediu algo para a equipe (e sempre para Kim e João), logo depois de Minhas demandas
-  const subiN = (extra?.subi.abertas ?? 0) + (extra?.subi.conferir ?? 0);
-  if (extra && (subiN > 0 || extra.msgPediu > 0 || can('alteracoes'))) {
-    const at = links[0]?.key === 'demandas' ? 1 : 0;
-    links.splice(at, 0, { key: 'subi', href: '/dashboard/subi', label: 'Demandas que eu subi', extra: badge(extra.subi.conferir + extra.msgPediu), show: true });
-  }
-  // pedidos de roteiro (Kim e João): logo depois de Alterações
-  const altIdx = links.findIndex((l) => l.key === 'alteracoes');
-  if (altIdx >= 0) {
-    links.splice(altIdx + 1, 0, { key: 'pedidos', href: '/dashboard/roteiros/pedidos', label: 'Pedidos de texto', extra: badge((alt?.roteiros?.revisar ?? 0) + (alt?.roteiros?.atrasados.length ?? 0)), show: can('alteracoes') });
-  }
+  // Demandas: um item só, no topo, para todo mundo (fazer, pedir, conferir)
+  const r = alt?.roteiros;
+  const fazer = (alt?.minhas ?? 0) + (r?.escrever ?? 0) + (r?.recebidos ?? 0) + (design?.fila ?? 0) + (design?.conferir ?? 0)
+    + (plan?.acao ?? 0) + (extra?.perfilMinhas ?? 0) + (extra?.msgFaz ?? 0);
+  const conferirN = reviewer ? (r?.revisar ?? 0) + (extra?.perfilConferir ?? 0) : 0;
+  links.unshift({ key: 'demandas', href: '/dashboard/demandas', label: 'Demandas', extra: badge(fazer + (extra?.msgPediu ?? 0) + conferirN), show: true });
 
   return (
     <div className="shell">

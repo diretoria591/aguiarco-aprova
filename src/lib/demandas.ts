@@ -23,6 +23,10 @@ export type DemandaRow = {
   /** frase curta: "Com a Renata", "Entregue · falta conferir"… */
   status: string;
   late: boolean;
+  /** quem está com a demanda agora (para agrupar por pessoa) */
+  paraIds?: string[];
+  /** quem pediu */
+  pedidoPor?: string;
 };
 
 export type Comentario = { id: string; author_id: string | null; author_name: string; body: string; created_at: string };

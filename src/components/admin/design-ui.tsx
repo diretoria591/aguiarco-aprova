@@ -24,9 +24,14 @@ type Res = { ok: true; warning?: string } | { ok: false; error: string };
  * Enviar para design: a partir de uma demanda de texto entregue (com o link do Google Doc).
  * O cliente e o link do Doc vão junto, sozinhos.
  */
-export function EnviarDesign({ pedidoId, clientName, docUrl, designers, today, onDone }: {
-  pedidoId: string; clientName: string; docUrl: string; designers: Designer[]; today: string; onDone?: () => void;
+export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', clients = [], designers, today, onDone }: {
+  /** sem pedidoId: pedido de arte direto (escolhe o cliente; link do texto opcional) */
+  pedidoId?: string | null; clientName?: string; docUrl?: string; clients?: { id: string; name: string }[];
+  designers: Designer[]; today: string; onDone?: () => void;
 }) {
+  const direto = !pedidoId;
+  const [clientId, setClientId] = useState('');
+  const [doc, setDoc] = useState('');
   const router = useRouter();
   const { toast } = useUI();
   const first = defaultDesigner(designers);
@@ -55,13 +60,14 @@ export function EnviarDesign({ pedidoId, clientName, docUrl, designers, today, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carga]);
   async function submit() {
+    if (direto && !clientId) return toast('Escolha o cliente.', 'err');
     if (!who) return toast('Escolha a designer.', 'err');
     if (!publish) return toast('Escolha a data de publicação.', 'err');
     if (!due) return toast('Escolha o prazo.', 'err');
     if (due > publish) return toast('O prazo da arte fica depois da publicação.', 'err');
     if (cheio && !urgente) return toast(`${w ? designerName(w) : 'A designer'} já está com o dia cheio. Escolha outro dia ou marque “Muito urgente”.`, 'err');
     setBusy(true);
-    const r = await createDesign({ pedidoId, profileId: who, formato, publishDate: publish, due, referencias: refs, observacoes: obs, urgente });
+    const r = await createDesign({ pedidoId, clientId: direto ? clientId : null, docUrl: direto ? doc : undefined, profileId: who, formato, publishDate: publish, due, referencias: refs, observacoes: obs, urgente });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast(`Enviado para ${w ? designerName(w) : 'a designer'} · prazo ${dayLabel(due)}`);
@@ -75,9 +81,23 @@ export function EnviarDesign({ pedidoId, clientName, docUrl, designers, today, o
   }
   return (
     <div className="card rt-pad">
-      <div className="alt-ask" style={{ marginBottom: 14 }}>
-        <b>Vai junto:</b> {clientName} · <a href={docUrl} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Google Doc</a>
-      </div>
+      {direto ? (
+        <div className="row2">
+          <div className="field"><label>Cliente</label>
+            <select className="input" value={clientId} onChange={(e) => setClientId(e.target.value)}>
+              <option value="">Escolha…</option>
+              {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+          <div className="field"><label>Link do texto (opcional)</label>
+            <input className="input" type="url" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="https://docs.google.com/…" />
+          </div>
+        </div>
+      ) : (
+        <div className="alt-ask" style={{ marginBottom: 14 }}>
+          <b>Vai junto:</b> {clientName} · <a href={docUrl} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Google Doc</a>
+        </div>
+      )}
       <div className="field"><label>Designer</label>
         <div className="alt-people">
           {designers.map((x) => (

@@ -16,14 +16,16 @@ export type PedirClient = { id: string; name: string };
  * Pedir roteiro, copy, legenda ou texto para alguém da equipe, com prazo para receber.
  * Kim/João: passa pela revisão deles. As meninas: volta para quem pediu.
  */
-export function PedirTexto({ writers, clients, today, month, meId, peer, onDone }: {
+export function PedirTexto({ writers, clients, today, month, meId, peer, onDone, tipos = TIPO_KEYS }: {
   writers: Writer[]; clients: PedirClient[]; today: string; month: string; meId: string; peer: boolean; onDone?: () => void;
+  /** tipos que aparecem para escolher (o primeiro vem marcado); um só = sem a escolha */
+  tipos?: PedidoTipo[];
 }) {
   const router = useRouter();
   const { toast } = useUI();
   const people = writers.filter((w) => w.id !== meId);
   const months = [0, 1, 2].map((k) => addMonths(month, k));
-  const [tipo, setTipo] = useState<PedidoTipo>('roteiro');
+  const [tipo, setTipo] = useState<PedidoTipo>(tipos[0] ?? 'roteiro');
   const [clientId, setClientId] = useState('');
   const [who, setWho] = useState<string | null>(null);
   const [q, setQ] = useState(1);
@@ -88,13 +90,15 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone 
   }
   return (
     <div className="card rt-pad">
-      <div className="field"><label>O que você precisa</label>
-        <div className="chips">
-          {TIPO_KEYS.map((k) => (
-            <button key={k} type="button" className={`chip-opt${tipo === k ? ' on' : ''}`} onClick={() => setTipo(k)}>{TIPOS[k].label}</button>
-          ))}
+      {tipos.length > 1 && (
+        <div className="field"><label>O que você precisa</label>
+          <div className="chips">
+            {tipos.map((k) => (
+              <button key={k} type="button" className={`chip-opt${tipo === k ? ' on' : ''}`} onClick={() => setTipo(k)}>{TIPOS[k].label}</button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       <div className="row2">
         <div className="field"><label>Cliente{doMes ? '' : ' (opcional)'}</label>
           <select className="input" value={clientId} onChange={(e) => setClientId(e.target.value)}>

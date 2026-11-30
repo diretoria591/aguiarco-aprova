@@ -53,7 +53,7 @@ function notifyDesigner(supabase: Supa, d: DesignPedido, kind: 'nova' | 'volta',
       d.referencias ? `Referências: ${d.referencias}` : '',
       d.observacoes ? `Observações: ${d.observacoes}` : '',
     ].filter(Boolean).join('\n'),
-    button: 'Abrir Design', path: '/dashboard/design',
+    button: 'Abrir Demandas', path: '/dashboard/demandas',
     foot: 'Quando terminar, cole o link da arte (Canva/Drive) no Aprova e entregue para conferência.',
     key: `design-${d.id}-${kind}`,
   });
@@ -64,7 +64,9 @@ function notifyDesigner(supabase: Supa, d: DesignPedido, kind: 'nova' | 'volta',
  * O cliente e o link do Google Doc vêm da demanda de texto.
  */
 export async function createDesign(input: {
-  pedidoId: string; profileId: string; formato: DesignFormato; publishDate: string | null; due: string;
+  /** demanda de texto de origem; sem ela é um pedido de arte direto (cliente + link do texto opcional) */
+  pedidoId: string | null; clientId?: string | null; docUrl?: string;
+  profileId: string; formato: DesignFormato; publishDate: string | null; due: string;
   referencias: string; observacoes: string;
   /** "Muito urgente": libera o dia em que a designer já está no limite */
   urgente?: boolean;
@@ -79,19 +81,29 @@ export async function createDesign(input: {
   if (input.due > publish) return { ok: false, error: 'O prazo da arte fica depois da publicação.' };
   try {
     const supabase = await createClient();
-    const { data: ped } = await supabase.from('roteiro_pedidos').select('*, clients(id, name, logo_url)').eq('id', input.pedidoId).maybeSingle();
-    const p = ped as PedidoRoteiro | null;
-    if (!p) return { ok: false, error: 'Demanda não encontrada.' };
-    if (!(p.profile_id === u.id || p.created_by === u.id || u.reviewer)) return { ok: false, error: 'Só quem fez o texto (ou a Kim e o João) envia para design.' };
-    if (!['revisao', 'enviado', 'concluido'].includes(p.status)) return { ok: false, error: 'Marque a demanda como entregue antes de enviar para design.' };
-    if (!p.doc_url) return { ok: false, error: 'Esta demanda não tem o link do Google Doc.' };
-    if (!p.client_id) return { ok: false, error: 'Esta demanda não é de um cliente.' };
+    // origem: texto entregue (cliente e link do Doc vêm dele) ou pedido direto
+    let origem: { pedido_id: string | null; client_id: string; doc_url: string };
+    if (input.pedidoId) {
+      const { data: ped } = await supabase.from('roteiro_pedidos').select('*, clients(id, name, logo_url)').eq('id', input.pedidoId).maybeSingle();
+      const p = ped as PedidoRoteiro | null;
+      if (!p) return { ok: false, error: 'Demanda não encontrada.' };
+      if (!(p.profile_id === u.id || p.created_by === u.id || u.reviewer)) return { ok: false, error: 'Só quem fez o texto (ou a Kim e o João) envia para design.' };
+      if (!['revisao', 'enviado', 'concluido'].includes(p.status)) return { ok: false, error: 'Marque a demanda como entregue antes de enviar para design.' };
+      if (!p.doc_url) return { ok: false, error: 'Esta demanda não tem o link do Google Doc.' };
+      if (!p.client_id) return { ok: false, error: 'Esta demanda não é de um cliente.' };
+      origem = { pedido_id: p.id, client_id: p.client_id, doc_url: p.doc_url };
+    } else {
+      if (!input.clientId) return { ok: false, error: 'Escolha o cliente.' };
+      const doc = (input.docUrl ?? '').trim();
+      if (doc && !URL_OK.test(doc)) return { ok: false, error: 'O link do texto precisa começar com https://.' };
+      origem = { pedido_id: null, client_id: input.clientId, doc_url: doc };
+    }
     const { data: prof } = await supabase.from('profiles').select('name, nickname, does_design').eq('id', input.profileId).maybeSingle();
     if (!prof || !(prof as { does_design?: boolean }).does_design) return { ok: false, error: 'Escolha uma designer da lista.' };
     const cheio = await checkCarga(supabase, [{ profileId: input.profileId, due: input.due, name: writerName(prof as { name: string; nickname: string | null }) }], !!input.urgente);
     if (cheio) return { ok: false, error: cheio };
     const { data, error } = await supabase.from('design_pedidos').insert({
-      pedido_id: p.id, client_id: p.client_id, doc_url: p.doc_url,
+      ...origem,
       profile_id: input.profileId, designer_name: writerName(prof as { name: string; nickname: string | null }),
       formato: input.formato, publish_date: publish, due_date: input.due,
       referencias: input.referencias.trim().slice(0, 4000), observacoes: input.observacoes.trim().slice(0, 4000),

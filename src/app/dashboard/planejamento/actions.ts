@@ -68,7 +68,7 @@ export async function createPlan(input: { clientId: string; profileId: string; r
       subject: `Planejamento para fazer: ${p.clients?.name ?? 'cliente'} · prazo ${dayLabel(input.due)}`,
       lead: `${firstName(u.name)} pediu o ${planTitle(p).toLowerCase()} de ${p.clients?.name ?? 'um cliente'} para você. Prazo: ${dayLabel(input.due, true)}.`,
       extra: p.briefing ? `Briefing: ${p.briefing}` : '',
-      button: 'Abrir Planejamento', path: '/dashboard/planejamento',
+      button: 'Abrir Demandas', path: '/dashboard/demandas',
       foot: 'Quando terminar, cole o link no Aprova e marque a apresentação com o cliente.',
       key: `plan-${p.id}-nova`,
     });
@@ -95,7 +95,7 @@ export async function deliverPlan(id: string, docUrl: string): Promise<Result> {
       subject: `Planejamento entregue: ${p.clients?.name ?? 'cliente'} (${p.assignee_name || 'equipe'})`,
       lead: `${p.assignee_name || 'A estrategista'} entregou o ${planTitle(p).toLowerCase()} de ${p.clients?.name ?? 'cliente'}. Agora falta apresentar ao cliente.`,
       extra: `Planejamento: ${doc}`,
-      button: 'Ver no Aprova', path: '/dashboard/planejamento',
+      button: 'Ver no Aprova', path: '/dashboard/demandas?aba=pedi',
       foot: 'A estrategista marca a reunião ou manda o PDF pelo WhatsApp.',
       key: `plan-${p.id}-entregue`,
     }) : undefined;

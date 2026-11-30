@@ -7,20 +7,20 @@ import { Conversa } from '@/components/admin/conversa';
 import { EditarBtn } from '@/components/admin/editar-demanda';
 import { fmtDate } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
-import type { DemandaKind, DemandaRow } from '@/lib/demandas';
+import type { DemandaRow } from '@/lib/demandas';
 
 type Filtro = 'andamento' | 'conferir' | 'concluidas' | 'todas';
 
-/** Onde a demanda é conferida/acompanhada. */
-function hrefFor(kind: DemandaKind, reviewer: boolean) {
-  if (kind === 'roteiro') return reviewer ? '/dashboard/roteiros/pedidos?aba=revisar' : '/dashboard/demandas';
-  if (kind === 'alteracao') return '/dashboard/alteracoes';
-  if (kind === 'design') return reviewer ? '/dashboard/design?aba=todas' : '/dashboard/demandas';
-  if (kind === 'planejamento') return '/dashboard/planejamento';
-  return '/dashboard/perfil';
+/** Onde a demanda é conferida/acompanhada (dentro de Demandas sempre que dá). */
+function hrefFor(r: DemandaRow, reviewer: boolean) {
+  if (!reviewer) return '/dashboard/demandas?aba=fazer';
+  if (r.estado === 'conferir' && r.kind !== 'alteracao') return '/dashboard/demandas?aba=conferir';
+  if (r.kind === 'alteracao') return '/dashboard/alteracoes';
+  if (r.kind === 'planejamento') return '/dashboard/planejamento';
+  return '/dashboard/demandas?aba=equipe';
 }
 
-export function SubiView({ rows, error, today, reviewer }: { rows: DemandaRow[]; error: string | null; today: string; reviewer: boolean }) {
+export function SubiView({ rows, error, today, reviewer, bare = false }: { rows: DemandaRow[]; error: string | null; today: string; reviewer: boolean; bare?: boolean }) {
   const andamento = rows.filter((r) => r.estado === 'aberta');
   const conferir = rows.filter((r) => r.estado === 'conferir');
   const concluidas = rows.filter((r) => r.estado === 'concluida');
@@ -32,11 +32,13 @@ export function SubiView({ rows, error, today, reviewer }: { rows: DemandaRow[];
 
   return (
     <>
-      <div className="hello">
-        <div><p className="eyebrow">O que eu pedi</p><h1>Demandas que eu <b>subi</b></h1></div>
-      </div>
+      {!bare && (
+        <div className="hello">
+          <div><p className="eyebrow">O que eu pedi</p><h1>Demandas que eu <b>subi</b></h1></div>
+        </div>
+      )}
       {error && <div className="card empty" style={{ marginBottom: 16 }}><p style={{ margin: 0 }}>Algumas demandas não carregaram: {error}</p></div>}
-      <p className="muted small" style={{ margin: '-14px 0 16px' }}>Tudo o que você pediu para a equipe nos últimos 60 dias. Dá para editar enquanto não fechou e conversar com quem está fazendo.</p>
+      <p className="muted small" style={{ margin: bare ? '-8px 0 16px' : '-14px 0 16px' }}>Tudo o que você pediu para a equipe nos últimos 60 dias. Dá para editar enquanto não fechou e conversar com quem está fazendo.</p>
 
       <div className="subi-sum">
         <button type="button" className={`${late ? 'late' : ''}${filtro === 'andamento' ? ' on' : ''}`} onClick={() => setFiltro('andamento')}>
@@ -55,34 +57,39 @@ export function SubiView({ rows, error, today, reviewer }: { rows: DemandaRow[];
 
       {!list.length && <div className="card empty"><p style={{ margin: 0 }}>{rows.length ? 'Nada aqui agora.' : 'Quando você pedir alguma coisa para a equipe, ela aparece aqui.'}</p></div>}
       <div className="alt-list">
-        {list.map((r) => (
-          <section key={`${r.kind}:${r.id}`} className={`card alt-card subi-row${r.estado === 'concluida' || r.estado === 'cancelada' ? ' quiet' : ''}`}>
-            <div className="alt-body">
-              <div className="alt-head">
-                <div style={{ minWidth: 0 }}>
-                  <div className="alt-title"><span className="subi-tag">{r.tipo}</span>{r.title}</div>
-                </div>
-                <span className={`status ${r.late ? 'atraso' : r.estado === 'conferir' ? 'alt-rev' : r.estado === 'concluida' ? 'aprovado' : r.estado === 'cancelada' ? '' : 'ajustes'}`}>
-                  {r.late ? `Atrasada · era ${dayLabel(r.due)}` : r.status}
-                </span>
-              </div>
-              <div className="subi-meta">
-                <span>Para: <b>{r.para}</b></span>
-                {r.due && <span>Prazo: <b style={r.late ? { color: 'var(--late)' } : undefined}>{dayLabel(r.due, true)}</b>{r.due === today && r.estado === 'aberta' ? ' (hoje)' : ''}</span>}
-                {r.entregue && <span>Entregue: <b>{fmtDate(r.entregue)}</b></span>}
-                <span>Pedido em {fmtDate(r.criado)}</span>
-              </div>
-              <div className="row">
-                {(r.estado === 'aberta' || r.estado === 'conferir') && <EditarBtn kind={r.kind} id={r.id} />}
-                <Link className={`btn sm ${r.estado === 'conferir' ? '' : 'ghost'}`} href={hrefFor(r.kind, reviewer)}>
-                  <Icon name={r.estado === 'conferir' ? 'check' : 'eye'} />{r.estado === 'conferir' ? 'Conferir' : 'Abrir'}
-                </Link>
-              </div>
-              <Conversa kind={r.kind} id={r.id} />
-            </div>
-          </section>
-        ))}
+        {list.map((r) => <DemandaRowCard key={`${r.kind}:${r.id}`} r={r} today={today} reviewer={reviewer} />)}
       </div>
     </>
+  );
+}
+
+/** Uma demanda na lista: tipo, título, para quem, prazo, entrega, editar, abrir e mensagens. */
+export function DemandaRowCard({ r, today, reviewer, showPedidoPor = false }: { r: DemandaRow; today: string; reviewer: boolean; showPedidoPor?: boolean }) {
+  return (
+      <section className={`card alt-card subi-row${r.estado === 'concluida' || r.estado === 'cancelada' ? ' quiet' : ''}`}>
+        <div className="alt-body">
+          <div className="alt-head">
+            <div style={{ minWidth: 0 }}>
+              <div className="alt-title"><span className="subi-tag">{r.tipo}</span>{r.title}</div>
+            </div>
+            <span className={`status ${r.late ? 'atraso' : r.estado === 'conferir' ? 'alt-rev' : r.estado === 'concluida' ? 'aprovado' : r.estado === 'cancelada' ? '' : 'ajustes'}`}>
+              {r.late ? `Atrasada · era ${dayLabel(r.due)}` : r.status}
+            </span>
+          </div>
+          <div className="subi-meta">
+            <span>Para: <b>{r.para}</b></span>
+            {r.due && <span>Prazo: <b style={r.late ? { color: 'var(--late)' } : undefined}>{dayLabel(r.due, true)}</b>{r.due === today && r.estado === 'aberta' ? ' (hoje)' : ''}</span>}
+            {r.entregue && <span>Entregue: <b>{fmtDate(r.entregue)}</b></span>}
+            <span>Pedido{showPedidoPor && r.pedidoPor ? ` por ${r.pedidoPor}` : ''} em {fmtDate(r.criado)}</span>
+          </div>
+          <div className="row">
+            {(r.estado === 'aberta' || r.estado === 'conferir') && <EditarBtn kind={r.kind} id={r.id} />}
+            <Link className={`btn sm ${r.estado === 'conferir' ? '' : 'ghost'}`} href={hrefFor(r, reviewer)}>
+              <Icon name={r.estado === 'conferir' ? 'check' : 'eye'} />{r.estado === 'conferir' ? 'Conferir' : 'Abrir'}
+            </Link>
+          </div>
+          <Conversa kind={r.kind} id={r.id} />
+        </div>
+      </section>
   );
 }

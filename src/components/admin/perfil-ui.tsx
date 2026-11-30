@@ -133,7 +133,7 @@ export function PedirPerfil({ doers, clients, today, onDone }: { doers: Doer[]; 
         <input ref={fileRef} type="file" accept="image/*,application/pdf" hidden onChange={(e) => { anexar(e.target.files?.[0]); e.target.value = ''; }} />
       </div>
       <button className="btn" disabled={busy || (cheio && !urgente)} onClick={submit}><Icon name="send" />{busy ? 'Enviando…' : `Pedir para ${w ? doerName(w) : 'a pessoa'}`}</button>
-      <p className="small muted" style={{ margin: '8px 0 0' }}>A pessoa recebe por e-mail e em Minhas demandas. Quando terminar, a Kim ou o João conferem antes de fechar.</p>
+      <p className="small muted" style={{ margin: '8px 0 0' }}>A pessoa recebe por e-mail e em Demandas. Quando terminar, a Kim ou o João conferem antes de fechar.</p>
     </div>
   );
 }
