@@ -21,6 +21,7 @@ export type Contato = { nome: string; email: string; cc?: string };
 export type Rotina = { key: string; title: string; owner?: string; weekday?: number; day?: number; detail?: string };
 
 export interface Item { id: string; tarefa_id: string; label: string; note: string; position: number; done: boolean; done_at: string | null; done_by: string }
+export interface Arquivo { id: string; tarefa_id: string; file_name: string; file_url: string; storage_path: string | null; file_type: string; size_bytes: number; author_name: string; created_at: string }
 export interface Mov { id: string; tarefa_id: string; author_name: string; text: string; created_at: string }
 
 export interface Tarefa {
@@ -46,6 +47,7 @@ export interface Tarefa {
   updated_at: string;
   projeto_itens?: Item[];
   projeto_movs?: Mov[];
+  projeto_arquivos?: Arquivo[];
 }
 
 export interface ProjEmail {

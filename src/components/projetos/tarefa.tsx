@@ -6,9 +6,10 @@ import { createClient } from '@/lib/supabase/client';
 import { Icon } from '@/components/icon';
 import { Modal, useUI } from '@/components/ui';
 import { useMe } from '@/components/admin/me';
+import { removeFiles, safePath, uploadFile } from '@/lib/upload';
 import {
   addBusinessDays, calendarInvite, dia, gmailCompose, isLate, quando,
-  type Contato, type Projeto, type Tarefa, type TarefaStatus,
+  type Arquivo, type Contato, type Projeto, type Tarefa, type TarefaStatus,
 } from '@/lib/projetos';
 
 export type Pessoa = { id: string; name: string; nickname: string; owner: boolean };
@@ -39,6 +40,105 @@ export function useTarefaActions() {
 const contatoDe = (p: Projeto, nome: string): Contato | null =>
   (p.contatos ?? []).find((c) => c.nome.toLowerCase() === nome.trim().toLowerCase()) ?? null;
 
+const MAX_MB = 50;
+const tamanho = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+/** Envia os arquivos para a pasta da tarefa e grava em projeto_arquivos. Devolve os nomes enviados. */
+async function anexar(t: Pick<Tarefa, 'id' | 'projeto_id'>, files: File[], author: string): Promise<string[]> {
+  const grandes = files.filter((f) => f.size > MAX_MB * 1048576);
+  if (grandes.length) throw new Error(`“${grandes[0].name}” passa de ${MAX_MB} MB. Para arquivos grandes, cole o link do Drive.`);
+  const rows: Omit<Arquivo, 'id' | 'created_at'>[] = [];
+  try {
+    for (const [i, f] of files.entries()) {
+      const path = safePath(`projetos/${t.projeto_id}/${t.id}`, f, i);
+      const url = await uploadFile(path, f);
+      rows.push({ tarefa_id: t.id, file_name: f.name.slice(0, 300), file_url: url, storage_path: path, file_type: f.type, size_bytes: f.size, author_name: author });
+    }
+    const { error } = await createClient().from('projeto_arquivos').insert(rows);
+    if (error) throw new Error(/projeto_arquivos/.test(error.message) ? 'Falta rodar a migração dos arquivos no Supabase (2026-11-30_projeto_arquivos.sql).' : 'Não foi possível salvar os arquivos.');
+  } catch (e) {
+    await removeFiles(rows.map((r) => r.storage_path)).catch(() => {});
+    throw e;
+  }
+  return files.map((f) => f.name);
+}
+
+/** Escolher arquivos (clique ou arrastar). */
+function EscolherArquivos({ files, setFiles }: { files: File[]; setFiles: (f: File[]) => void }) {
+  const [over, setOver] = useState(false);
+  const add = (list: FileList | null) => { if (list?.length) setFiles([...files, ...Array.from(list)]); };
+  return (
+    <div className="field">
+      <label className={`pj-drop${over ? ' over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}>
+        <input type="file" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
+        <Icon name="upload" /> <span><b>Escolher arquivos</b> ou arrastar para cá · PDF, planilha, imagem, doc (até {MAX_MB} MB cada)</span>
+      </label>
+      {files.map((f, i) => (
+        <div key={`${f.name}-${i}`} className="pj-file">
+          <span>{f.name} <i>· {tamanho(f.size)}</i></span>
+          <button type="button" className="btn sm ghost" onClick={() => setFiles(files.filter((_, k) => k !== i))}>Tirar</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Lista de anexos (com link para abrir). */
+export function Anexos({ arquivos, link, onRemove }: { arquivos: Arquivo[]; link?: string; onRemove?: (a: Arquivo) => void }) {
+  const list = [...arquivos].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  if (!list.length && !link) return null;
+  return (
+    <div className="pj-files">
+      {list.map((a) => (
+        <div key={a.id} className="pj-file">
+          <a href={a.file_url} target="_blank" rel="noopener noreferrer" download={a.file_name}><Icon name="link" />{a.file_name}</a>
+          {onRemove ? <button type="button" className="btn sm ghost" onClick={() => onRemove(a)}>Apagar</button> : <i>{a.author_name.split(' ')[0]}</i>}
+        </div>
+      ))}
+      {link && <div className="pj-file"><a href={link} target="_blank" rel="noopener noreferrer"><Icon name="link" />Link anexado</a></div>}
+    </div>
+  );
+}
+
+/** "Feito + arquivo": termina a tarefa deixando o que foi produzido para quem continua. */
+export function FeitoArquivo({ t, ctx, onClose }: { t: Tarefa; ctx: Ctx; onClose: () => void }) {
+  const { update, me } = useTarefaActions();
+  const { toast } = useUI();
+  const [files, setFiles] = useState<File[]>([]);
+  const [link, setLink] = useState('');
+  const [para, setPara] = useState('');
+  const [recado, setRecado] = useState('');
+  const [busy, setBusy] = useState(false);
+  const outras = ctx.pessoas.filter((p) => p.id !== me.id);
+  async function save() {
+    if (!files.length && !link.trim()) return toast('Escolha pelo menos um arquivo ou cole um link.', 'err');
+    setBusy(true);
+    try {
+      const nomes = files.length ? await anexar(t, files, me.name) : [];
+      const quem = ctx.pessoas.find((p) => p.id === para);
+      const oque = [...nomes, ...(link.trim() ? ['link'] : [])].join(', ');
+      const mov = `Feito. Anexou: ${oque}.${quem ? ` Para ${nomeDe(quem)} usar na sequência.` : ''}${recado.trim() ? ` Recado: ${recado.trim()}` : ''}`;
+      const ok = await update(t, { status: 'saiu', done_at: new Date().toISOString(), done_by: me.name, ...(link.trim() ? { link_url: link.trim() } : {}) }, mov,
+        quem ? `Feito! ${nomeDe(quem)} já encontra os arquivos na tarefa` : 'Feito, com os arquivos anexados');
+      if (ok) onClose();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Não foi possível enviar os arquivos.', 'err');
+    } finally { setBusy(false); }
+  }
+  return (
+    <Modal title="Feito e anexar arquivo" wide onClose={onClose} foot={<><button className="btn ghost" onClick={onClose} disabled={busy}>Voltar</button><button className="btn ok" onClick={save} disabled={busy}><Icon name="check" />{busy ? 'Enviando…' : 'Marcar como feito'}</button></>}>
+      <p className="small muted" style={{ margin: '0 0 12px' }}>Anexe o que você produziu em “{t.title}” (ex.: os concorrentes analisados). A tarefa vai para “Já saiu” e os arquivos ficam nela para a próxima pessoa da sequência.</p>
+      <EscolherArquivos files={files} setFiles={setFiles} />
+      <div className="field"><label>Ou um link (Drive, Docs, Canva)</label><input className="input" type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" /></div>
+      {outras.length > 0 && <div className="field"><label>Para quem continua (opcional)</label>
+        <div className="chips">{outras.map((p) => <button key={p.id} type="button" className={`chip-opt${para === p.id ? ' on' : ''}`} onClick={() => setPara(para === p.id ? '' : p.id)}>{nomeDe(p)}</button>)}</div>
+      </div>}
+      <div className="field" style={{ marginBottom: 0 }}><label>Recado (opcional)</label><textarea className="textarea" rows={2} value={recado} onChange={(e) => setRecado(e.target.value)} placeholder="ex.: os 3 primeiros são os mais fortes; olhar o Reels fixado deles" /></div>
+    </Modal>
+  );
+}
+
 /** Status com a cor do painel. */
 export function StatusPill({ t, today }: { t: Tarefa; today: string }) {
   const late = isLate(t, today);
@@ -56,6 +156,8 @@ export function TarefaCard({ t, ctx, compact, onOpen }: { t: Tarefa; ctx: Ctx; c
   const [feito, setFeito] = useState(false);
   const [travou, setTravou] = useState(false);
   const [delegar, setDelegar] = useState(false);
+  const [comArquivo, setComArquivo] = useState(false);
+  const arquivos = t.projeto_arquivos ?? [];
   const late = isLate(t, ctx.today);
   const itens = t.projeto_itens ?? [];
   const done = itens.filter((i) => i.done).length;
@@ -78,10 +180,12 @@ export function TarefaCard({ t, ctx, compact, onOpen }: { t: Tarefa; ctx: Ctx; c
         <span>{t.owner_name || 'sem responsável'}{t.kind === 'rotina' ? ' · rotina' : ''}{t.internal ? ' · interno' : ''}{itens.length ? ` · ${done} de ${itens.length}` : ''}</span>
         <StatusPill t={t} today={ctx.today} />
       </div>
+      {arquivos.length > 0 && <Anexos arquivos={arquivos} />}
       {itens.length > 0 && <div className="pj-bar" aria-hidden="true"><i style={{ width: `${Math.round((done / itens.length) * 100)}%` }} /></div>}
       <div className="pj-actions">
         {t.status === 'a_fazer' && <button type="button" className="btn sm line" onClick={() => update(t, { status: 'andamento' }, 'Começou.', 'Em andamento')}>Em andamento</button>}
         {(t.status === 'a_fazer' || t.status === 'andamento') && <button type="button" className="btn sm ok" onClick={() => setFeito(true)}><Icon name="check" />Feito</button>}
+        {(t.status === 'a_fazer' || t.status === 'andamento') && <button type="button" className="btn sm line" onClick={() => setComArquivo(true)} title="Terminar anexando o que você fez para quem continua"><Icon name="upload" />Feito + arquivo</button>}
         {t.status === 'andamento' && <button type="button" className="btn sm line" onClick={() => setTravou(true)}>Travou</button>}
         {t.status === 'travado' && <>
           <button type="button" className="btn sm" onClick={cobrar}>Cobrar no Gmail</button>
@@ -93,6 +197,7 @@ export function TarefaCard({ t, ctx, compact, onOpen }: { t: Tarefa; ctx: Ctx; c
       {feito && <ProximoPasso t={t} ctx={ctx} onClose={() => setFeito(false)} />}
       {travou && <Travou t={t} ctx={ctx} onClose={() => setTravou(false)} />}
       {delegar && <Delegar t={t} ctx={ctx} onClose={() => setDelegar(false)} />}
+      {comArquivo && <FeitoArquivo t={t} ctx={ctx} onClose={() => setComArquivo(false)} />}
     </div>
   );
 }
@@ -214,6 +319,8 @@ export function TarefaDetalhe({ t, ctx, onClose }: { t: Tarefa; ctx: Ctx; onClos
   const [mov, setMov] = useState('');
   const [novos, setNovos] = useState('');
   const itens = [...(t.projeto_itens ?? [])].sort((a, b) => a.position - b.position);
+  const [files, setFiles] = useState<File[]>([]);
+  const [enviando, setEnviando] = useState(false);
   const movs = [...(t.projeto_movs ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
 
   async function save() {
@@ -246,6 +353,28 @@ export function TarefaDetalhe({ t, ctx, onClose }: { t: Tarefa; ctx: Ctx; onClos
     const { error } = await createClient().from('projeto_itens').insert(labels.map((label, k) => ({ tarefa_id: t.id, label: label.slice(0, 200), position: start + k })));
     if (error) return toast('Não foi possível adicionar.', 'err');
     setNovos('');
+    router.refresh();
+  }
+  async function enviar() {
+    if (!files.length) return;
+    setEnviando(true);
+    try {
+      const nomes = await anexar(t, files, me.name);
+      await createClient().from('projeto_movs').insert({ tarefa_id: t.id, author_name: me.name, text: `Anexou: ${nomes.join(', ')}.`.slice(0, 2000) });
+      await createClient().from('projeto_tarefas').update({ updated_at: new Date().toISOString() }).eq('id', t.id);
+      setFiles([]);
+      toast('Arquivos anexados');
+      router.refresh();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Não foi possível enviar.', 'err');
+    } finally { setEnviando(false); }
+  }
+  async function apagar(a: Arquivo) {
+    if (!(await confirm({ title: `Apagar “${a.file_name}”?`, text: 'O arquivo sai da tarefa para todo mundo.', okLabel: 'Apagar', danger: true }))) return;
+    const { error } = await createClient().from('projeto_arquivos').delete().eq('id', a.id);
+    if (error) return toast('Não foi possível apagar.', 'err');
+    await removeFiles([a.storage_path]).catch(() => {});
+    await createClient().from('projeto_movs').insert({ tarefa_id: t.id, author_name: me.name, text: `Apagou o arquivo ${a.file_name}.`.slice(0, 2000) });
     router.refresh();
   }
   async function cancel() {
@@ -294,6 +423,13 @@ export function TarefaDetalhe({ t, ctx, onClose }: { t: Tarefa; ctx: Ctx; onClos
           {novos.trim() && <div><button className="btn sm line" onClick={addItens}><Icon name="plus" />Adicionar à lista</button></div>}
         </div>
       )}
+
+      <div className="pj-sub">
+        <b>Arquivos{t.projeto_arquivos?.length ? ` · ${t.projeto_arquivos.length}` : ''}</b>
+        <Anexos arquivos={t.projeto_arquivos ?? []} onRemove={apagar} />
+        <EscolherArquivos files={files} setFiles={setFiles} />
+        {files.length > 0 && <div><button className="btn sm line" disabled={enviando} onClick={enviar}><Icon name="upload" />{enviando ? 'Enviando…' : `Anexar ${files.length === 1 ? 'arquivo' : `${files.length} arquivos`}`}</button></div>}
+      </div>
 
       <div className="pj-sub">
         <b>Movimentações</b>
