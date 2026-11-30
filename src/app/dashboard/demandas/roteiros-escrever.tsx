@@ -1,5 +1,6 @@
 'use client';
 
+import { Linkify } from '@/components/linkify';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Icon } from '@/components/icon';
@@ -7,8 +8,11 @@ import { useUI } from '@/components/ui';
 import { PedirTexto, type PedirClient } from '@/components/admin/pedir-texto';
 import { fmtDate } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
-import { TIPOS, filledItems, pedidoTitle, periodoLabel, soDoc, tipoOf, type PedidoRoteiro, type RoteiroItem, type Writer } from '@/lib/pedidos-roteiro';
-import { DesignCard, EnviarDesign } from '@/components/admin/design-ui';
+import { TIPOS, filledItems, materialEhLink, pedidoTitle, periodoLabel, soDoc, tipoOf, type PedidoRoteiro, type RoteiroItem, type Writer } from '@/lib/pedidos-roteiro';
+import { DesignCard, DesignStatusTag, EnviarDesign } from '@/components/admin/design-ui';
+import { DemandaCompacta } from '@/components/admin/demanda-compacta';
+import type { CoresClientes } from '@/lib/cliente-cor';
+import { designTitle } from '@/lib/design';
 import { Conversa } from '@/components/admin/conversa';
 import { EditarBtn } from '@/components/admin/editar-demanda';
 import { DesignLive } from '@/components/admin/design-live';
@@ -25,10 +29,12 @@ import { cancelPedido, concluirPedido, savePedido, sendBackPedido } from '../rot
  * Pedidos de texto em Minhas demandas: o que a pessoa tem para escrever, o que ela pediu
  * para outra pessoa da equipe e o botão para pedir.
  */
-export function PedidosTexto({ rows, asked, today, month, meId, writers, clients, design, semPedir = false }: {
+export function PedidosTexto({ rows, asked, today, month, meId, writers, clients, design, semPedir = false, cores }: {
   rows: PedidoRoteiro[]; asked: PedidoRoteiro[]; today: string; month: string; meId: string; writers: Writer[]; clients: PedirClient[]; design?: DesignData;
   /** sem o botão "Pedir…" (dentro da aba Demandas, pedir fica em "Nova demanda") */
   semPedir?: boolean;
+  /** cor de cada cliente (cards resumidos) */
+  cores?: CoresClientes;
 }) {
   const ligadas = (id: string) => (design?.ligadas ?? []).filter((d) => d.pedido_id === id);
   const conferir = (design?.artes ?? []).filter((d) => d.status === 'revisao').length;
@@ -55,26 +61,45 @@ export function PedidosTexto({ rows, asked, today, month, meId, writers, clients
       {rows.length > 0 && (
         <section className="rp-section">
           <h2>Para escrever{vez ? ` · ${vez}` : ''}</h2>
-          <div className="alt-list">{rows.map((p) => <EscreverCard key={p.id} p={p} today={today} meId={meId} design={design} ligadas={ligadas(p.id)} />)}</div>
+          <div className="alt-list">{rows.map((p) => (
+            <DemandaCompacta key={p.id} cliente={p.clients?.name ?? 'Interno'} tipo={TIPOS[tipoOf(p.tipo)].label} titulo={semCliente(pedidoTitle(p))} cores={cores}
+              aberta={p.status === 'fazendo' && !!p.back_note} status={p.status === 'fazendo' ? <DueStatus p={p} today={today} /> : <span className="status alt-rev">Entregue</span>}>
+              <EscreverCard p={p} today={today} meId={meId} design={design} ligadas={ligadas(p.id)} />
+            </DemandaCompacta>
+          ))}</div>
         </section>
       )}
       {(design?.entregues.length ?? 0) > 0 && (
         <section className="rp-section">
           <h2>Entregues · enviar para design</h2>
-          <div className="alt-list">{design!.entregues.map((p) => <EscreverCard key={p.id} p={p} today={today} meId={meId} design={design} ligadas={ligadas(p.id)} />)}</div>
+          <div className="alt-list">{design!.entregues.map((p) => (
+            <DemandaCompacta key={p.id} cliente={p.clients?.name ?? 'Interno'} tipo={TIPOS[tipoOf(p.tipo)].label} titulo={semCliente(pedidoTitle(p))} cores={cores}
+              status={<span className="status aprovado">{ligadas(p.id).length ? 'Em design' : 'Pode ir para design'}</span>}>
+              <EscreverCard p={p} today={today} meId={meId} design={design} ligadas={ligadas(p.id)} />
+            </DemandaCompacta>
+          ))}</div>
         </section>
       )}
       {(design?.artes.length ?? 0) > 0 && (
         <section className="rp-section">
           <DesignLive />
           <h2>Artes que pedi{conferir ? ` · ${conferir} para conferir` : ''}</h2>
-          <div className="alt-list">{design!.artes.map((d) => <DesignCard key={d.id} d={d} today={today} meId={meId} reviewer={design!.reviewer} showDesigner client={d.client_id ? clientById.get(d.client_id) : null} />)}</div>
+          <div className="alt-list">{design!.artes.map((d) => (
+            <DemandaCompacta key={d.id} cliente={d.clients?.name ?? 'Cliente'} tipo="Arte" titulo={semCliente(designTitle(d))} cores={cores} status={<DesignStatusTag d={d} today={today} />}>
+              <DesignCard d={d} today={today} meId={meId} reviewer={design!.reviewer} showDesigner client={d.client_id ? clientById.get(d.client_id) : null} />
+            </DemandaCompacta>
+          ))}</div>
         </section>
       )}
       {asked.length > 0 && (
         <section className="rp-section">
           <h2>Pedidos que eu fiz{chegou ? ` · ${chegou} chegou${chegou > 1 ? 'aram' : ''}` : ''}</h2>
-          <div className="alt-list">{asked.map((p) => <PedidoFeitoCard key={p.id} p={p} today={today} />)}</div>
+          <div className="alt-list">{asked.map((p) => (
+            <DemandaCompacta key={p.id} cliente={p.clients?.name ?? 'Interno'} tipo={TIPOS[tipoOf(p.tipo)].label} titulo={semCliente(pedidoTitle(p))} cores={cores}
+              status={p.status === 'revisao' ? <span className="status aprovado">Chegou</span> : <DueStatus p={p} today={today} />}>
+              <PedidoFeitoCard p={p} today={today} />
+            </DemandaCompacta>
+          ))}</div>
         </section>
       )}
     </>
@@ -86,6 +111,9 @@ const fill = (p: PedidoRoteiro): RoteiroItem[] => {
   while (have.length < p.quantidade) have.push({ title: '', content: '' });
   return have;
 };
+
+/** Título sem o nome do cliente (o cliente já aparece na bolinha colorida). */
+export const semCliente = (t: string) => t.split(' · ').slice(1).join(' · ') || t;
 
 function DueStatus({ p, today }: { p: PedidoRoteiro; today: string }) {
   const late = !!p.due_date && p.due_date < today;
@@ -138,8 +166,9 @@ function EscreverCard({ p, today, meId, design, ligadas = [] }: { p: PedidoRotei
         {doing && p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> {p.back_note}</div>}
         {doc0 && p.objetivo && <div className="alt-ask"><b>Objetivo:</b> {p.objetivo}</div>}
         {doc0 && (p.periodo_inicio || p.periodo_fim) && <div className="alt-ask"><b>Sequência:</b> {periodoLabel(p.periodo_inicio, p.periodo_fim)}</div>}
-        {doc0 && p.links && <div className="alt-ask" style={{ whiteSpace: 'pre-wrap' }}><b>Material e links:</b> {p.links}</div>}
-        {p.briefing && <div className="alt-ask"><b>Briefing:</b> {p.briefing}</div>}
+        {doc0 && p.links && <div className="alt-ask" style={{ whiteSpace: 'pre-wrap' }}><b>Material e links:</b> <Linkify text={p.links} /></div>}
+        {materialEhLink(p.material) && <div className="alt-ask"><b>Material:</b> <Linkify text={p.material} /></div>}
+        {p.briefing && <div className="alt-ask" style={{ whiteSpace: 'pre-wrap' }}><b>Briefing:</b> <Linkify text={p.briefing} /></div>}
         {!doing && p.doc_url && <div className="small"><a href={p.doc_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Abrir documento</a></div>}
         {ligadas.map((d) => (
           <div key={d.id} className="small muted">Em design com <b>{d.designer_name || 'a designer'}</b> · {FORMATOS[formatoOf(d.formato)].label}</div>

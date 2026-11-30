@@ -1,5 +1,6 @@
 'use client';
 
+import { Linkify } from '@/components/linkify';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/icon';
@@ -236,7 +237,7 @@ export function PlanCard({ p, today, meId, reviewer }: { p: Planejamento; today:
         {/* 1. A fazer: entregar o link */}
         {col === 'fazer' && (
           <>
-            {p.briefing && <div className="alt-ask"><b>Briefing:</b> {p.briefing}</div>}
+            {p.briefing && <div className="alt-ask"><b>Briefing:</b> <Linkify text={p.briefing} /></div>}
             {can && !open && <div className="row"><button className="btn" onClick={() => setOpen(true)}><Icon name="send" />Entregar</button></div>}
             {can && open && (
               <>

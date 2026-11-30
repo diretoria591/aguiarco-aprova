@@ -1,5 +1,6 @@
 'use client';
 
+import { Linkify } from '@/components/linkify';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { Icon } from '@/components/icon';
@@ -197,7 +198,7 @@ export function PerfilCard({ p, today, meId, reviewer }: { p: PerfilPedido; toda
             </label>
           ))}
         </div>
-        {p.observacao && <div className="alt-ask"><b>Observação:</b> {p.observacao}</div>}
+        {p.observacao && <div className="alt-ask"><b>Observação:</b> <Linkify text={p.observacao} /></div>}
         {p.anexo_url && <a className="small" href={p.anexo_url} target="_blank" rel="noopener noreferrer"><Icon name="image" /> Abrir o anexo</a>}
         {!fazendo && p.entrega_note && <div className="alt-hand"><b>{p.assignee_name}:</b> {p.entrega_note}</div>}
 

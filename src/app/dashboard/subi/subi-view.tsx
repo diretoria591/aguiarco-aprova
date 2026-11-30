@@ -8,6 +8,8 @@ import { EditarBtn } from '@/components/admin/editar-demanda';
 import { fmtDate } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
 import type { DemandaRow } from '@/lib/demandas';
+import { cardCor, normNome, type CoresClientes } from '@/lib/cliente-cor';
+import { ClienteChips, ClientePill, MesNav, type ClienteOpcao } from '@/components/admin/filtros-demanda';
 
 type Filtro = 'andamento' | 'conferir' | 'concluidas' | 'todas';
 
@@ -25,7 +27,26 @@ const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
 /** Pessoas de uma demanda ("Duda → Brenda" vira as duas). */
 const pessoasDe = (r: DemandaRow) => r.para.split('→').map((x) => x.trim()).filter(Boolean);
 
-export function SubiView({ rows: todas, error, today, reviewer, bare = false }: { rows: DemandaRow[]; error: string | null; today: string; reviewer: boolean; bare?: boolean }) {
+/** Mês da demanda: o do prazo (ou o do pedido, se não tiver prazo). */
+const mesDe = (r: DemandaRow) => (r.due ?? r.criado).slice(0, 7);
+
+export function SubiView({ rows: todas0, error, today, reviewer, bare = false, cores }: { rows: DemandaRow[]; error: string | null; today: string; reviewer: boolean; bare?: boolean; cores?: CoresClientes }) {
+  // mês (pelo prazo) e cliente; atrasadas de meses anteriores continuam aparecendo para não se perder
+  const atual = today.slice(0, 7);
+  const [mes, setMes] = useState(atual);
+  const [cli, setCli] = useState('');
+  const doMes = todas0.filter((r) => !mes || mesDe(r) === mes || (mes === atual && r.late));
+  const opcoes = useMemo(() => {
+    const m = new Map<string, ClienteOpcao>();
+    for (const r of doMes) {
+      const k = normNome(r.cliente);
+      const c = m.get(k) ?? { chave: k, nome: r.cliente, n: 0, late: 0 };
+      c.n++; if (r.late) c.late = (c.late ?? 0) + 1;
+      m.set(k, c);
+    }
+    return [...m.values()].sort((a, b) => (b.late ?? 0) - (a.late ?? 0) || b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR'));
+  }, [doMes]);
+  const todas = doMes.filter((r) => !cli || normNome(r.cliente) === cli);
   // filtro por pessoa e busca (os números dos quadrados seguem o filtro)
   const [pessoa, setPessoa] = useState('');
   const [busca, setBusca] = useState('');
@@ -55,8 +76,10 @@ export function SubiView({ rows: todas, error, today, reviewer, bare = false }: 
         </div>
       )}
       {error && <div className="card empty" style={{ marginBottom: 16 }}><p style={{ margin: 0 }}>Algumas demandas não carregaram: {error}</p></div>}
-      <p className="muted small" style={{ margin: bare ? '-8px 0 16px' : '-14px 0 16px' }}>Tudo o que você pediu para a equipe nos últimos 60 dias. Dá para editar enquanto não fechou e conversar com quem está fazendo.</p>
+      <p className="muted small" style={{ margin: bare ? '-8px 0 16px' : '-14px 0 16px' }}>Tudo o que você pediu para a equipe nos últimos 6 meses. Dá para editar enquanto não fechou e conversar com quem está fazendo.</p>
 
+      <MesNav valor={mes} atual={atual} on={setMes} dica={mes === atual ? 'pelo prazo · atrasadas de antes também aparecem' : 'pelo prazo de cada demanda'} />
+      <ClienteChips itens={opcoes} valor={cli} cores={cores} on={setCli} />
       <div className="subi-busca">
         <Icon name="search" />
         <input className="input" type="text" inputMode="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar: cliente, título, tipo…" aria-label="Pesquisar nas demandas que eu pedi" />
@@ -91,20 +114,21 @@ export function SubiView({ rows: todas, error, today, reviewer, bare = false }: 
         </p></div>
       )}
       <div className="alt-list">
-        {list.map((r) => <DemandaRowCard key={`${r.kind}:${r.id}`} r={r} today={today} reviewer={reviewer} />)}
+        {list.map((r) => <DemandaRowCard key={`${r.kind}:${r.id}`} r={r} today={today} reviewer={reviewer} cores={cores} />)}
       </div>
     </>
   );
 }
 
 /** Uma demanda na lista: tipo, título, para quem, prazo, entrega, editar, abrir e mensagens. */
-export function DemandaRowCard({ r, today, reviewer, showPedidoPor = false }: { r: DemandaRow; today: string; reviewer: boolean; showPedidoPor?: boolean }) {
+export function DemandaRowCard({ r, today, reviewer, showPedidoPor = false, cores }: { r: DemandaRow; today: string; reviewer: boolean; showPedidoPor?: boolean; cores?: CoresClientes }) {
   return (
-      <section className={`card alt-card subi-row${r.estado === 'concluida' || r.estado === 'cancelada' ? ' quiet' : ''}`}>
+      <section className={`card alt-card subi-row cli-cor${r.estado === 'concluida' || r.estado === 'cancelada' ? ' quiet' : ''}`} style={cardCor(r.cliente, cores)}>
         <div className="alt-body">
           <div className="alt-head">
             <div style={{ minWidth: 0 }}>
-              <div className="alt-title"><span className="subi-tag">{r.tipo}</span>{r.title}</div>
+              <div className="dem-mini-top" style={{ marginBottom: 4 }}><ClientePill nome={r.cliente} cores={cores} /><span className="subi-tag">{r.tipo}</span></div>
+              <div className="alt-title">{r.title.startsWith(r.cliente) ? r.title.slice(r.cliente.length).replace(/^ · /, '') || r.title : r.title}</div>
             </div>
             <span className={`status ${r.late ? 'atraso' : r.estado === 'conferir' ? 'alt-rev' : r.estado === 'concluida' ? 'aprovado' : r.estado === 'cancelada' ? '' : 'ajustes'}`}>
               {r.late ? `Atrasada · era ${dayLabel(r.due)}` : r.status}

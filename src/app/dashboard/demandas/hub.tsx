@@ -16,6 +16,13 @@ import type { DesignPedido, Designer } from '@/lib/design';
 import type { Estrategista, Planejamento } from '@/lib/planejamento';
 import type { PerfilPedido } from '@/lib/perfil';
 import type { DemandaRow } from '@/lib/demandas';
+import type { CoresClientes } from '@/lib/cliente-cor';
+import { ClienteChips, MesNav, type ClienteOpcao } from '@/components/admin/filtros-demanda';
+import { DemandaCompacta } from '@/components/admin/demanda-compacta';
+import { DesignStatusTag } from '@/components/admin/design-ui';
+import { designTitle } from '@/lib/design';
+import { colunaOf, dataApresentacao, planTitle } from '@/lib/planejamento';
+import { dayLabel } from '@/lib/alteracoes';
 
 export type HubAba = 'fazer' | 'pedi' | 'nova' | 'conferir' | 'equipe';
 
@@ -39,8 +46,12 @@ const NOVAS: { key: NovaKey; icon: IconName; title: string; sub: string; reviewe
 ];
 const TEXTO_TIPOS: Record<'texto' | 'roteiro' | 'stories', PedidoTipo[]> = { texto: ['copy', 'legenda', 'texto'], roteiro: ['roteiro'], stories: ['stories'] };
 
-export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe }: {
+export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe, cores, filtros }: {
   aba: HubAba; abas: HubAba[]; reviewer: boolean; meId: string; today: string; children?: ReactNode;
+  /** cor de cada cliente */
+  cores?: CoresClientes;
+  /** Para eu fazer: botões de cliente e mês (filtro no servidor, pela URL) */
+  filtros?: { opcoes: ClienteOpcao[]; cliente: string; mes: string; atual: string };
   fazer?: { artes: DesignPedido[]; planos: Planejamento[] };
   pedi?: { rows: DemandaRow[]; error: string | null };
   nova?: { writers: Writer[]; designers: Designer[]; doers: Doer[]; estrategistas: Estrategista[]; clients: C[]; planClients: { id: string; name: string; strategist_id: string | null }[]; month: string };
@@ -65,30 +76,55 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
 
       {aba === 'fazer' && fazer && (
         <>
+          {filtros && (() => {
+            const url = (cliente: string, mes: string) => `/dashboard/demandas?aba=fazer${cliente ? `&cliente=${encodeURIComponent(cliente)}` : ''}${mes ? `&mes=${mes}` : ''}`;
+            return (
+              <>
+                <MesNav valor={filtros.mes} atual={filtros.atual} href={(m) => url(filtros.cliente, m)} dica={filtros.mes ? 'pelo prazo de cada demanda' : undefined} />
+                <ClienteChips itens={filtros.opcoes} valor={filtros.cliente} cores={cores} href={(c) => url(c, filtros.mes)} />
+              </>
+            );
+          })()}
           {fazer.artes.length > 0 && (
             <section className="rp-section">
               <DesignLive />
               <h2>Artes para fazer · {fazer.artes.filter((d) => d.status !== 'revisao').length}</h2>
-              <div className="alt-list">{fazer.artes.map((d) => <DesignCard key={d.id} d={d} today={today} meId={meId} reviewer={reviewer} />)}</div>
+              <div className="alt-list">{fazer.artes.map((d) => (
+                <DemandaCompacta key={d.id} cliente={d.clients?.name ?? 'Cliente'} tipo="Arte" titulo={designTitle(d).split(' · ').slice(1).join(' · ')} cores={cores}
+                  aberta={d.status === 'fazendo' && !!d.back_note} status={<DesignStatusTag d={d} today={today} />}>
+                  <DesignCard d={d} today={today} meId={meId} reviewer={reviewer} />
+                </DemandaCompacta>
+              ))}</div>
             </section>
           )}
           {fazer.planos.length > 0 && (
             <section className="rp-section">
               <h2>Planejamento estratégico · {fazer.planos.length}</h2>
-              <div className="alt-list">{fazer.planos.map((p) => <PlanCard key={p.id} p={p} today={today} meId={meId} reviewer={reviewer} />)}</div>
+              <div className="alt-list">{fazer.planos.map((p) => {
+                const late = p.status === 'fazendo' && !!p.due_date && p.due_date < today;
+                const quando = dataApresentacao(p);
+                return (
+                  <DemandaCompacta key={p.id} cliente={p.clients?.name ?? 'Cliente'} tipo="Planejamento" titulo={planTitle(p)} cores={cores}
+                    status={colunaOf(p) === 'fazer'
+                      ? <span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(p.due_date)}` : `Prazo ${dayLabel(p.due_date)}`}</span>
+                      : <span className="status alt-rev">{quando ? `Apresentar ${dayLabel(quando)}` : 'Marcar apresentação'}</span>}>
+                    <PlanCard p={p} today={today} meId={meId} reviewer={reviewer} />
+                  </DemandaCompacta>
+                );
+              })}</div>
             </section>
           )}
           {children}
         </>
       )}
 
-      {aba === 'pedi' && pedi && <SubiView bare rows={pedi.rows} error={pedi.error} today={today} reviewer={reviewer} />}
+      {aba === 'pedi' && pedi && <SubiView bare rows={pedi.rows} error={pedi.error} today={today} reviewer={reviewer} cores={cores} />}
 
       {aba === 'nova' && nova && <Nova nova={nova} reviewer={reviewer} meId={meId} today={today} novo={novo ?? null} />}
 
       {aba === 'conferir' && conferir && <Conferir c={conferir} today={today} meId={meId} />}
 
-      {aba === 'equipe' && equipe && <Equipe rows={equipe.rows} team={equipe.team} today={today} />}
+      {aba === 'equipe' && equipe && <Equipe rows={equipe.rows} team={equipe.team} today={today} cores={cores} />}
     </>
   );
 }
@@ -162,7 +198,7 @@ function Conferir({ c, today, meId }: { c: NonNullable<Parameters<typeof Demanda
 }
 
 /** O que cada pessoa tem aberto, separado por pessoa (atrasadas primeiro). */
-function Equipe({ rows, team, today }: { rows: DemandaRow[]; team: { id: string; name: string; nickname: string | null; max_por_dia: number | null }[]; today: string }) {
+function Equipe({ rows, team, today, cores }: { rows: DemandaRow[]; team: { id: string; name: string; nickname: string | null; max_por_dia: number | null }[]; today: string; cores?: CoresClientes }) {
   const byId = new Map(team.map((t) => [t.id, t]));
   const groups = new Map<string, DemandaRow[]>();
   for (const r of rows) {
@@ -190,7 +226,7 @@ function Equipe({ rows, team, today }: { rows: DemandaRow[]; team: { id: string;
               {g.late > 0 && <span className="status atraso">{g.late} atrasada{g.late > 1 ? 's' : ''}</span>}
               <span className="small muted">hoje: {hoje}{t?.max_por_dia ? ` de ${t.max_por_dia}` : ''}</span>
             </h2>
-            <div className="alt-list">{g.rs.map((r) => <DemandaRowCard key={`${r.kind}:${r.id}`} r={r} today={today} reviewer showPedidoPor />)}</div>
+            <div className="alt-list">{g.rs.map((r) => <DemandaRowCard key={`${r.kind}:${r.id}`} r={r} today={today} reviewer showPedidoPor cores={cores} />)}</div>
           </section>
         );
       })}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Linkify } from '@/components/linkify';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Icon } from '@/components/icon';
@@ -203,8 +204,8 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
           {d.doc_url && <a className="small" href={d.doc_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Abrir o texto (Google Doc)</a>}
           {d.arte_url && <a className="small" href={d.arte_url} target="_blank" rel="noopener noreferrer"><Icon name="image" /> Abrir a arte</a>}
         </div>
-        {d.referencias && <div className="alt-ask"><b>Referências:</b> {d.referencias}</div>}
-        {d.observacoes && <div className="alt-ask"><b>Observações:</b> {d.observacoes}</div>}
+        {d.referencias && <div className="alt-ask"><b>Referências:</b> <Linkify text={d.referencias} /></div>}
+        {d.observacoes && <div className="alt-ask"><b>Observações:</b> <Linkify text={d.observacoes} /></div>}
         {!open && d.entrega_note && <div className="alt-hand"><b>{d.designer_name || 'Designer'}:</b> {d.entrega_note}</div>}
 
         {/* designer: começar e entregar com o link da arte */}
