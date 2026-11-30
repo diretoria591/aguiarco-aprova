@@ -1174,3 +1174,38 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .plan-when svg{width:18px;height:18px;color:var(--brown);flex:none}
 .plan-when.late{background:var(--fix-bg);color:var(--fix)}
 .plan-when.late svg{color:var(--fix)}
+
+/* Conversa nas demandas (quem pediu ↔ quem faz) */
+.conv{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.conv-box{align-self:stretch;display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);background:var(--sand-3);border-radius:12px;padding:12px;max-height:420px;overflow:auto}
+.conv-msg{background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:8px 10px}
+.conv-who{font-size:11.5px;color:var(--muted);margin-bottom:2px}
+.conv-who b{color:var(--ink);font-weight:600}
+.conv-body{font-size:14px;white-space:pre-wrap;color:var(--ink)}
+.conv-new{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.conv-new .textarea{width:100%;min-height:0}
+
+/* Demandas que eu subi */
+.subi-row .alt-head{align-items:flex-start}
+.subi-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink-2)}
+.subi-meta b{color:var(--ink);font-weight:600}
+.subi-tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--brown);background:var(--sand-2);border-radius:999px;padding:2px 9px;margin-right:6px}
+.subi-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+@media (max-width:640px){.subi-sum{grid-template-columns:1fr 1fr}}
+.subi-sum button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 14px;cursor:pointer;font:inherit;color:var(--ink);text-align:left}
+.subi-sum button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.subi-sum b{font-size:22px;font-weight:600;line-height:1.1}
+.subi-sum span{font-size:12px;color:var(--ink-2)}
+.subi-sum .late b{color:var(--late)}
+.subi-sum .conf b{color:#5B3E9B}
+.subi-sum .ok b{color:var(--ok)}
+
+/* Alterações no perfil: checklist */
+.pf-check{display:flex;flex-direction:column;gap:6px}
+.pf-check label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;cursor:pointer;font-size:14px}
+.pf-check label.done{background:var(--ok-bg);border-color:transparent}
+.pf-check label.done .t{text-decoration:line-through;color:var(--ink-2)}
+.pf-check input{width:18px;height:18px;margin-top:1px;accent-color:var(--ok);flex:none}
+.pf-check .t b{font-weight:600}
+.pf-item{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--sand-3)}
+.pf-item b{font-size:13px}

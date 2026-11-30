@@ -17,6 +17,9 @@ import { finishEtapa } from '../alteracoes/actions';
 import { DemandasTutorial } from '@/components/admin/demandas-tutorial';
 import type { PedidoRoteiro, Writer } from '@/lib/pedidos-roteiro';
 import { PedidosTexto, type DesignData } from './roteiros-escrever';
+import { Conversa } from '@/components/admin/conversa';
+import { PerfilCard } from '@/components/admin/perfil-ui';
+import type { PerfilPedido } from '@/lib/perfil';
 
 type AltRow = Alteracao & { posts: Post; clients: Client };
 type State = 'vez' | 'depois' | 'entregue';
@@ -38,8 +41,10 @@ function baseMaterial(a: AltRow): Post {
 
 type Pedidos = { rows: PedidoRoteiro[]; asked: PedidoRoteiro[]; writers: Writer[]; clients: { id: string; name: string }[]; month: string };
 
-export function DemandasView({ rows, error, meId, name, cliente, today, days, hours, pedidos, design }: {
+export function DemandasView({ rows, error, meId, name, cliente, today, days, hours, pedidos, design, perfil = [] }: {
   rows: AltRow[]; error: string | null; meId: string; name: string; cliente: string | null; today: string; days: number[]; hours: string; pedidos?: Pedidos; design?: DesignData;
+  /** alterações no perfil da pessoa */
+  perfil?: PerfilPedido[];
 }) {
   const roteiros = pedidos?.rows ?? [];
   const [help, setHelp] = useState(false);
@@ -79,6 +84,12 @@ export function DemandasView({ rows, error, meId, name, cliente, today, days, ho
         {' '}O cliente só vê depois da revisão da Kim ou do João.
       </p>
       {pedidos && <PedidosTexto rows={pedidos.rows} asked={pedidos.asked} today={today} month={pedidos.month} meId={meId} writers={pedidos.writers} clients={pedidos.clients} design={design} />}
+      {perfil.length > 0 && (
+        <section className="rp-section">
+          <h2>Alterações no perfil{perfil.filter((p) => p.status === 'fazendo').length ? ` · ${perfil.filter((p) => p.status === 'fazendo').length}` : ''}</h2>
+          <div className="alt-list">{perfil.map((p) => <PerfilCard key={p.id} p={p} today={today} meId={meId} reviewer={!!design?.reviewer} />)}</div>
+        </section>
+      )}
       {(roteiros.length > 0 || (pedidos?.asked.length ?? 0) > 0) && <h2 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 10px' }}>Alterações</h2>}
       <ClientTabs clients={clients} current={current} hrefFor={(id) => `/dashboard/demandas?cliente=${id}`} />
       {!current && <div className="card empty"><p style={{ margin: 0 }}>Quando a Kim ou o João encaminharem uma alteração para você, ela aparece aqui e chega no seu e-mail.</p></div>}
@@ -160,6 +171,8 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
             )}
             {seesClients && <Link className="btn line sm" href={`/dashboard/clientes/${a.client_id}?post=${a.post_id}`}><Icon name="eye" />Ver conteúdo e conversa</Link>}
           </div>
+          {/* conversa com quem encaminhou (Kim ou João) */}
+          <Conversa kind="alteracao" id={a.id} label={`Falar com ${firstName(a.created_by_name || 'quem pediu')}`} />
           {state === 'vez' && (
             <p className="small muted" style={{ margin: '8px 0 0' }}>
               Quando terminar, {next ? <>passa sozinho para <b>{next.name}</b></> : <>vai para a <b>revisão da Kim ou do João</b></>}.

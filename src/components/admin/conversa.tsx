@@ -1,0 +1,89 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { Icon } from '@/components/icon';
+import { useUI } from '@/components/ui';
+import { fmtDate } from '@/lib/format';
+import type { Comentario, DemandaKind } from '@/lib/demandas';
+import { listComentarios, naoLidas, sendComentario } from '@/app/dashboard/subi/actions';
+
+/* Não lidas da pessoa: uma busca só por página, dividida entre todos os botões. */
+let cache: Promise<Record<string, number>> | null = null;
+let cacheAt = 0;
+function useNaoLidas(key: string) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    if (!cache || Date.now() - cacheAt > 15000) { cache = naoLidas().catch(() => ({})); cacheAt = Date.now(); }
+    cache.then((m) => { if (alive) setN(m[key] ?? 0); });
+    return () => { alive = false; };
+  }, [key]);
+  return [n, setN] as const;
+}
+
+/**
+ * Conversa da demanda (quem pediu ↔ quem faz). O botão mostra as mensagens novas;
+ * ao abrir, aparece a conversa e o campo para responder.
+ */
+export function Conversa({ kind, id, label = 'Mensagens' }: { kind: DemandaKind; id: string; label?: string }) {
+  const router = useRouter();
+  const { toast } = useUI();
+  const [novas, setNovas] = useNaoLidas(`${kind}:${id}`);
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<Comentario[] | null>(null);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  async function load() {
+    const r = await listComentarios(kind, id);
+    if (!r.ok) return toast(r.error, 'err');
+    setRows(r.rows);
+    setNovas(0);
+    cache = null;
+  }
+  async function toggle() {
+    const next = !open;
+    setOpen(next);
+    if (next) await load();
+  }
+  async function send() {
+    if (!text.trim()) return;
+    setBusy(true);
+    const r = await sendComentario(kind, id, text);
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    if (r.warning) toast(r.warning, 'err');
+    setText('');
+    await load();
+    router.refresh();
+  }
+  useEffect(() => { if (open) endRef.current?.scrollIntoView({ block: 'nearest' }); }, [rows, open]);
+
+  return (
+    <div className="conv">
+      <button type="button" className={`btn sm ${novas ? '' : 'ghost'}`} onClick={toggle} aria-expanded={open}>
+        <Icon name="chat" />{novas ? `${novas} mensage${novas > 1 ? 'ns' : 'm'} nova${novas > 1 ? 's' : ''}` : label}
+      </button>
+      {open && (
+        <div className="conv-box">
+          {rows === null && <p className="small muted" style={{ margin: 0 }}>Carregando…</p>}
+          {rows?.length === 0 && <p className="small muted" style={{ margin: 0 }}>Nenhuma mensagem ainda. Escreva uma dúvida ou um recado sobre esta demanda.</p>}
+          {rows?.map((c) => (
+            <div key={c.id} className="conv-msg">
+              <div className="conv-who"><b>{c.author_name || 'Equipe'}</b> · {fmtDate(c.created_at)} {new Date(c.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div>
+              <div className="conv-body">{c.body}</div>
+            </div>
+          ))}
+          <div ref={endRef} />
+          <div className="conv-new">
+            <textarea className="textarea" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Escreva sua mensagem…"
+              onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(); }} />
+            <button type="button" className="btn sm" disabled={busy || !text.trim()} onClick={send}><Icon name="send" />{busy ? 'Enviando…' : 'Enviar'}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,246 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
+import { Icon } from '@/components/icon';
+import { useUI } from '@/components/ui';
+import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
+import { Conversa } from '@/components/admin/conversa';
+import { EditarBtn } from '@/components/admin/editar-demanda';
+import { fmtDate } from '@/lib/format';
+import { dayLabel, doerName, type Doer } from '@/lib/alteracoes';
+import { diaCheio } from '@/lib/carga';
+import { safePath, uploadFile } from '@/lib/upload';
+import { REDES, TIPOS_PERFIL, perfilCliente, tipoLabel, type PerfilPedido } from '@/lib/perfil';
+import { approvePerfil, cancelPerfil, createPerfil, deliverPerfil, sendBackPerfil, togglePerfilItem } from '@/app/dashboard/perfil/actions';
+
+type Res = { ok: true; warning?: string } | { ok: false; error: string };
+const SEM_CADASTRO = '__sem__';
+
+/** Pedir alteração no perfil: cliente (ou só o nome) → rede → o que mudar → quem faz → prazo. */
+export function PedirPerfil({ doers, clients, today, onDone }: { doers: Doer[]; clients: { id: string; name: string }[]; today: string; onDone?: () => void }) {
+  const router = useRouter();
+  const { toast } = useUI();
+  const [clientId, setClientId] = useState('');
+  const [nome, setNome] = useState('');
+  const [redes, setRedes] = useState<string[]>([]);
+  const [itens, setItens] = useState<{ tipo: string; detalhe: string }[]>([]);
+  const [who, setWho] = useState<string | null>(null);
+  const [due, setDue] = useState('');
+  const [obs, setObs] = useState('');
+  const [anexo, setAnexo] = useState<{ url: string; path: string; name: string } | null>(null);
+  const [subindo, setSubindo] = useState(false);
+  const [urgente, setUrgente] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const carga = useCarga(doers.map((d) => d.id));
+  const w = doers.find((d) => d.id === who) ?? null;
+  const cheio = !!w && diaCheio(carga, w.id, due);
+  const sem = clientId === SEM_CADASTRO;
+
+  function pick(id: string) {
+    setWho(id); setUrgente(false);
+    const d = doers.find((x) => x.id === id);
+    if (d) setDue(nextFreeDay(carga, d.id, d.days, today));
+  }
+  const toggleRede = (r: string) => setRedes((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]));
+  const toggleItem = (k: string) => setItens((cur) => (cur.some((i) => i.tipo === k) ? cur.filter((i) => i.tipo !== k) : [...cur, { tipo: k, detalhe: '' }]));
+  async function anexar(f: File | undefined) {
+    if (!f) return;
+    setSubindo(true);
+    try {
+      const path = safePath(`perfil/${Date.now()}`, f);
+      setAnexo({ url: await uploadFile(path, f), path, name: f.name });
+    } catch (e) { toast(e instanceof Error ? e.message : 'Não foi possível anexar.', 'err'); }
+    setSubindo(false);
+  }
+  async function submit() {
+    if (!clientId || (sem && !nome.trim())) return toast(sem ? 'Escreva o nome do cliente.' : 'Escolha o cliente.', 'err');
+    if (!redes.length) return toast('Escolha a rede.', 'err');
+    if (!itens.length) return toast('Escolha o que precisa mudar.', 'err');
+    if (!who) return toast('Escolha quem faz.', 'err');
+    if (!due) return toast('Escolha o prazo.', 'err');
+    if (cheio && !urgente) return toast('O dia está cheio. Escolha outro dia ou marque “Muito urgente”.', 'err');
+    setBusy(true);
+    const r = await createPerfil({
+      clientId: sem ? null : clientId, clientName: sem ? nome : '', redes, itens, observacao: obs,
+      anexoUrl: anexo?.url ?? '', anexoPath: anexo?.path ?? '', profileId: who, due, urgente,
+    });
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast(`Pedido enviado para ${w ? doerName(w) : 'a pessoa'} · prazo ${dayLabel(due)}`);
+    if (r.warning) toast(r.warning, 'err');
+    setClientId(''); setNome(''); setRedes([]); setItens([]); setWho(null); setDue(''); setObs(''); setAnexo(null); setUrgente(false);
+    router.refresh();
+    onDone?.();
+  }
+
+  return (
+    <div className="card rt-pad">
+      <div className="row2">
+        <div className="field"><label>Cliente</label>
+          <select className="input" value={clientId} onChange={(e) => setClientId(e.target.value)}>
+            <option value="">Escolha…</option>
+            {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <option value={SEM_CADASTRO}>Não está cadastrado (escrever o nome)</option>
+          </select>
+        </div>
+        {sem && (
+          <div className="field"><label>Nome do cliente</label>
+            <input className="input" value={nome} maxLength={200} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Manuela Hugo" autoFocus />
+          </div>
+        )}
+      </div>
+      <div className="field"><label>Rede</label>
+        <div className="chips">{REDES.map((r) => <button key={r} type="button" className={`chip-opt${redes.includes(r) ? ' on' : ''}`} onClick={() => toggleRede(r)}>{r}</button>)}</div>
+      </div>
+      <div className="field"><label>O que mudar <span className="muted" style={{ fontWeight: 400 }}>(pode marcar mais de um)</span></label>
+        <div className="chips">{TIPOS_PERFIL.map((t) => <button key={t.key} type="button" className={`chip-opt${itens.some((i) => i.tipo === t.key) ? ' on' : ''}`} onClick={() => toggleItem(t.key)}>{t.label}</button>)}</div>
+      </div>
+      {itens.length > 0 && (
+        <div className="pf-check" style={{ gap: 8, marginBottom: 14 }}>
+          {itens.map((it, i) => (
+            <div key={it.tipo} className="pf-item">
+              <b>{tipoLabel(it.tipo)}</b>
+              <input className="input" value={it.detalhe} placeholder={TIPOS_PERFIL.find((t) => t.key === it.tipo)?.hint}
+                onChange={(e) => setItens((cur) => cur.map((x, k) => (k === i ? { ...x, detalhe: e.target.value } : x)))} />
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="field"><label>Quem faz</label>
+        {!doers.length ? <p className="small muted" style={{ margin: 0 }}>Ninguém está marcado para fazer alterações. Marque na aba Equipe.</p> : (
+          <div className="alt-people">
+            {doers.map((d) => (
+              <button key={d.id} type="button" className={`person${who === d.id ? ' on' : ''}`} onClick={() => pick(d.id)}>
+                <b>{doerName(d)}{who === d.id ? ' ✓' : ''}</b>{d.job && <span>{d.job}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="field" style={{ maxWidth: 360 }}><label>Prazo</label>
+        <input className="input" type="date" value={due} min={today} onChange={(e) => { setDue(e.target.value); setUrgente(false); }} />
+        {w && <CargaAviso who={doerName(w)} id={w.id} due={due} carga={carga} urgente={urgente} setUrgente={setUrgente}
+          livre={due ? nextFreeDay(carga, w.id, w.days, due) : undefined} onLivre={() => setDue(nextFreeDay(carga, w.id, w.days, due))} />}
+      </div>
+      <div className="field"><label>Observação (opcional)</label>
+        <textarea className="textarea" rows={2} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: o login do TikTok está no grupo da cliente." />
+      </div>
+      <div className="row" style={{ marginBottom: 14 }}>
+        <button type="button" className="btn line sm" disabled={subindo} onClick={() => fileRef.current?.click()}><Icon name="upload" />{subindo ? 'Anexando…' : anexo ? 'Trocar anexo' : 'Anexar arquivo (opcional)'}</button>
+        {anexo && <a className="small" href={anexo.url} target="_blank" rel="noopener noreferrer"><Icon name="image" /> {anexo.name}</a>}
+        <input ref={fileRef} type="file" accept="image/*,application/pdf" hidden onChange={(e) => { anexar(e.target.files?.[0]); e.target.value = ''; }} />
+      </div>
+      <button className="btn" disabled={busy || (cheio && !urgente)} onClick={submit}><Icon name="send" />{busy ? 'Enviando…' : `Pedir para ${w ? doerName(w) : 'a pessoa'}`}</button>
+      <p className="small muted" style={{ margin: '8px 0 0' }}>A pessoa recebe por e-mail e em Minhas demandas. Quando terminar, a Kim ou o João conferem antes de fechar.</p>
+    </div>
+  );
+}
+
+/** Card da alteração no perfil: checklist para quem faz; conferir para Kim/João. */
+export function PerfilCard({ p, today, meId, reviewer }: { p: PerfilPedido; today: string; meId: string; reviewer: boolean }) {
+  const router = useRouter();
+  const { toast, confirm } = useUI();
+  const mine = p.profile_id === meId;
+  const confer = reviewer || p.created_by === meId;
+  const [itens, setItens] = useState(p.itens ?? []);
+  const [note, setNote] = useState(p.entrega_note ?? '');
+  const [back, setBack] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fazendo = p.status === 'fazendo';
+  const feitos = itens.filter((i) => i.feito).length;
+  const late = fazendo && !!p.due_date && p.due_date < today;
+
+  async function run(fn: () => Promise<Res>, msg: string) {
+    setBusy(true);
+    const r = await fn();
+    setBusy(false);
+    if (!r.ok) { toast(r.error, 'err'); return false; }
+    if (msg) toast(msg);
+    if (r.warning) toast(r.warning, 'err');
+    setBack(null);
+    router.refresh();
+    return true;
+  }
+  async function toggle(i: number) {
+    const v = !itens[i].feito;
+    setItens((cur) => cur.map((x, k) => (k === i ? { ...x, feito: v } : x)));
+    const r = await togglePerfilItem(p.id, i, v);
+    if (!r.ok) { toast(r.error, 'err'); setItens((cur) => cur.map((x, k) => (k === i ? { ...x, feito: !v } : x))); }
+  }
+  async function cancel() {
+    const ok = await confirm({ title: 'Cancelar esta demanda?', text: `Sai das demandas de ${p.assignee_name || 'quem ia fazer'}.`, okLabel: 'Cancelar demanda', danger: true });
+    if (ok) run(() => cancelPerfil(p.id), 'Demanda cancelada');
+  }
+
+  return (
+    <section className={`card alt-card${p.status === 'concluido' || p.status === 'cancelado' ? ' quiet' : ''}`}>
+      <div className="alt-body">
+        <div className="alt-head">
+          <div style={{ minWidth: 0 }}>
+            <div className="alt-title">{perfilCliente(p)} · {(p.redes ?? []).join(', ')}</div>
+            <div className="small muted">Alteração no perfil{!mine ? ` · faz: ${p.assignee_name || 'equipe'}` : ''}{p.created_by_name ? ` · pedido por ${p.created_by_name}` : ''}</div>
+          </div>
+          {fazendo ? <span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(p.due_date)}` : p.due_date === today ? 'Prazo hoje' : `Prazo ${dayLabel(p.due_date)}`} · {feitos} de {itens.length}</span>
+            : p.status === 'revisao' ? <span className="status alt-rev">Feito {fmtDate(p.delivered_at)} · falta conferir</span>
+            : p.status === 'concluido' ? <span className="status aprovado"><Icon name="check" />Concluído</span>
+            : <span className="status">Cancelado</span>}
+        </div>
+        {fazendo && p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> {p.back_note}</div>}
+
+        <div className="pf-check">
+          {itens.map((it, i) => (
+            <label key={i} className={it.feito ? 'done' : ''}>
+              <input type="checkbox" checked={it.feito} disabled={!(mine || reviewer) || !fazendo} onChange={() => toggle(i)} />
+              <span className="t"><b>{tipoLabel(it.tipo)}</b>{it.detalhe ? `: ${it.detalhe}` : ''}</span>
+            </label>
+          ))}
+        </div>
+        {p.observacao && <div className="alt-ask"><b>Observação:</b> {p.observacao}</div>}
+        {p.anexo_url && <a className="small" href={p.anexo_url} target="_blank" rel="noopener noreferrer"><Icon name="image" /> Abrir o anexo</a>}
+        {!fazendo && p.entrega_note && <div className="alt-hand"><b>{p.assignee_name}:</b> {p.entrega_note}</div>}
+
+        {/* quem faz: terminou tudo → Feito */}
+        {fazendo && (mine || reviewer) && (
+          <>
+            <div className="field" style={{ marginBottom: 0 }}><label>Recado (opcional)</label>
+              <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex.: troquei a foto e a bio; o link já estava certo." />
+            </div>
+            <div className="row">
+              <button className="btn" disabled={busy || feitos < itens.length} onClick={() => run(() => deliverPerfil(p.id, note), 'Feito ✓ Vai para a Kim ou o João conferirem')}><Icon name="check" />Feito</button>
+              {feitos < itens.length && <span className="small muted">Marque todos os itens para entregar.</span>}
+            </div>
+          </>
+        )}
+
+        {/* Kim/João conferem */}
+        {p.status === 'revisao' && confer && back === null && (
+          <div className="row">
+            <button className="btn" disabled={busy} onClick={() => run(() => approvePerfil(p.id), 'Concluído ✓')}><Icon name="check" />Ok, concluído</button>
+            <button className="btn line" disabled={busy} onClick={() => setBack('')}>Pedir ajuste</button>
+          </div>
+        )}
+        {back !== null && (
+          <>
+            <div className="field" style={{ marginBottom: 0 }}><label>O que precisa ajustar?</label>
+              <textarea className="textarea" value={back} onChange={(e) => setBack(e.target.value)} autoFocus />
+            </div>
+            <div className="row">
+              <button className="btn" disabled={busy} onClick={() => run(() => sendBackPerfil(p.id, back), `Voltou para ${p.assignee_name || 'a pessoa'}`)}>Devolver para {p.assignee_name || 'a pessoa'}</button>
+              <button className="btn ghost" onClick={() => setBack(null)}>Voltar</button>
+            </div>
+          </>
+        )}
+
+        {confer && (fazendo || p.status === 'revisao') && back === null && (
+          <div className="row">
+            <EditarBtn kind="perfil" id={p.id} />
+            <button className="btn sm ghost" onClick={cancel}><Icon name="trash" />Cancelar</button>
+          </div>
+        )}
+        <Conversa kind="perfil" id={p.id} />
+      </div>
+    </section>
+  );
+}

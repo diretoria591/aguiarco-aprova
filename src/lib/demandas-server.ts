@@ -1,0 +1,159 @@
+import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { pedidoTitle, tipoOf, TIPOS } from './pedidos-roteiro';
+import { designTitle, FORMATOS, formatoOf } from './design';
+import { planTitle } from './planejamento';
+import { perfilCliente, perfilTitle, type PerfilItem } from './perfil';
+import type { DemandaKind, DemandaRow, DemandaEstado } from './demandas';
+
+const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
+type Cli = { name: string } | { name: string }[] | null;
+
+/** Onde quem faz vê a demanda (link dos e-mails). */
+export const ASSIGNEE_PATH: Record<DemandaKind, string> = {
+  roteiro: '/dashboard/demandas', alteracao: '/dashboard/demandas', design: '/dashboard/design',
+  planejamento: '/dashboard/planejamento', perfil: '/dashboard/demandas',
+};
+
+/** Quem pediu, quem faz e o título de uma demanda (para a conversa, a edição e os e-mails). */
+export async function demandaInfo(supabase: SupabaseClient, kind: DemandaKind, id: string) {
+  type Info = { title: string; creatorId: string | null; creatorName: string; assigneeIds: string[]; open: boolean };
+  let r: Info | null = null;
+  if (kind === 'roteiro') {
+    const { data } = await supabase.from('roteiro_pedidos').select('*, clients(name)').eq('id', id).maybeSingle();
+    if (data) r = { title: pedidoTitle({ ...data, tipo: tipoOf(data.tipo), clients: one(data.clients as Cli) }), creatorId: data.created_by, creatorName: data.created_by_name, assigneeIds: data.profile_id ? [data.profile_id] : [], open: ['fazendo', 'revisao'].includes(data.status) };
+  } else if (kind === 'alteracao') {
+    const { data } = await supabase.from('alteracoes').select('*, posts(title), clients(name), alteracao_etapas(profile_id)').eq('id', id).maybeSingle();
+    if (data) r = {
+      title: [one(data.clients as Cli)?.name, one(data.posts as unknown as { title: string } | null)?.title].filter(Boolean).join(' · ') || 'Alteração',
+      creatorId: data.created_by, creatorName: data.created_by_name,
+      assigneeIds: [...new Set(((data.alteracao_etapas ?? []) as { profile_id: string | null }[]).map((e) => e.profile_id).filter((x): x is string => !!x))],
+      open: ['fazendo', 'revisao'].includes(data.status),
+    };
+  } else if (kind === 'design') {
+    const { data } = await supabase.from('design_pedidos').select('*, clients(name)').eq('id', id).maybeSingle();
+    if (data) r = { title: designTitle({ ...data, clients: one(data.clients as Cli) }), creatorId: data.created_by, creatorName: data.created_by_name, assigneeIds: data.profile_id ? [data.profile_id] : [], open: ['aguardando', 'fazendo', 'revisao'].includes(data.status) };
+  } else if (kind === 'planejamento') {
+    const { data } = await supabase.from('planejamentos').select('*, clients(name)').eq('id', id).maybeSingle();
+    if (data) r = { title: `${one(data.clients as Cli)?.name ?? 'Cliente'} · ${planTitle(data)}`, creatorId: data.created_by, creatorName: data.created_by_name, assigneeIds: data.profile_id ? [data.profile_id] : [], open: ['fazendo', 'entregue'].includes(data.status) };
+  } else if (kind === 'perfil') {
+    const { data } = await supabase.from('perfil_pedidos').select('*, clients(name)').eq('id', id).maybeSingle();
+    if (data) r = { title: perfilTitle({ ...data, clients: one(data.clients as Cli) }), creatorId: data.created_by, creatorName: data.created_by_name, assigneeIds: data.profile_id ? [data.profile_id] : [], open: ['fazendo', 'revisao'].includes(data.status) };
+  }
+  return r;
+}
+
+/** Mensagens não lidas da pessoa, por demanda ("kind:id" → n), separadas pelo lado. */
+export async function loadNaoLidas(supabase: SupabaseClient, me: string) {
+  const { data } = await supabase.from('demanda_comentarios').select('kind, ref_id, creator_id, assignee_ids, to_creator, author_id, read_by')
+    .or(`creator_id.eq.${me},assignee_ids.cs.{${me}}`).not('read_by', 'cs', `{${me}}`).neq('author_id', me)
+    .gte('created_at', new Date(Date.now() - 120 * 86400e3).toISOString());
+  const map: Record<string, number> = {};
+  let pediu = 0, faz = 0;
+  for (const c of (data ?? []) as { kind: string; ref_id: string; creator_id: string | null; assignee_ids: string[]; to_creator: boolean }[]) {
+    // quem pediu lê o que vem de quem faz; quem faz lê o que vem de quem pediu (ou de Kim/João)
+    const souCriador = c.creator_id === me && c.to_creator;
+    const souQuemFaz = (c.assignee_ids ?? []).includes(me) && !c.to_creator;
+    if (!souCriador && !souQuemFaz) continue;
+    const k = `${c.kind}:${c.ref_id}`;
+    map[k] = (map[k] ?? 0) + 1;
+    if (souCriador) pediu++; else faz++;
+  }
+  return { map, pediu, faz };
+}
+
+const isLate = (due: string | null | undefined, today: string) => !!due && due < today;
+
+/**
+ * Demandas que a pessoa subiu (de todos os tipos): abertas e as fechadas dos últimos 60 dias.
+ */
+export async function loadSubi(supabase: SupabaseClient, me: string, today: string): Promise<{ rows: DemandaRow[]; error: string | null }> {
+  const since = new Date(Date.now() - 60 * 86400e3).toISOString();
+  const [rot, alt, des, pla, per] = await Promise.all([
+    supabase.from('roteiro_pedidos').select('*, clients(name)').eq('created_by', me).gte('updated_at', since).order('created_at', { ascending: false }),
+    supabase.from('alteracoes').select('id, status, created_at, sent_at, forward_note, publish_date, clients(name), posts(title), alteracao_etapas(id, ordem, name, profile_id, due_date, status, done_at)').eq('created_by', me).gte('created_at', since).order('created_at', { ascending: false }),
+    supabase.from('design_pedidos').select('*, clients(name)').eq('created_by', me).gte('updated_at', since).order('created_at', { ascending: false }),
+    supabase.from('planejamentos').select('*, clients(name)').eq('created_by', me).gte('updated_at', since).order('created_at', { ascending: false }),
+    supabase.from('perfil_pedidos').select('*, clients(name)').eq('created_by', me).gte('updated_at', since).order('created_at', { ascending: false }),
+  ]);
+  const rows: DemandaRow[] = [];
+  const estado = (open: boolean, conferir: boolean, done: boolean): DemandaEstado => (conferir ? 'conferir' : open ? 'aberta' : done ? 'concluida' : 'cancelada');
+
+  for (const p of rot.data ?? []) {
+    const t = tipoOf(p.tipo);
+    rows.push({
+      kind: 'roteiro', id: p.id, tipo: TIPOS[t].label, title: pedidoTitle({ ...p, tipo: t, clients: one(p.clients as Cli) }),
+      cliente: one(p.clients as Cli)?.name ?? 'Interno', para: p.assignee_name || 'Equipe', due: p.due_date,
+      entregue: p.delivered_at, criado: p.created_at,
+      estado: estado(p.status === 'fazendo', p.status === 'revisao', ['enviado', 'concluido'].includes(p.status)),
+      status: p.status === 'fazendo' ? `Com ${p.assignee_name || 'a equipe'}` : p.status === 'revisao' ? 'Entregue · falta conferir' : p.status === 'enviado' ? 'Enviado ao cliente' : p.status === 'concluido' ? 'Concluído' : 'Cancelado',
+      late: p.status === 'fazendo' && isLate(p.due_date, today),
+    });
+  }
+  for (const a of alt.data ?? []) {
+    const etapas = ((a.alteracao_etapas ?? []) as { ordem: number; name: string; due_date: string | null; status: string; done_at: string | null }[]).sort((x, y) => x.ordem - y.ordem);
+    const vez = etapas.find((e) => e.status === 'fazendo') ?? etapas.find((e) => e.status === 'aguardando');
+    const last = etapas[etapas.length - 1];
+    const doneAt = etapas.filter((e) => e.done_at).map((e) => e.done_at!).sort().pop() ?? null;
+    rows.push({
+      kind: 'alteracao', id: a.id, tipo: 'Alteração', title: [one(a.clients as Cli)?.name, one(a.posts as unknown as { title: string } | null)?.title].filter(Boolean).join(' · '),
+      cliente: one(a.clients as Cli)?.name ?? 'Cliente', para: etapas.map((e) => e.name).join(' → ') || 'Equipe',
+      due: (a.status === 'fazendo' ? vez?.due_date : last?.due_date) ?? null, entregue: a.status === 'fazendo' ? null : doneAt, criado: a.created_at,
+      estado: estado(a.status === 'fazendo', a.status === 'revisao', a.status === 'enviada'),
+      status: a.status === 'fazendo' ? `Com ${vez?.name ?? 'a equipe'}` : a.status === 'revisao' ? 'Feita · falta conferir' : a.status === 'enviada' ? 'Enviada ao cliente' : 'Cancelada',
+      late: a.status === 'fazendo' && isLate(vez?.due_date, today),
+    });
+  }
+  for (const d of des.data ?? []) {
+    rows.push({
+      kind: 'design', id: d.id, tipo: `Arte · ${FORMATOS[formatoOf(d.formato)].label}`, title: designTitle({ ...d, clients: one(d.clients as Cli) }),
+      cliente: one(d.clients as Cli)?.name ?? 'Cliente', para: d.designer_name || 'Design', due: d.due_date, entregue: d.delivered_at, criado: d.created_at,
+      estado: estado(['aguardando', 'fazendo'].includes(d.status), d.status === 'revisao', d.status === 'entregue'),
+      status: d.status === 'aguardando' ? `Na fila de ${d.designer_name}` : d.status === 'fazendo' ? `${d.designer_name} está fazendo` : d.status === 'revisao' ? 'Arte pronta · falta conferir' : d.status === 'entregue' ? (d.post_id ? 'Com o cliente' : 'Entregue') : 'Cancelada',
+      late: ['aguardando', 'fazendo'].includes(d.status) && isLate(d.due_date, today),
+    });
+  }
+  for (const p of pla.data ?? []) {
+    rows.push({
+      kind: 'planejamento', id: p.id, tipo: 'Planejamento', title: `${one(p.clients as Cli)?.name ?? 'Cliente'} · ${planTitle(p)}`,
+      cliente: one(p.clients as Cli)?.name ?? 'Cliente', para: p.assignee_name || 'Estrategista', due: p.due_date, entregue: p.delivered_at, criado: p.created_at,
+      estado: estado(['fazendo', 'entregue'].includes(p.status), false, p.status === 'concluido'),
+      status: p.status === 'fazendo' ? `Com ${p.assignee_name}` : p.status === 'entregue' ? 'Entregue · falta apresentar' : p.status === 'concluido' ? 'Concluído' : 'Cancelado',
+      late: p.status === 'fazendo' && isLate(p.due_date, today),
+    });
+  }
+  for (const p of per.data ?? []) {
+    const itens = (p.itens ?? []) as PerfilItem[];
+    rows.push({
+      kind: 'perfil', id: p.id, tipo: 'Perfil', title: perfilTitle({ ...p, clients: one(p.clients as Cli) }),
+      cliente: perfilCliente({ ...p, clients: one(p.clients as Cli) }), para: p.assignee_name || 'Equipe', due: p.due_date, entregue: p.delivered_at, criado: p.created_at,
+      estado: estado(p.status === 'fazendo', p.status === 'revisao', p.status === 'concluido'),
+      status: p.status === 'fazendo' ? `Com ${p.assignee_name} · ${itens.filter((i) => i.feito).length} de ${itens.length} feitos` : p.status === 'revisao' ? 'Feito · falta conferir' : p.status === 'concluido' ? 'Concluído' : 'Cancelado',
+      late: p.status === 'fazendo' && isLate(p.due_date, today),
+    });
+  }
+  rows.sort((x, y) => y.criado.localeCompare(x.criado));
+  return { rows, error: rot.error?.message ?? alt.error?.message ?? des.error?.message ?? pla.error?.message ?? per.error?.message ?? null };
+}
+
+/** Para o menu: quantas demandas que a pessoa subiu estão abertas (e quantas esperam conferência). */
+export async function loadSubiCounts(supabase: SupabaseClient, me: string) {
+  try {
+    const head = { count: 'exact' as const, head: true };
+    const [r1, r2, d1, d2, p1, f1, f2, a1, a2] = await Promise.all([
+      supabase.from('roteiro_pedidos').select('id', head).eq('created_by', me).eq('status', 'fazendo'),
+      supabase.from('roteiro_pedidos').select('id', head).eq('created_by', me).eq('status', 'revisao'),
+      supabase.from('design_pedidos').select('id', head).eq('created_by', me).in('status', ['aguardando', 'fazendo']),
+      supabase.from('design_pedidos').select('id', head).eq('created_by', me).eq('status', 'revisao'),
+      supabase.from('planejamentos').select('id', head).eq('created_by', me).in('status', ['fazendo', 'entregue']),
+      supabase.from('perfil_pedidos').select('id', head).eq('created_by', me).eq('status', 'fazendo'),
+      supabase.from('perfil_pedidos').select('id', head).eq('created_by', me).eq('status', 'revisao'),
+      supabase.from('alteracoes').select('id', head).eq('created_by', me).eq('status', 'fazendo'),
+      supabase.from('alteracoes').select('id', head).eq('created_by', me).eq('status', 'revisao'),
+    ]);
+    const n = (x: { count: number | null }) => x.count ?? 0;
+    return { abertas: n(r1) + n(d1) + n(p1) + n(f1) + n(a1), conferir: n(r2) + n(d2) + n(f2) + n(a2) };
+  } catch {
+    return { abertas: 0, conferir: 0 };
+  }
+}

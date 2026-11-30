@@ -15,6 +15,8 @@ import {
   agendaLink, colunaOf, dataApresentacao, planTitle, whatsappLink,
   type Estrategista, type PlanColuna, type Planejamento,
 } from '@/lib/planejamento';
+import { Conversa } from '@/components/admin/conversa';
+import { EditarBtn } from '@/components/admin/editar-demanda';
 import { cancelPlan, concludePlan, createPlan, deliverPlan, resetApresentacao, setMeeting, setWhatsapp } from './actions';
 
 type Res = { ok: true; warning?: string } | { ok: false; error: string };
@@ -349,7 +351,14 @@ function PlanCard({ p, today, meId, reviewer }: { p: Planejamento; today: string
           </>
         )}
 
-        {reviewer && col !== 'concluido' && <div className="row"><button className="btn sm ghost" onClick={cancel}><Icon name="trash" />Cancelar</button></div>}
+        {(reviewer || p.created_by === meId) && col !== 'concluido' && (
+          <div className="row">
+            <EditarBtn kind="planejamento" id={p.id} />
+            {reviewer && <button className="btn sm ghost" onClick={cancel}><Icon name="trash" />Cancelar</button>}
+          </div>
+        )}
+        {/* conversa entre quem pediu e a estrategista */}
+        <Conversa kind="planejamento" id={p.id} label={mine ? `Falar com ${(p.created_by_name || 'quem pediu').split(' ')[0]}` : `Falar com ${(p.assignee_name || 'a estrategista').split(' ')[0]}`} />
       </div>
     </section>
   );

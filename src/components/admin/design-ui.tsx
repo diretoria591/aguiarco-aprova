@@ -14,6 +14,8 @@ import {
 import type { Client } from '@/lib/types';
 import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
 import { diaCheio } from '@/lib/carga';
+import { Conversa } from '@/components/admin/conversa';
+import { EditarBtn } from '@/components/admin/editar-demanda';
 import { approveDesign, cancelDesign, createDesign, deliverDesign, linkDesignPost, sendBackDesign, startDesign } from '@/app/dashboard/design/actions';
 
 type Res = { ok: true; warning?: string } | { ok: false; error: string };
@@ -229,8 +231,13 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
         )}
 
         {confer && (open || d.status === 'revisao') && back === null && (
-          <div className="row"><button className="btn sm ghost" onClick={cancel}><Icon name="trash" />Cancelar arte</button></div>
+          <div className="row">
+            <EditarBtn kind="design" id={d.id} />
+            <button className="btn sm ghost" onClick={cancel}><Icon name="trash" />Cancelar arte</button>
+          </div>
         )}
+        {/* conversa entre quem pediu e a designer */}
+        <Conversa kind="design" id={d.id} label={mine ? `Falar com ${(d.created_by_name || 'quem pediu').split(' ')[0]}` : `Falar com ${(d.designer_name || 'a designer').split(' ')[0]}`} />
       </div>
       {upload && client && (
         <UploadForm

@@ -9,6 +9,8 @@ import { fmtDate } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
 import { TIPOS, filledItems, pedidoTitle, periodoLabel, soDoc, tipoOf, type PedidoRoteiro, type RoteiroItem, type Writer } from '@/lib/pedidos-roteiro';
 import { DesignCard, EnviarDesign } from '@/components/admin/design-ui';
+import { Conversa } from '@/components/admin/conversa';
+import { EditarBtn } from '@/components/admin/editar-demanda';
 import { DesignLive } from '@/components/admin/design-live';
 import { FORMATOS, formatoOf, type DesignPedido, type Designer } from '@/lib/design';
 import type { Client } from '@/lib/types';
@@ -200,6 +202,8 @@ function EscreverCard({ p, today, meId, design, ligadas = [] }: { p: PedidoRotei
             <p className="small muted" style={{ margin: 0 }}>Ao entregar, vai para {backTo}{p.peer ? '' : ' antes de chegar ao cliente'}, com aviso por e-mail.</p>
           </>
         )}
+        {/* conversa com quem pediu */}
+        {p.created_by && <Conversa kind="roteiro" id={p.id} label={`Falar com ${(p.created_by_name || 'quem pediu').split(' ')[0]}`} />}
       </div>
     </section>
   );
@@ -269,8 +273,10 @@ function PedidoFeitoCard({ p, today }: { p: PedidoRoteiro; today: string }) {
               <button className="btn ghost" onClick={() => setBack(null)}>Voltar</button>
             </>
           )}
+          {back === null && <EditarBtn kind="roteiro" id={p.id} />}
           {back === null && <button className="btn sm ghost" onClick={cancel}><Icon name="trash" />Cancelar pedido</button>}
         </div>
+        <Conversa kind="roteiro" id={p.id} label={`Falar com ${(p.assignee_name || 'quem faz').split(' ')[0]}`} />
       </div>
     </section>
   );

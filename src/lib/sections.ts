@@ -4,6 +4,7 @@ import type { TeamRole } from './types';
 export const SECTIONS = [
   { key: 'clientes', label: 'Clientes', href: '/dashboard' },
   { key: 'alteracoes', label: 'Alterações', href: '/dashboard/alteracoes' },
+  { key: 'perfil', label: 'Alterações no perfil', href: '/dashboard/perfil' },
   { key: 'agendamento', label: 'Agendamento', href: '/dashboard/agendamento' },
   { key: 'roteiros', label: 'Roteiros', href: '/dashboard/roteiros' },
   { key: 'design', label: 'Design', href: '/dashboard/design' },

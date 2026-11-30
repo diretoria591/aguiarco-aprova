@@ -11,6 +11,8 @@ import { dayLabel } from '@/lib/alteracoes';
 import { TIPOS, filledItems, fixoPeriod, pedidoTitle, periodoLabel, qtdTipo, soDoc, tipoOf, writerName, type PedidoRoteiro, type RoteiroFixo, type RoteiroItem, type Writer } from '@/lib/pedidos-roteiro';
 import { useMe } from '@/components/admin/me';
 import { PedirTexto } from '@/components/admin/pedir-texto';
+import { Conversa } from '@/components/admin/conversa';
+import { EditarBtn } from '@/components/admin/editar-demanda';
 import { cancelPedido, concluirPedido, deleteFixo, saveFixo, sendBackPedido, sendPedidoToClient } from './actions';
 
 export type PedidosAba = 'pedir' | 'revisar' | 'equipe' | 'enviados' | 'fixos';
@@ -162,6 +164,7 @@ function RevisarCard({ p }: { p: PedidoRoteiro }) {
             </>
           )}
         </div>
+        <Conversa kind="roteiro" id={p.id} label={`Falar com ${(p.assignee_name || 'quem escreveu').split(' ')[0]}`} />
       </div>
     </section>
   );
@@ -193,7 +196,8 @@ function EquipeCard({ p, today }: { p: PedidoRoteiro; today: string }) {
         <div className="small muted">{feitos ? `Rascunho: ${feitos} de ${p.quantidade}` : 'Ainda não começou'}{p.peer ? ` · pedido entre a equipe (volta para ${p.created_by_name})` : ''}</div>
         {p.briefing && <div className="alt-ask"><b>Briefing:</b> {p.briefing}</div>}
         {p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> {p.back_note}</div>}
-        <div className="row"><CancelBtn id={p.id} /></div>
+        <div className="row"><EditarBtn kind="roteiro" id={p.id} /><CancelBtn id={p.id} /></div>
+        <Conversa kind="roteiro" id={p.id} label={`Falar com ${(p.assignee_name || 'quem escreve').split(' ')[0]}`} />
       </div>
     </section>
   );
