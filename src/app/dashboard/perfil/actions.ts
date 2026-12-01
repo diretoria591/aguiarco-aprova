@@ -8,7 +8,7 @@ import { checkCarga } from '@/lib/carga-server';
 import { dayLabel } from '@/lib/alteracoes';
 import { firstName } from '@/lib/format';
 import { writerName } from '@/lib/pedidos-roteiro';
-import { REDES, TIPOS_PERFIL, perfilTitle, tipoLabel, type PerfilItem, type PerfilPedido } from '@/lib/perfil';
+import { REDES, TIPOS_PERFIL, TIPO_AGENDAR, perfilKind, perfilTitle, tipoLabel, type PerfilItem, type PerfilPedido } from '@/lib/perfil';
 
 type Result = { ok: true; warning?: string } | { ok: false; error: string };
 type Supa = Awaited<ReturnType<typeof createClient>>;
@@ -47,12 +47,14 @@ export async function createPerfil(input: {
   const u = await me();
   if (!u) return { ok: false, error: 'Faça login de novo.' };
   const redes = (input.redes ?? []).filter((r) => (REDES as readonly string[]).includes(r));
-  const itens = (input.itens ?? []).filter((i) => TIPOS_PERFIL.some((t) => t.key === i.tipo))
-    .map((i) => ({ tipo: i.tipo, detalhe: String(i.detalhe ?? '').trim().slice(0, 1000), feito: false })).slice(0, 20);
+  const itens = (input.itens ?? []).filter((i) => i.tipo === TIPO_AGENDAR || TIPOS_PERFIL.some((t) => t.key === i.tipo))
+    .map((i) => ({ tipo: i.tipo, detalhe: String(i.detalhe ?? '').trim().slice(0, 1000), feito: false })).slice(0, 60);
   const nome = (input.clientName ?? '').trim().slice(0, 200);
   if (!input.clientId && !nome) return { ok: false, error: 'Escolha o cliente ou escreva o nome.' };
   if (!redes.length) return { ok: false, error: 'Escolha pelo menos uma rede.' };
   if (!itens.length) return { ok: false, error: 'Escolha o que precisa mudar.' };
+  if (itens.some((i) => i.tipo === TIPO_AGENDAR) && itens.some((i) => i.tipo !== TIPO_AGENDAR)) return { ok: false, error: 'Peça o agendamento separado da alteração no perfil.' };
+  if (itens.some((i) => i.tipo === TIPO_AGENDAR && !i.detalhe)) return { ok: false, error: 'Diga qual é o conteúdo de cada agendamento.' };
   if (!input.profileId) return { ok: false, error: 'Escolha quem faz.' };
   if (!YMD.test(input.due ?? '')) return { ok: false, error: 'Escolha o prazo.' };
   try {
@@ -72,8 +74,8 @@ export async function createPerfil(input: {
     const p = data as PerfilPedido;
     const warning = await teamMail(supabase, p.profile_id, {
       tag: 'ALTERAÇÃO NO PERFIL',
-      subject: `Alteração no perfil: ${perfilTitle(p)} · prazo ${dayLabel(input.due)}`,
-      lead: `${firstName(u.name)} pediu uma alteração no perfil: ${perfilTitle(p)}. Prazo: ${dayLabel(input.due, true)}.`,
+      subject: `${perfilKind(p)}: ${perfilTitle(p)} · prazo ${dayLabel(input.due)}`,
+      lead: `${firstName(u.name)} pediu ${perfilKind(p) === 'Alteração no perfil' ? 'uma alteração no perfil' : 'um agendamento de conteúdo'}: ${perfilTitle(p)}. Prazo: ${dayLabel(input.due, true)}.`,
       extra: [checklist(itens), p.observacao ? `Observação: ${p.observacao}` : '', p.anexo_url ? `Anexo: ${p.anexo_url}` : ''].filter(Boolean).join('\n\n'),
       button: 'Abrir minhas demandas', path: '/dashboard/demandas',
       foot: 'Marque cada item conforme fizer e clique em Feito. A Kim ou o João conferem antes de fechar.',
@@ -120,7 +122,7 @@ export async function deliverPerfil(id: string, note: string): Promise<Result> {
     const warning = await teamMail(supabase, p.created_by, {
       tag: 'PERFIL PARA CONFERIR',
       subject: `Feito: ${perfilTitle(p)} (${p.assignee_name || 'equipe'})`,
-      lead: `${p.assignee_name || 'A equipe'} terminou a alteração no perfil: ${perfilTitle(p)}.`,
+      lead: `${p.assignee_name || 'A equipe'} terminou ${perfilKind(p) === 'Alteração no perfil' ? 'a alteração no perfil' : 'o agendamento'}: ${perfilTitle(p)}.`,
       extra: n ? `Recado: ${n}` : '',
       button: 'Conferir', path: '/dashboard/demandas?aba=conferir',
       foot: 'Confira o perfil e marque como concluído, ou peça ajuste.',

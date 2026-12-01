@@ -6,7 +6,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { PedirTexto } from '@/components/admin/pedir-texto';
 import { DesignCard, EnviarDesign } from '@/components/admin/design-ui';
 import { DesignLive } from '@/components/admin/design-live';
-import { PedirPerfil, PerfilCard } from '@/components/admin/perfil-ui';
+import { PedirAgendamento, PedirPerfil, PerfilCard } from '@/components/admin/perfil-ui';
 import { NovoPlan, PlanCard } from '@/app/dashboard/planejamento/planejamento-view';
 import { RevisarCard } from '@/app/dashboard/roteiros/pedidos/pedidos-view';
 import { DemandaRowCard, SubiView } from '@/app/dashboard/subi/subi-view';
@@ -38,13 +38,14 @@ const ABAS: Record<HubAba, { label: string; icon: IconName; hint: string }> = {
 };
 
 type C = { id: string; name: string };
-type NovaKey = 'texto' | 'roteiro' | 'stories' | 'design' | 'perfil' | 'planejamento';
+type NovaKey = 'texto' | 'roteiro' | 'stories' | 'design' | 'perfil' | 'agendamento' | 'planejamento';
 const NOVAS: { key: NovaKey; icon: IconName; title: string; sub: string; reviewer?: boolean }[] = [
   { key: 'texto', icon: 'text', title: 'Pedido de texto', sub: 'copy, legenda ou texto' },
   { key: 'roteiro', icon: 'video', title: 'Roteiro de vídeo', sub: 'roteiros do mês ou avulsos' },
   { key: 'stories', icon: 'layers', title: 'Direcionamento de stories', sub: 'sequência com objetivo e período' },
   { key: 'design', icon: 'image', title: 'Pedido de design', sub: 'arte de feed, carrossel, capa ou story' },
   { key: 'perfil', icon: 'users', title: 'Alteração no perfil', sub: 'foto, bio, link, fixar post' },
+  { key: 'agendamento', icon: 'calendar', title: 'Pedido de agendamento', sub: 'agendar ou repostar conteúdos (ex.: no TikTok)' },
   { key: 'planejamento', icon: 'doc', title: 'Planejamento estratégico', sub: 'para a estrategista do cliente', reviewer: true },
 ];
 const TEXTO_TIPOS: Record<'texto' | 'roteiro' | 'stories', PedidoTipo[]> = { texto: ['copy', 'legenda', 'texto'], roteiro: ['roteiro'], stories: ['stories'] };
@@ -162,6 +163,7 @@ function Nova({ nova, reviewer, meId, today, novo }: {
           )}
           {cur.key === 'design' && <EnviarDesign clients={nova.clients} designers={nova.designers} today={today} onDone={done} />}
           {cur.key === 'perfil' && <PedirPerfil doers={nova.doers} clients={nova.clients} today={today} onDone={done} />}
+          {cur.key === 'agendamento' && <PedirAgendamento doers={nova.doers} clients={nova.clients} today={today} onDone={done} />}
           {cur.key === 'planejamento' && <NovoPlan estrategistas={nova.estrategistas} clients={nova.planClients} today={today} month={nova.month} onDone={done} />}
         </section>
       )}

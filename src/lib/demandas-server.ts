@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { pedidoTitle, tipoOf, TIPOS } from './pedidos-roteiro';
 import { designTitle, FORMATOS, formatoOf } from './design';
 import { planTitle } from './planejamento';
-import { perfilCliente, perfilTitle, type PerfilItem } from './perfil';
+import { isAgendamento, perfilCliente, perfilTitle, type PerfilItem } from './perfil';
 import type { DemandaKind, DemandaRow, DemandaEstado } from './demandas';
 
 const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
@@ -146,7 +146,7 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
   for (const p of per.data ?? []) {
     const itens = (p.itens ?? []) as PerfilItem[];
     rows.push({
-      kind: 'perfil', id: p.id, paraIds: p.profile_id ? [p.profile_id] : [], pedidoPor: p.created_by_name, tipo: 'Perfil', title: perfilTitle({ ...p, clients: one(p.clients as Cli) }),
+      kind: 'perfil', id: p.id, paraIds: p.profile_id ? [p.profile_id] : [], pedidoPor: p.created_by_name, tipo: isAgendamento({ itens }) ? 'Agendamento' : 'Perfil', title: perfilTitle({ ...p, clients: one(p.clients as Cli) }),
       cliente: perfilCliente({ ...p, clients: one(p.clients as Cli) }), para: p.assignee_name || 'Equipe', due: p.due_date, entregue: p.delivered_at, criado: p.created_at,
       estado: estado(p.status === 'fazendo', p.status === 'revisao', p.status === 'concluido'),
       status: p.status === 'fazendo' ? `Com ${p.assignee_name} · ${itens.filter((i) => i.feito).length} de ${itens.length} feitos` : p.status === 'revisao' ? 'Feito · falta conferir' : p.status === 'concluido' ? 'Concluído' : 'Cancelado',

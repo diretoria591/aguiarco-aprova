@@ -9,7 +9,7 @@ import { firstName } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
 import { tipoOf } from '@/lib/pedidos-roteiro';
 import { FORMATOS } from '@/lib/design';
-import { REDES, TIPOS_PERFIL, type PerfilItem } from '@/lib/perfil';
+import { REDES, TIPOS_PERFIL, TIPO_AGENDAR, type PerfilItem } from '@/lib/perfil';
 import { ASSIGNEE_PATH, demandaInfo, loadNaoLidas } from '@/lib/demandas-server';
 import { isKind, type Comentario, type DemandaKind } from '@/lib/demandas';
 
@@ -228,8 +228,8 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
         set('ref_month', v.ref_month, 'mês', old.ref_month);
       } else if (kind === 'perfil') {
         const redes = (v.redes ?? []).filter((r) => (REDES as readonly string[]).includes(r));
-        const itens = (v.itens ?? []).filter((i) => TIPOS_PERFIL.some((t) => t.key === i.tipo))
-          .map((i) => ({ tipo: i.tipo, detalhe: s(i.detalhe, 1000), feito: !!i.feito })).slice(0, 20);
+        const itens = (v.itens ?? []).filter((i) => i.tipo === TIPO_AGENDAR || TIPOS_PERFIL.some((t) => t.key === i.tipo))
+          .map((i) => ({ tipo: i.tipo, detalhe: s(i.detalhe, 1000), feito: !!i.feito })).filter((i) => i.tipo !== TIPO_AGENDAR || i.detalhe).slice(0, 60);
         if (!redes.length) return { ok: false, error: 'Escolha pelo menos uma rede.' };
         if (!itens.length) return { ok: false, error: 'Escolha o que precisa mudar.' };
         if (old.sem_cadastro) {
