@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Modal, useUI } from '@/components/ui';
+import { useMe } from '@/components/admin/me';
+import { PontoTutorial } from '@/components/admin/ponto-tutorial';
 import { addMonths, firstName, fmtDay, monthLabel } from '@/lib/format';
 import {
   PONTO_TIPOS, fmtHora, fmtMin, minutosAlmoco, resumoMes, minutosTrabalhados, pontoLabel, porDia, proximas, situacao,
@@ -31,6 +33,8 @@ export function PontoView({ rows, error, month, today, owner, people, canPunch }
   const { toast, confirm } = useUI();
   const [busy, setBusy] = useState<PontoTipo | null>(null);
   const [now, setNow] = useState<number | null>(null);
+  const me = useMe();
+  const [tut, setTut] = useState(false);
   const [edit, setEdit] = useState<{ r: PontoRegistro; name: string; value: string } | null>(null);
 
   // relógio da tela (só no navegador, para não dar diferença com o servidor)
@@ -88,6 +92,7 @@ export function PontoView({ rows, error, month, today, owner, people, canPunch }
     <>
       <div className="hello">
         <div><p className="eyebrow">{owner ? 'Ponto da equipe' : 'Registre seu dia'}</p><h1>Pon<b>to</b></h1></div>
+        {!owner && <button className="btn line sm" onClick={() => setTut(true)}>Como funciona</button>}
       </div>
 
       {error ? (
@@ -138,6 +143,8 @@ export function PontoView({ rows, error, month, today, owner, people, canPunch }
           ))}
         </div>
       )}
+
+      {tut && <PontoTutorial name={firstName(me.viewingAs?.name ?? me.name)} profileId={me.id} save={false} onClose={() => setTut(false)} />}
 
       {edit && (
         <Modal title={`Ajustar · ${pontoLabel(edit.r.tipo)}`} onClose={() => setEdit(null)}
