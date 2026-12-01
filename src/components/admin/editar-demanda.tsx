@@ -5,10 +5,11 @@ import { useEffect, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { Modal, useUI } from '@/components/ui';
 import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
-import { addMonths, currentMonth, monthLabel } from '@/lib/format';
+import { addMonths, currentMonth, monthLabel, todayYMD } from '@/lib/format';
+import { ConteudoEditor, conteudoVazio, fromItem, toItem } from '@/components/admin/agendamento-ui';
 import { diaCheio } from '@/lib/carga';
 import { FORMATOS, FORMATO_KEYS } from '@/lib/design';
-import { REDES, TIPOS_PERFIL, TIPO_AGENDAR, isAgendamento } from '@/lib/perfil';
+import { REDES, TIPOS_PERFIL, isAgendamento } from '@/lib/perfil';
 import type { DemandaKind } from '@/lib/demandas';
 import { editDemanda, getEditDados, type EditDados } from '@/app/dashboard/subi/actions';
 
@@ -178,16 +179,14 @@ function EditarDemanda({ kind, id, onClose }: { kind: DemandaKind; id: string; o
               </div>
               {isAgendamento({ itens: d.itens }) ? (
               <div className="field"><label>Conteúdos para agendar</label>
-                <div className="pf-check" style={{ gap: 8 }}>
+                <div className="ag-list">
                   {(d.itens ?? []).map((it, i) => (
-                    <div key={i} className="ag-row" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}>
-                      <input className="input" value={it.detalhe} placeholder="Link ou descrição · quando"
-                        onChange={(e) => set({ itens: d.itens!.map((x, k) => (k === i ? { ...x, detalhe: e.target.value } : x)) })} />
-                      {d.itens!.length > 1 && <button type="button" className="btn sm ghost" aria-label="Tirar" onClick={() => set({ itens: d.itens!.filter((_, k) => k !== i) })}>Tirar</button>}
-                    </div>
+                    <ConteudoEditor key={i} n={i + 1} c={fromItem(it)} today={todayYMD()}
+                      onChange={(c) => set({ itens: d.itens!.map((x, k) => (k === i ? { ...toItem(c), feito: x.feito } : x)) })}
+                      onRemove={d.itens!.length > 1 ? () => set({ itens: d.itens!.filter((_, k) => k !== i) }) : undefined} />
                   ))}
                 </div>
-                <div><button type="button" className="btn sm line" style={{ marginTop: 8 }} onClick={() => set({ itens: [...(d.itens ?? []), { tipo: TIPO_AGENDAR, detalhe: '', feito: false }] })}>Mais um conteúdo</button></div>
+                <div><button type="button" className="btn sm line" style={{ marginTop: 8 }} onClick={() => set({ itens: [...(d.itens ?? []), { ...toItem(conteudoVazio()), feito: false }] })}>Mais um conteúdo</button></div>
               </div>
               ) : (
               <div className="field"><label>O que mudar</label>

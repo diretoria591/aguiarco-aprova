@@ -8,7 +8,7 @@ import { checkCarga } from '@/lib/carga-server';
 import { dayLabel } from '@/lib/alteracoes';
 import { firstName } from '@/lib/format';
 import { writerName } from '@/lib/pedidos-roteiro';
-import { REDES, TIPOS_PERFIL, TIPO_AGENDAR, perfilKind, perfilTitle, tipoLabel, type PerfilItem, type PerfilPedido } from '@/lib/perfil';
+import { REDES, TIPOS_PERFIL, TIPO_AGENDAR, cleanItem, itemTemConteudo, perfilKind, perfilTitle, tipoLabel, type PerfilItem, type PerfilPedido } from '@/lib/perfil';
 
 type Result = { ok: true; warning?: string } | { ok: false; error: string };
 type Supa = Awaited<ReturnType<typeof createClient>>;
@@ -41,20 +41,20 @@ const checklist = (itens: PerfilItem[]) => itens.map((i) => `☐ ${tipoLabel(i.t
 
 /** Pedir uma alteração no perfil (cliente cadastrado ou só o nome). */
 export async function createPerfil(input: {
-  clientId: string | null; clientName: string; redes: string[]; itens: { tipo: string; detalhe: string }[];
+  clientId: string | null; clientName: string; redes: string[]; itens: Partial<PerfilItem>[];
   observacao: string; anexoUrl: string; anexoPath: string; profileId: string; due: string; urgente?: boolean;
 }): Promise<Result> {
   const u = await me();
   if (!u) return { ok: false, error: 'Faça login de novo.' };
   const redes = (input.redes ?? []).filter((r) => (REDES as readonly string[]).includes(r));
   const itens = (input.itens ?? []).filter((i) => i.tipo === TIPO_AGENDAR || TIPOS_PERFIL.some((t) => t.key === i.tipo))
-    .map((i) => ({ tipo: i.tipo, detalhe: String(i.detalhe ?? '').trim().slice(0, 1000), feito: false })).slice(0, 60);
+    .map((i) => cleanItem(i)).slice(0, 60);
   const nome = (input.clientName ?? '').trim().slice(0, 200);
   if (!input.clientId && !nome) return { ok: false, error: 'Escolha o cliente ou escreva o nome.' };
   if (!redes.length) return { ok: false, error: 'Escolha pelo menos uma rede.' };
   if (!itens.length) return { ok: false, error: 'Escolha o que precisa mudar.' };
   if (itens.some((i) => i.tipo === TIPO_AGENDAR) && itens.some((i) => i.tipo !== TIPO_AGENDAR)) return { ok: false, error: 'Peça o agendamento separado da alteração no perfil.' };
-  if (itens.some((i) => i.tipo === TIPO_AGENDAR && !i.detalhe)) return { ok: false, error: 'Diga qual é o conteúdo de cada agendamento.' };
+  if (itens.some((i) => i.tipo === TIPO_AGENDAR && !itemTemConteudo(i))) return { ok: false, error: 'Cada conteúdo precisa de arquivo, link ou descrição.' };
   if (!input.profileId) return { ok: false, error: 'Escolha quem faz.' };
   if (!YMD.test(input.due ?? '')) return { ok: false, error: 'Escolha o prazo.' };
   try {
