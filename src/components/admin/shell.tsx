@@ -58,8 +58,9 @@ export type ShellExtra = {
   subi: { abertas: number; conferir: number }; msgPediu: number; msgFaz: number; perfilMinhas: number; perfilConferir: number;
 } | null;
 
-export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false }: {
+export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null }: {
   feedback?: ShellFeedback; design?: ShellDesign; plan?: ShellPlan; extra?: ShellExtra; pontoTutorial?: boolean;
+  numerosNovos?: { month: string; by: string; clients: string[]; latest: string } | null;
   children: ReactNode; queueCount?: number; cobrarCount?: number; tasks?: ShellTasks; team?: TeamOption[] | null; pautas?: ShellPauta[]; entregas?: ShellEntregas; alt?: ShellAlt | null;
 }) {
   const me = useMe();
@@ -206,6 +207,7 @@ export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = 
           greeted={!!entregas && section !== 'entregas'} />
         <RoteirosBanner data={alt?.roteiros ?? null} name={firstName(me.viewingAs?.name ?? me.name)} section={section} />
         <PautasBanner pautas={pautas} name={firstName(me.viewingAs?.name ?? me.name)} />
+        <NumerosBanner data={numerosNovos} name={firstName(me.viewingAs?.name ?? me.name)} viewerId={me.viewingAs?.id ?? me.id} />
         <TaskBanner tasks={tasks} numbers={can('numeros') && (me.role === 'scheduler' || !can('relatorios'))} reports={can('relatorios')} name={firstName(me.viewingAs?.name ?? me.name)} section={section} />
         <main>{children}</main>
         {tutorial && alt && (
@@ -412,6 +414,35 @@ function FeedbackBanner({ data, viewing }: { data: ShellFeedback; viewing: boole
       <div className="hello-actions">
         <button className="btn sm" disabled={busy || viewing} onClick={seen} title={viewing ? 'Só a própria pessoa marca como lido' : undefined}><Icon name="check" />Li, obrigada!</button>
       </div>
+    </div>
+  );
+}
+
+/** Estrategista: a social media atualizou os números dos clientes dela. Volta a aparecer a cada atualização nova. */
+function NumerosBanner({ data, name, viewerId }: { data: { month: string; by: string; clients: string[]; latest: string } | null; name: string; viewerId: string }) {
+  const key = `aprova_numeros_visto_${viewerId}`;
+  const [seen, setSeen] = useState<string | null>('');
+  useEffect(() => {
+    let v: string | null = null;
+    try { v = localStorage.getItem(key); } catch { /* sem armazenamento: sempre mostra */ }
+    setSeen(v);
+  }, [key]);
+  // '' = ainda lendo (evita piscar); some quando a pessoa já viu esta atualização
+  if (!data || seen === '' || (seen && seen >= data.latest)) return null;
+  const n = data.clients.length;
+  const lista = n > 4 ? `${data.clients.slice(0, 4).join(', ')} e mais ${n - 4}` : data.clients.join(', ');
+  function ok() {
+    try { localStorage.setItem(key, data!.latest); } catch { /* noop */ }
+    setSeen(data!.latest);
+  }
+  return (
+    <div className="task-banner numeros-banner">
+      <span>
+        <b>{name}, {firstName(data.by)} já atualizou os números de {monthName(data.month)}. Agora é sua vez!</b>{' '}
+        {n} cliente{n > 1 ? 's' : ''}: {lista}.
+      </span>
+      <Link className="btn sm ok" href={`/dashboard/relatorios?mes=${data.month}`} onClick={ok}>Fazer os relatórios</Link>
+      <button className="btn sm line" onClick={ok}>Ok, já vi</button>
     </div>
   );
 }

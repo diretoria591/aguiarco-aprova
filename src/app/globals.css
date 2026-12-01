@@ -1341,3 +1341,7 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
   .clista-r>:nth-child(3),.clista-r>:nth-child(5){display:none}
   .clista-ficha{max-width:none;position:static}
 }
+
+/* estrategista: números novos da social media */
+.task-banner.numeros-banner{background:var(--ok-bg);border-color:#BFE3CC;border-left-color:var(--ok)}
+.task-banner.numeros-banner b{color:var(--ok)}
