@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { TYPES } from '@/lib/constants';
-import { fmtDate, fmtDay, monthLabel } from '@/lib/format';
+import { addMonths, fmtDate, fmtDay, monthLabel } from '@/lib/format';
 import {
-  METRICS, coverOf, fmtHours, formatLabel, reportStats, type MetricKey, type PostMark, type Relatorio, type ReportPost,
+  METRICS, variacao, coverOf, fmtHours, formatLabel, reportStats, type MetricKey, type PostMark, type Relatorio, type ReportPost,
 } from '@/lib/relatorio';
 import { Icon } from '@/components/icon';
 import { Mono, useUI } from '@/components/ui';
@@ -24,9 +24,10 @@ const PLACEHOLDER: Record<keyof Texts, string> = {
   next_steps: 'Próximos passos: o que vamos priorizar no mês seguinte, datas importantes, ajustes de estratégia.',
 };
 
-export function ReportView({ client, month, posts, report, error }: {
-  client: Client; month: string; posts: ReportPost[]; report: Relatorio | null; error: string | null;
+export function ReportView({ client, month, posts, report, prevMetrics, error }: {
+  client: Client; month: string; posts: ReportPost[]; report: Relatorio | null; prevMetrics: Partial<Record<MetricKey, string>>; error: string | null;
 }) {
+  const prevLabel = monthLabel(addMonths(month, -1)).split(' ')[0];
   const router = useRouter();
   const me = useMe();
   const { toast } = useUI();
@@ -157,16 +158,19 @@ export function ReportView({ client, month, posts, report, error }: {
         <TextBlock title="Resumo do mês" value={texts.summary} placeholder={PLACEHOLDER.summary} onChange={setText('summary')} />
 
         <section className={`rp-sec${filledMetrics.length ? '' : ' print-hide'}`}>
-          <h2>Instagram no mês</h2>
+          <h2>Instagram no mês <small className="muted">· comparado com {prevLabel.toLowerCase()}</small></h2>
           <div className="rp-metrics">
             {METRICS.map((m) => {
               const v = metrics[m.key] ?? '';
+              const ant = (prevMetrics[m.key] ?? '').trim();
+              const vr = variacao(v, ant);
               return (
                 <label key={m.key} className={`rp-metric${v.trim() ? '' : ' print-hide'}`}>
                   <input className="no-print" value={v} inputMode="numeric" placeholder="—"
                     onChange={(e) => { setMetrics((x) => ({ ...x, [m.key]: e.target.value })); setDirty(true); }} />
                   <b className="print-only">{v}</b>
                   <span>{m.label}</span>
+                  {(ant || vr) && <span className="rp-cmp">{ant ? `${prevLabel}: ${ant}` : ''}{vr && <em className={`rp-var ${vr.tone}`}>{vr.label}</em>}</span>}
                 </label>
               );
             })}
@@ -175,6 +179,7 @@ export function ReportView({ client, month, posts, report, error }: {
             {report?.metrics_at
               ? `Números preenchidos por ${report.metrics_by || 'equipe'} em ${fmtDate(report.metrics_at, false)} (tela Números). Dá para ajustar aqui se precisar.`
               : <>A Duda preenche estes números na tela <Link href={`/dashboard/numeros?mes=${month}`}>Números</Link> até o dia 3.</>}
+            {!Object.values(prevMetrics).some((x) => (x ?? '').trim()) && <> Os números de {prevLabel.toLowerCase()} (para comparar) também entram pela tela <Link href={`/dashboard/numeros?mes=${month}`}>Números</Link>.</>}
           </p>
         </section>
 

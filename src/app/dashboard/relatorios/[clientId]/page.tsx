@@ -24,11 +24,12 @@ export default async function RelatorioPage({ params, searchParams }: {
 
   const supabase = await createClient();
   const [from, to] = monthRange(month);
-  const [clientRes, postsRes, repRes, extRes] = await Promise.all([
+  const [clientRes, postsRes, repRes, extRes, prevRes] = await Promise.all([
     supabase.from('clients').select('id,name,logo_url,instagram,revision_limit').eq('id', clientId).maybeSingle(),
     supabase.from('posts').select(REPORT_POST_SELECT).eq('client_id', clientId).eq('is_roteiro', false),
     supabase.from('relatorios').select('*').eq('client_id', clientId).eq('ref_month', month).maybeSingle(),
     supabase.from('posts_externos').select(EXTERNAL_SELECT).eq('client_id', clientId).gte('publish_date', from).lt('publish_date', to),
+    supabase.from('relatorios').select('metrics').eq('client_id', clientId).eq('ref_month', addMonths(month, -1)).maybeSingle(),
   ]);
   if (!clientRes.data) notFound();
   const posts = ((postsRes.data ?? []) as unknown as ReportPost[])
@@ -42,6 +43,7 @@ export default async function RelatorioPage({ params, searchParams }: {
       month={month}
       posts={posts}
       report={(repRes.data as Relatorio | null) ?? null}
+      prevMetrics={((prevRes.data as { metrics?: Relatorio['metrics'] } | null)?.metrics) ?? {}}
       error={postsRes.error?.message ?? repRes.error?.message ?? null}
     />
   );

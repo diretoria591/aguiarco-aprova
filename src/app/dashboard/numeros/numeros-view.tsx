@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { addMonths, currentMonth, fmtDate, monthLabel } from '@/lib/format';
-import { METRICS, type MetricKey } from '@/lib/relatorio';
+import { METRICS, variacao, type MetricKey } from '@/lib/relatorio';
 import { Icon } from '@/components/icon';
 import { Mono, useUI } from '@/components/ui';
 import { useMe } from '@/components/admin/me';
@@ -38,7 +38,8 @@ export function NumerosView({ month, rows, error }: { month: string; rows: Numer
       </div>
       <div className="numeros" style={{ display: 'grid', gap: 12, maxWidth: 980 }}>
         <p className="muted small" style={{ margin: 0 }}>
-          Copie os números do Meta Business Suite (período: {label.toLowerCase()}) para cada cliente. <b>Prazo: dia 3.</b>{' '}
+          Copie os números do Meta Business Suite para cada cliente: <b>{label.toLowerCase()}</b> e também <b>{monthLabel(addMonths(month, -1)).toLowerCase()}</b>,
+          porque o relatório compara mês a mês. <b>Prazo: dia 3.</b>{' '}
           Eles entram direto no relatório e na apresentação, e a Renata faz a leitura estratégica.
           {' '}{done}/{active.length} cliente{active.length === 1 ? '' : 's'} preenchido{active.length === 1 ? '' : 's'}.
         </p>
@@ -60,6 +61,9 @@ function Row({ row, month }: { row: NumerosRow; month: string }) {
   const me = useMe();
   const { toast } = useUI();
   const [m, setM] = useState<Metrics>(row.metrics);
+  const [p, setP] = useState<Metrics>(row.prev);
+  const prevMonth = addMonths(month, -1);
+  const short = (ym: string) => monthLabel(ym).split(' ')[0];
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -69,14 +73,19 @@ function Row({ row, month }: { row: NumerosRow; month: string }) {
       client_id: row.id, ref_month: month, metrics: m, metrics_by: me.name, metrics_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }, { onConflict: 'client_id,ref_month' });
+    // mês anterior só para comparar: grava os números sem mexer em quem/quando preencheu aquele mês
+    const e2 = error ? null : (await createClient().from('relatorios').upsert({
+      client_id: row.id, ref_month: prevMonth, metrics: p, updated_at: new Date().toISOString(),
+    }, { onConflict: 'client_id,ref_month' })).error;
     setBusy(false);
+    if (e2) { toast(`Não foi possível salvar ${short(prevMonth).toLowerCase()}: ${e2.message}`, 'err'); return; }
     if (error) { toast(`Não foi possível salvar: ${error.message}`, 'err'); return; }
     setDirty(false);
     toast(`Números de ${row.name} salvos`);
     router.refresh();
   }
 
-  const n = filled(m);
+  const n = Math.min(filled(m), filled(p));
   return (
     <section className="card" style={{ padding: '14px 16px', display: 'grid', gap: 12 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -97,13 +106,22 @@ function Row({ row, month }: { row: NumerosRow; month: string }) {
       </div>
       <div className="rp-metrics">
         {METRICS.map((x) => {
-          const p = (row.prev[x.key] ?? '').trim();
+          const v = variacao(m[x.key], p[x.key]);
           return (
-            <label key={x.key} className="rp-metric">
-              <input value={m[x.key] ?? ''} inputMode="numeric" placeholder="—"
-                onChange={(e) => { setM((v) => ({ ...v, [x.key]: e.target.value })); setDirty(true); }} />
-              <span>{x.label}{p ? ` · mês anterior: ${p}` : ''}</span>
-            </label>
+            <div key={x.key} className="rp-metric">
+              <span>{x.label}</span>
+              <label className="rp-pair">
+                <i suppressHydrationWarning>{short(month)}</i>
+                <input value={m[x.key] ?? ''} inputMode="numeric" placeholder="—" aria-label={`${x.label} em ${short(month)}`}
+                  onChange={(e) => { setM((o) => ({ ...o, [x.key]: e.target.value })); setDirty(true); }} />
+              </label>
+              <label className="rp-pair prev">
+                <i suppressHydrationWarning>{short(prevMonth)}</i>
+                <input value={p[x.key] ?? ''} inputMode="numeric" placeholder="—" aria-label={`${x.label} em ${short(prevMonth)}`}
+                  onChange={(e) => { setP((o) => ({ ...o, [x.key]: e.target.value })); setDirty(true); }} />
+              </label>
+              {v && <em className={`rp-var ${v.tone}`}>{v.label}</em>}
+            </div>
           );
         })}
       </div>

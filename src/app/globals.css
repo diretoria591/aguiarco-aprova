@@ -660,6 +660,12 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .rp-metric input{border:0;background:transparent;font:300 22px/1.2 inherit;color:var(--ink);padding:0;width:100%;outline:none}
 .rp-metric b{font-size:22px;font-weight:300}
 .rp-metric span{font-size:11.5px;color:var(--muted)}
+.rp-pair{display:flex;gap:8px;align-items:baseline}
+.rp-pair i{font-style:normal;font-size:11px;color:var(--muted);min-width:62px}
+.rp-pair.prev input{font-size:15px;color:var(--muted)}
+.rp-cmp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.rp-var{font-style:normal;font-size:11.5px;font-weight:600;border-radius:999px;padding:1px 7px;justify-self:start}
+.rp-var.up{background:var(--ok-bg);color:var(--ok)} .rp-var.down{background:var(--wait-bg);color:var(--wait)} .rp-var.flat{background:var(--line-2);color:var(--muted)}
 .rp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .rp-post{break-inside:avoid;display:grid;gap:4px;align-content:start}
 .rp-thumb{aspect-ratio:4/5;border-radius:10px;background:var(--line-2);display:grid;place-items:center;color:var(--faint);margin-bottom:4px;overflow:hidden}
