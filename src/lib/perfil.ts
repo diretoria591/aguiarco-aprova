@@ -17,7 +17,12 @@ export const TIPOS_PERFIL: { key: string; label: string; hint: string }[] = [
   { key: 'nome', label: 'Nome / @', hint: 'Ex.: trocar o nome para…' },
   { key: 'outro', label: 'Outro', hint: 'O que precisa mudar' },
 ];
-export const tipoLabel = (k: string) => TIPOS_PERFIL.find((t) => t.key === k)?.label ?? k;
+/** Pedido de agendamento: cada item é um conteúdo para agendar (link · quando). */
+export const TIPO_AGENDAR = 'agendar';
+export const tipoLabel = (k: string) => (k === TIPO_AGENDAR ? 'Agendar' : TIPOS_PERFIL.find((t) => t.key === k)?.label ?? k);
+export const isAgendamento = (p: { itens?: { tipo: string }[] | null }) => !!p.itens?.length && p.itens.every((i) => i.tipo === TIPO_AGENDAR);
+/** "Agendamento de conteúdo" ou "Alteração no perfil" */
+export const perfilKind = (p: { itens?: { tipo: string }[] | null }) => (isAgendamento(p) ? 'Agendamento de conteúdo' : 'Alteração no perfil');
 
 export interface PerfilPedido {
   id: string;
@@ -49,6 +54,10 @@ export const perfilCliente = (p: Pick<PerfilPedido, 'client_name'> & { clients?:
 
 /** "Manuela Hugo · TikTok · foto de perfil e biografia" */
 export function perfilTitle(p: Pick<PerfilPedido, 'client_name' | 'redes' | 'itens'> & { clients?: { name: string } | null }) {
+  if (isAgendamento(p)) {
+    const n = p.itens.length;
+    return [perfilCliente(p), (p.redes ?? []).join(', '), `agendar ${n} conteúdo${n > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
+  }
   const what = [...new Set((p.itens ?? []).map((i) => tipoLabel(i.tipo).toLowerCase()))];
   const joined = what.length > 1 ? `${what.slice(0, -1).join(', ')} e ${what[what.length - 1]}` : what[0] ?? '';
   return [perfilCliente(p), (p.redes ?? []).join(', '), joined].filter(Boolean).join(' · ');

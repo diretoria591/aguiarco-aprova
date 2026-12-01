@@ -12,20 +12,34 @@ import { fmtDate } from '@/lib/format';
 import { dayLabel, doerName, type Doer } from '@/lib/alteracoes';
 import { diaCheio } from '@/lib/carga';
 import { safePath, uploadFile } from '@/lib/upload';
-import { REDES, TIPOS_PERFIL, perfilCliente, tipoLabel, type PerfilPedido } from '@/lib/perfil';
+import { REDES, TIPOS_PERFIL, TIPO_AGENDAR, perfilCliente, perfilKind, tipoLabel, type PerfilPedido } from '@/lib/perfil';
 import { approvePerfil, cancelPerfil, createPerfil, deliverPerfil, sendBackPerfil, togglePerfilItem } from '@/app/dashboard/perfil/actions';
 
 type Res = { ok: true; warning?: string } | { ok: false; error: string };
 const SEM_CADASTRO = '__sem__';
 
 /** Pedir alteração no perfil: cliente (ou só o nome) → rede → o que mudar → quem faz → prazo. */
-export function PedirPerfil({ doers, clients, today, onDone }: { doers: Doer[]; clients: { id: string; name: string }[]; today: string; onDone?: () => void }) {
+/** "26/12 às 18h" a partir do campo de data e hora */
+const quandoLabel = (v: string) => {
+  const [d, t] = v.split('T');
+  if (!d) return '';
+  const hm = t ? (t.endsWith(':00') ? ` às ${Number(t.slice(0, 2))}h` : ` às ${t}`) : '';
+  return `${d.slice(8, 10)}/${d.slice(5, 7)}${hm}`;
+};
+
+/** Pedido de agendamento: os conteúdos (link ou descrição) e quando agendar cada um. */
+export function PedirAgendamento(props: { doers: Doer[]; clients: { id: string; name: string }[]; today: string; onDone?: () => void }) {
+  return <PedirPerfil {...props} agendamento />;
+}
+
+export function PedirPerfil({ doers, clients, today, onDone, agendamento }: { doers: Doer[]; clients: { id: string; name: string }[]; today: string; onDone?: () => void; agendamento?: boolean }) {
   const router = useRouter();
   const { toast } = useUI();
   const [clientId, setClientId] = useState('');
   const [nome, setNome] = useState('');
   const [redes, setRedes] = useState<string[]>([]);
   const [itens, setItens] = useState<{ tipo: string; detalhe: string }[]>([]);
+  const [conteudos, setConteudos] = useState<{ o: string; quando: string }[]>([{ o: '', quando: '' }]);
   const [who, setWho] = useState<string | null>(null);
   const [due, setDue] = useState('');
   const [obs, setObs] = useState('');
@@ -58,20 +72,23 @@ export function PedirPerfil({ doers, clients, today, onDone }: { doers: Doer[]; 
   async function submit() {
     if (!clientId || (sem && !nome.trim())) return toast(sem ? 'Escreva o nome do cliente.' : 'Escolha o cliente.', 'err');
     if (!redes.length) return toast('Escolha a rede.', 'err');
-    if (!itens.length) return toast('Escolha o que precisa mudar.', 'err');
+    const lista = agendamento
+      ? conteudos.filter((c) => c.o.trim()).map((c) => ({ tipo: TIPO_AGENDAR, detalhe: `${c.o.trim()}${c.quando ? ` · agendar para ${quandoLabel(c.quando)}` : ''}` }))
+      : itens;
+    if (!lista.length) return toast(agendamento ? 'Coloque pelo menos um conteúdo para agendar.' : 'Escolha o que precisa mudar.', 'err');
     if (!who) return toast('Escolha quem faz.', 'err');
     if (!due) return toast('Escolha o prazo.', 'err');
     if (cheio && !urgente) return toast('O dia está cheio. Escolha outro dia ou marque “Muito urgente”.', 'err');
     setBusy(true);
     const r = await createPerfil({
-      clientId: sem ? null : clientId, clientName: sem ? nome : '', redes, itens, observacao: obs,
+      clientId: sem ? null : clientId, clientName: sem ? nome : '', redes, itens: lista, observacao: obs,
       anexoUrl: anexo?.url ?? '', anexoPath: anexo?.path ?? '', profileId: who, due, urgente,
     });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast(`Pedido enviado para ${w ? doerName(w) : 'a pessoa'} · prazo ${dayLabel(due)}`);
     if (r.warning) toast(r.warning, 'err');
-    setClientId(''); setNome(''); setRedes([]); setItens([]); setWho(null); setDue(''); setObs(''); setAnexo(null); setUrgente(false);
+    setClientId(''); setNome(''); setRedes([]); setItens([]); setConteudos([{ o: '', quando: '' }]); setWho(null); setDue(''); setObs(''); setAnexo(null); setUrgente(false);
     router.refresh();
     onDone?.();
   }
@@ -95,6 +112,23 @@ export function PedirPerfil({ doers, clients, today, onDone }: { doers: Doer[]; 
       <div className="field"><label>Rede</label>
         <div className="chips">{REDES.map((r) => <button key={r} type="button" className={`chip-opt${redes.includes(r) ? ' on' : ''}`} onClick={() => toggleRede(r)}>{r}</button>)}</div>
       </div>
+      {agendamento ? (
+        <div className="field"><label>Conteúdos para agendar <span className="muted" style={{ fontWeight: 400 }}>(um por linha: link do post ou descrição, e quando)</span></label>
+          <div className="pf-check" style={{ gap: 8 }}>
+            {conteudos.map((c, i) => (
+              <div key={i} className="ag-row">
+                <input className="input" value={c.o} placeholder="Ex.: https://instagram.com/reel/… ou “reels da receita de 12/11”"
+                  onChange={(e) => setConteudos((cur) => cur.map((x, k) => (k === i ? { ...x, o: e.target.value } : x)))} />
+                <input className="input" type="datetime-local" value={c.quando} min={`${today}T00:00`} aria-label="Quando agendar"
+                  onChange={(e) => setConteudos((cur) => cur.map((x, k) => (k === i ? { ...x, quando: e.target.value } : x)))} />
+                {conteudos.length > 1 && <button type="button" className="btn sm ghost" aria-label="Tirar" onClick={() => setConteudos((cur) => cur.filter((_, k) => k !== i))}><Icon name="x" /></button>}
+              </div>
+            ))}
+          </div>
+          <div><button type="button" className="btn sm line" style={{ marginTop: 8 }} onClick={() => setConteudos((cur) => [...cur, { o: '', quando: '' }])}><Icon name="plus" />Mais um conteúdo</button></div>
+          <span className="hint">Sem data e hora? Deixe em branco: quem faz escolhe o melhor horário.</span>
+        </div>
+      ) : <>
       <div className="field"><label>O que mudar <span className="muted" style={{ fontWeight: 400 }}>(pode marcar mais de um)</span></label>
         <div className="chips">{TIPOS_PERFIL.map((t) => <button key={t.key} type="button" className={`chip-opt${itens.some((i) => i.tipo === t.key) ? ' on' : ''}`} onClick={() => toggleItem(t.key)}>{t.label}</button>)}</div>
       </div>
@@ -109,6 +143,7 @@ export function PedirPerfil({ doers, clients, today, onDone }: { doers: Doer[]; 
           ))}
         </div>
       )}
+      </>}
       <div className="field"><label>Quem faz</label>
         {!doers.length ? <p className="small muted" style={{ margin: 0 }}>Ninguém está marcado para fazer alterações. Marque na aba Equipe.</p> : (
           <div className="alt-people">
@@ -126,7 +161,7 @@ export function PedirPerfil({ doers, clients, today, onDone }: { doers: Doer[]; 
           livre={due ? nextFreeDay(carga, w.id, w.days, due) : undefined} onLivre={() => setDue(nextFreeDay(carga, w.id, w.days, due))} />}
       </div>
       <div className="field"><label>Observação (opcional)</label>
-        <textarea className="textarea" rows={2} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: o login do TikTok está no grupo da cliente." />
+        <textarea className="textarea" rows={2} value={obs} onChange={(e) => setObs(e.target.value)} placeholder={agendamento ? 'Ex.: usar a mesma legenda do Instagram; o login do TikTok está no grupo da cliente.' : 'Ex.: o login do TikTok está no grupo da cliente.'} />
       </div>
       <div className="row" style={{ marginBottom: 14 }}>
         <button type="button" className="btn line sm" disabled={subindo} onClick={() => fileRef.current?.click()}><Icon name="upload" />{subindo ? 'Anexando…' : anexo ? 'Trocar anexo' : 'Anexar arquivo (opcional)'}</button>
@@ -181,7 +216,7 @@ export function PerfilCard({ p, today, meId, reviewer }: { p: PerfilPedido; toda
         <div className="alt-head">
           <div style={{ minWidth: 0 }}>
             <div className="alt-title">{perfilCliente(p)} · {(p.redes ?? []).join(', ')}</div>
-            <div className="small muted">Alteração no perfil{!mine ? ` · faz: ${p.assignee_name || 'equipe'}` : ''}{p.created_by_name ? ` · pedido por ${p.created_by_name}` : ''}</div>
+            <div className="small muted">{perfilKind(p)}{!mine ? ` · faz: ${p.assignee_name || 'equipe'}` : ''}{p.created_by_name ? ` · pedido por ${p.created_by_name}` : ''}</div>
           </div>
           {fazendo ? <span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(p.due_date)}` : p.due_date === today ? 'Prazo hoje' : `Prazo ${dayLabel(p.due_date)}`} · {feitos} de {itens.length}</span>
             : p.status === 'revisao' ? <span className="status alt-rev">Feito {fmtDate(p.delivered_at)} · falta conferir</span>

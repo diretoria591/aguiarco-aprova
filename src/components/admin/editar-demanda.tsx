@@ -8,7 +8,7 @@ import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
 import { addMonths, currentMonth, monthLabel } from '@/lib/format';
 import { diaCheio } from '@/lib/carga';
 import { FORMATOS, FORMATO_KEYS } from '@/lib/design';
-import { REDES, TIPOS_PERFIL } from '@/lib/perfil';
+import { REDES, TIPOS_PERFIL, TIPO_AGENDAR, isAgendamento } from '@/lib/perfil';
 import type { DemandaKind } from '@/lib/demandas';
 import { editDemanda, getEditDados, type EditDados } from '@/app/dashboard/subi/actions';
 
@@ -176,6 +176,20 @@ function EditarDemanda({ kind, id, onClose }: { kind: DemandaKind; id: string; o
                   })}
                 </div>
               </div>
+              {isAgendamento({ itens: d.itens }) ? (
+              <div className="field"><label>Conteúdos para agendar</label>
+                <div className="pf-check" style={{ gap: 8 }}>
+                  {(d.itens ?? []).map((it, i) => (
+                    <div key={i} className="ag-row" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}>
+                      <input className="input" value={it.detalhe} placeholder="Link ou descrição · quando"
+                        onChange={(e) => set({ itens: d.itens!.map((x, k) => (k === i ? { ...x, detalhe: e.target.value } : x)) })} />
+                      {d.itens!.length > 1 && <button type="button" className="btn sm ghost" aria-label="Tirar" onClick={() => set({ itens: d.itens!.filter((_, k) => k !== i) })}>Tirar</button>}
+                    </div>
+                  ))}
+                </div>
+                <div><button type="button" className="btn sm line" style={{ marginTop: 8 }} onClick={() => set({ itens: [...(d.itens ?? []), { tipo: TIPO_AGENDAR, detalhe: '', feito: false }] })}>Mais um conteúdo</button></div>
+              </div>
+              ) : (
               <div className="field"><label>O que mudar</label>
                 <div className="chips" style={{ marginBottom: 8 }}>
                   {TIPOS_PERFIL.map((t) => {
@@ -194,6 +208,7 @@ function EditarDemanda({ kind, id, onClose }: { kind: DemandaKind; id: string; o
                   ))}
                 </div>
               </div>
+              )}
               <div className="field"><label>Observação</label>
                 <textarea className="textarea" rows={3} value={d.observacao ?? ''} onChange={(e) => set({ observacao: e.target.value })} />
               </div>

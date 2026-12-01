@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { filledItems, pedidoTitle, tipoOf, TIPOS, type RoteiroItem } from './pedidos-roteiro';
 import { designTitle, FORMATOS, formatoOf } from './design';
 import { planTitle } from './planejamento';
-import { perfilCliente, tipoLabel, type PerfilItem } from './perfil';
+import { isAgendamento, perfilCliente, tipoLabel, type PerfilItem } from './perfil';
 
 /*
  * Quadro da equipe: as demandas que já existem em 4 colunas (só leitura).
@@ -83,7 +83,7 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
     const itens = (p.itens ?? []) as PerfilItem[];
     const col: QuadroCol = p.status === 'fazendo' ? (itens.some((i) => i.feito) ? 'fazendo' : 'afazer') : p.status === 'revisao' ? 'revisao' : 'feito';
     cards.push({
-      key: `f:${p.id}`, col, tipo: 'Perfil', titulo: [(p.redes ?? []).join(', '), itens.map((i) => tipoLabel(i.tipo).toLowerCase()).join(', ')].filter(Boolean).join(' · ') || 'Alteração no perfil',
+      key: `f:${p.id}`, col, tipo: isAgendamento({ itens }) ? 'Agendamento' : 'Perfil', titulo: isAgendamento({ itens }) ? [(p.redes ?? []).join(', '), `agendar ${itens.length}`].filter(Boolean).join(' · ') : [(p.redes ?? []).join(', '), itens.map((i) => tipoLabel(i.tipo).toLowerCase()).join(', ')].filter(Boolean).join(' · ') || 'Alteração no perfil',
       cliente: perfilCliente({ ...p, clients: one(p.clients as Cli) }), due: p.due_date, late: p.status === 'fazendo' && late(p.due_date),
       feitoEm: col === 'feito' ? p.done_at : null,
       quem: p.assignee_name || 'Equipe', quemId: p.profile_id, pedidoPorId: p.created_by,
