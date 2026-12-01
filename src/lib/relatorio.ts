@@ -42,6 +42,28 @@ export const METRICS = [
 ] as const;
 export type MetricKey = (typeof METRICS)[number]['key'];
 
+/** Lê o número como a equipe digita: "12.345", "1,2 mil", "3k", "1,5 mi". */
+export function parseMetric(v: string | undefined): number | null {
+  const s = (v ?? '').trim().toLowerCase().replace(/\s+/g, '');
+  if (!s) return null;
+  const mult = /(mi|m)$/.test(s) && !/mil$/.test(s) ? 1e6 : /(mil|k)$/.test(s) ? 1e3 : 1;
+  let n = s.replace(/(mil|mi|k|m)$/, '');
+  // "12.345" é milhar; "1,5" é decimal
+  n = /,/.test(n) ? n.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(n) ? n.replace(/\./g, '') : n;
+  const x = Number(n.replace(/[^\d.-]/g, ''));
+  return Number.isFinite(x) && n.replace(/[^\d]/g, '') !== '' ? x * mult : null;
+}
+
+/** Variação mês a mês: "+12%", "−3%", "0%" (null se faltar um dos meses). */
+export function variacao(cur: string | undefined, prev: string | undefined): { label: string; tone: 'up' | 'down' | 'flat' } | null {
+  const a = parseMetric(cur), b = parseMetric(prev);
+  if (a == null || b == null || b === 0) return null;
+  const pct = ((a - b) / b) * 100;
+  const r = Math.abs(pct) < 10 ? Math.round(pct * 10) / 10 : Math.round(pct);
+  if (r === 0) return { label: '0%', tone: 'flat' };
+  return { label: `${r > 0 ? '+' : '−'}${String(Math.abs(r)).replace('.', ',')}%`, tone: r > 0 ? 'up' : 'down' };
+}
+
 export type ReportPost = {
   id: string; title: string; caption: string; format: PostFormat; status: PostStatus;
   scheduled_date: string | null; scheduled_at: string | null; sent_at: string; created_at: string;
