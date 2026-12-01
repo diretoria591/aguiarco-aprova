@@ -18,6 +18,7 @@ export const SECTIONS = [
   { key: 'rodadas', label: 'Rodadas extras', href: '/dashboard/rodadas' },
   { key: 'projetos', label: 'Projetos', href: '/dashboard/projetos' },
   { key: 'desempenho', label: 'Desempenho', href: '/dashboard/desempenho' },
+  { key: 'ponto', label: 'Ponto', href: '/dashboard/ponto' },
   { key: 'equipe', label: 'Equipe', href: '/dashboard/equipe' },
 ] as const;
 export type SectionKey = (typeof SECTIONS)[number]['key'];
