@@ -73,3 +73,16 @@ async function loadAgendar(supabase: SupabaseClient, meId: string): Promise<Agen
     };
   }).sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || (a.publish_at ?? '').localeCompare(b.publish_at ?? ''));
 }
+
+/** Agendar agrupado por cliente: uma demanda por cliente, com o prazo mais perto. */
+export type AgendarGrupo = { client_id: string; cliente: string; due: string | null; posts: AgendarDemanda[] };
+export function agruparAgendar(list: AgendarDemanda[]): AgendarGrupo[] {
+  const m = new Map<string, AgendarGrupo>();
+  for (const p of list) {
+    const g = m.get(p.client_id) ?? { client_id: p.client_id, cliente: p.cliente, due: null, posts: [] };
+    g.posts.push(p);
+    if (p.due && (!g.due || p.due < g.due)) g.due = p.due;
+    m.set(p.client_id, g);
+  }
+  return [...m.values()].sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.cliente.localeCompare(b.cliente, 'pt-BR'));
+}

@@ -19,7 +19,7 @@ import { loadPlanCounts } from '@/lib/planejamento-server';
 import { loadNaoLidas, loadSubiCounts } from '@/lib/demandas-server';
 import type { TeamRole } from '@/lib/types';
 import { loadNumerosNovos } from '@/lib/numeros-aviso';
-import { loadRotina } from '@/lib/rotina-server';
+import { agruparAgendar, loadRotina } from '@/lib/rotina-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -115,7 +115,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
         design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos}
-        extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + rotina.agendar.length }}
+        extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
     </MeProvider>
   );

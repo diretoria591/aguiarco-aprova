@@ -25,7 +25,7 @@ import { DesignStatusTag } from '@/components/admin/design-ui';
 import { designTitle } from '@/lib/design';
 import { colunaOf, dataApresentacao, planTitle } from '@/lib/planejamento';
 import { dayLabel } from '@/lib/alteracoes';
-import type { AgendarDemanda, RelatorioDemanda } from '@/lib/rotina-server';
+import type { AgendarGrupo, RelatorioDemanda } from '@/lib/rotina-server';
 import { monthName } from '@/lib/format';
 
 export type Prazo = 'hoje' | 'semana' | 'tudo';
@@ -64,7 +64,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
     prazo: Prazo; mostrando: Prazo; vazioHoje: boolean; fimSemana: string;
     contagem: { hoje: number; atrasadas: number; semana: number; tudo: number };
   };
-  fazer?: { artes: DesignPedido[]; planos: Planejamento[]; relatorios?: RelatorioDemanda[]; agendar?: AgendarDemanda[] };
+  fazer?: { artes: DesignPedido[]; planos: Planejamento[]; relatorios?: RelatorioDemanda[]; agendar?: AgendarGrupo[] };
   pedi?: { rows: DemandaRow[]; error: string | null };
   nova?: { writers: Writer[]; designers: Designer[]; doers: Doer[]; estrategistas: Estrategista[]; clients: C[]; planClients: { id: string; name: string; strategist_id: string | null }[]; month: string };
   novo?: string | null;
@@ -135,8 +135,8 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
           })()}
           {!!fazer.agendar?.length && (
             <section className="rp-section">
-              <h2>Agendar · {fazer.agendar.length}</h2>
-              <div className="alt-list">{fazer.agendar.map((p) => <AgendarItem key={p.id} p={p} today={today} cores={cores} />)}</div>
+              <h2>Agendar · {fazer.agendar.length} cliente{fazer.agendar.length > 1 ? 's' : ''}</h2>
+              <div className="alt-list">{fazer.agendar.map((g) => <AgendarItem key={g.client_id} g={g} today={today} cores={cores} />)}</div>
             </section>
           )}
           {!!fazer.relatorios?.length && (
@@ -306,20 +306,33 @@ const prazoTag = (due: string | null, today: string, semPrazo: string) => {
   return <span className="status ajustes">{due === today ? 'Hoje' : `Prazo ${dayLabel(due)}`}</span>;
 };
 
-/** Post aprovado que ainda precisa ser agendado (some da lista quando é marcado como Agendado). */
-function AgendarItem({ p, today, cores }: { p: AgendarDemanda; today: string; cores?: CoresClientes }) {
-  const hora = p.publish_at ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(p.publish_at)) : '';
+/** Tudo de um cliente que ainda precisa ser agendado (some quando todos forem marcados como Agendado). */
+function AgendarItem({ g, today, cores }: { g: AgendarGrupo; today: string; cores?: CoresClientes }) {
+  const hora = (iso: string | null) => (iso ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '');
+  const n = g.posts.length;
   return (
-    <DemandaCompacta cliente={p.cliente} tipo={`Agendar · ${FORMATO[p.format] ?? 'Post'}`} cores={cores}
-      titulo={`${p.title}${p.publish ? ` · publica ${dayLabel(p.publish)}${hora ? ` às ${hora}` : ''}` : ''}`}
-      status={prazoTag(p.due, today, 'Sem data de publicação')}>
-      <div className="card" style={{ padding: '14px 16px', display: 'grid', gap: 8 }}>
-        <b>{p.title}</b>
-        <span className="small muted">
-          {FORMATO[p.format] ?? 'Post'} · {p.publish ? <>publica <b>{dayLabel(p.publish, true)}</b>{hora ? ` às ${hora}` : ''} · agendar até <b>{dayLabel(p.due, true)}</b></> : 'sem data de publicação: combine com a Kim'}
-        </span>
-        {p.note && <div className="alt-back"><b>Ressalva:</b> {p.note}</div>}
-        <p className="small muted" style={{ margin: 0 }}>Os arquivos, a legenda e o botão <b>Agendado</b> ficam na aba Agendamento. Quando você marcar Agendado, sai daqui.</p>
+    <DemandaCompacta cliente={g.cliente} tipo="Agendar" cores={cores}
+      titulo={`Agendar ${g.cliente} · ${n} conteúdo${n > 1 ? 's' : ''}`}
+      status={prazoTag(g.due, today, 'Sem data de publicação')}>
+      <div className="card" style={{ padding: '14px 16px', display: 'grid', gap: 10 }}>
+        <b>Para agendar · {n} conteúdo{n > 1 ? 's' : ''}</b>
+        {g.posts.map((p) => {
+          const h = hora(p.publish_at);
+          const late = !!p.due && p.due < today;
+          return (
+            <div key={p.id} style={{ borderTop: '1px solid var(--line)', paddingTop: 10, display: 'grid', gap: 4 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'baseline' }}>
+                <span><span className="subi-tag">{FORMATO[p.format] ?? 'Post'}</span> {p.title}</span>
+                {prazoTag(p.due, today, 'Sem data')}
+              </div>
+              <span className="small muted">
+                {p.publish ? <>Publica <b>{dayLabel(p.publish, true)}</b>{h ? ` às ${h}` : ''} · agendar até <b style={late ? { color: 'var(--late)' } : undefined}>{dayLabel(p.due, true)}</b></> : 'Sem data de publicação: combine com a Kim.'}
+              </span>
+              {p.note && <div className="alt-back"><b>Ressalva:</b> {p.note}</div>}
+            </div>
+          );
+        })}
+        <p className="small muted" style={{ margin: 0 }}>Os arquivos, as legendas e o botão <b>Agendado</b> ficam na aba Agendamento. Cada conteúdo marcado como Agendado sai daqui.</p>
         <div><Link className="btn sm" href="/dashboard/agendamento"><Icon name="calendar" />Abrir no Agendamento</Link></div>
       </div>
     </DemandaCompacta>
