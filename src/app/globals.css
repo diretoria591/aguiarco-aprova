@@ -1216,6 +1216,16 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .pf-item{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--sand-3)}
 .pf-item b{font-size:13px}
 
+/* Para eu fazer: Entregar hoje · Esta semana · Tudo */
+.prazo-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.prazo-tab{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 16px;font-size:14px;font-weight:500;color:var(--ink);text-decoration:none}
+.prazo-tab span{background:var(--line-2);border-radius:999px;padding:0 8px;font-size:12px;font-weight:600}
+.prazo-tab.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.prazo-tab.on span{background:rgba(255,255,255,.2)}
+.prazo-tab.hot span{background:var(--late-bg,#FBE3E0);color:var(--late,#B3261E)}
+.prazo-tab:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.prazo-msg{margin:0 0 14px;padding:10px 14px;border-radius:var(--r-sm);background:var(--sand-3);font-size:13.5px}
+.prazo-msg.ok{background:var(--ok-bg)}
 /* Pedido de agendamento: conteúdo + quando */
 .ag-list{display:grid;gap:12px}
 .ag-card{border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;background:var(--surface)}

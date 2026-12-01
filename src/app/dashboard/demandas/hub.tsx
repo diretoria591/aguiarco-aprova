@@ -26,6 +26,7 @@ import { designTitle } from '@/lib/design';
 import { colunaOf, dataApresentacao, planTitle } from '@/lib/planejamento';
 import { dayLabel } from '@/lib/alteracoes';
 
+export type Prazo = 'hoje' | 'semana' | 'tudo';
 export type HubAba = 'fazer' | 'pedi' | 'nova' | 'quadro' | 'conferir' | 'equipe';
 
 const ABAS: Record<HubAba, { label: string; icon: IconName; hint: string }> = {
@@ -55,7 +56,12 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
   /** cor de cada cliente */
   cores?: CoresClientes;
   /** Para eu fazer: botões de cliente e mês (filtro no servidor, pela URL) */
-  filtros?: { opcoes: ClienteOpcao[]; cliente: string; mes: string; atual: string };
+  filtros?: {
+    opcoes: ClienteOpcao[]; cliente: string; mes: string; atual: string;
+    /** o que a pessoa escolheu e o que está aparecendo (sem nada hoje, aparece a semana) */
+    prazo: Prazo; mostrando: Prazo; vazioHoje: boolean; fimSemana: string;
+    contagem: { hoje: number; atrasadas: number; semana: number; tudo: number };
+  };
   fazer?: { artes: DesignPedido[]; planos: Planejamento[] };
   pedi?: { rows: DemandaRow[]; error: string | null };
   nova?: { writers: Writer[]; designers: Designer[]; doers: Doer[]; estrategistas: Estrategista[]; clients: C[]; planClients: { id: string; name: string; strategist_id: string | null }[]; month: string };
@@ -84,11 +90,44 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
       {aba === 'fazer' && fazer && (
         <>
           {filtros && (() => {
-            const url = (cliente: string, mes: string) => `/dashboard/demandas?aba=fazer${cliente ? `&cliente=${encodeURIComponent(cliente)}` : ''}${mes ? `&mes=${mes}` : ''}`;
+            const url = (cliente: string, mes: string, prazo: Prazo = filtros.prazo) =>
+              `/dashboard/demandas?aba=fazer${prazo !== 'hoje' ? `&prazo=${prazo}` : ''}${cliente ? `&cliente=${encodeURIComponent(cliente)}` : ''}${mes && prazo === 'tudo' ? `&mes=${mes}` : ''}`;
+            const c = filtros.contagem;
+            const PRAZOS: { k: Prazo; label: string; n: number; hot?: boolean }[] = [
+              { k: 'hoje', label: 'Entregar hoje', n: c.hoje, hot: c.atrasadas > 0 },
+              { k: 'semana', label: 'Esta semana', n: c.semana },
+              { k: 'tudo', label: 'Tudo', n: c.tudo },
+            ];
             return (
               <>
-                <MesNav valor={filtros.mes} atual={filtros.atual} href={(m) => url(filtros.cliente, m)} dica={filtros.mes ? 'pelo prazo de cada demanda' : undefined} />
-                <ClienteChips itens={filtros.opcoes} valor={filtros.cliente} cores={cores} href={(c) => url(c, filtros.mes)} />
+                <div className="prazo-tabs" role="tablist" aria-label="Prazo">
+                  {PRAZOS.map((p) => (
+                    <Link key={p.k} href={url(filtros.cliente, filtros.mes, p.k)} scroll={false} role="tab" aria-selected={filtros.prazo === p.k}
+                      className={`prazo-tab${filtros.prazo === p.k ? ' on' : ''}${p.hot ? ' hot' : ''}`}>
+                      {p.label} <span>{p.n}</span>
+                    </Link>
+                  ))}
+                </div>
+                {filtros.prazo === 'hoje' && !filtros.vazioHoje && (
+                  <p className="prazo-msg">
+                    {c.atrasadas > 0
+                      ? <><b>Prioridade: {c.atrasadas} atrasada{c.atrasadas > 1 ? 's' : ''}.</b> Comece por elas (estão em vermelho) e depois o que vence hoje.</>
+                      : <><b>Foco de hoje:</b> {c.hoje} demanda{c.hoje > 1 ? 's' : ''} para entregar hoje. O resto da semana está em “Esta semana”.</>}
+                  </p>
+                )}
+                {filtros.vazioHoje && (
+                  <p className="prazo-msg ok">
+                    <b>Nada para entregar hoje.</b>{' '}
+                    {c.semana > 0
+                      ? <>Que tal adiantar? Aqui está o que vence até {dayLabel(filtros.fimSemana, true)}, começando pelo prazo mais perto.</>
+                      : <>E nada até {dayLabel(filtros.fimSemana, true)} também. {c.tudo > 0 ? <>Veja o que vem depois em <Link href={url(filtros.cliente, '', 'tudo')}>Tudo</Link>.</> : 'Tudo em dia!'}</>}
+                  </p>
+                )}
+                {filtros.prazo === 'semana' && (
+                  <p className="prazo-msg">O que vence até {dayLabel(filtros.fimSemana, true)} (e o que está atrasado). Dá para adiantar, começando pelo prazo mais perto.</p>
+                )}
+                {filtros.prazo === 'tudo' && <MesNav valor={filtros.mes} atual={filtros.atual} href={(m) => url(filtros.cliente, m)} dica={filtros.mes ? 'pelo prazo de cada demanda' : undefined} />}
+                <ClienteChips itens={filtros.opcoes} valor={filtros.cliente} cores={cores} href={(cl) => url(cl, filtros.mes)} />
               </>
             );
           })()}
