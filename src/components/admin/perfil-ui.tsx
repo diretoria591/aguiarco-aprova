@@ -13,20 +13,13 @@ import { dayLabel, doerName, type Doer } from '@/lib/alteracoes';
 import { diaCheio } from '@/lib/carga';
 import { safePath, uploadFile } from '@/lib/upload';
 import { REDES, TIPOS_PERFIL, TIPO_AGENDAR, perfilCliente, perfilKind, tipoLabel, type PerfilPedido } from '@/lib/perfil';
+import { ConteudoEditor, ConteudoView, temConteudo, toItem, useConteudos } from '@/components/admin/agendamento-ui';
 import { approvePerfil, cancelPerfil, createPerfil, deliverPerfil, sendBackPerfil, togglePerfilItem } from '@/app/dashboard/perfil/actions';
 
 type Res = { ok: true; warning?: string } | { ok: false; error: string };
 const SEM_CADASTRO = '__sem__';
 
 /** Pedir alteração no perfil: cliente (ou só o nome) → rede → o que mudar → quem faz → prazo. */
-/** "26/12 às 18h" a partir do campo de data e hora */
-const quandoLabel = (v: string) => {
-  const [d, t] = v.split('T');
-  if (!d) return '';
-  const hm = t ? (t.endsWith(':00') ? ` às ${Number(t.slice(0, 2))}h` : ` às ${t}`) : '';
-  return `${d.slice(8, 10)}/${d.slice(5, 7)}${hm}`;
-};
-
 /** Pedido de agendamento: os conteúdos (link ou descrição) e quando agendar cada um. */
 export function PedirAgendamento(props: { doers: Doer[]; clients: { id: string; name: string }[]; today: string; onDone?: () => void }) {
   return <PedirPerfil {...props} agendamento />;
@@ -39,7 +32,7 @@ export function PedirPerfil({ doers, clients, today, onDone, agendamento }: { do
   const [nome, setNome] = useState('');
   const [redes, setRedes] = useState<string[]>([]);
   const [itens, setItens] = useState<{ tipo: string; detalhe: string }[]>([]);
-  const [conteudos, setConteudos] = useState<{ o: string; quando: string }[]>([{ o: '', quando: '' }]);
+  const [conteudos, cApi] = useConteudos();
   const [who, setWho] = useState<string | null>(null);
   const [due, setDue] = useState('');
   const [obs, setObs] = useState('');
@@ -73,9 +66,10 @@ export function PedirPerfil({ doers, clients, today, onDone, agendamento }: { do
     if (!clientId || (sem && !nome.trim())) return toast(sem ? 'Escreva o nome do cliente.' : 'Escolha o cliente.', 'err');
     if (!redes.length) return toast('Escolha a rede.', 'err');
     const lista = agendamento
-      ? conteudos.filter((c) => c.o.trim()).map((c) => ({ tipo: TIPO_AGENDAR, detalhe: `${c.o.trim()}${c.quando ? ` · agendar para ${quandoLabel(c.quando)}` : ''}` }))
+      ? conteudos.filter(temConteudo).map(toItem)
       : itens;
-    if (!lista.length) return toast(agendamento ? 'Coloque pelo menos um conteúdo para agendar.' : 'Escolha o que precisa mudar.', 'err');
+    if (!lista.length) return toast(agendamento ? 'Coloque pelo menos um conteúdo para agendar (arquivo, link ou observação).' : 'Escolha o que precisa mudar.', 'err');
+    if (agendamento && conteudos.some((c) => !temConteudo(c) && (c.legenda.trim() || c.quando))) return toast('Tem conteúdo com legenda ou data mas sem arquivo nem link. Anexe o arquivo ou tire esse conteúdo.', 'err');
     if (!who) return toast('Escolha quem faz.', 'err');
     if (!due) return toast('Escolha o prazo.', 'err');
     if (cheio && !urgente) return toast('O dia está cheio. Escolha outro dia ou marque “Muito urgente”.', 'err');
@@ -88,7 +82,7 @@ export function PedirPerfil({ doers, clients, today, onDone, agendamento }: { do
     if (!r.ok) return toast(r.error, 'err');
     toast(`Pedido enviado para ${w ? doerName(w) : 'a pessoa'} · prazo ${dayLabel(due)}`);
     if (r.warning) toast(r.warning, 'err');
-    setClientId(''); setNome(''); setRedes([]); setItens([]); setConteudos([{ o: '', quando: '' }]); setWho(null); setDue(''); setObs(''); setAnexo(null); setUrgente(false);
+    setClientId(''); setNome(''); setRedes([]); setItens([]); cApi.reset(); setWho(null); setDue(''); setObs(''); setAnexo(null); setUrgente(false);
     router.refresh();
     onDone?.();
   }
@@ -113,20 +107,13 @@ export function PedirPerfil({ doers, clients, today, onDone, agendamento }: { do
         <div className="chips">{REDES.map((r) => <button key={r} type="button" className={`chip-opt${redes.includes(r) ? ' on' : ''}`} onClick={() => toggleRede(r)}>{r}</button>)}</div>
       </div>
       {agendamento ? (
-        <div className="field"><label>Conteúdos para agendar <span className="muted" style={{ fontWeight: 400 }}>(um por linha: link do post ou descrição, e quando)</span></label>
-          <div className="pf-check" style={{ gap: 8 }}>
+        <div className="field"><label>Conteúdos para agendar</label>
+          <div className="ag-list">
             {conteudos.map((c, i) => (
-              <div key={i} className="ag-row">
-                <input className="input" value={c.o} placeholder="Ex.: https://instagram.com/reel/… ou “reels da receita de 12/11”"
-                  onChange={(e) => setConteudos((cur) => cur.map((x, k) => (k === i ? { ...x, o: e.target.value } : x)))} />
-                <input className="input" type="datetime-local" value={c.quando} min={`${today}T00:00`} aria-label="Quando agendar"
-                  onChange={(e) => setConteudos((cur) => cur.map((x, k) => (k === i ? { ...x, quando: e.target.value } : x)))} />
-                {conteudos.length > 1 && <button type="button" className="btn sm ghost" aria-label="Tirar" onClick={() => setConteudos((cur) => cur.filter((_, k) => k !== i))}><Icon name="x" /></button>}
-              </div>
+              <ConteudoEditor key={i} n={i + 1} c={c} today={today} onChange={(x) => cApi.set(i, x)} onRemove={conteudos.length > 1 ? () => cApi.remove(i) : undefined} />
             ))}
           </div>
-          <div><button type="button" className="btn sm line" style={{ marginTop: 8 }} onClick={() => setConteudos((cur) => [...cur, { o: '', quando: '' }])}><Icon name="plus" />Mais um conteúdo</button></div>
-          <span className="hint">Sem data e hora? Deixe em branco: quem faz escolhe o melhor horário.</span>
+          <div><button type="button" className="btn line" style={{ marginTop: 10 }} onClick={cApi.add}><Icon name="plus" />Mais um conteúdo</button></div>
         </div>
       ) : <>
       <div className="field"><label>O que mudar <span className="muted" style={{ fontWeight: 400 }}>(pode marcar mais de um)</span></label>
@@ -226,12 +213,21 @@ export function PerfilCard({ p, today, meId, reviewer }: { p: PerfilPedido; toda
         {fazendo && p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> {p.back_note}</div>}
 
         <div className="pf-check">
-          {itens.map((it, i) => (
-            <label key={i} className={it.feito ? 'done' : ''}>
-              <input type="checkbox" checked={it.feito} disabled={!(mine || reviewer) || !fazendo} onChange={() => toggle(i)} />
-              <span className="t"><b>{tipoLabel(it.tipo)}</b>{it.detalhe ? `: ${it.detalhe}` : ''}</span>
-            </label>
-          ))}
+          {itens.map((it, i) => {
+            const box = (
+              <label key={i} className={it.feito ? 'done' : ''}>
+                <input type="checkbox" checked={it.feito} disabled={!(mine || reviewer) || !fazendo} onChange={() => toggle(i)} />
+                <span className="t"><b>{it.tipo === TIPO_AGENDAR ? `Conteúdo ${i + 1}${it.feito ? ' · agendado' : ''}` : tipoLabel(it.tipo)}</b>{it.tipo !== TIPO_AGENDAR && it.detalhe ? `: ${it.detalhe}` : ''}</span>
+              </label>
+            );
+            if (it.tipo !== TIPO_AGENDAR) return box;
+            return (
+              <div key={i} className={`ag-item${it.feito ? ' done' : ''}`}>
+                {box}
+                <ConteudoView it={it} />
+              </div>
+            );
+          })}
         </div>
         {p.observacao && <div className="alt-ask"><b>Observação:</b> <Linkify text={p.observacao} /></div>}
         {p.anexo_url && <a className="small" href={p.anexo_url} target="_blank" rel="noopener noreferrer"><Icon name="image" /> Abrir o anexo</a>}

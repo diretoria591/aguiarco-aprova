@@ -4,7 +4,37 @@
  */
 
 export type PerfilStatus = 'fazendo' | 'revisao' | 'concluido' | 'cancelado';
-export type PerfilItem = { tipo: string; detalhe: string; feito: boolean };
+export type Midia = { url: string; path: string; name: string; type: string };
+/** Item do checklist. No agendamento, cada item é um conteúdo completo (como no cadastro de conteúdo). */
+export type PerfilItem = {
+  tipo: string; detalhe: string; feito: boolean;
+  formato?: string; quando?: string; legenda?: string; link?: string; obs?: string; midia?: Midia[];
+};
+
+export const FORMATOS_AGENDA = [
+  { key: 'post', label: 'Post (foto)' },
+  { key: 'carrossel', label: 'Carrossel' },
+  { key: 'video', label: 'Vídeo / Reels' },
+  { key: 'story', label: 'Story' },
+] as const;
+export const formatoLabel = (k?: string) => FORMATOS_AGENDA.find((f) => f.key === k)?.label ?? '';
+
+/** Limpa o item vindo do navegador (servidor). */
+export function cleanItem(i: Partial<PerfilItem>, keepFeito = false): PerfilItem {
+  const s = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
+  const base: PerfilItem = { tipo: s(i.tipo, 40), detalhe: s(i.detalhe, 1000), feito: keepFeito ? !!i.feito : false };
+  if (i.tipo !== 'agendar') return base;
+  const formato = FORMATOS_AGENDA.some((f) => f.key === i.formato) ? i.formato : 'post';
+  const midia = (Array.isArray(i.midia) ? i.midia : []).slice(0, 20)
+    .filter((m) => m && /^https:\/\//.test(String(m.url)))
+    .map((m) => ({ url: s(m.url, 1000), path: s(m.path, 500), name: s(m.name, 300), type: s(m.type, 100) }));
+  return {
+    ...base, formato, quando: /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(String(i.quando ?? '')) ? String(i.quando) : '',
+    legenda: formato === 'story' ? '' : s(i.legenda, 5000), obs: s(i.obs, 500), link: /^https?:\/\//.test(String(i.link ?? '')) ? s(i.link, 1000) : '', midia,
+  };
+}
+/** Tem o que agendar? (arquivo, link ou descrição) */
+export const itemTemConteudo = (i: PerfilItem) => (i.tipo === 'agendar' ? !!(i.midia?.length || i.link || i.obs) : !!i.detalhe);
 
 export const REDES = ['Instagram', 'TikTok', 'Facebook', 'YouTube', 'LinkedIn'] as const;
 
