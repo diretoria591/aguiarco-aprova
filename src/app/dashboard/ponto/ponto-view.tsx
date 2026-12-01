@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Modal, useUI } from '@/components/ui';
 import { addMonths, firstName, fmtDay, monthLabel } from '@/lib/format';
 import {
-  PONTO_TIPOS, fmtMin, minutosAlmoco, minutosTrabalhados, pontoLabel, porDia, proximas, situacao,
+  PONTO_TIPOS, fmtHora, fmtMin, minutosAlmoco, resumoMes, minutosTrabalhados, pontoLabel, porDia, proximas, situacao,
   type PontoDia, type PontoRegistro, type PontoTipo,
 } from '@/lib/ponto';
 
@@ -93,7 +93,7 @@ export function PontoView({ rows, error, month, today, owner, people, canPunch }
       {error ? (
         <div className="card empty"><p style={{ margin: 0 }}>{error}</p></div>
       ) : (
-        <div style={{ display: 'grid', gap: 16, maxWidth: 900 }}>
+        <div style={{ display: 'grid', gap: 16, maxWidth: 900, gridTemplateColumns: 'minmax(0, 1fr)' }}>
           {canPunch && isCurrent && (
             <BaterCard dia={hojeMeu} now={now} busy={busy} onBater={bater} />
           )}
@@ -129,6 +129,8 @@ export function PontoView({ rows, error, month, today, owner, people, canPunch }
             {!isCurrent && <Link className="btn sm line" href={`/dashboard/ponto?mes=${addMonths(month, 1)}`} aria-label="Próximo mês">›</Link>}
             {!isCurrent && <Link className="btn sm ghost" href="/dashboard/ponto">Voltar para hoje</Link>}
           </div>
+
+          {owner && people.length > 0 && <Resumo month={month} today={today} people={people} byPerson={byPerson} />}
 
           {people.map((p) => (
             <Mes key={p.id} name={p.name} rows={byPerson.get(p.id) ?? []} today={today} now={now} showName={owner}
@@ -256,6 +258,48 @@ function Mes({ name, rows, today, now, showName, onEdit }: {
           {rows.some((r) => r.ajustado) && <p className="small muted" style={{ margin: '8px 0 0' }}>* horário ajustado</p>}
         </div>
       )}
+    </section>
+  );
+}
+
+/** Resumo do mês (dona): horas, média por dia, horários médios e dias com batida faltando. */
+function Resumo({ month, today, people, byPerson }: {
+  month: string; today: string; people: { id: string; name: string }[]; byPerson: Map<string, PontoRegistro[]>;
+}) {
+  const fechado = month < today.slice(0, 7);
+  return (
+    <section className="card" style={{ padding: '16px 18px' }}>
+      <p className="eyebrow" style={{ margin: 0 }}>{fechado ? 'Fechamento do mês' : 'Resumo do mês até agora'}</p>
+      <h3 style={{ margin: '4px 0 12px' }} suppressHydrationWarning>Resumo de {monthLabel(month)}</h3>
+      <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
+        {people.map((p) => {
+          const r = resumoMes(byPerson.get(p.id) ?? [], today);
+          const linha = (l: string, v: string) => (
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '5px 0', borderTop: '1px solid var(--line-2)' }}>
+              <span className="muted">{l}</span><b style={{ fontVariantNumeric: 'tabular-nums' }}>{v}</b>
+            </div>
+          );
+          return (
+            <div key={p.id} style={{ border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', padding: '12px 14px', fontSize: 14 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
+                <b style={{ fontSize: 15 }}>{p.name}</b>
+                <span style={{ fontSize: 22, fontWeight: 600 }}>{fmtMin(r.total)}</span>
+              </div>
+              {linha('Dias trabalhados', String(r.dias))}
+              {linha('Média por dia', r.dias ? fmtMin(r.media) : '—')}
+              {linha('Chegada média', r.inicioMedio != null ? fmtHora(r.inicioMedio) : '—')}
+              {linha('Saída média', r.fimMedio != null ? fmtHora(r.fimMedio) : '—')}
+              {linha('Almoço médio', r.almocoMedio != null ? fmtMin(r.almocoMedio) : '—')}
+              {r.incompletos.length > 0 && (
+                <div style={{ marginTop: 8, background: 'var(--fix-bg)', color: 'var(--fix)', borderRadius: 8, padding: '8px 10px', fontSize: 12.5 }}>
+                  <b>{r.incompletos.length} dia{r.incompletos.length > 1 ? 's' : ''} com batida faltando:</b>{' '}
+                  {r.incompletos.map((x) => `${fmtDay(x.dia)} (${x.falta.join(', ')})`).join(' · ')}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }

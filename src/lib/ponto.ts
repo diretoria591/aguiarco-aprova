@@ -65,3 +65,43 @@ export function situacao(d: PontoDia): { label: string; tone: 'off' | 'on' | 'lu
   if (d.entrada) return { label: 'Trabalhando', tone: 'on' };
   return { label: 'Ainda não bateu o ponto', tone: 'off' };
 }
+
+/** Minutos do dia (0–1439) de um instante, no fuso da agência. */
+function minutoDoDia(iso: string): number {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: process.env.NEXT_PUBLIC_TIMEZONE || 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(iso));
+  const g = (t: string) => Number(p.find((x) => x.type === t)?.value ?? 0);
+  return g('hour') * 60 + g('minute');
+}
+export const fmtHora = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+export type ResumoMes = {
+  dias: number; total: number; media: number;
+  inicioMedio: number | null; fimMedio: number | null; almocoMedio: number | null;
+  /** Dias que ficaram sem alguma batida (ex.: esqueceu de finalizar). Hoje não conta. */
+  incompletos: { dia: string; falta: string[] }[];
+  maisLongo: { dia: string; min: number } | null;
+};
+
+/** Resumo do mês de uma pessoa (dias encerrados; hoje entra só se já finalizou). */
+export function resumoMes(rows: PontoRegistro[], today: string): ResumoMes {
+  const dias = [...porDia(rows).entries()].filter(([d, x]) => d < today || !!x.saida).sort((a, b) => a[0].localeCompare(b[0]));
+  const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((s, x) => s + x, 0) / xs.length) : null);
+  const mins = dias.map(([d, x]) => ({ d, m: minutosTrabalhados(x) }));
+  const total = mins.reduce((s, x) => s + x.m, 0);
+  const incompletos = dias
+    .map(([d, x]) => ({
+      dia: d,
+      falta: [!x.entrada && 'início', x.almoco_saida && !x.almoco_volta && 'volta do almoço', !x.saida && 'fim'].filter(Boolean) as string[],
+    }))
+    .filter((x) => x.falta.length);
+  const longo = mins.reduce<{ d: string; m: number } | null>((b, x) => (!b || x.m > b.m ? x : b), null);
+  return {
+    dias: dias.length, total, media: dias.length ? Math.round(total / dias.length) : 0,
+    inicioMedio: avg(dias.filter(([, x]) => x.entrada).map(([, x]) => minutoDoDia(x.entrada!.at))),
+    fimMedio: avg(dias.filter(([, x]) => x.saida).map(([, x]) => minutoDoDia(x.saida!.at))),
+    almocoMedio: avg(dias.filter(([, x]) => x.almoco_saida && x.almoco_volta).map(([, x]) => minutosAlmoco(x))),
+    incompletos,
+    maisLongo: longo && longo.m > 0 ? { dia: longo.d, min: longo.m } : null,
+  };
+}
