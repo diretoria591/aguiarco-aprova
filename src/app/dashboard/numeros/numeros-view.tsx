@@ -9,6 +9,7 @@ import { METRICS, variacao, type MetricKey } from '@/lib/relatorio';
 import { Icon } from '@/components/icon';
 import { Mono, useUI } from '@/components/ui';
 import { useMe } from '@/components/admin/me';
+import { avisarNumeros } from './actions';
 
 type Metrics = Partial<Record<MetricKey, string>>;
 export type NumerosRow = {
@@ -82,6 +83,8 @@ function Row({ row, month }: { row: NumerosRow; month: string }) {
     if (error) { toast(`Não foi possível salvar: ${error.message}`, 'err'); return; }
     setDirty(false);
     toast(`Números de ${row.name} salvos`);
+    // avisa a estrategista (e-mail quando completa o mês); não segura a tela
+    avisarNumeros(row.id, month).then((r) => { if (r.warning) toast(r.warning, 'err'); }).catch(() => {});
     router.refresh();
   }
 

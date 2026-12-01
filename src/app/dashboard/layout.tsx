@@ -18,6 +18,7 @@ import { loadDesignCounts } from '@/lib/design-server';
 import { loadPlanCounts } from '@/lib/planejamento-server';
 import { loadNaoLidas, loadSubiCounts } from '@/lib/demandas-server';
 import type { TeamRole } from '@/lib/types';
+import { loadNumerosNovos } from '@/lib/numeros-aviso';
 
 export const dynamic = 'force-dynamic';
 
@@ -97,6 +98,10 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     && await supabase.from('profiles').select('tutorial_ponto_at').eq('id', real.id).maybeSingle()
       .then((r) => !r.error && !!r.data && !(r.data as { tutorial_ponto_at: string | null }).tutorial_ponto_at);
 
+  // números que a social media atualizou para os clientes da estrategista (aviso verde no topo)
+  const numerosNovos = view.sections.includes('relatorios') && !view.owner
+    ? await loadNumerosNovos(supabase, view.id, view.name).catch(() => null) : null;
+
   return (
     <MeProvider me={{ id: real.id, name: real.name, email: real.email, role, owner: real.owner, sections: view.sections, viewingAs: view.id !== real.id ? { id: view.id, name: view.name } : undefined }}>
       <AdminShell feedback={feedback} queueCount={queueCount} cobrarCount={cobrarCount} tasks={tasks} pautas={pautas} entregas={entregasAlert}
@@ -106,7 +111,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           tutorial: !!doer.does_changes && !doer.tutorial_demandas_at && view.id === real.id,
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
-        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial}
+        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos}
         extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
     </MeProvider>
