@@ -14,10 +14,10 @@ import { loadEquipeAbertas, loadSubi } from '@/lib/demandas-server';
 import { DemandasView } from './demandas-view';
 import { loadCores } from '@/lib/cliente-cor-server';
 import { loadQuadro } from '@/lib/quadro-server';
-import { etapasOf } from '@/lib/alteracoes';
+import { addDays, etapasOf } from '@/lib/alteracoes';
 import { perfilCliente } from '@/lib/perfil';
 import type { ClienteOpcao } from '@/components/admin/filtros-demanda';
-import { DemandasHub, type HubAba } from './hub';
+import { DemandasHub, type HubAba, type Prazo } from './hub';
 
 export const metadata: Metadata = { title: 'Demandas' };
 export const dynamic = 'force-dynamic';
@@ -26,7 +26,7 @@ export const dynamic = 'force-dynamic';
  * Demandas: tudo num lugar só. Para eu fazer · Que eu pedi · Nova demanda
  * e, para Kim e João, Conferir e Equipe.
  */
-export default async function DemandasPage({ searchParams }: { searchParams: Promise<{ cliente?: string; aba?: string; novo?: string; mes?: string }> }) {
+export default async function DemandasPage({ searchParams }: { searchParams: Promise<{ cliente?: string; aba?: string; novo?: string; mes?: string; prazo?: string }> }) {
   const v = await currentViewer();
   if (!v) redirect('/login');
   const sp = await searchParams;
@@ -73,24 +73,43 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
     // filtros: cliente (botões coloridos) e mês (pelo prazo; o que já foi entregue, pelo dia da entrega)
     const cli = sp.cliente ?? '';
     const mes = /^\d{4}-\d{2}$/.test(sp.mes ?? '') ? sp.mes! : '';
-    type Item = { chave: string; nome: string; quando: string | null; late: boolean };
+    // prazo: hoje (vence hoje ou atrasado) · semana (dá para adiantar) · tudo
+    const pedido: Prazo = sp.prazo === 'semana' || sp.prazo === 'tudo' ? sp.prazo : 'hoje';
+    // fim da semana: domingo; de sexta em diante, vai até o domingo seguinte
+    const dow = ((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7) + 1; // 1 = seg … 7 = dom
+    const fimSemana = addDays(today, 7 - dow + (dow >= 5 ? 7 : 0));
+    type Item = { chave: string; nome: string; quando: string | null; late: boolean; due?: string | null; aberta?: boolean };
+    const noPrazo = (i: Item, pz: Prazo) => pz === 'tudo' || (!!i.aberta && (!i.due ? pz === 'semana' : i.due <= (pz === 'hoje' ? today : fimSemana)));
     const chave = (id: string | null | undefined, nome: string) => id || `nome:${nome}`;
     const ym = (d: string | null | undefined) => (d ? d.slice(0, 7) : null);
-    const passa = (i: Item) => (!cli || i.chave === cli) && (!mes || i.quando === mes);
+    let prazo: Prazo = pedido;
+    const passa = (i: Item) => (!cli || i.chave === cli) && (prazo !== 'tudo' || !mes || i.quando === mes) && noPrazo(i, prazo);
     const minhaEtapa = (a: (typeof rows)[number]) => etapasOf(a).filter((e) => e.profile_id === me).sort((x, y) => (x.due_date ?? '').localeCompare(y.due_date ?? ''))[0];
-    const itRot = (r: (typeof roteiros.rows)[number]): Item => ({ chave: chave(r.client_id, r.clients?.name ?? 'Interno'), nome: r.clients?.name ?? 'Interno', quando: ym(r.status === 'fazendo' ? r.due_date : r.delivered_at ?? r.due_date), late: r.status === 'fazendo' && !!r.due_date && r.due_date < today });
+    const itRot = (r: (typeof roteiros.rows)[number]): Item => ({ chave: chave(r.client_id, r.clients?.name ?? 'Interno'), nome: r.clients?.name ?? 'Interno', quando: ym(r.status === 'fazendo' ? r.due_date : r.delivered_at ?? r.due_date), late: r.status === 'fazendo' && !!r.due_date && r.due_date < today, due: r.due_date, aberta: r.status === 'fazendo' && (r.profile_id === me || !r.profile_id) });
+    const itAskedRot = (r: (typeof roteiros.rows)[number]): Item => ({ ...itRot(r), aberta: false });
     const artesF = (minhasArtes.data ?? []).map((r) => normDesign(r as Record<string, unknown>));
     const planos = (meusPlanos.data ?? []) as Planejamento[];
     const perfis = (perfilRes.data ?? []) as PerfilPedido[];
-    const itArte = (d: (typeof artesF)[number]): Item => ({ chave: chave(d.client_id, d.clients?.name ?? 'Cliente'), nome: d.clients?.name ?? 'Cliente', quando: ym(d.due_date), late: ['aguardando', 'fazendo'].includes(d.status) && !!d.due_date && d.due_date < today });
-    const itPlano = (x: Planejamento): Item => ({ chave: chave(x.client_id, x.clients?.name ?? 'Cliente'), nome: x.clients?.name ?? 'Cliente', quando: ym(x.due_date), late: x.status === 'fazendo' && !!x.due_date && x.due_date < today });
-    const itPerfil = (x: PerfilPedido): Item => ({ chave: chave(x.client_id, perfilCliente(x)), nome: perfilCliente(x), quando: ym(x.due_date), late: x.status === 'fazendo' && !!x.due_date && x.due_date < today });
-    const itAlt = (a: (typeof rows)[number]): Item => { const e = minhaEtapa(a); return { chave: chave(a.client_id, a.clients?.name ?? 'Cliente'), nome: a.clients?.name ?? 'Cliente', quando: ym(e?.due_date), late: e?.status === 'fazendo' && !!e.due_date && e.due_date < today }; };
-    const itAsked = (d: (typeof artes.rows)[number]): Item => ({ chave: chave(d.client_id, d.clients?.name ?? 'Cliente'), nome: d.clients?.name ?? 'Cliente', quando: ym(d.due_date), late: false });
+    const itArte = (d: (typeof artesF)[number]): Item => ({ chave: chave(d.client_id, d.clients?.name ?? 'Cliente'), nome: d.clients?.name ?? 'Cliente', quando: ym(d.due_date), late: ['aguardando', 'fazendo'].includes(d.status) && !!d.due_date && d.due_date < today, due: d.due_date, aberta: ['aguardando', 'fazendo'].includes(d.status) });
+    const itPlano = (x: Planejamento): Item => ({ chave: chave(x.client_id, x.clients?.name ?? 'Cliente'), nome: x.clients?.name ?? 'Cliente', quando: ym(x.due_date), late: x.status === 'fazendo' && !!x.due_date && x.due_date < today, due: x.due_date, aberta: x.status === 'fazendo' });
+    const itPerfil = (x: PerfilPedido): Item => ({ chave: chave(x.client_id, perfilCliente(x)), nome: perfilCliente(x), quando: ym(x.due_date), late: x.status === 'fazendo' && !!x.due_date && x.due_date < today, due: x.due_date, aberta: x.status === 'fazendo' && x.profile_id === me });
+    const itAlt = (a: (typeof rows)[number]): Item => { const e = minhaEtapa(a); return { chave: chave(a.client_id, a.clients?.name ?? 'Cliente'), nome: a.clients?.name ?? 'Cliente', quando: ym(e?.due_date), late: e?.status === 'fazendo' && !!e.due_date && e.due_date < today, due: e?.due_date ?? null, aberta: e?.status === 'fazendo' && a.status === 'fazendo' }; };
+    const itAsked = (d: (typeof artes.rows)[number]): Item => ({ chave: chave(d.client_id, d.clients?.name ?? 'Cliente'), nome: d.clients?.name ?? 'Cliente', quando: ym(d.due_date), late: false, due: d.due_date, aberta: false });
     // botões de cliente: contam o que está no mês escolhido
-    const todosItens: Item[] = [...roteiros.rows.map(itRot), ...roteiros.asked.map(itRot), ...entregues.map(itRot), ...artesF.map(itArte), ...planos.map(itPlano), ...perfis.map(itPerfil), ...rows.map(itAlt), ...artes.rows.map(itAsked)];
+    const todosItens: Item[] = [...roteiros.rows.map(itRot), ...roteiros.asked.map(itAskedRot), ...entregues.map(itRot), ...artesF.map(itArte), ...planos.map(itPlano), ...perfis.map(itPerfil), ...rows.map(itAlt), ...artes.rows.map(itAsked)];
+    // quantas demandas em cada prazo (o cliente escolhido conta)
+    const doCliente = todosItens.filter((x) => !cli || x.chave === cli);
+    const contagem = {
+      hoje: doCliente.filter((x) => noPrazo(x, 'hoje')).length,
+      atrasadas: doCliente.filter((x) => x.aberta && x.late).length,
+      semana: doCliente.filter((x) => noPrazo(x, 'semana')).length,
+      tudo: doCliente.filter((x) => x.aberta).length,
+    };
+    // nada para hoje: mostra o que dá para adiantar da semana
+    const vazioHoje = pedido === 'hoje' && contagem.hoje === 0;
+    if (vazioHoje) prazo = 'semana';
     const porCliente = new Map<string, ClienteOpcao>();
-    for (const i of todosItens.filter((x) => !mes || x.quando === mes)) {
+    for (const i of todosItens.filter((x) => (prazo !== 'tudo' || !mes || x.quando === mes) && noPrazo(x, prazo))) {
       const c = porCliente.get(i.chave) ?? { chave: i.chave, nome: i.nome, n: 0, late: 0 };
       c.n++; if (i.late) c.late = (c.late ?? 0) + 1;
       porCliente.set(i.chave, c);
@@ -100,10 +119,10 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
 
     return (
       <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores}
-        filtros={{ opcoes, cliente: cli, mes, atual: month }}
+        filtros={{ opcoes, cliente: cli, mes, atual: month, prazo: pedido, mostrando: prazo, vazioHoje, contagem, fimSemana }}
         fazer={{ artes: f(artesF, itArte), planos: f(planos, itPlano) }}>
         <DemandasView bare rows={f(rows, itAlt)} error={error} meId={me} name={v.view.name} cliente={null} today={today} cores={cores}
-          pedidos={{ rows: f(roteiros.rows, itRot), asked: f(roteiros.asked, itRot), writers, clients, month }}
+          pedidos={{ rows: f(roteiros.rows, itRot), asked: f(roteiros.asked, itAskedRot), writers, clients, month }}
           design={{ entregues: f(entregues, itRot), designers, artes: f(artes.rows, itAsked), ligadas, clients: artClients, reviewer, legendas: (legendasRes.data ?? []) as PedidoRoteiro[] }}
           perfil={f(perfis, itPerfil)}
           days={p.delivery_days ?? [1, 2, 3, 4, 5]} hours={p.delivery_hours ?? ''} />
