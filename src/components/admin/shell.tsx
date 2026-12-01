@@ -78,6 +78,7 @@ export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = 
     : path.startsWith('/dashboard/agendamento') ? 'agendamento'
     : path.startsWith('/dashboard/roteiros') ? 'roteiros'
     : path.startsWith('/dashboard/lembretes') ? 'lembretes'
+    : path.startsWith('/dashboard/ponto') ? 'ponto'
     : path.startsWith('/dashboard/cobrar') ? 'cobrar'
     : path.startsWith('/dashboard/entregas') ? 'entregas'
     : path.startsWith('/dashboard/relatorios') ? 'relatorios'
