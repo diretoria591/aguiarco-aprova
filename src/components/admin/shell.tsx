@@ -9,6 +9,7 @@ import { Icon } from '@/components/icon';
 import { useMe } from './me';
 import { SECTIONS } from '@/lib/sections';
 import { DemandasTutorial } from './demandas-tutorial';
+import { PontoTutorial } from './ponto-tutorial';
 import { addDays, dayLabel } from '@/lib/alteracoes';
 import { todayYMD } from '@/lib/format';
 import { markFeedbackSeen } from '@/app/dashboard/desempenho/actions';
@@ -57,8 +58,8 @@ export type ShellExtra = {
   subi: { abertas: number; conferir: number }; msgPediu: number; msgFaz: number; perfilMinhas: number; perfilConferir: number;
 } | null;
 
-export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null }: {
-  feedback?: ShellFeedback; design?: ShellDesign; plan?: ShellPlan; extra?: ShellExtra;
+export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false }: {
+  feedback?: ShellFeedback; design?: ShellDesign; plan?: ShellPlan; extra?: ShellExtra; pontoTutorial?: boolean;
   children: ReactNode; queueCount?: number; cobrarCount?: number; tasks?: ShellTasks; team?: TeamOption[] | null; pautas?: ShellPauta[]; entregas?: ShellEntregas; alt?: ShellAlt | null;
 }) {
   const me = useMe();
@@ -67,6 +68,7 @@ export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = 
   const [open, setOpen] = useState(false);
   const [depth, setDepth] = useState(0);
   const [tutorial, setTutorial] = useState(!!alt?.tutorial);
+  const [tutPonto, setTutPonto] = useState(pontoTutorial);
   const section = path.startsWith('/dashboard/equipe') ? 'equipe'
     : path.startsWith('/dashboard/desempenho') ? 'desempenho'
     : path.startsWith('/dashboard/projetos') ? 'projetos'
@@ -209,6 +211,11 @@ export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = 
         {tutorial && alt && (
           <DemandasTutorial name={firstName(me.name)} days={alt.days ?? [1, 2, 3, 4, 5]} hours={alt.hours ?? ''} profileId={me.id} save
             onClose={() => { setTutorial(false); router.push('/dashboard/demandas'); router.refresh(); }} />
+        )}
+        {/* depois do tutorial de Demandas (se houver), o do Ponto */}
+        {tutPonto && !tutorial && (
+          <PontoTutorial name={firstName(me.name)} profileId={me.id} save
+            onClose={() => { setTutPonto(false); router.push('/dashboard/ponto'); router.refresh(); }} />
         )}
       </div>
     </div>

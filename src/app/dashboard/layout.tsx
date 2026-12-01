@@ -92,6 +92,11 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     total: entregas.rows.length,
   } : null;
 
+  // tutorial do Ponto: no primeiro acesso de quem bate ponto (não abre no "Ver como")
+  const pontoTutorial = view.id === real.id && !real.owner && real.sections.includes('ponto')
+    && await supabase.from('profiles').select('tutorial_ponto_at').eq('id', real.id).maybeSingle()
+      .then((r) => !r.error && !!r.data && !(r.data as { tutorial_ponto_at: string | null }).tutorial_ponto_at);
+
   return (
     <MeProvider me={{ id: real.id, name: real.name, email: real.email, role, owner: real.owner, sections: view.sections, viewingAs: view.id !== real.id ? { id: view.id, name: view.name } : undefined }}>
       <AdminShell feedback={feedback} queueCount={queueCount} cobrarCount={cobrarCount} tasks={tasks} pautas={pautas} entregas={entregasAlert}
@@ -101,7 +106,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           tutorial: !!doer.does_changes && !doer.tutorial_demandas_at && view.id === real.id,
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
-        design={designCounts} plan={planCounts}
+        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial}
         extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
     </MeProvider>
