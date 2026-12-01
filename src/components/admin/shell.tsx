@@ -56,6 +56,8 @@ export type ShellPlan = { acao: number; abertos: number; atrasados: number } | n
 /** Demandas que a pessoa subiu, mensagens novas (como quem pediu / como quem faz) e alterações no perfil. */
 export type ShellExtra = {
   subi: { abertas: number; conferir: number }; msgPediu: number; msgFaz: number; perfilMinhas: number; perfilConferir: number;
+  /** relatórios do mês e posts para agendar (Demandas da rotina) */
+  rotina?: number;
 } | null;
 
 export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null }: {
@@ -146,7 +148,7 @@ export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = 
   // Demandas: um item só, no topo, para todo mundo (fazer, pedir, conferir)
   const r = alt?.roteiros;
   const fazer = (alt?.minhas ?? 0) + (r?.escrever ?? 0) + (r?.recebidos ?? 0) + (design?.fila ?? 0) + (design?.conferir ?? 0)
-    + (plan?.acao ?? 0) + (extra?.perfilMinhas ?? 0) + (extra?.msgFaz ?? 0);
+    + (plan?.acao ?? 0) + (extra?.perfilMinhas ?? 0) + (extra?.msgFaz ?? 0) + (extra?.rotina ?? 0);
   const conferirN = reviewer ? (r?.revisar ?? 0) + (extra?.perfilConferir ?? 0) : 0;
   links.unshift({ key: 'demandas', href: '/dashboard/demandas', label: 'Demandas', extra: badge(fazer + (extra?.msgPediu ?? 0) + conferirN), show: true });
 

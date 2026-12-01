@@ -25,12 +25,14 @@ import { DesignStatusTag } from '@/components/admin/design-ui';
 import { designTitle } from '@/lib/design';
 import { colunaOf, dataApresentacao, planTitle } from '@/lib/planejamento';
 import { dayLabel } from '@/lib/alteracoes';
+import type { AgendarDemanda, RelatorioDemanda } from '@/lib/rotina-server';
+import { monthName } from '@/lib/format';
 
 export type Prazo = 'hoje' | 'semana' | 'tudo';
 export type HubAba = 'fazer' | 'pedi' | 'nova' | 'quadro' | 'conferir' | 'equipe';
 
 const ABAS: Record<HubAba, { label: string; icon: IconName; hint: string }> = {
-  fazer: { label: 'Para eu fazer', icon: 'check', hint: 'Tudo o que está com você: textos, artes, alterações, perfil e planejamento.' },
+  fazer: { label: 'Para eu fazer', icon: 'check', hint: 'Tudo o que está com você: textos, artes, alterações, perfil, planejamento, relatórios e agendamentos.' },
   pedi: { label: 'Que eu pedi', icon: 'send', hint: '' },
   nova: { label: 'Nova demanda', icon: 'plus', hint: 'Escolha o que você precisa.' },
   quadro: { label: 'Quadro da equipe', icon: 'layers', hint: 'A equipe toda em colunas. As colunas mudam sozinhas conforme cada pessoa marca o andamento. Vermelho = atrasado.' },
@@ -62,7 +64,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
     prazo: Prazo; mostrando: Prazo; vazioHoje: boolean; fimSemana: string;
     contagem: { hoje: number; atrasadas: number; semana: number; tudo: number };
   };
-  fazer?: { artes: DesignPedido[]; planos: Planejamento[] };
+  fazer?: { artes: DesignPedido[]; planos: Planejamento[]; relatorios?: RelatorioDemanda[]; agendar?: AgendarDemanda[] };
   pedi?: { rows: DemandaRow[]; error: string | null };
   nova?: { writers: Writer[]; designers: Designer[]; doers: Doer[]; estrategistas: Estrategista[]; clients: C[]; planClients: { id: string; name: string; strategist_id: string | null }[]; month: string };
   novo?: string | null;
@@ -131,6 +133,18 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
               </>
             );
           })()}
+          {!!fazer.agendar?.length && (
+            <section className="rp-section">
+              <h2>Agendar · {fazer.agendar.length}</h2>
+              <div className="alt-list">{fazer.agendar.map((p) => <AgendarItem key={p.id} p={p} today={today} cores={cores} />)}</div>
+            </section>
+          )}
+          {!!fazer.relatorios?.length && (
+            <section className="rp-section">
+              <h2>Relatórios do mês · {fazer.relatorios.length}</h2>
+              <div className="alt-list">{fazer.relatorios.map((r) => <RelatorioItem key={r.client_id} r={r} today={today} cores={cores} />)}</div>
+            </section>
+          )}
           {fazer.artes.length > 0 && (
             <section className="rp-section">
               <DesignLive />
@@ -202,7 +216,7 @@ function Nova({ nova, reviewer, meId, today, novo }: {
           )}
           {cur.key === 'design' && <EnviarDesign clients={nova.clients} designers={nova.designers} today={today} onDone={done} />}
           {cur.key === 'perfil' && <PedirPerfil doers={nova.doers} clients={nova.clients} today={today} onDone={done} />}
-          {cur.key === 'agendamento' && <PedirAgendamento doers={nova.doers} clients={nova.clients} today={today} onDone={done} />}
+          {cur.key === 'agendamento' && <PedirAgendamento doers={nova.doers.some((d) => d.agenda) ? nova.doers.filter((d) => d.agenda) : nova.doers} clients={nova.clients} today={today} onDone={done} />}
           {cur.key === 'planejamento' && <NovoPlan estrategistas={nova.estrategistas} clients={nova.planClients} today={today} month={nova.month} onDone={done} />}
         </section>
       )}
@@ -280,5 +294,50 @@ function Equipe({ rows, team, today, cores }: { rows: DemandaRow[]; team: { id: 
         );
       })}
     </>
+  );
+}
+
+const FORMATO: Record<string, string> = {
+  foto: 'Foto', video: 'Vídeo', reels: 'Reels', carrossel: 'Carrossel', arte: 'Arte', stories: 'Stories', destaque: 'Destaque', texto: 'Texto',
+};
+const prazoTag = (due: string | null, today: string, semPrazo: string) => {
+  if (!due) return <span className="status pendente">{semPrazo}</span>;
+  if (due < today) return <span className="status atraso">Atrasado · era {dayLabel(due)}</span>;
+  return <span className="status ajustes">{due === today ? 'Hoje' : `Prazo ${dayLabel(due)}`}</span>;
+};
+
+/** Post aprovado que ainda precisa ser agendado (some da lista quando é marcado como Agendado). */
+function AgendarItem({ p, today, cores }: { p: AgendarDemanda; today: string; cores?: CoresClientes }) {
+  const hora = p.publish_at ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(p.publish_at)) : '';
+  return (
+    <DemandaCompacta cliente={p.cliente} tipo={`Agendar · ${FORMATO[p.format] ?? 'Post'}`} cores={cores}
+      titulo={`${p.title}${p.publish ? ` · publica ${dayLabel(p.publish)}${hora ? ` às ${hora}` : ''}` : ''}`}
+      status={prazoTag(p.due, today, 'Sem data de publicação')}>
+      <div className="card" style={{ padding: '14px 16px', display: 'grid', gap: 8 }}>
+        <b>{p.title}</b>
+        <span className="small muted">
+          {FORMATO[p.format] ?? 'Post'} · {p.publish ? <>publica <b>{dayLabel(p.publish, true)}</b>{hora ? ` às ${hora}` : ''} · agendar até <b>{dayLabel(p.due, true)}</b></> : 'sem data de publicação: combine com a Kim'}
+        </span>
+        {p.note && <div className="alt-back"><b>Ressalva:</b> {p.note}</div>}
+        <p className="small muted" style={{ margin: 0 }}>Os arquivos, a legenda e o botão <b>Agendado</b> ficam na aba Agendamento. Quando você marcar Agendado, sai daqui.</p>
+        <div><Link className="btn sm" href="/dashboard/agendamento"><Icon name="calendar" />Abrir no Agendamento</Link></div>
+      </div>
+    </DemandaCompacta>
+  );
+}
+
+/** Relatório do mês de um cliente da estrategista (prazo dia 5; some quando o relatório fica pronto). */
+function RelatorioItem({ r, today, cores }: { r: RelatorioDemanda; today: string; cores?: CoresClientes }) {
+  return (
+    <DemandaCompacta cliente={r.cliente} tipo="Relatório" cores={cores}
+      titulo={`Relatório de ${monthName(r.month)}${r.numeros ? ' · números prontos' : ' · aguardando os números'}`}
+      status={prazoTag(r.due, today, '')}>
+      <div className="card" style={{ padding: '14px 16px', display: 'grid', gap: 8 }}>
+        <b>Relatório de {monthName(r.month)} · {r.cliente}</b>
+        <span className="small muted">Prazo: <b>{dayLabel(r.due, true)}</b> (todo dia 5). {r.numeros ? 'A Duda já preencheu os números do Instagram.' : 'Os números do Instagram ainda não foram preenchidos pela Duda.'}</span>
+        <p className="small muted" style={{ margin: 0 }}>Quando você marcar o relatório como pronto, ele sai daqui. Depois, marque a reunião com o cliente.</p>
+        <div><Link className="btn sm" href={`/dashboard/relatorios/${r.client_id}?mes=${r.month}`}><Icon name="doc" />Abrir o relatório</Link></div>
+      </div>
+    </DemandaCompacta>
   );
 }

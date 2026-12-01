@@ -1,0 +1,75 @@
+import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { addMonths, currentMonth, ymdOf } from './format';
+import { addDays } from './alteracoes';
+import { clientsWithContent } from './month-tasks';
+
+/*
+ * Demandas da rotina (não são pedidos de ninguém, saem sozinhas):
+ * - Relatório do mês: para a estrategista de cada cliente, prazo dia 5 do mês seguinte.
+ * - Agendar: para quem agenda (does_scheduling), cada post aprovado que ainda não foi agendado,
+ *   com prazo 1 dia antes da publicação (ou o dia da aprovação, se aprovou em cima).
+ */
+
+/** Dia do mês até quando o relatório precisa estar pronto. */
+export const RELATORIO_DIA = 5;
+
+export type RelatorioDemanda = {
+  client_id: string; cliente: string; month: string; due: string;
+  /** a social media já preencheu os números */
+  numeros: boolean;
+};
+export type AgendarDemanda = {
+  id: string; client_id: string; cliente: string; title: string; format: string;
+  /** dia da publicação */
+  publish: string | null; publish_at: string | null; due: string | null; note: string;
+};
+export type Rotina = { relatorios: RelatorioDemanda[]; agendar: AgendarDemanda[] };
+
+export async function loadRotina(supabase: SupabaseClient, meId: string): Promise<Rotina> {
+  const [relatorios, agendar] = await Promise.all([
+    loadRelatorios(supabase, meId).catch(() => []),
+    loadAgendar(supabase, meId).catch(() => []),
+  ]);
+  return { relatorios, agendar };
+}
+
+async function loadRelatorios(supabase: SupabaseClient, meId: string): Promise<RelatorioDemanda[]> {
+  const { data: cls } = await supabase.from('clients').select('id, name').eq('strategist_id', meId);
+  if (!cls?.length) return [];
+  const month = addMonths(currentMonth(), -1);
+  const [content, repRes] = await Promise.all([
+    clientsWithContent(supabase, month),
+    supabase.from('relatorios').select('client_id, status, metrics_at').eq('ref_month', month).in('client_id', cls.map((c) => c.id)),
+  ]);
+  if (!content || repRes.error) return [];
+  const reps = new Map(((repRes.data ?? []) as { client_id: string; status: string; metrics_at: string | null }[]).map((r) => [r.client_id, r]));
+  const due = `${currentMonth()}-0${RELATORIO_DIA}`;
+  return (cls as { id: string; name: string }[])
+    .filter((c) => content.has(c.id) && reps.get(c.id)?.status !== 'pronto')
+    .map((c) => ({ client_id: c.id, cliente: c.name, month, due, numeros: !!reps.get(c.id)?.metrics_at }))
+    .sort((a, b) => a.cliente.localeCompare(b.cliente, 'pt-BR'));
+}
+
+async function loadAgendar(supabase: SupabaseClient, meId: string): Promise<AgendarDemanda[]> {
+  const { data: me } = await supabase.from('profiles').select('*').eq('id', meId).maybeSingle();
+  if (!(me as { does_scheduling?: boolean } | null)?.does_scheduling) return [];
+  const { data, error } = await supabase.from('posts')
+    .select('id, client_id, title, format, scheduled_date, publish_at, approved_at, schedule_note, clients(name)')
+    .eq('status', 'approved').eq('is_roteiro', false).is('scheduled_at', null)
+    .order('scheduled_date', { ascending: true, nullsFirst: false });
+  if (error) return [];
+  type Row = { id: string; client_id: string; title: string; format: string; scheduled_date: string | null; publish_at: string | null; approved_at: string | null; schedule_note: string | null; clients: { name: string } | { name: string }[] | null };
+  return ((data ?? []) as Row[]).map((p) => {
+    const cli = Array.isArray(p.clients) ? p.clients[0] : p.clients;
+    const publish = p.publish_at ? ymdOf(p.publish_at) : p.scheduled_date;
+    const aprovado = p.approved_at ? ymdOf(p.approved_at) : null;
+    // agendar até a véspera; se aprovou depois disso, no dia da aprovação
+    let due = publish ? addDays(publish, -1) : null;
+    if (due && aprovado && due < aprovado) due = aprovado;
+    return {
+      id: p.id, client_id: p.client_id, cliente: cli?.name ?? 'Cliente', title: p.title || 'Post', format: p.format,
+      publish, publish_at: p.publish_at, due, note: p.schedule_note ?? '',
+    };
+  }).sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || (a.publish_at ?? '').localeCompare(b.publish_at ?? ''));
+}

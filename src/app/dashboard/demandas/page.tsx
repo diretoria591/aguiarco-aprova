@@ -18,6 +18,7 @@ import { addDays, etapasOf } from '@/lib/alteracoes';
 import { perfilCliente } from '@/lib/perfil';
 import type { ClienteOpcao } from '@/components/admin/filtros-demanda';
 import { DemandasHub, type HubAba, type Prazo } from './hub';
+import { loadRotina } from '@/lib/rotina-server';
 
 export const metadata: Metadata = { title: 'Demandas' };
 export const dynamic = 'force-dynamic';
@@ -45,7 +46,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
   /* ---------- Para eu fazer ---------- */
   if (aba === 'fazer') {
     await ensureFixos(supabase);
-    const [{ rows, error }, { data: prof }, roteiros, writers, entregues, designers, artes, minhasArtes, meusPlanos, perfilRes] = await Promise.all([
+    const [{ rows, error }, { data: prof }, roteiros, writers, entregues, designers, artes, minhasArtes, meusPlanos, perfilRes, rotina] = await Promise.all([
       loadMine(supabase, me),
       supabase.from('profiles').select('delivery_days, delivery_hours').eq('id', me).maybeSingle(),
       loadMyPedidos(supabase, me),
@@ -60,6 +61,8 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
       // alterações no perfil: da pessoa e as que ela pediu esperando conferência
       supabase.from('perfil_pedidos').select('*, clients(id, name, logo_url)')
         .or(`profile_id.eq.${me},and(created_by.eq.${me},status.eq.revisao)`).in('status', ['fazendo', 'revisao']).order('due_date', { nullsFirst: false }),
+      // rotina: relatórios do mês (estrategista) e posts para agendar (quem agenda)
+      loadRotina(supabase, me),
     ]);
     const origens = [...roteiros.rows, ...entregues].map((r) => r.id);
     const [ligadas, artClients, legendasRes] = await Promise.all([
@@ -94,9 +97,11 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
     const itPlano = (x: Planejamento): Item => ({ chave: chave(x.client_id, x.clients?.name ?? 'Cliente'), nome: x.clients?.name ?? 'Cliente', quando: ym(x.due_date), late: x.status === 'fazendo' && !!x.due_date && x.due_date < today, due: x.due_date, aberta: x.status === 'fazendo' });
     const itPerfil = (x: PerfilPedido): Item => ({ chave: chave(x.client_id, perfilCliente(x)), nome: perfilCliente(x), quando: ym(x.due_date), late: x.status === 'fazendo' && !!x.due_date && x.due_date < today, due: x.due_date, aberta: x.status === 'fazendo' && x.profile_id === me });
     const itAlt = (a: (typeof rows)[number]): Item => { const e = minhaEtapa(a); return { chave: chave(a.client_id, a.clients?.name ?? 'Cliente'), nome: a.clients?.name ?? 'Cliente', quando: ym(e?.due_date), late: e?.status === 'fazendo' && !!e.due_date && e.due_date < today, due: e?.due_date ?? null, aberta: e?.status === 'fazendo' && a.status === 'fazendo' }; };
+    const itRel = (r: (typeof rotina.relatorios)[number]): Item => ({ chave: chave(r.client_id, r.cliente), nome: r.cliente, quando: ym(r.due), late: r.due < today, due: r.due, aberta: true });
+    const itAg = (r: (typeof rotina.agendar)[number]): Item => ({ chave: chave(r.client_id, r.cliente), nome: r.cliente, quando: ym(r.due), late: !!r.due && r.due < today, due: r.due, aberta: true });
     const itAsked = (d: (typeof artes.rows)[number]): Item => ({ chave: chave(d.client_id, d.clients?.name ?? 'Cliente'), nome: d.clients?.name ?? 'Cliente', quando: ym(d.due_date), late: false, due: d.due_date, aberta: false });
     // botões de cliente: contam o que está no mês escolhido
-    const todosItens: Item[] = [...roteiros.rows.map(itRot), ...roteiros.asked.map(itAskedRot), ...entregues.map(itRot), ...artesF.map(itArte), ...planos.map(itPlano), ...perfis.map(itPerfil), ...rows.map(itAlt), ...artes.rows.map(itAsked)];
+    const todosItens: Item[] = [...roteiros.rows.map(itRot), ...roteiros.asked.map(itAskedRot), ...entregues.map(itRot), ...artesF.map(itArte), ...planos.map(itPlano), ...perfis.map(itPerfil), ...rows.map(itAlt), ...artes.rows.map(itAsked), ...rotina.relatorios.map(itRel), ...rotina.agendar.map(itAg)];
     // quantas demandas em cada prazo (o cliente escolhido conta)
     const doCliente = todosItens.filter((x) => !cli || x.chave === cli);
     const contagem = {
@@ -120,7 +125,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
     return (
       <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores}
         filtros={{ opcoes, cliente: cli, mes, atual: month, prazo: pedido, mostrando: prazo, vazioHoje, contagem, fimSemana }}
-        fazer={{ artes: f(artesF, itArte), planos: f(planos, itPlano) }}>
+        fazer={{ artes: f(artesF, itArte), planos: f(planos, itPlano), relatorios: f(rotina.relatorios, itRel), agendar: f(rotina.agendar, itAg) }}>
         <DemandasView bare rows={f(rows, itAlt)} error={error} meId={me} name={v.view.name} cliente={null} today={today} cores={cores}
           pedidos={{ rows: f(roteiros.rows, itRot), asked: f(roteiros.asked, itAskedRot), writers, clients, month }}
           design={{ entregues: f(entregues, itRot), designers, artes: f(artes.rows, itAsked), ligadas, clients: artClients, reviewer, legendas: (legendasRes.data ?? []) as PedidoRoteiro[] }}

@@ -19,6 +19,7 @@ import { loadPlanCounts } from '@/lib/planejamento-server';
 import { loadNaoLidas, loadSubiCounts } from '@/lib/demandas-server';
 import type { TeamRole } from '@/lib/types';
 import { loadNumerosNovos } from '@/lib/numeros-aviso';
+import { loadRotina } from '@/lib/rotina-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,7 +59,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   // quantos clientes estão para cobrar (número na aba Cobrar hoje); quem só agenda não vê a aba
   // demandas fixas: cria os pedidos de roteiro do mês (uma vez por mês, sem duplicar)
   await ensureFixos(supabase);
-  const [cobrarCount, tasks, pautas, entregas, altCounts, doer, rotCounts, feedback, designCounts, planCounts, subiCounts, naoLidas, perfilCounts] = await Promise.all([
+  const [cobrarCount, tasks, pautas, entregas, altCounts, doer, rotCounts, feedback, designCounts, planCounts, subiCounts, naoLidas, perfilCounts, rotina] = await Promise.all([
     view.sections.includes('cobrar') ? loadCobrar(supabase).then((r) => r.items.length) : 0,
     loadMonthTasks(supabase, view.owner ? null : view.id),
     // pautas de sábado: lembrete na segunda para quem cuida da estratégia (aba Relatórios)
@@ -85,6 +86,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       supabase.from('perfil_pedidos').select('id', { count: 'exact', head: true }).eq('profile_id', view.id).eq('status', 'fazendo'),
       supabase.from('perfil_pedidos').select('id', { count: 'exact', head: true }).eq('status', 'revisao'),
     ]).then(([a, b]) => ({ minhas: a.count ?? 0, conferir: b.count ?? 0 })).catch(() => ({ minhas: 0, conferir: 0 })),
+    // rotina: relatórios do mês (estrategista) e posts para agendar (quem agenda)
+    loadRotina(supabase, view.id).catch(() => ({ relatorios: [], agendar: [] })),
   ]);
   const entregasAlert = entregas && entregas.rows.length ? {
     atrasado: entregas.rows.filter((r) => r.status === 'atrasado').map((r) => r.name),
@@ -112,7 +115,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
         design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos}
-        extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir }}
+        extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + rotina.agendar.length }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
     </MeProvider>
   );
