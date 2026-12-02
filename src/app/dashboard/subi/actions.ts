@@ -14,8 +14,9 @@ import { loadEstrategistas } from '@/lib/planejamento-server';
 import { loadDoers } from '@/lib/alteracoes-server';
 import { formatosDe, limparFormatos } from '@/lib/design';
 import { REDES, TIPOS_PERFIL, TIPO_AGENDAR, cleanItem, itemTemConteudo, type PerfilItem } from '@/lib/perfil';
-import { ASSIGNEE_PATH, demandaInfo, loadNaoLidas } from '@/lib/demandas-server';
-import { isKind, type Comentario, type DemandaKind } from '@/lib/demandas';
+import { ASSIGNEE_PATH, demandaInfo, loadEquipeAbertas, loadNaoLidas, loadSubi } from '@/lib/demandas-server';
+import { todayYMD } from '@/lib/format';
+import { isKind, type Comentario, type DemandaKind, type DemandaRow } from '@/lib/demandas';
 
 type Result = { ok: true; warning?: string } | { ok: false; error: string };
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
@@ -349,4 +350,24 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
     refresh();
     return { ok: true, warning: [...warns, ...novas].find(Boolean) };
   } catch (e) { return fail(e); }
+}
+
+/* ------------------------------------------------------------------ */
+/* Pesquisa                                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Demandas para a barra de pesquisa: as abertas (de todo mundo para Kim e João; para as outras pessoas,
+ * só as delas) e as que a pessoa pediu nos últimos 6 meses.
+ */
+export async function buscarDemandas(): Promise<{ ok: true; rows: DemandaRow[] } | { ok: false; error: string }> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  const supabase = await createClient();
+  const today = todayYMD();
+  const [abertas, pedi] = await Promise.all([loadEquipeAbertas(supabase, today), loadSubi(supabase, u.id, today)]);
+  const minhas = abertas.rows.filter((r) => u.reviewer || (r.paraIds ?? []).includes(u.id));
+  const map = new Map<string, DemandaRow>();
+  for (const r of [...minhas, ...pedi.rows]) map.set(`${r.kind}:${r.id}`, r);
+  return { ok: true, rows: [...map.values()] };
 }
