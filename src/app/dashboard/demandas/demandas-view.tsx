@@ -43,6 +43,14 @@ function baseMaterial(a: AltRow): Post {
 
 type Pedidos = { rows: PedidoRoteiro[]; asked: PedidoRoteiro[]; writers: Writer[]; clients: { id: string; name: string }[]; month: string };
 
+type Item = { a: AltRow; etapa: Etapa; state: State };
+/** Alterações do mesmo cliente juntas (na ordem em que aparecem). */
+function agrupar(list: Item[]): Item[][] {
+  const m = new Map<string, Item[]>();
+  for (const x of list) m.set(x.a.client_id, [...(m.get(x.a.client_id) ?? []), x]);
+  return [...m.values()];
+}
+
 export function DemandasView({ rows, error, meId, name, cliente, today, days, hours, pedidos, design, perfil = [], bare = false, topo, cores }: {
   rows: AltRow[]; error: string | null; meId: string; name: string; cliente: string | null; today: string; days: number[]; hours: string; pedidos?: Pedidos; design?: DesignData;
   /** alterações no perfil da pessoa */
@@ -117,13 +125,31 @@ export function DemandasView({ rows, error, meId, name, cliente, today, days, ho
       {!bare && <ClientTabs clients={clients} current={current} hrefFor={(id) => `/dashboard/demandas?cliente=${id}`} />}
       {!current && !bare && <div className="card empty"><p style={{ margin: 0 }}>Quando a Kim ou o João encaminharem uma alteração para você, ela aparece aqui e chega no seu e-mail.</p></div>}
       <div className="alt-list">
-        {shown.map(({ a, etapa, state }) => {
-          const late = state === 'vez' && !!etapa.due_date && etapa.due_date < today;
+        {(bare ? agrupar(shown) : shown.map((x) => [x])).map((g) => {
+          const item = ({ a, etapa, state }: Item) => {
+            const late = state === 'vez' && !!etapa.due_date && etapa.due_date < today;
+            return (
+              <DemandaCompacta key={a.id} cliente={a.clients.name} tipo="Alteração" titulo={a.posts.title} cores={cores} aberta={state === 'vez' && !!etapa.back_note}
+                status={state === 'vez' ? <span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(etapa.due_date)}` : etapa.due_date ? `Prazo ${dayLabel(etapa.due_date)}` : 'Sua vez'}</span>
+                  : state === 'depois' ? <span className="status">Depois · {dayLabel(etapa.due_date)}</span> : <span className="status aprovado">Entregue</span>}>
+                <DemandaCard a={a} etapa={etapa} state={state} meId={meId} today={today} />
+              </DemandaCompacta>
+            );
+          };
+          if (g.length === 1) return item(g[0]);
+          // várias alterações do mesmo cliente: um cartão só, que abre a lista
+          const vez = g.filter((x) => x.state === 'vez');
+          const due = vez.map((x) => x.etapa.due_date).filter((d): d is string => !!d).sort()[0] ?? null;
+          const late = !!due && due < today;
+          const cli = g[0].a.clients.name;
           return (
-            <DemandaCompacta key={a.id} cliente={a.clients.name} tipo="Alteração" titulo={a.posts.title} cores={cores} aberta={state === 'vez' && !!etapa.back_note}
-              status={state === 'vez' ? <span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(etapa.due_date)}` : etapa.due_date ? `Prazo ${dayLabel(etapa.due_date)}` : 'Sua vez'}</span>
-                : state === 'depois' ? <span className="status">Depois · {dayLabel(etapa.due_date)}</span> : <span className="status aprovado">Entregue</span>}>
-              <DemandaCard a={a} etapa={etapa} state={state} meId={meId} today={today} />
+            <DemandaCompacta key={`g:${g[0].a.client_id}`} cliente={cli} tipo="Alterações" cores={cores}
+              titulo={`Alterações ${cli} · ${g.length} conteúdo${g.length > 1 ? 's' : ''}`}
+              aberta={vez.some((x) => !!x.etapa.back_note)}
+              status={vez.length
+                ? <span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(due)}` : due ? `${vez.length} para fazer · prazo ${dayLabel(due)}` : `${vez.length} para fazer`}</span>
+                : <span className="status">{g.every((x) => x.state === 'entregue') ? 'Entregues' : 'Depois'}</span>}>
+              <div className="alt-list">{g.map(item)}</div>
             </DemandaCompacta>
           );
         })}
