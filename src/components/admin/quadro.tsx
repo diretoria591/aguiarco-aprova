@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import { DemandaRowCard } from '@/app/dashboard/subi/subi-view';
@@ -42,6 +42,12 @@ function prazo(c: QuadroCard, today: string) {
   return dayLabel(c.due);
 }
 
+/** Domingo da semana que vem (segunda = início da semana). */
+function fimProximaSemana(today: string) {
+  const dow = ((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7) + 1; // 1 = seg … 7 = dom
+  return addDays(today, 7 - dow + 7);
+}
+
 /**
  * Quadro da equipe (só leitura): A fazer · Fazendo · Em revisão · Feito, com filtro por pessoa.
  * As colunas mudam sozinhas conforme cada pessoa marca o andamento nas demandas.
@@ -61,6 +67,33 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true }: {
   const pessoas = [...new Map(cards.filter((c) => c.quemId).map((c) => [c.quemId!, c.quem])).entries()]
     .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
   const shown = cards.filter((c) => !who || c.quemId === who);
+  const [modo, setModo] = useState<'prazo' | 'etapa'>('prazo');
+  useEffect(() => {
+    try { const m = localStorage.getItem('quadro-modo'); if (m === 'etapa') setModo('etapa'); } catch { /* sem storage */ }
+  }, []);
+  function trocarModo(m: 'prazo' | 'etapa') {
+    setModo(m);
+    try { localStorage.setItem('quadro-modo', m); } catch { /* sem storage */ }
+  }
+  const porPrazo = (a: QuadroCard, b: QuadroCard) => Number(b.late) - Number(a.late) || (a.due ?? '9').localeCompare(b.due ?? '9');
+  // por prazo: só o que ainda está para fazer (a fazer + fazendo)
+  const abertos = shown.filter((c) => c.col === 'afazer' || c.col === 'fazendo').sort(porPrazo);
+  const amanha = addDays(today, 1);
+  const fimProx = fimProximaSemana(today);
+  const fora = { revisao: shown.filter((c) => c.col === 'revisao').length, feito: shown.filter((c) => c.col === 'feito').length };
+  type Col = { key: string; label: string; list: QuadroCard[]; vazio: string; hot?: boolean };
+  const cols: Col[] = modo === 'prazo'
+    ? [
+      { key: 'vencido', label: 'Vencido', list: abertos.filter((c) => !!c.due && c.due < today), vazio: 'Nada vencido. 👏', hot: true },
+      { key: 'hoje', label: 'Vence hoje', list: abertos.filter((c) => c.due === today), vazio: 'Nada para hoje.' },
+      { key: 'amanha', label: 'Vence amanhã', list: abertos.filter((c) => c.due === amanha), vazio: 'Nada para amanhã.' },
+      { key: 'semana', label: 'Até a próxima semana', list: abertos.filter((c) => !!c.due && c.due > amanha && c.due <= fimProx), vazio: 'Nada por aqui.' },
+      { key: 'depois', label: 'Mais para frente', list: abertos.filter((c) => !c.due || c.due > fimProx), vazio: 'Nada por aqui.' },
+    ]
+    : QUADRO_COLS.map((col) => ({
+      key: col.key, label: col.label, vazio: col.key === 'feito' ? `Nada feito nos últimos ${FEITO_DIAS} dias.` : 'Nada aqui.',
+      list: shown.filter((c) => c.col === col.key).sort((a, b) => (col.key === 'feito' ? (b.feitoEm ?? '').localeCompare(a.feitoEm ?? '') : porPrazo(a, b))),
+    }));
   return (
     <>
       {equipe && <div className="chips" style={{ marginBottom: 14, alignItems: 'center' }} role="group" aria-label="Ver de">
@@ -70,14 +103,17 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true }: {
           <button key={id} type="button" className={`chip-opt${who === id ? ' on' : ''}`} onClick={() => setWho(who === id ? '' : id)}>{primeiro(nome)}</button>
         ))}
       </div>}
-      <div className="quadro">
-        {QUADRO_COLS.map((col) => {
-          const list = shown.filter((c) => c.col === col.key)
-            .sort((a, b) => (col.key === 'feito' ? (b.feitoEm ?? '').localeCompare(a.feitoEm ?? '') : Number(b.late) - Number(a.late) || (a.due ?? '9').localeCompare(b.due ?? '9')));
+      <div className="quadro-modo" role="tablist" aria-label="Organizar por">
+        <button type="button" role="tab" aria-selected={modo === 'prazo'} className={`chip-opt${modo === 'prazo' ? ' on' : ''}`} onClick={() => trocarModo('prazo')}>Por prazo</button>
+        <button type="button" role="tab" aria-selected={modo === 'etapa'} className={`chip-opt${modo === 'etapa' ? ' on' : ''}`} onClick={() => trocarModo('etapa')}>Por andamento</button>
+      </div>
+      <div className={`quadro${modo === 'prazo' ? ' quadro-prazo' : ''}`}>
+        {cols.map((col) => {
+          const list = col.list;
           return (
-            <section key={col.key} className="quadro-col" aria-label={col.label}>
+            <section key={col.key} className={`quadro-col${col.hot ? ' hot' : ''}`} aria-label={col.label}>
               <h3><span>{col.label}</span><span className="cnt">{list.length}</span></h3>
-              {!list.length && <p className="small muted" style={{ margin: '4px 6px' }}>{col.key === 'feito' ? `Nada feito nos últimos ${FEITO_DIAS} dias.` : 'Nada aqui.'}</p>}
+              {!list.length && <p className="small muted" style={{ margin: '4px 6px' }}>{col.vazio}</p>}
               {juntar(list).map((g) => {
                 if (g.length > 1) {
                   const c = g[0];
@@ -113,6 +149,12 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true }: {
           );
         })}
       </div>
+      {modo === 'prazo' && (fora.revisao > 0 || fora.feito > 0) && (
+        <p className="small muted" style={{ margin: '12px 2px 0' }}>
+          {[fora.revisao && `${fora.revisao} em revisão`, fora.feito && `${fora.feito} feita${fora.feito === 1 ? '' : 's'} nos últimos ${FEITO_DIAS} dias`].filter(Boolean).join(' · ')}
+          {' — '}<button type="button" className="linkbtn" onClick={() => trocarModo('etapa')}>ver por andamento</button>
+        </p>
+      )}
       {grupo && (
         <Modal wide title={<>Alterações · <b>{grupo[0].cliente}</b></>} onClose={() => setGrupo(null)}>
           <div className="alt-list">
