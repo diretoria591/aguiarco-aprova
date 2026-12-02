@@ -28,10 +28,10 @@ import { designTitle } from '@/lib/design';
 import { colunaOf, dataApresentacao, planTitle } from '@/lib/planejamento';
 import { dayLabel } from '@/lib/alteracoes';
 import type { AgendarGrupo, RelatorioDemanda } from '@/lib/rotina-server';
-import { monthName } from '@/lib/format';
+import { fmtDate, monthName, ymdOf } from '@/lib/format';
 
 export type Prazo = 'hoje' | 'semana' | 'tudo';
-export type HubAba = 'fazer' | 'pedi' | 'nova' | 'quadro' | 'conferir' | 'equipe';
+export type HubAba = 'fazer' | 'pedi' | 'nova' | 'quadro' | 'conferir' | 'equipe' | 'concluidas';
 
 const ABAS: Record<HubAba, { label: string; icon: IconName; hint: string }> = {
   fazer: { label: 'Para eu fazer', icon: 'check', hint: 'Tudo o que está com você: textos, artes, alterações, perfil, planejamento, relatórios e agendamentos.' },
@@ -39,6 +39,7 @@ const ABAS: Record<HubAba, { label: string; icon: IconName; hint: string }> = {
   nova: { label: 'Nova demanda', icon: 'plus', hint: 'Escolha o que você precisa.' },
   quadro: { label: 'Quadro da equipe', icon: 'layers', hint: 'A equipe toda pelo prazo: vencido, vence hoje, amanhã e até a próxima semana. Clique no cartão para abrir.' },
   conferir: { label: 'Conferir', icon: 'eye', hint: 'Entregas esperando você ou o João conferirem.' },
+  concluidas: { label: 'Concluídas', icon: 'check', hint: 'O que foi entregue, por quem e quando. As mais recentes primeiro.' },
   equipe: { label: 'Equipe', icon: 'users', hint: 'O que cada pessoa tem aberto agora. Atrasadas primeiro.' },
 };
 
@@ -55,7 +56,7 @@ const NOVAS: { key: NovaKey; icon: IconName; title: string; sub: string; reviewe
 ];
 const TEXTO_TIPOS: Record<'texto' | 'roteiro' | 'stories', PedidoTipo[]> = { texto: ['copy', 'legenda', 'texto'], roteiro: ['roteiro'], stories: ['stories'] };
 
-export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe, cores, drives, filtros, quadro, quadroRows }: {
+export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe, cores, drives, filtros, quadro, quadroRows, concluidas }: {
   aba: HubAba; abas: HubAba[]; reviewer: boolean; meId: string; today: string; children?: ReactNode;
   /** cor de cada cliente */
   cores?: CoresClientes;
@@ -77,6 +78,8 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
   quadro?: QuadroCard[];
   /** demandas abertas completas do quadro (abrem ao clicar) */
   quadroRows?: DemandaRow[];
+  /** entregues nos últimos `dias` dias */
+  concluidas?: { rows: DemandaRow[]; dias: number; team: { id: string; name: string }[]; error: string | null };
 }) {
   return (
     <DriveProvider value={drives}>
@@ -193,8 +196,66 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
 
       {aba === 'quadro' && quadro && <Quadro cards={quadro} rows={quadroRows} today={today} cores={cores} equipe={reviewer} />}
 
+      {aba === 'concluidas' && concluidas && <Concluidas c={concluidas} reviewer={reviewer} today={today} cores={cores} />}
+
       {aba === 'equipe' && equipe && <Equipe rows={equipe.rows} team={equipe.team} today={today} cores={cores} />}
     </DriveProvider>
+  );
+}
+
+const PERIODOS = [7, 30, 90];
+const primeiroNome = (n: string) => n.trim().split(/\s+/)[0] || n;
+
+/** Concluídas: o que a equipe entregou, agrupado por dia. Kim e João filtram por pessoa. */
+function Concluidas({ c, reviewer, today, cores }: { c: NonNullable<Parameters<typeof DemandasHub>[0]['concluidas']>; reviewer: boolean; today: string; cores?: CoresClientes }) {
+  const [who, setWho] = useState('');
+  const quem = c.team.filter((p) => c.rows.some((r) => r.paraIds?.includes(p.id)));
+  const rows = c.rows.filter((r) => !who || r.paraIds?.includes(who));
+  const dias = new Map<string, DemandaRow[]>();
+  for (const r of rows) {
+    const d = ymdOf(r.entregue!);
+    dias.set(d, [...(dias.get(d) ?? []), r]);
+  }
+  const ontem = (() => { const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
+  const diaLabel = (d: string) => (d === today ? 'Hoje' : d === ontem ? 'Ontem' : dayLabel(d, true));
+  return (
+    <>
+      <div className="chips" style={{ marginBottom: 10, alignItems: 'center' }} role="group" aria-label="Período">
+        <span className="small muted">Período:</span>
+        {PERIODOS.map((n) => (
+          <Link key={n} href={`/dashboard/demandas?aba=concluidas${n === 7 ? '' : `&dias=${n}`}`} scroll={false} className={`chip-opt${c.dias === n ? ' on' : ''}`}>Últimos {n} dias</Link>
+        ))}
+      </div>
+      {reviewer && quem.length > 1 && (
+        <div className="chips" style={{ marginBottom: 14, alignItems: 'center' }} role="group" aria-label="Quem fez">
+          <span className="small muted">Quem fez:</span>
+          <button type="button" className={`chip-opt${!who ? ' on' : ''}`} onClick={() => setWho('')}>Todos</button>
+          {quem.map((p) => (
+            <button key={p.id} type="button" className={`chip-opt${who === p.id ? ' on' : ''}`} onClick={() => setWho(who === p.id ? '' : p.id)}>
+              {primeiroNome(p.name)} <span className="n">{c.rows.filter((r) => r.paraIds?.includes(p.id)).length}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {c.error && <p className="sc-err">{c.error}</p>}
+      {!rows.length && <div className="card empty"><p>Nada concluído nos últimos {c.dias} dias{who ? ' por essa pessoa' : ''}.</p></div>}
+      {[...dias.entries()].map(([d, list]) => (
+        <section key={d} className="concl-dia">
+          <h3 suppressHydrationWarning>{diaLabel(d)} <span className="muted small">· {list.length} {list.length === 1 ? 'concluída' : 'concluídas'}</span></h3>
+          <div className="alt-list">
+            {list.map((r) => (
+              <div key={`${r.kind}:${r.id}`}>
+                <p className="concl-quem small" suppressHydrationWarning>
+                  <Icon name="check" /> Concluída por <b>{r.para}</b> · {fmtDate(r.entregue)}
+                  {r.due && r.entregue && ymdOf(r.entregue) > r.due ? <span className="concl-atraso"> · entregue depois do prazo ({dayLabel(r.due)})</span> : null}
+                </p>
+                <DemandaRowCard r={r} today={today} reviewer={reviewer} showPedidoPor cores={cores} />
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </>
   );
 }
 
