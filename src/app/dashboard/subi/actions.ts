@@ -7,7 +7,11 @@ import { teamMail } from '@/lib/team-mail';
 import { checkCarga } from '@/lib/carga-server';
 import { firstName } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
-import { tipoOf } from '@/lib/pedidos-roteiro';
+import { tipoOf, writerName } from '@/lib/pedidos-roteiro';
+import { loadWriters } from '@/lib/pedidos-roteiro-server';
+import { loadDesigners } from '@/lib/design-server';
+import { loadEstrategistas } from '@/lib/planejamento-server';
+import { loadDoers } from '@/lib/alteracoes-server';
 import { formatosDe, limparFormatos } from '@/lib/design';
 import { REDES, TIPOS_PERFIL, TIPO_AGENDAR, cleanItem, itemTemConteudo, type PerfilItem } from '@/lib/perfil';
 import { ASSIGNEE_PATH, demandaInfo, loadNaoLidas } from '@/lib/demandas-server';
@@ -103,6 +107,11 @@ export type EditDados = {
   title: string;
   /** quem faz (para conferir o limite por dia ao mudar o prazo) */
   assignee: { id: string; name: string; days: number[] } | null;
+  /** quem pode receber a demanda (para passar para outra pessoa) */
+  opcoes?: Pessoa[];
+  /** o que já foi anexado/entregue (só para ver) */
+  anexos?: { label: string; url: string }[];
+  entrega?: string;
   due?: string | null;
   briefing?: string;
   material?: string;
@@ -115,6 +124,19 @@ export type EditDados = {
   etapas?: { id: string; name: string; profile_id: string | null; due: string | null; feita: boolean }[];
   client_name?: string; sem_cadastro?: boolean; redes?: string[]; itens?: PerfilItem[]; observacao?: string;
 };
+
+type Pessoa = { id: string; name: string; days: number[] };
+
+/** Quem pode fazer cada tipo de demanda (as mesmas listas de quando a demanda é criada). */
+async function pessoasPara(supabase: Awaited<ReturnType<typeof createClient>>, kind: DemandaKind): Promise<Pessoa[]> {
+  const list = kind === 'roteiro' ? await loadWriters(supabase)
+    : kind === 'design' ? await loadDesigners(supabase)
+    : kind === 'planejamento' ? await loadEstrategistas(supabase)
+    : await loadDoers(supabase);
+  return list.map((p) => ({ id: p.id, name: writerName(p), days: p.days }));
+}
+/** A lista + quem está com a demanda agora (mesmo que não esteja mais na lista). */
+const comAtual = (l: Pessoa[], cur: Pessoa | null) => (cur && !l.some((p) => p.id === cur.id) ? [cur, ...l] : l);
 
 const ABERTO: Record<DemandaKind, string[]> = {
   roteiro: ['fazendo', 'revisao'], alteracao: ['fazendo', 'revisao'], design: ['aguardando', 'fazendo', 'revisao'],
@@ -137,7 +159,9 @@ export async function getEditDados(kind: DemandaKind, id: string): Promise<{ ok:
   if (kind === 'alteracao') {
     const { data } = await supabase.from('alteracoes').select('forward_note, alteracao_etapas(id, ordem, name, profile_id, due_date, status)').eq('id', id).maybeSingle();
     const et = ((data?.alteracao_etapas ?? []) as { id: string; ordem: number; name: string; profile_id: string | null; due_date: string | null; status: string }[]).sort((a, b) => a.ordem - b.ordem);
-    return { ok: true, dados: { kind, title: info.title, assignee: null, forward_note: data?.forward_note ?? '', etapas: et.map((e) => ({ id: e.id, name: e.name, profile_id: e.profile_id, due: e.due_date, feita: e.status === 'feita' })) } };
+    let opcoes = await pessoasPara(supabase, kind);
+    for (const e of et) if (e.profile_id) opcoes = comAtual(opcoes, { id: e.profile_id, name: e.name, days: [1, 2, 3, 4, 5] });
+    return { ok: true, dados: { kind, title: info.title, assignee: null, opcoes, forward_note: data?.forward_note ?? '', etapas: et.map((e) => ({ id: e.id, name: e.name, profile_id: e.profile_id, due: e.due_date, feita: e.status === 'feita' })) } };
   }
   const { data: r } = await supabase.from(TABLE[kind]).select('*').eq('id', id).maybeSingle();
   if (!r) return { ok: false, error: 'Demanda não encontrada.' };
@@ -146,7 +170,17 @@ export async function getEditDados(kind: DemandaKind, id: string): Promise<{ ok:
     const { data: pf } = await supabase.from('profiles').select('delivery_days').eq('id', r.profile_id).maybeSingle();
     assignee = { id: r.profile_id as string, name: (r.assignee_name ?? r.designer_name ?? '') as string, days: (pf?.delivery_days as number[] | null) ?? [1, 2, 3, 4, 5] };
   }
-  const base = { kind, title: info.title, assignee, due: r.due_date as string | null };
+  const opcoes = comAtual(await pessoasPara(supabase, kind), assignee);
+  const ok = (u: unknown) => typeof u === 'string' && /^https?:\/\//.test(u);
+  const anexos = ([
+    kind === 'design' ? ['Arte entregue', r.arte_url] : null,
+    kind === 'design' ? ['Texto (Google Doc)', r.doc_url] : null,
+    kind === 'roteiro' ? ['Google Doc', r.doc_url] : null,
+    kind === 'planejamento' ? ['Planejamento', r.doc_url] : null,
+    kind === 'planejamento' ? ['PDF', r.pdf_url] : null,
+    kind === 'perfil' ? ['Anexo', r.anexo_url] : null,
+  ].filter((x): x is [string, string] => !!x && ok(x[1]))).map(([label, url]) => ({ label, url }));
+  const base = { kind, title: info.title, assignee, opcoes, anexos, entrega: (r.entrega_note as string | null) ?? '', due: r.due_date as string | null };
   if (kind === 'roteiro') return { ok: true, dados: { ...base, tipo: tipoOf(r.tipo), briefing: r.briefing, material: r.material, quantidade: r.quantidade, objetivo: r.objetivo ?? '', periodo_inicio: r.periodo_inicio, periodo_fim: r.periodo_fim, links: r.links ?? '' } };
   if (kind === 'design') return { ok: true, dados: { ...base, formato: r.formato, formatos: formatosDe(r), publish_date: r.publish_date, referencias: r.referencias, observacoes: r.observacoes } };
   if (kind === 'planejamento') return { ok: true, dados: { ...base, briefing: r.briefing, ref_month: r.ref_month } };
@@ -170,6 +204,8 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
     const mudou: string[] = [];
     const s = (x: unknown, max = 4000) => String(x ?? '').trim().slice(0, max);
     const date = (x: unknown) => (typeof x === 'string' && YMD.test(x) ? x : null);
+    /** quem passou a fazer (recebe o aviso de demanda nova) */
+    const novos: string[] = [];
 
     if (kind === 'alteracao') {
       const note = s(v.forward_note, 1500);
@@ -179,15 +215,28 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
         mudou.push('observação');
       }
       for (const e of old.etapas ?? []) {
-        const nv = date(v.etapas?.find((x) => x.id === e.id)?.due);
-        if (e.feita || !nv || nv === e.due) continue;
-        if (e.profile_id) {
-          const cheio = await checkCarga(supabase, [{ profileId: e.profile_id, due: nv, name: e.name }], urgente);
+        if (e.feita) continue;
+        const ve = v.etapas?.find((x) => x.id === e.id);
+        const nv = date(ve?.due) ?? e.due;
+        // passar a etapa para outra pessoa
+        const outra = ve?.profile_id && ve.profile_id !== e.profile_id ? (old.opcoes ?? []).find((p) => p.id === ve.profile_id) : undefined;
+        if (ve?.profile_id && ve.profile_id !== e.profile_id && !outra) return { ok: false, error: 'Escolha alguém da lista.' };
+        if (nv === e.due && !outra) continue;
+        const quem = outra ?? (e.profile_id ? { id: e.profile_id, name: e.name } : null);
+        if (quem && nv) {
+          const cheio = await checkCarga(supabase, [{ profileId: quem.id, due: nv, name: quem.name }], urgente);
           if (cheio) return { ok: false, error: cheio };
         }
-        const { error } = await supabase.from('alteracao_etapas').update({ due_date: nv }).eq('id', e.id);
+        const upd: Record<string, unknown> = { due_date: nv };
+        if (outra) {
+          const { data: pf } = await supabase.from('profiles').select('email').eq('id', outra.id).maybeSingle();
+          Object.assign(upd, { profile_id: outra.id, name: outra.name, email: (pf?.email as string | null) ?? '' });
+          novos.push(outra.id);
+          mudou.push(`quem faz (${e.name} → ${outra.name})`);
+        }
+        if (nv !== e.due) mudou.push(`prazo de ${outra?.name ?? e.name}`);
+        const { error } = await supabase.from('alteracao_etapas').update(upd).eq('id', e.id);
         if (error) throw error;
-        mudou.push(`prazo de ${e.name}`);
       }
     } else {
       const patch: Record<string, unknown> = {};
@@ -197,6 +246,16 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
       const due = date(v.due);
       if (!due) return { ok: false, error: 'Escolha o prazo.' };
       set('due_date', due, 'prazo', old.due);
+      // passar para outra pessoa
+      let novo: Pessoa | null = null;
+      if (v.assignee?.id && v.assignee.id !== old.assignee?.id) {
+        novo = (old.opcoes ?? []).find((p) => p.id === v.assignee!.id) ?? null;
+        if (!novo) return { ok: false, error: 'Escolha alguém da lista.' };
+        patch.profile_id = novo.id;
+        patch[kind === 'design' ? 'designer_name' : 'assignee_name'] = novo.name;
+        mudou.push(`quem faz (${old.assignee?.name || 'ninguém'} → ${novo.name})`);
+        novos.push(novo.id);
+      }
       if (kind === 'roteiro') {
         set('briefing', s(v.briefing), 'briefing', old.briefing);
         if (old.tipo === 'stories') {
@@ -260,8 +319,9 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
           if (depois && due <= depois) return { ok: false, error: `O prazo da arte precisa ser depois do prazo da legenda (${dayLabel(depois, true)}).` };
         }
       }
-      if ('due_date' in patch && old.assignee) {
-        const cheio = await checkCarga(supabase, [{ profileId: old.assignee.id, due, name: old.assignee.name || 'A pessoa' }], urgente);
+      const quem = novo ?? old.assignee;
+      if (('due_date' in patch || novo) && quem) {
+        const cheio = await checkCarga(supabase, [{ profileId: quem.id, due, name: quem.name || 'A pessoa' }], urgente);
         if (cheio) return { ok: false, error: cheio };
       }
       const { error } = await supabase.from(TABLE[kind]).update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id);
@@ -277,7 +337,16 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
       foot: 'Confira o que mudou antes de continuar.',
       key: `edit-${kind}-${id}`,
     })));
+    // quem recebeu a demanda: aviso de demanda nova
+    const novas = await Promise.all([...new Set(novos)].filter((x) => x !== u.id).map((pid) => teamMail(supabase, pid, {
+      tag: 'DEMANDA PARA VOCÊ',
+      subject: `${firstName(u.name)} passou para você: ${info.title}`,
+      lead: `${firstName(u.name)} passou a demanda ${info.title} para você.`,
+      button: 'Ver a demanda', path: ASSIGNEE_PATH[kind],
+      foot: 'Ela já aparece em Demandas · Para eu fazer.',
+      key: `passou-${kind}-${id}-${pid}`,
+    })));
     refresh();
-    return { ok: true, warning: warns.find(Boolean) };
+    return { ok: true, warning: [...warns, ...novas].find(Boolean) };
   } catch (e) { return fail(e); }
 }
