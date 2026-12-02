@@ -66,6 +66,7 @@ function notifyDesigner(supabase: Supa, d: DesignPedido, kind: 'nova' | 'volta',
 export async function createDesign(input: {
   /** demanda de texto de origem; sem ela é um pedido de arte direto (cliente + link do texto opcional) */
   pedidoId: string | null; clientId?: string | null; docUrl?: string;
+  /** nome da demanda (opcional) */ nome?: string;
   profileId: string; formatos: DesignFormato[]; publishDate: string | null; due: string;
   referencias: string; observacoes: string;
   /** "Muito urgente": libera o dia em que a designer já está no limite */
@@ -113,7 +114,7 @@ export async function createDesign(input: {
     const { data, error } = await supabase.from('design_pedidos').insert({
       ...origem,
       profile_id: input.profileId, designer_name: writerName(prof as { name: string; nickname: string | null }),
-      formato: formatos[0], formatos, publish_date: publish, due_date: input.due,
+      nome: String(input.nome ?? '').trim().slice(0, 120), formato: formatos[0], formatos, publish_date: publish, due_date: input.due,
       referencias: input.referencias.trim().slice(0, 4000), observacoes: input.observacoes.trim().slice(0, 4000),
       created_by: u.id, created_by_name: u.name,
     }).select(DESIGN_SELECT).single();

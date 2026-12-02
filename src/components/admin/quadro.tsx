@@ -16,6 +16,19 @@ const primeiro = (n: string) => n.trim().split(/\s+/)[0] || n;
 const KIND: Record<string, DemandaRow['kind']> = { r: 'roteiro', a: 'alteracao', d: 'design', p: 'planejamento', f: 'perfil' };
 const rowKey = (cardKey: string) => { const [k, id] = cardKey.split(':'); return `${KIND[k]}:${id}`; };
 
+/** Alterações do mesmo cliente e da mesma pessoa viram um cartão só (o resto fica igual). */
+function juntar(list: QuadroCard[]): QuadroCard[][] {
+  const out: QuadroCard[][] = [];
+  const m = new Map<string, QuadroCard[]>();
+  for (const c of list) {
+    if (c.tipo !== 'Alteração') { out.push([c]); continue; }
+    const k = `${c.cliente}|${c.quemId ?? ''}`;
+    const g = m.get(k);
+    if (g) g.push(c); else { const n = [c]; m.set(k, n); out.push(n); }
+  }
+  return out;
+}
+
 /** Prazo em palavras: "hoje", "amanhã", "atrasado 2 dias", "sex, 04/12". */
 function prazo(c: QuadroCard, today: string) {
   if (c.col === 'feito') return c.feitoEm ? `feito ${fmtDate(c.feitoEm)}` : 'feito';
@@ -41,6 +54,8 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true }: {
 }) {
   const [who, setWho] = useState('');
   const [sel, setSel] = useState<QuadroCard | null>(null);
+  /** grupo de alterações aberto (mesmo cliente, mesma pessoa, mesma coluna) */
+  const [grupo, setGrupo] = useState<QuadroCard[] | null>(null);
   const byKey = new Map(rows.map((r) => [`${r.kind}:${r.id}`, r]));
   const selRow = sel ? byKey.get(rowKey(sel.key)) : undefined;
   const pessoas = [...new Map(cards.filter((c) => c.quemId).map((c) => [c.quemId!, c.quem])).entries()]
@@ -63,7 +78,26 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true }: {
             <section key={col.key} className="quadro-col" aria-label={col.label}>
               <h3><span>{col.label}</span><span className="cnt">{list.length}</span></h3>
               {!list.length && <p className="small muted" style={{ margin: '4px 6px' }}>{col.key === 'feito' ? `Nada feito nos últimos ${FEITO_DIAS} dias.` : 'Nada aqui.'}</p>}
-              {list.map((c) => (
+              {juntar(list).map((g) => {
+                if (g.length > 1) {
+                  const c = g[0];
+                  const late = g.some((x) => x.late);
+                  const due = g.map((x) => x.due).filter((d): d is string => !!d).sort()[0] ?? null;
+                  const p = prazo({ ...c, due, late }, today);
+                  return (
+                    <article key={`g:${c.key}`} className={`quadro-card clicavel${late ? ' late' : ''}`} role="button" tabIndex={0}
+                      title="Abrir as alterações" onClick={() => setGrupo(g)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setGrupo(g); } }}>
+                      <b>Alterações {c.cliente} · {g.length} conteúdos</b>
+                      <div className="quadro-tags"><ClientePill nome={c.cliente} cores={cores} /><span className="small muted">Alterações</span></div>
+                      <div className="quadro-meta">
+                        <span className={late ? 'atrasado' : ''} suppressHydrationWarning>{p}</span>
+                        <span className="quadro-av" title={c.quem}>{primeiro(c.quem).charAt(0).toUpperCase()}</span>
+                      </div>
+                    </article>
+                  );
+                }
+                const c = g[0];
+                return (
                 <article key={c.key} className={`quadro-card clicavel${c.late ? ' late' : ''}`} role="button" tabIndex={0}
                   title="Abrir a demanda" onClick={() => setSel(c)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(c); } }}>
                   <b>{c.titulo}</b>
@@ -73,11 +107,24 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true }: {
                     <span className="quadro-av" title={c.quem}>{primeiro(c.quem).charAt(0).toUpperCase()}</span>
                   </div>
                 </article>
-              ))}
+                );
+              })}
             </section>
           );
         })}
       </div>
+      {grupo && (
+        <Modal wide title={<>Alterações · <b>{grupo[0].cliente}</b></>} onClose={() => setGrupo(null)}>
+          <div className="alt-list">
+            {grupo.map((c) => {
+              const r = byKey.get(rowKey(c.key));
+              return r
+                ? <DemandaRowCard key={c.key} r={r} today={today} reviewer={equipe} showPedidoPor cores={cores} />
+                : <div key={c.key} className="card rt-pad"><b>{c.titulo}</b><div className="small muted" suppressHydrationWarning>{c.quem} · {prazo(c, today)}</div></div>;
+            })}
+          </div>
+        </Modal>
+      )}
       {sel && (
         <Modal wide title={<>{sel.cliente} · <b>{sel.tipo}</b></>} onClose={() => setSel(null)}>
           {selRow

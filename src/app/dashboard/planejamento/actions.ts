@@ -43,7 +43,7 @@ async function update(supabase: Supa, id: string, values: Record<string, unknown
 }
 
 /** Kim ou João: abre o planejamento de um cliente para a estrategista. */
-export async function createPlan(input: { clientId: string; profileId: string; refMonth: string; due: string; briefing: string; urgente?: boolean }): Promise<Result> {
+export async function createPlan(input: { nome?: string; clientId: string; profileId: string; refMonth: string; due: string; briefing: string; urgente?: boolean }): Promise<Result> {
   const u = await me();
   if (!u?.reviewer) return { ok: false, error: 'Só a Kim e o João abrem planejamentos.' };
   if (!input.clientId) return { ok: false, error: 'Escolha o cliente.' };
@@ -57,7 +57,7 @@ export async function createPlan(input: { clientId: string; profileId: string; r
     const name = writerName(prof as { name: string; nickname: string | null });
     const cheio = await checkCarga(supabase, [{ profileId: input.profileId, due: input.due, name }], !!input.urgente);
     if (cheio) return { ok: false, error: cheio };
-    const { data, error } = await supabase.from('planejamentos').insert({
+    const { data, error } = await supabase.from('planejamentos').insert({ nome: String(input.nome ?? '').trim().slice(0, 120), 
       client_id: input.clientId, profile_id: input.profileId, assignee_name: name, ref_month: input.refMonth,
       due_date: input.due, briefing: input.briefing.trim().slice(0, 4000), created_by: u.id, created_by_name: u.name,
     }).select(PLAN_SELECT).single();

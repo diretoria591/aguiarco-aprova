@@ -24,6 +24,8 @@ export const qtdTipo = (n: number, t: string | null | undefined) => `${n} ${n ==
 export type RoteiroItem = { title: string; content: string };
 
 export interface PedidoRoteiro {
+  /** nome que quem pediu deu (opcional) */
+  nome?: string;
   id: string;
   client_id: string | null;
   tipo: PedidoTipo;
@@ -98,8 +100,9 @@ export function periodoLabel(ini: string | null | undefined, fim: string | null 
 }
 
 /** "Valéria · 3 legendas · carrossel de Natal" (roteiro mostra o mês; stories, o período) */
-export function pedidoTitle(p: Pick<PedidoRoteiro, 'tipo' | 'quantidade' | 'ref_month' | 'material'> & { periodo_inicio?: string | null; periodo_fim?: string | null; clients?: { name: string } | null }) {
+export function pedidoTitle(p: Pick<PedidoRoteiro, 'tipo' | 'quantidade' | 'ref_month' | 'material'> & { nome?: string | null; periodo_inicio?: string | null; periodo_fim?: string | null; clients?: { name: string } | null }) {
   const t = tipoOf(p.tipo);
+  if (p.nome?.trim()) return [p.clients?.name ?? (t === 'roteiro' || t === 'stories' ? 'Cliente' : 'Interno'), p.nome.trim()].join(' · ');
   return [
     p.clients?.name ?? (t === 'roteiro' || t === 'stories' ? 'Cliente' : 'Interno'),
     t === 'roteiro' ? `${qtdTipo(p.quantidade, t)} de ${monthLabel(p.ref_month)}`

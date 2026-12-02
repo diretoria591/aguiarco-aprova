@@ -28,7 +28,7 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
   const late = (d: string | null | undefined) => !!d && d < today;
   const [rot, alt, des, pla, per] = await Promise.all([
     supabase.from('roteiro_pedidos').select('*, clients(name)').or(`status.in.(fazendo,revisao),and(status.in.(enviado,concluido),updated_at.gte.${since})`),
-    supabase.from('alteracoes').select('id, status, sent_at, created_by, clients(name), posts(title), alteracao_etapas(ordem, name, profile_id, due_date, status, done_at)')
+    supabase.from('alteracoes').select('id, nome, status, sent_at, created_by, clients(name), posts(title), alteracao_etapas(ordem, name, profile_id, due_date, status, done_at)')
       .or(`status.in.(fazendo,revisao),and(status.eq.enviada,sent_at.gte.${since})`),
     supabase.from('design_pedidos').select('*, clients(name)').or(`status.in.(aguardando,fazendo,revisao),and(status.eq.entregue,updated_at.gte.${since})`),
     supabase.from('planejamentos').select('*, clients(name)').or(`status.in.(fazendo,entregue),and(status.eq.concluido,updated_at.gte.${since})`),
@@ -55,7 +55,7 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
     if (a.status === 'fazendo' && !vez) continue;
     const col: QuadroCol = a.status === 'fazendo' ? 'fazendo' : a.status === 'revisao' ? 'revisao' : 'feito';
     cards.push({
-      key: `a:${a.id}`, col, tipo: 'Alteração', titulo: one(a.posts as unknown as { title: string } | null)?.title ?? 'Alteração',
+      key: `a:${a.id}`, col, tipo: 'Alteração', titulo: (a.nome as string | null)?.trim() || one(a.posts as unknown as { title: string } | null)?.title || 'Alteração',
       cliente: one(a.clients as Cli)?.name ?? 'Cliente', due: quemE?.due_date ?? null, late: a.status === 'fazendo' && late(vez?.due_date),
       feitoEm: col === 'feito' ? a.sent_at : null,
       quem: quemE?.name || 'Equipe', quemId: quemE?.profile_id ?? null, pedidoPorId: a.created_by,
@@ -83,7 +83,7 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
     const itens = (p.itens ?? []) as PerfilItem[];
     const col: QuadroCol = p.status === 'fazendo' ? (itens.some((i) => i.feito) ? 'fazendo' : 'afazer') : p.status === 'revisao' ? 'revisao' : 'feito';
     cards.push({
-      key: `f:${p.id}`, col, tipo: isAgendamento({ itens }) ? 'Agendamento' : 'Perfil', titulo: isAgendamento({ itens }) ? [(p.redes ?? []).join(', '), `agendar ${itens.length}`].filter(Boolean).join(' · ') : [(p.redes ?? []).join(', '), itens.map((i) => tipoLabel(i.tipo).toLowerCase()).join(', ')].filter(Boolean).join(' · ') || 'Alteração no perfil',
+      key: `f:${p.id}`, col, tipo: isAgendamento({ itens }) ? 'Agendamento' : 'Perfil', titulo: p.nome?.trim() || isAgendamento({ itens }) ? [(p.redes ?? []).join(', '), `agendar ${itens.length}`].filter(Boolean).join(' · ') : [(p.redes ?? []).join(', '), itens.map((i) => tipoLabel(i.tipo).toLowerCase()).join(', ')].filter(Boolean).join(' · ') || 'Alteração no perfil',
       cliente: perfilCliente({ ...p, clients: one(p.clients as Cli) }), due: p.due_date, late: p.status === 'fazendo' && late(p.due_date),
       feitoEm: col === 'feito' ? p.done_at : null,
       quem: p.assignee_name || 'Equipe', quemId: p.profile_id, pedidoPorId: p.created_by,

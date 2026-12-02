@@ -121,6 +121,7 @@ function notifyRequester(supabase: Supa, p: PedidoRoteiro) {
  * as meninas pedem umas para as outras (volta para quem pediu).
  */
 export async function createPedido(input: {
+  /** nome da demanda (opcional) */ nome?: string;
   tipo: PedidoTipo; clientId: string | null; profileId: string; quantidade: number; refMonth: string | null;
   due: string; briefing: string; material: string;
   /** direcionamento de stories */
@@ -168,7 +169,7 @@ export async function createPedido(input: {
     // limite de demandas por dia
     const cheio = await checkCarga(supabase, [{ profileId: input.profileId, due: input.due, name: prof ? writerName(prof as { name: string; nickname: string | null }) : 'A pessoa' }], !!input.urgente);
     if (cheio) return { ok: false, error: cheio };
-    const { data, error } = await supabase.from('roteiro_pedidos').insert({
+    const { data, error } = await supabase.from('roteiro_pedidos').insert({ nome: String(input.nome ?? '').trim().slice(0, 120), 
       tipo, client_id: input.clientId || null, profile_id: input.profileId,
       assignee_name: prof ? writerName(prof as { name: string; nickname: string | null }) : '',
       quantidade: stories ? 1 : q, ref_month: ref, due_date: input.due, briefing: input.briefing.trim().slice(0, 4000),

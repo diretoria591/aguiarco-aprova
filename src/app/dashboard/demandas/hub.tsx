@@ -268,6 +268,31 @@ function Conferir({ c, today, meId }: { c: NonNullable<Parameters<typeof Demanda
 }
 
 /** O que cada pessoa tem aberto, separado por pessoa (atrasadas primeiro). */
+/** Alterações do mesmo cliente juntas (o resto fica como está, na mesma ordem). */
+function agruparAlt(rs: DemandaRow[]): DemandaRow[][] {
+  const out: DemandaRow[][] = [];
+  const alt = new Map<string, DemandaRow[]>();
+  for (const r of rs) {
+    if (r.kind !== 'alteracao') { out.push([r]); continue; }
+    const g = alt.get(r.cliente);
+    if (g) g.push(r); else { const n = [r]; alt.set(r.cliente, n); out.push(n); }
+  }
+  return out;
+}
+
+/** "Alterações Valéria Bichara · 5 conteúdos": abre a lista. */
+function AltGrupo({ rs, today, cores }: { rs: DemandaRow[]; today: string; cores?: CoresClientes }) {
+  const cli = rs[0].cliente;
+  const late = rs.filter((r) => r.late).length;
+  const due = rs.map((r) => r.due).filter((d): d is string => !!d).sort()[0] ?? null;
+  return (
+    <DemandaCompacta cliente={cli} tipo="Alterações" cores={cores} titulo={`Alterações ${cli} · ${rs.length} conteúdos`}
+      status={late ? <span className="status atraso">{late} atrasada{late > 1 ? 's' : ''}</span> : due ? <span className="status ajustes">Prazo {dayLabel(due)}</span> : undefined}>
+      <div className="alt-list">{rs.map((r) => <DemandaRowCard key={r.id} r={r} today={today} reviewer showPedidoPor cores={cores} />)}</div>
+    </DemandaCompacta>
+  );
+}
+
 function Equipe({ rows, team, today, cores }: { rows: DemandaRow[]; team: { id: string; name: string; nickname: string | null; max_por_dia: number | null }[]; today: string; cores?: CoresClientes }) {
   const byId = new Map(team.map((t) => [t.id, t]));
   const groups = new Map<string, DemandaRow[]>();
@@ -296,7 +321,9 @@ function Equipe({ rows, team, today, cores }: { rows: DemandaRow[]; team: { id: 
               {g.late > 0 && <span className="status atraso">{g.late} atrasada{g.late > 1 ? 's' : ''}</span>}
               <span className="small muted">hoje: {hoje}{t?.max_por_dia ? ` de ${t.max_por_dia}` : ''}</span>
             </h2>
-            <div className="alt-list">{g.rs.map((r) => <DemandaRowCard key={`${r.kind}:${r.id}`} r={r} today={today} reviewer showPedidoPor cores={cores} />)}</div>
+            <div className="alt-list">{agruparAlt(g.rs).map((x) => (x.length === 1
+              ? <DemandaRowCard key={`${x[0].kind}:${x[0].id}`} r={x[0]} today={today} reviewer showPedidoPor cores={cores} />
+              : <AltGrupo key={`g:${x[0].cliente}`} rs={x} today={today} cores={cores} />))}</div>
           </section>
         );
       })}

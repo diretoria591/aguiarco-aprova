@@ -80,6 +80,8 @@ export type Etapa = {
 };
 export type StagedMedia = { id: string; alteracao_id: string; post_id: string; file_url: string; storage_path: string | null; file_type: string; file_name: string; order_index: number };
 export type Alteracao = {
+  /** nome que quem pediu deu (opcional) */
+  nome?: string;
   id: string; client_id: string; post_id: string; request_comment_id: string | null; request_text: string;
   status: AltStatus; plan: Plan | null; publish_date: string | null; created_by_name: string; created_at: string;
   /** cliente: o cliente pediu · equipe: a equipe pediu antes de o material ir para o cliente */

@@ -28,6 +28,7 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone,
   const months = [0, 1, 2].map((k) => addMonths(month, k));
   const [tipo, setTipo] = useState<PedidoTipo>(tipos[0] ?? 'roteiro');
   const [clientId, setClientId] = useState('');
+  const [nomeDemanda, setNomeDemanda] = useState('');
   const [who, setWho] = useState<string | null>(null);
   const [q, setQ] = useState(1);
   const [ref, setRef] = useState(addMonths(month, 1));
@@ -71,7 +72,7 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone,
     if (stories && w && !worksOn(w.days, due)) return toast(`${writerName(w)} não entrega nesse dia. Escolha outro prazo.`, 'err');
     if (cheio && !urgente) return toast(`${w ? writerName(w) : 'A pessoa'} já está com o dia cheio. Escolha outro dia ou marque “Muito urgente”.`, 'err');
     setBusy(true);
-    const r = await createPedido({
+    const r = await createPedido({ nome: nomeDemanda,
       tipo, clientId: clientId || null, profileId: who, quantidade: stories ? 1 : q, refMonth: doMes ? ref : null, due, briefing, material,
       ...(stories ? { objetivo, periodoInicio: ini, periodoFim: fim, links } : {}),
       urgente,
@@ -91,6 +92,9 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone,
   }
   return (
     <div className="card rt-pad">
+      <div className="field"><label>Nome da demanda <span className="muted small">(opcional, para achar fácil)</span></label>
+        <input className="input" value={nomeDemanda} maxLength={120} onChange={(e) => setNomeDemanda(e.target.value)} placeholder="Ex.: Recesso de fim de ano" />
+      </div>
       {tipos.length > 1 && (
         <div className="field"><label>O que você precisa</label>
           <div className="chips">
