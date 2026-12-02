@@ -55,6 +55,8 @@ export const isAgendamento = (p: { itens?: { tipo: string }[] | null }) => !!p.i
 export const perfilKind = (p: { itens?: { tipo: string }[] | null }) => (isAgendamento(p) ? 'Agendamento de conteúdo' : 'Alteração no perfil');
 
 export interface PerfilPedido {
+  /** nome que quem pediu deu (opcional) */
+  nome?: string;
   id: string;
   client_id: string | null;
   client_name: string;
@@ -83,7 +85,8 @@ export const perfilCliente = (p: Pick<PerfilPedido, 'client_name'> & { clients?:
   p.clients?.name ?? (p.client_name.trim() || 'Cliente');
 
 /** "Manuela Hugo · TikTok · foto de perfil e biografia" */
-export function perfilTitle(p: Pick<PerfilPedido, 'client_name' | 'redes' | 'itens'> & { clients?: { name: string } | null }) {
+export function perfilTitle(p: Pick<PerfilPedido, 'client_name' | 'redes' | 'itens'> & { nome?: string | null; clients?: { name: string } | null }) {
+  if (p.nome?.trim()) return [perfilCliente(p), p.nome.trim()].join(' · ');
   if (isAgendamento(p)) {
     const n = p.itens.length;
     return [perfilCliente(p), (p.redes ?? []).join(', '), `agendar ${n} conteúdo${n > 1 ? 's' : ''}`].filter(Boolean).join(' · ');

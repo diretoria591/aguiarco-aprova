@@ -95,6 +95,10 @@ function EditarDemanda({ kind, id, onClose }: { kind: DemandaKind; id: string; o
             </div>
           )}
 
+          <div className="field"><label>Nome da demanda <span className="muted small">(opcional)</span></label>
+            <input className="input" value={d.nome ?? ''} maxLength={120} onChange={(e) => set({ nome: e.target.value })} placeholder="Ex.: Recesso de fim de ano" />
+          </div>
+
           {/* passar para outra pessoa */}
           {d.kind !== 'alteracao' && !!d.opcoes?.length && (
             <div className="field" style={{ maxWidth: 360 }}><label>Quem faz</label>

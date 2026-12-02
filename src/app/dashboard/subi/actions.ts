@@ -113,6 +113,8 @@ export type EditDados = {
   /** o que já foi anexado/entregue (só para ver) */
   anexos?: { label: string; url: string }[];
   entrega?: string;
+  /** nome da demanda (opcional) */
+  nome?: string;
   due?: string | null;
   briefing?: string;
   material?: string;
@@ -158,11 +160,11 @@ export async function getEditDados(kind: DemandaKind, id: string): Promise<{ ok:
   if (!(info.creatorId === u.id || u.reviewer)) return { ok: false, error: 'Só quem subiu a demanda (ou a Kim e o João) edita.' };
   if (!info.open) return { ok: false, error: 'Esta demanda já foi fechada.' };
   if (kind === 'alteracao') {
-    const { data } = await supabase.from('alteracoes').select('forward_note, alteracao_etapas(id, ordem, name, profile_id, due_date, status)').eq('id', id).maybeSingle();
+    const { data } = await supabase.from('alteracoes').select('nome, forward_note, alteracao_etapas(id, ordem, name, profile_id, due_date, status)').eq('id', id).maybeSingle();
     const et = ((data?.alteracao_etapas ?? []) as { id: string; ordem: number; name: string; profile_id: string | null; due_date: string | null; status: string }[]).sort((a, b) => a.ordem - b.ordem);
     let opcoes = await pessoasPara(supabase, kind);
     for (const e of et) if (e.profile_id) opcoes = comAtual(opcoes, { id: e.profile_id, name: e.name, days: [1, 2, 3, 4, 5] });
-    return { ok: true, dados: { kind, title: info.title, assignee: null, opcoes, forward_note: data?.forward_note ?? '', etapas: et.map((e) => ({ id: e.id, name: e.name, profile_id: e.profile_id, due: e.due_date, feita: e.status === 'feita' })) } };
+    return { ok: true, dados: { kind, title: info.title, assignee: null, opcoes, nome: (data?.nome as string | null) ?? '', forward_note: data?.forward_note ?? '', etapas: et.map((e) => ({ id: e.id, name: e.name, profile_id: e.profile_id, due: e.due_date, feita: e.status === 'feita' })) } };
   }
   const { data: r } = await supabase.from(TABLE[kind]).select('*').eq('id', id).maybeSingle();
   if (!r) return { ok: false, error: 'Demanda não encontrada.' };
@@ -181,7 +183,7 @@ export async function getEditDados(kind: DemandaKind, id: string): Promise<{ ok:
     kind === 'planejamento' ? ['PDF', r.pdf_url] : null,
     kind === 'perfil' ? ['Anexo', r.anexo_url] : null,
   ].filter((x): x is [string, string] => !!x && ok(x[1]))).map(([label, url]) => ({ label, url }));
-  const base = { kind, title: info.title, assignee, opcoes, anexos, entrega: (r.entrega_note as string | null) ?? '', due: r.due_date as string | null };
+  const base = { kind, title: info.title, assignee, opcoes, anexos, entrega: (r.entrega_note as string | null) ?? '', nome: (r.nome as string | null) ?? '', due: r.due_date as string | null };
   if (kind === 'roteiro') return { ok: true, dados: { ...base, tipo: tipoOf(r.tipo), briefing: r.briefing, material: r.material, quantidade: r.quantidade, objetivo: r.objetivo ?? '', periodo_inicio: r.periodo_inicio, periodo_fim: r.periodo_fim, links: r.links ?? '' } };
   if (kind === 'design') return { ok: true, dados: { ...base, formato: r.formato, formatos: formatosDe(r), publish_date: r.publish_date, referencias: r.referencias, observacoes: r.observacoes } };
   if (kind === 'planejamento') return { ok: true, dados: { ...base, briefing: r.briefing, ref_month: r.ref_month } };
@@ -209,6 +211,12 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
     const novos: string[] = [];
 
     if (kind === 'alteracao') {
+      const nomeAlt = s(v.nome, 120);
+      if (nomeAlt !== (old.nome ?? '')) {
+        const { error } = await supabase.from('alteracoes').update({ nome: nomeAlt }).eq('id', id);
+        if (error) throw error;
+        mudou.push('nome');
+      }
       const note = s(v.forward_note, 1500);
       if (note !== (old.forward_note ?? '')) {
         const { error } = await supabase.from('alteracoes').update({ forward_note: note }).eq('id', id);
@@ -247,6 +255,7 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
       const due = date(v.due);
       if (!due) return { ok: false, error: 'Escolha o prazo.' };
       set('due_date', due, 'prazo', old.due);
+      set('nome', s(v.nome, 120), 'nome', old.nome ?? '');
       // passar para outra pessoa
       let novo: Pessoa | null = null;
       if (v.assignee?.id && v.assignee.id !== old.assignee?.id) {

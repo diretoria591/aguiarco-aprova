@@ -41,6 +41,7 @@ const checklist = (itens: PerfilItem[]) => itens.map((i) => `☐ ${tipoLabel(i.t
 
 /** Pedir uma alteração no perfil (cliente cadastrado ou só o nome). */
 export async function createPerfil(input: {
+  /** nome da demanda (opcional) */ nome?: string;
   clientId: string | null; clientName: string; redes: string[]; itens: Partial<PerfilItem>[];
   observacao: string; anexoUrl: string; anexoPath: string; profileId: string; due: string; urgente?: boolean;
 }): Promise<Result> {
@@ -64,7 +65,7 @@ export async function createPerfil(input: {
     const name = writerName(prof as { name: string; nickname: string | null });
     const cheio = await checkCarga(supabase, [{ profileId: input.profileId, due: input.due, name }], !!input.urgente);
     if (cheio) return { ok: false, error: cheio };
-    const { data, error } = await supabase.from('perfil_pedidos').insert({
+    const { data, error } = await supabase.from('perfil_pedidos').insert({ nome: String(input.nome ?? '').trim().slice(0, 120), 
       client_id: input.clientId || null, client_name: input.clientId ? '' : nome, redes, itens,
       observacao: (input.observacao ?? '').trim().slice(0, 4000),
       anexo_url: /^https?:\/\//i.test(input.anexoUrl ?? '') ? input.anexoUrl : '', anexo_path: (input.anexoPath ?? '').slice(0, 500),

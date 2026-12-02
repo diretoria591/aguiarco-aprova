@@ -29,6 +29,7 @@ export function PedirPerfil({ doers, clients, today, onDone, agendamento }: { do
   const router = useRouter();
   const { toast } = useUI();
   const [clientId, setClientId] = useState('');
+  const [nomeDemanda, setNomeDemanda] = useState('');
   const [nome, setNome] = useState('');
   const [redes, setRedes] = useState<string[]>([]);
   const [itens, setItens] = useState<{ tipo: string; detalhe: string }[]>([]);
@@ -74,7 +75,7 @@ export function PedirPerfil({ doers, clients, today, onDone, agendamento }: { do
     if (!due) return toast('Escolha o prazo.', 'err');
     if (cheio && !urgente) return toast('O dia está cheio. Escolha outro dia ou marque “Muito urgente”.', 'err');
     setBusy(true);
-    const r = await createPerfil({
+    const r = await createPerfil({ nome: nomeDemanda,
       clientId: sem ? null : clientId, clientName: sem ? nome : '', redes, itens: lista, observacao: obs,
       anexoUrl: anexo?.url ?? '', anexoPath: anexo?.path ?? '', profileId: who, due, urgente,
     });
@@ -89,6 +90,9 @@ export function PedirPerfil({ doers, clients, today, onDone, agendamento }: { do
 
   return (
     <div className="card rt-pad">
+      <div className="field"><label>Nome da demanda <span className="muted small">(opcional, para achar fácil)</span></label>
+        <input className="input" value={nomeDemanda} maxLength={120} onChange={(e) => setNomeDemanda(e.target.value)} placeholder="Ex.: Recesso de fim de ano" />
+      </div>
       <div className="row2">
         <div className="field"><label>Cliente</label>
           <select className="input" value={clientId} onChange={(e) => setClientId(e.target.value)}>

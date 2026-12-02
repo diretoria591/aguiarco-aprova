@@ -36,6 +36,8 @@ export const DESIGN_STATUS: Record<DesignStatus, string> = {
 export const FOLGA_PUBLICACAO = 3;
 
 export interface DesignPedido {
+  /** nome que quem pediu deu (opcional) */
+  nome?: string;
   id: string;
   pedido_id: string | null;
   client_id: string | null;
@@ -102,7 +104,7 @@ export function suggestDesignDue(days: number[], today: string, publish: string 
 export const isTight = (due: string, publish: string | null) => !!publish && due > minusWorkdays(publish, FOLGA_PUBLICACAO);
 
 /** Título curto: "Valéria · Carrossel · publica 12/12" */
-export function designTitle(d: Pick<DesignPedido, 'formato' | 'publish_date'> & { formatos?: string[] | null; clients?: { name: string } | null }) {
+export function designTitle(d: Pick<DesignPedido, 'formato' | 'publish_date'> & { nome?: string | null; formatos?: string[] | null; clients?: { name: string } | null }) {
   const pub = d.publish_date ? `publica ${d.publish_date.slice(8, 10)}/${d.publish_date.slice(5, 7)}` : '';
-  return [d.clients?.name ?? 'Cliente', formatosLabel(d), pub].filter(Boolean).join(' · ');
+  return [d.clients?.name ?? 'Cliente', d.nome?.trim() || formatosLabel(d), pub].filter(Boolean).join(' · ');
 }

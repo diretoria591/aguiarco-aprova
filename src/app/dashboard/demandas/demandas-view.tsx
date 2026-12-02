@@ -129,7 +129,7 @@ export function DemandasView({ rows, error, meId, name, cliente, today, days, ho
           const item = ({ a, etapa, state }: Item) => {
             const late = state === 'vez' && !!etapa.due_date && etapa.due_date < today;
             return (
-              <DemandaCompacta key={a.id} cliente={a.clients.name} tipo="Alteração" titulo={a.posts.title} cores={cores} aberta={state === 'vez' && !!etapa.back_note}
+              <DemandaCompacta key={a.id} cliente={a.clients.name} tipo="Alteração" titulo={a.nome?.trim() || a.posts.title} cores={cores} aberta={state === 'vez' && !!etapa.back_note}
                 status={state === 'vez' ? <span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(etapa.due_date)}` : etapa.due_date ? `Prazo ${dayLabel(etapa.due_date)}` : 'Sua vez'}</span>
                   : state === 'depois' ? <span className="status">Depois · {dayLabel(etapa.due_date)}</span> : <span className="status aprovado">Entregue</span>}>
                 <DemandaCard a={a} etapa={etapa} state={state} meId={meId} today={today} />

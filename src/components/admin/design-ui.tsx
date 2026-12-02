@@ -37,6 +37,7 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
   const today = depoisDe && depoisDe > hoje ? depoisDe : hoje;
   const direto = !pedidoId;
   const [clientId, setClientId] = useState('');
+  const [nomeDemanda, setNomeDemanda] = useState('');
   const [doc, setDoc] = useState('');
   const router = useRouter();
   const { toast } = useUI();
@@ -74,7 +75,7 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
     if (depoisDe && due <= depoisDe) return toast(`O prazo da arte precisa ser depois do prazo da legenda (${dayLabel(depoisDe)}).`, 'err');
     if (cheio && !urgente) return toast(`${w ? designerName(w) : 'A designer'} já está com o dia cheio. Escolha outro dia ou marque “Muito urgente”.`, 'err');
     setBusy(true);
-    const r = await createDesign({ pedidoId, clientId: direto ? clientId : null, docUrl: direto ? doc : undefined, profileId: who, formatos, publishDate: publish, due, referencias: refs, observacoes: obs, urgente });
+    const r = await createDesign({ nome: nomeDemanda, pedidoId, clientId: direto ? clientId : null, docUrl: direto ? doc : undefined, profileId: who, formatos, publishDate: publish, due, referencias: refs, observacoes: obs, urgente });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast(`Enviado para ${w ? designerName(w) : 'a designer'} · prazo ${dayLabel(due)}`);
@@ -88,6 +89,9 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
   }
   return (
     <div className="card rt-pad">
+      <div className="field"><label>Nome da demanda <span className="muted small">(opcional, para achar fácil)</span></label>
+        <input className="input" value={nomeDemanda} maxLength={120} onChange={(e) => setNomeDemanda(e.target.value)} placeholder="Ex.: Recesso de fim de ano" />
+      </div>
       {direto ? (
         <div className="row2">
           <div className="field"><label>Cliente</label>

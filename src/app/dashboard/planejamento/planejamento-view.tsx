@@ -98,6 +98,7 @@ export function NovoPlan({ estrategistas, clients, today, month, onDone }: { est
   const router = useRouter();
   const { toast } = useUI();
   const [clientId, setClientId] = useState('');
+  const [nomeDemanda, setNomeDemanda] = useState('');
   const [who, setWho] = useState<string | null>(null);
   const [ref, setRef] = useState(addMonths(month, 1));
   const [due, setDue] = useState('');
@@ -124,7 +125,7 @@ export function NovoPlan({ estrategistas, clients, today, month, onDone }: { est
     if (!due) return toast('Escolha o prazo.', 'err');
     if (cheio && !urgente) return toast('O dia está cheio. Escolha outro dia ou marque “Muito urgente”.', 'err');
     setBusy(true);
-    const r = await createPlan({ clientId, profileId: who, refMonth: ref, due, briefing, urgente });
+    const r = await createPlan({ nome: nomeDemanda, clientId, profileId: who, refMonth: ref, due, briefing, urgente });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast(`Pedido enviado para ${w ? writerName(w) : 'a estrategista'} · prazo ${dayLabel(due)}`);
@@ -135,6 +136,9 @@ export function NovoPlan({ estrategistas, clients, today, month, onDone }: { est
 
   return (
     <div className="card rt-pad">
+      <div className="field"><label>Nome da demanda <span className="muted small">(opcional, para achar fácil)</span></label>
+        <input className="input" value={nomeDemanda} maxLength={120} onChange={(e) => setNomeDemanda(e.target.value)} placeholder="Ex.: Recesso de fim de ano" />
+      </div>
       <div className="row2">
         <div className="field"><label>Cliente</label>
           <select className="input" value={clientId} onChange={(e) => pickClient(e.target.value)}>

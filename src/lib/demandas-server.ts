@@ -25,7 +25,7 @@ export async function demandaInfo(supabase: SupabaseClient, kind: DemandaKind, i
   } else if (kind === 'alteracao') {
     const { data } = await supabase.from('alteracoes').select('*, posts(title), clients(name), alteracao_etapas(profile_id)').eq('id', id).maybeSingle();
     if (data) r = {
-      title: [one(data.clients as Cli)?.name, one(data.posts as unknown as { title: string } | null)?.title].filter(Boolean).join(' · ') || 'Alteração',
+      title: [one(data.clients as Cli)?.name, (data.nome as string | null)?.trim() || one(data.posts as unknown as { title: string } | null)?.title].filter(Boolean).join(' · ') || 'Alteração',
       creatorId: data.created_by, creatorName: data.created_by_name,
       assigneeIds: [...new Set(((data.alteracao_etapas ?? []) as { profile_id: string | null }[]).map((e) => e.profile_id).filter((x): x is string => !!x))],
       open: ['fazendo', 'revisao'].includes(data.status),
@@ -82,7 +82,7 @@ export async function loadEquipeAbertas(supabase: SupabaseClient, today: string)
  */
 async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { createdBy?: string; open?: boolean }): Promise<{ rows: DemandaRow[]; error: string | null }> {
   const since = new Date(Date.now() - 183 * 86400e3).toISOString();
-  const ALT = 'id, status, created_at, created_by_name, sent_at, forward_note, publish_date, clients(name), posts(title), alteracao_etapas(id, ordem, name, profile_id, due_date, status, done_at)';
+  const ALT = 'id, nome, status, created_at, created_by_name, sent_at, forward_note, publish_date, clients(name), posts(title), alteracao_etapas(id, ordem, name, profile_id, due_date, status, done_at)';
   // filtro comum: quem pediu + recentes, ou só os abertos
   const q = (table: string, sel: string, open: string[], dateCol = 'updated_at') => {
     let x = supabase.from(table).select(sel);
@@ -117,7 +117,7 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
     const last = etapas[etapas.length - 1];
     const doneAt = etapas.filter((e) => e.done_at).map((e) => e.done_at!).sort().pop() ?? null;
     rows.push({
-      kind: 'alteracao', id: a.id, paraIds: vez?.profile_id ? [vez.profile_id] : [], pedidoPor: a.created_by_name, tipo: 'Alteração', title: [one(a.clients as Cli)?.name, one(a.posts as unknown as { title: string } | null)?.title].filter(Boolean).join(' · '),
+      kind: 'alteracao', id: a.id, paraIds: vez?.profile_id ? [vez.profile_id] : [], pedidoPor: a.created_by_name, tipo: 'Alteração', title: [one(a.clients as Cli)?.name, (a.nome as string | null)?.trim() || one(a.posts as unknown as { title: string } | null)?.title].filter(Boolean).join(' · '),
       cliente: one(a.clients as Cli)?.name ?? 'Cliente', para: etapas.map((e) => e.name).join(' → ') || 'Equipe',
       due: (a.status === 'fazendo' ? vez?.due_date : last?.due_date) ?? null, entregue: a.status === 'fazendo' ? null : doneAt, criado: a.created_at,
       estado: estado(a.status === 'fazendo', a.status === 'revisao', a.status === 'enviada'),

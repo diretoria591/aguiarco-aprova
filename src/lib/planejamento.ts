@@ -8,6 +8,8 @@ export type PlanStatus = 'fazendo' | 'entregue' | 'concluido' | 'cancelado';
 export type PlanApresentacao = '' | 'reuniao' | 'whatsapp';
 
 export interface Planejamento {
+  /** nome que quem pediu deu (opcional) */
+  nome?: string;
   id: string;
   client_id: string;
   profile_id: string | null;
@@ -40,7 +42,7 @@ export const colunaOf = (p: Pick<Planejamento, 'status'>): PlanColuna =>
   p.status === 'fazendo' ? 'fazer' : p.status === 'entregue' ? 'apresentar' : 'concluido';
 
 /** "Planejamento de dezembro/2026" */
-export const planTitle = (p: Pick<Planejamento, 'ref_month'>) => `Planejamento de ${monthLabel(p.ref_month).toLowerCase()}`;
+export const planTitle = (p: Pick<Planejamento, 'ref_month'> & { nome?: string | null }) => p.nome?.trim() || `Planejamento de ${monthLabel(p.ref_month).toLowerCase()}`;
 
 /** Data marcada para apresentar (reunião ou WhatsApp agendado). */
 export const dataApresentacao = (p: Pick<Planejamento, 'apresentacao' | 'meeting_date' | 'whatsapp_date'>) =>
