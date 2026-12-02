@@ -14,7 +14,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   if (!UUID.test(id)) notFound();
   const supabase = await createClient();
 
-  const [clientRes, postsRes, eventsRes] = await Promise.all([
+  const [clientRes, postsRes, eventsRes, othersRes] = await Promise.all([
     supabase.from('clients').select('*').eq('id', id).maybeSingle(),
     supabase
       .from('posts')
@@ -29,6 +29,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       .eq('client_id', id)
       .order('created_at', { ascending: false })
       .limit(60),
+    supabase.from('clients').select('id, name').neq('id', id).order('name'),
   ]);
   if (!clientRes.data) notFound();
 
@@ -38,5 +39,5 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     comments: [...p.comments].sort((a, b) => a.created_at.localeCompare(b.created_at)),
   }));
 
-  return <ClientView client={clientRes.data as Client} posts={posts} events={(eventsRes.data ?? []) as ActivityLog[]} />;
+  return <ClientView client={clientRes.data as Client} posts={posts} events={(eventsRes.data ?? []) as ActivityLog[]} others={(othersRes.data ?? []) as { id: string; name: string }[]} />;
 }
