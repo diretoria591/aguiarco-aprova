@@ -16,7 +16,7 @@ import { designTitle } from '@/lib/design';
 import { Conversa } from '@/components/admin/conversa';
 import { EditarBtn } from '@/components/admin/editar-demanda';
 import { DesignLive } from '@/components/admin/design-live';
-import { FORMATOS, formatoOf, type DesignPedido, type Designer } from '@/lib/design';
+import { formatosLabel, type DesignPedido, type Designer } from '@/lib/design';
 import type { Client } from '@/lib/types';
 
 /** Design: textos entregues que podem ir para a designer e as artes que a pessoa pediu. */
@@ -180,7 +180,7 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
           <div key={x.id} className="small muted">Legenda com <b>{x.assignee_name || 'a equipe'}</b>{x.due_date ? ` · prazo ${dayLabel(x.due_date)}` : ''} · {x.status === 'fazendo' ? 'escrevendo' : 'pronta'}</div>
         ))}
         {ligadas.map((d) => (
-          <div key={d.id} className="small muted">Em design com <b>{d.designer_name || 'a designer'}</b> · {FORMATOS[formatoOf(d.formato)].label}{d.due_date ? ` · prazo ${dayLabel(d.due_date)}` : ''}</div>
+          <div key={d.id} className="small muted">Em design com <b>{d.designer_name || 'a designer'}</b> · {formatosLabel(d)}{d.due_date ? ` · prazo ${dayLabel(d.due_date)}` : ''}</div>
         ))}
         {podeDesign && !envio && (
           <div className="row">

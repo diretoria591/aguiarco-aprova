@@ -7,7 +7,7 @@ import { teamMail } from '@/lib/team-mail';
 import { dayLabel } from '@/lib/alteracoes';
 import { firstName } from '@/lib/format';
 import { writerName, type PedidoRoteiro } from '@/lib/pedidos-roteiro';
-import { FORMATOS, designTitle, type DesignFormato, type DesignPedido } from '@/lib/design';
+import { designTitle, limparFormatos, type DesignFormato, type DesignPedido } from '@/lib/design';
 import { DESIGN_SELECT, normDesign } from '@/lib/design-server';
 import { checkCarga } from '@/lib/carga-server';
 
@@ -66,7 +66,7 @@ function notifyDesigner(supabase: Supa, d: DesignPedido, kind: 'nova' | 'volta',
 export async function createDesign(input: {
   /** demanda de texto de origem; sem ela é um pedido de arte direto (cliente + link do texto opcional) */
   pedidoId: string | null; clientId?: string | null; docUrl?: string;
-  profileId: string; formato: DesignFormato; publishDate: string | null; due: string;
+  profileId: string; formatos: DesignFormato[]; publishDate: string | null; due: string;
   referencias: string; observacoes: string;
   /** "Muito urgente": libera o dia em que a designer já está no limite */
   urgente?: boolean;
@@ -74,7 +74,8 @@ export async function createDesign(input: {
   const u = await me();
   if (!u) return { ok: false, error: 'Faça login de novo.' };
   if (!input.profileId) return { ok: false, error: 'Escolha a designer.' };
-  if (!(input.formato in FORMATOS)) return { ok: false, error: 'Escolha o formato da arte.' };
+  const formatos = limparFormatos(input.formatos);
+  if (!formatos.length) return { ok: false, error: 'Escolha o formato da arte.' };
   if (!input.due || !YMD.test(input.due)) return { ok: false, error: 'Escolha o prazo.' };
   const publish = input.publishDate && YMD.test(input.publishDate) ? input.publishDate : null;
   if (!publish) return { ok: false, error: 'Escolha a data de publicação.' };
@@ -112,7 +113,7 @@ export async function createDesign(input: {
     const { data, error } = await supabase.from('design_pedidos').insert({
       ...origem,
       profile_id: input.profileId, designer_name: writerName(prof as { name: string; nickname: string | null }),
-      formato: input.formato, publish_date: publish, due_date: input.due,
+      formato: formatos[0], formatos, publish_date: publish, due_date: input.due,
       referencias: input.referencias.trim().slice(0, 4000), observacoes: input.observacoes.trim().slice(0, 4000),
       created_by: u.id, created_by_name: u.name,
     }).select(DESIGN_SELECT).single();

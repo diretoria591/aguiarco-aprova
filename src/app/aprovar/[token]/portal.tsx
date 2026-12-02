@@ -189,8 +189,8 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
             <div className="card empty"><p style={{ margin: 0 }}>Nenhum conteúdo aqui.</p></div>
           )}
         </div>
-        {/* quando não há mais nada para aprovar: recado para a equipe sobre o calendário e a estratégia */}
-        {allPosts.length > 0 && cAll.pendente === 0 && (
+        {/* sempre no fim da página: recado para a equipe sobre o calendário e a estratégia */}
+        {allPosts.length > 0 && (
           <FeedbackBox token={token} supabase={supabase} askName={askName} />
         )}
         <footer className="pfoot">

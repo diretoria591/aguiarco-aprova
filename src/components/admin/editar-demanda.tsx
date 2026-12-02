@@ -8,7 +8,7 @@ import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
 import { addMonths, currentMonth, monthLabel, todayYMD } from '@/lib/format';
 import { ConteudoEditor, conteudoVazio, fromItem, toItem } from '@/components/admin/agendamento-ui';
 import { diaCheio } from '@/lib/carga';
-import { FORMATOS, FORMATO_KEYS } from '@/lib/design';
+import { FORMATOS, FORMATO_KEYS, formatosDe } from '@/lib/design';
 import { REDES, TIPOS_PERFIL, isAgendamento } from '@/lib/perfil';
 import type { DemandaKind } from '@/lib/demandas';
 import { editDemanda, getEditDados, type EditDados } from '@/app/dashboard/subi/actions';
@@ -132,9 +132,14 @@ function EditarDemanda({ kind, id, onClose }: { kind: DemandaKind; id: string; o
 
           {d.kind === 'design' && (
             <>
-              <div className="field"><label>Formato da arte</label>
+              <div className="field"><label>Formato da arte <span className="muted small">(pode marcar mais de um)</span></label>
                 <div className="chips">
-                  {FORMATO_KEYS.map((k) => <button key={k} type="button" className={`chip-opt${d.formato === k ? ' on' : ''}`} onClick={() => set({ formato: k })}>{FORMATOS[k].label}</button>)}
+                  {FORMATO_KEYS.map((k) => {
+                    const cur = formatosDe(d);
+                    const on = cur.includes(k);
+                    const next = on ? (cur.length > 1 ? cur.filter((x) => x !== k) : cur) : FORMATO_KEYS.filter((x) => x === k || cur.includes(x));
+                    return <button key={k} type="button" aria-pressed={on} className={`chip-opt${on ? ' on' : ''}`} onClick={() => set({ formatos: next, formato: next[0] })}>{FORMATOS[k].label}</button>;
+                  })}
                 </div>
               </div>
               <div className="field" style={{ maxWidth: 360 }}><label>Data de publicação</label>

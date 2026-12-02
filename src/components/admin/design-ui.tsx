@@ -9,7 +9,7 @@ import { UploadForm } from '@/components/admin/upload-form';
 import { fmtDate } from '@/lib/format';
 import { dayLabel, worksOn } from '@/lib/alteracoes';
 import {
-  DESIGN_STATUS, FOLGA_PUBLICACAO, FORMATOS, FORMATO_KEYS, defaultDesigner, designTitle, designerName, formatoOf, isTight, suggestDesignDue,
+  DESIGN_STATUS, FOLGA_PUBLICACAO, FORMATOS, FORMATO_KEYS, defaultDesigner, designTitle, designerName, formatoOf, formatosLabel, isTight, suggestDesignDue,
   type DesignFormato, type DesignPedido, type Designer,
 } from '@/lib/design';
 import type { Client } from '@/lib/types';
@@ -42,7 +42,7 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
   const { toast } = useUI();
   const first = defaultDesigner(designers);
   const [who, setWho] = useState<string | null>(first?.id ?? null);
-  const [formato, setFormato] = useState<DesignFormato>('feed');
+  const [formatos, setFormatos] = useState<DesignFormato[]>(['feed']);
   const [publish, setPublish] = useState('');
   const [due, setDue] = useState(() => (first ? suggestDesignDue(first.days, today, null).due : ''));
   /** a pessoa mexeu no prazo: não sugere de novo por cima */
@@ -74,7 +74,7 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
     if (depoisDe && due <= depoisDe) return toast(`O prazo da arte precisa ser depois do prazo da legenda (${dayLabel(depoisDe)}).`, 'err');
     if (cheio && !urgente) return toast(`${w ? designerName(w) : 'A designer'} já está com o dia cheio. Escolha outro dia ou marque “Muito urgente”.`, 'err');
     setBusy(true);
-    const r = await createDesign({ pedidoId, clientId: direto ? clientId : null, docUrl: direto ? doc : undefined, profileId: who, formato, publishDate: publish, due, referencias: refs, observacoes: obs, urgente });
+    const r = await createDesign({ pedidoId, clientId: direto ? clientId : null, docUrl: direto ? doc : undefined, profileId: who, formatos, publishDate: publish, due, referencias: refs, observacoes: obs, urgente });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast(`Enviado para ${w ? designerName(w) : 'a designer'} · prazo ${dayLabel(due)}`);
@@ -115,11 +115,17 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
           ))}
         </div>
       </div>
-      <div className="field"><label>Formato da arte</label>
+      <div className="field"><label>Formato da arte <span className="muted small">(pode marcar mais de um)</span></label>
         <div className="chips">
-          {FORMATO_KEYS.map((k) => (
-            <button key={k} type="button" className={`chip-opt${formato === k ? ' on' : ''}`} onClick={() => setFormato(k)}>{FORMATOS[k].label}</button>
-          ))}
+          {FORMATO_KEYS.map((k) => {
+            const on = formatos.includes(k);
+            return (
+              <button key={k} type="button" aria-pressed={on} className={`chip-opt${on ? ' on' : ''}`}
+                onClick={() => setFormatos(on ? (formatos.length > 1 ? formatos.filter((x) => x !== k) : formatos) : FORMATO_KEYS.filter((x) => x === k || formatos.includes(x)))}>
+                {on && <Icon name="check" />}{FORMATOS[k].label}
+              </button>
+            );
+          })}
         </div>
       </div>
       <div className="row2">
@@ -210,7 +216,7 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
           <div style={{ minWidth: 0 }}>
             <div className="alt-title">{designTitle(d)}</div>
             <div className="small muted">
-              {FORMATOS[formatoOf(d.formato)].label}
+              {formatosLabel(d)}
               {showDesigner || !mine ? <> · faz: <b>{d.designer_name || 'sem designer'}</b></> : null}
               {d.created_by_name ? ` · pedido por ${d.created_by_name}` : ''}
               {d.origem ? ` · texto: ${d.origem}` : ''}
@@ -285,7 +291,7 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
           onClose={() => setUpload(null)}
           onDone={() => router.refresh()}
           preset={{
-            title: `${FORMATOS[formatoOf(d.formato)].label}${d.origem ? ` · ${d.origem.split(' · ').slice(1).join(' · ')}` : ''}`.slice(0, 200),
+            title: `${formatosLabel(d)}${d.origem ? ` · ${d.origem.split(' · ').slice(1).join(' · ')}` : ''}`.slice(0, 200),
             format: FORMATOS[formatoOf(d.formato)].post,
             scheduled: d.publish_date,
             artUrl: d.arte_url,

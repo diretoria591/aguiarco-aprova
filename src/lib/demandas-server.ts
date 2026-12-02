@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { pedidoTitle, tipoOf, TIPOS } from './pedidos-roteiro';
-import { designTitle, FORMATOS, formatoOf } from './design';
+import { designTitle, formatosLabel } from './design';
 import { planTitle } from './planejamento';
 import { isAgendamento, perfilCliente, perfilTitle, type PerfilItem } from './perfil';
 import type { DemandaKind, DemandaRow, DemandaEstado } from './demandas';
@@ -127,7 +127,7 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
   }
   for (const d of des.data ?? []) {
     rows.push({
-      kind: 'design', id: d.id, paraIds: d.profile_id ? [d.profile_id] : [], pedidoPor: d.created_by_name, tipo: `Arte · ${FORMATOS[formatoOf(d.formato)].label}`, title: designTitle({ ...d, clients: one(d.clients as Cli) }),
+      kind: 'design', id: d.id, paraIds: d.profile_id ? [d.profile_id] : [], pedidoPor: d.created_by_name, tipo: `Arte · ${formatosLabel(d)}`, title: designTitle({ ...d, clients: one(d.clients as Cli) }),
       cliente: one(d.clients as Cli)?.name ?? 'Cliente', para: d.designer_name || 'Design', due: d.due_date, entregue: d.delivered_at, criado: d.created_at,
       estado: estado(['aguardando', 'fazendo'].includes(d.status), d.status === 'revisao', d.status === 'entregue'),
       status: d.status === 'aguardando' ? `Na fila de ${d.designer_name}` : d.status === 'fazendo' ? `${d.designer_name} está fazendo` : d.status === 'revisao' ? 'Arte pronta · falta conferir' : d.status === 'entregue' ? (d.post_id ? 'Com o cliente' : 'Entregue') : 'Cancelada',
