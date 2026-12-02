@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { ClientePill } from '@/components/admin/filtros-demanda';
 import { cardCor, type CoresClientes } from '@/lib/cliente-cor';
+import { DriveBtn } from '@/components/admin/cliente-drive';
 
 /**
  * Demanda resumida (cor do cliente, tipo, título curto, prazo e "Abrir demanda").
@@ -21,7 +22,10 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
       <div className="dem-wrap" style={cardCor(cliente, cores)}>
         <div className="dem-wrap-top">
           <ClientePill nome={cliente} cores={cores} />
-          <button type="button" className="btn sm ghost" onClick={() => setOpen(false)}><Icon name="x" />Recolher</button>
+          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <DriveBtn cliente={cliente} />
+            <button type="button" className="btn sm ghost" onClick={() => setOpen(false)}><Icon name="x" />Recolher</button>
+          </span>
         </div>
         {children}
       </div>

@@ -19,6 +19,7 @@ import type { DemandaRow } from '@/lib/demandas';
 import type { QuadroCard } from '@/lib/quadro';
 import { Quadro } from '@/components/admin/quadro';
 import type { CoresClientes } from '@/lib/cliente-cor';
+import { DriveProvider, type DrivesClientes } from '@/components/admin/cliente-drive';
 import { ClienteChips, MesNav, type ClienteOpcao } from '@/components/admin/filtros-demanda';
 import { DemandaCompacta } from '@/components/admin/demanda-compacta';
 import { DesignStatusTag } from '@/components/admin/design-ui';
@@ -53,10 +54,12 @@ const NOVAS: { key: NovaKey; icon: IconName; title: string; sub: string; reviewe
 ];
 const TEXTO_TIPOS: Record<'texto' | 'roteiro' | 'stories', PedidoTipo[]> = { texto: ['copy', 'legenda', 'texto'], roteiro: ['roteiro'], stories: ['stories'] };
 
-export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe, cores, filtros, quadro }: {
+export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe, cores, drives, filtros, quadro }: {
   aba: HubAba; abas: HubAba[]; reviewer: boolean; meId: string; today: string; children?: ReactNode;
   /** cor de cada cliente */
   cores?: CoresClientes;
+  /** pasta de fotos e vídeos de cada cliente no Drive */
+  drives?: DrivesClientes;
   /** Para eu fazer: botões de cliente e mês (filtro no servidor, pela URL) */
   filtros?: {
     opcoes: ClienteOpcao[]; cliente: string; mes: string; atual: string;
@@ -73,7 +76,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
   quadro?: QuadroCard[];
 }) {
   return (
-    <>
+    <DriveProvider value={drives}>
       <div className="hello">
         <div><p className="eyebrow">Tudo num lugar só</p><h1><b>Demandas</b></h1></div>
         {aba !== 'nova' && <Link className="btn" href="/dashboard/demandas?aba=nova"><Icon name="plus" />Nova demanda</Link>}
@@ -187,7 +190,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
       {aba === 'quadro' && quadro && <Quadro cards={quadro} today={today} cores={cores} equipe={reviewer} />}
 
       {aba === 'equipe' && equipe && <Equipe rows={equipe.rows} team={equipe.team} today={today} cores={cores} />}
-    </>
+    </DriveProvider>
   );
 }
 

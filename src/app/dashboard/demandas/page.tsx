@@ -13,6 +13,7 @@ import { PLAN_SELECT, loadEstrategistas } from '@/lib/planejamento-server';
 import { loadEquipeAbertas, loadSubi } from '@/lib/demandas-server';
 import { DemandasView } from './demandas-view';
 import { loadCores } from '@/lib/cliente-cor-server';
+import { loadDrives } from '@/lib/cliente-drive-server';
 import { loadQuadro } from '@/lib/quadro-server';
 import { addDays, etapasOf } from '@/lib/alteracoes';
 import { perfilCliente } from '@/lib/perfil';
@@ -41,7 +42,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
   const clientsRes = await supabase.from('clients').select('id, name, strategist_id, client_type').order('name');
   const allClients = (clientsRes.data ?? []) as { id: string; name: string; strategist_id: string | null; client_type: string | null }[];
   const clients = allClients.map((c) => ({ id: c.id, name: c.name }));
-  const cores = await loadCores(supabase);
+  const [cores, drives] = await Promise.all([loadCores(supabase), loadDrives(supabase)]);
 
   /* ---------- Para eu fazer ---------- */
   if (aba === 'fazer') {
@@ -124,7 +125,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
     const f = <T,>(list: T[], it: (x: T) => Item) => list.filter((x) => passa(it(x)));
 
     return (
-      <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores}
+      <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives}
         filtros={{ opcoes, cliente: cli, mes, atual: month, prazo: pedido, mostrando: prazo, vazioHoje, contagem, fimSemana }}
         fazer={{ artes: f(artesF, itArte), planos: f(planos, itPlano), relatorios: f(rotina.relatorios, itRel), agendar: f(agendarGrupos, itAg) }}>
         <DemandasView bare rows={f(rows, itAlt)} error={error} meId={me} name={v.view.name} cliente={null} today={today} cores={cores}
@@ -139,7 +140,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
   /* ---------- Que eu pedi ---------- */
   if (aba === 'pedi') {
     const subi = await loadSubi(supabase, me, today);
-    return <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} pedi={subi} />;
+    return <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives} pedi={subi} />;
   }
 
   /* ---------- Nova demanda ---------- */
@@ -148,7 +149,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
       loadWriters(supabase), loadDesigners(supabase), loadDoers(supabase), reviewer ? loadEstrategistas(supabase) : Promise.resolve([]),
     ]);
     return (
-      <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} novo={sp.novo ?? null}
+      <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives} novo={sp.novo ?? null}
         nova={{
           writers, designers, doers, estrategistas, clients, month,
           planClients: allClients.filter((c) => c.client_type !== 'pontual').map((c) => ({ id: c.id, name: c.name, strategist_id: c.strategist_id })),
@@ -159,7 +160,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
   /* ---------- Quadro da equipe (só leitura) ---------- */
   if (aba === 'quadro') {
     const cards = await loadQuadro(supabase, me, reviewer, today);
-    return <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} quadro={cards} />;
+    return <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives} quadro={cards} />;
   }
 
   /* ---------- Conferir (Kim e João) ---------- */
@@ -171,7 +172,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
     ]);
     const { count: altRevisar } = await supabase.from('alteracoes').select('id', { count: 'exact', head: true }).eq('status', 'revisao');
     return (
-      <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores}
+      <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives}
         conferir={{
           textos: board.revisao, artes: (artes.data ?? []).map((r) => normDesign(r as Record<string, unknown>)),
           perfis: (perfis.data ?? []) as PerfilPedido[], alteracoes: altRevisar ?? 0,
@@ -185,7 +186,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
     supabase.from('profiles').select('id, name, nickname, max_por_dia').order('name'),
   ]);
   return (
-    <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores}
+    <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives}
       equipe={{ rows: abertas.rows, team: (team.data ?? []) as { id: string; name: string; nickname: string | null; max_por_dia: number | null }[] }} />
   );
 }
