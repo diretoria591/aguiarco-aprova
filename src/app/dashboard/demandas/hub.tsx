@@ -37,7 +37,7 @@ const ABAS: Record<HubAba, { label: string; icon: IconName; hint: string }> = {
   fazer: { label: 'Para eu fazer', icon: 'check', hint: 'Tudo o que está com você: textos, artes, alterações, perfil, planejamento, relatórios e agendamentos.' },
   pedi: { label: 'Que eu pedi', icon: 'send', hint: '' },
   nova: { label: 'Nova demanda', icon: 'plus', hint: 'Escolha o que você precisa.' },
-  quadro: { label: 'Quadro da equipe', icon: 'layers', hint: 'A equipe toda em colunas. As colunas mudam sozinhas conforme cada pessoa marca o andamento. Vermelho = atrasado.' },
+  quadro: { label: 'Quadro da equipe', icon: 'layers', hint: 'A equipe toda pelo prazo: vencido, vence hoje, amanhã e até a próxima semana. Clique no cartão para abrir.' },
   conferir: { label: 'Conferir', icon: 'eye', hint: 'Entregas esperando você ou o João conferirem.' },
   equipe: { label: 'Equipe', icon: 'users', hint: 'O que cada pessoa tem aberto agora. Atrasadas primeiro.' },
 };
@@ -93,7 +93,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
       </div>
       {aba !== 'nova' && aba !== 'pedi' && <BuscaDemandas today={today} reviewer={reviewer} cores={cores} />}
       {ABAS[aba].hint && aba !== 'fazer' && <p className="muted small" style={{ margin: '-8px 0 14px' }}>
-        {aba === 'quadro' && !reviewer ? 'Suas demandas em colunas: o que você precisa fazer, o que está fazendo, o que está em revisão e o que já foi feito. Vermelho = atrasado.' : ABAS[aba].hint}
+        {aba === 'quadro' && !reviewer ? 'Suas demandas pelo prazo: vencido, vence hoje, amanhã e até a próxima semana. Clique no cartão para abrir.' : ABAS[aba].hint}
       </p>}
 
       {aba === 'fazer' && fazer && (

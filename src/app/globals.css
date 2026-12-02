@@ -1385,3 +1385,11 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .mover-item svg{width:16px;height:16px}
 @media (max-width:640px){.sel-acts{margin-left:0;width:100%}.sel-acts .btn{flex:1}}
 .mcard .pick ~ .thumb .multi{right:46px}
+/* quadro por prazo */
+.quadro-modo{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.quadro.quadro-prazo{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (max-width:1300px){.quadro.quadro-prazo{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:900px){.quadro.quadro-prazo{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.quadro.quadro-prazo{grid-template-columns:1fr}}
+.quadro-col.hot h3{color:var(--late)}
+.linkbtn{background:none;border:0;padding:0;color:var(--brown);text-decoration:underline;cursor:pointer;font:inherit}

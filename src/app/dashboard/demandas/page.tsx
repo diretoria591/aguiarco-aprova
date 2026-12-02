@@ -37,8 +37,9 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
   const today = todayYMD();
   const month = currentMonth();
   const reviewer = v.view.owner || v.view.sections.includes('alteracoes');
-  const abas: HubAba[] = reviewer ? ['fazer', 'pedi', 'nova', 'quadro', 'conferir', 'equipe'] : ['fazer', 'pedi', 'nova', 'quadro'];
-  const aba: HubAba = (abas as string[]).includes(sp.aba ?? '') ? (sp.aba as HubAba) : 'fazer';
+  // o quadro vem primeiro e é o que abre de cara (links com filtro de cliente/prazo continuam abrindo "Para eu fazer")
+  const abas: HubAba[] = reviewer ? ['quadro', 'fazer', 'pedi', 'nova', 'conferir', 'equipe'] : ['quadro', 'fazer', 'pedi', 'nova'];
+  const aba: HubAba = (abas as string[]).includes(sp.aba ?? '') ? (sp.aba as HubAba) : sp.cliente || sp.prazo || sp.mes ? 'fazer' : 'quadro';
   const clientsRes = await supabase.from('clients').select('id, name, strategist_id, client_type').order('name');
   const allClients = (clientsRes.data ?? []) as { id: string; name: string; strategist_id: string | null; client_type: string | null }[];
   const clients = allClients.map((c) => ({ id: c.id, name: c.name }));

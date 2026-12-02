@@ -173,7 +173,7 @@ export async function deliverDesign(input: { id: string; arteUrl: string; note: 
         subject: `Arte pronta: ${what} (${cur.designer_name || 'design'})`,
         lead: `${cur.designer_name || 'A designer'} entregou a arte de ${what}.${cur.due_date ? ` O prazo era ${dayLabel(cur.due_date, true)}.` : ''}`,
         extra: [`Arte: ${arte}`, d.entrega_note ? `Recado: ${d.entrega_note}` : ''].filter(Boolean).join('\n'),
-        button: 'Conferir a arte', path: '/dashboard/demandas',
+        button: 'Conferir a arte', path: '/dashboard/demandas?aba=pedi',
         foot: 'Confira e marque como entregue, ou peça ajuste. Depois, envie para o cliente aprovar.',
         key: `design-${cur.id}-entregue`,
       });
