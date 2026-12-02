@@ -11,7 +11,7 @@ const LONG = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sáb
 const SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
 /** Pessoa que pode fazer alterações (perfil da equipe com "faz alterações"). */
-export type Doer = { id: string; name: string; nickname: string; email: string; job: string; days: number[]; hours: string };
+export type Doer = { id: string; name: string; nickname: string; email: string; job: string; days: number[]; hours: string; /** agenda posts */ agenda?: boolean };
 export const doerName = (d: { name: string; nickname?: string | null }) => (d.nickname || '').trim() || d.name.trim().split(/\s+/)[0] || 'Equipe';
 
 /** Dia da semana ISO (1 = segunda … 7 = domingo) de uma data YYYY-MM-DD. */

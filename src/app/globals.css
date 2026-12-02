@@ -1345,3 +1345,21 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 /* estrategista: números novos da social media */
 .task-banner.numeros-banner{background:var(--ok-bg);border-color:#BFE3CC;border-left-color:var(--ok)}
 .task-banner.numeros-banner b{color:var(--ok)}
+
+/* área do cliente: feedback para a equipe no fim */
+.pfeedback{padding:20px;margin-top:22px;display:grid;gap:10px;border-left:4px solid var(--sand)}
+.pfeedback h3{margin:0;font-size:19px;font-weight:400} .pfeedback h3 b{font-weight:600}
+.pfeedback p{margin:0;font-size:14px;line-height:1.55}
+.pfeedback .btn{justify-self:start}
+.pfeedback.ok{place-items:center;text-align:center;border-left-color:var(--ok)}
+.pfeedback.ok .btn{justify-self:center}
+.pfeedback .ring{width:52px;height:52px;border-radius:50%;background:var(--ok-bg);color:var(--ok);display:grid;place-items:center}
+.pfeedback .ring svg{width:24px;height:24px}
+
+/* equipe: feedback do cliente */
+.task-banner.fb-banner{display:grid;gap:10px;background:#FFF6EC;border-color:#F3D3B0;border-left-color:var(--fix)}
+.fb-banner .fb-head b{color:var(--fix)}
+.fb-item{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;display:grid;gap:6px}
+.fb-item p{margin:0;font-size:14.5px;line-height:1.5;white-space:pre-wrap}
+.fb-meta{font-size:12.5px;color:var(--muted)} .fb-meta b{color:var(--ink)}
+.fb-act{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}

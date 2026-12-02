@@ -129,6 +129,8 @@ export interface Profile {
   writes_roteiros?: boolean;
   /** faz artes (aparece em "Enviar para design" e tem a seção Design) */
   does_design?: boolean;
+  /** agenda os posts aprovados (Demandas: o que agendar e em que dia; aparece no Pedido de agendamento) */
+  does_scheduling?: boolean;
   /** limite de entregas no mesmo dia (null = sem limite) */
   max_por_dia?: number | null;
   nickname?: string;

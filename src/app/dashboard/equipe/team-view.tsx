@@ -199,6 +199,10 @@ function DeliveryRow({ u }: { u: Profile }) {
         onClick={() => save({ does_design: !u.does_design }, u.does_design ? 'Saiu da lista de quem faz artes' : 'Aparece em “Enviar para design” (libere a aba Design nas permissões)')}>
         {u.does_design ? 'Faz artes ✓' : 'Faz artes'}
       </button>
+      <button className={u.does_scheduling ? 'on' : ''} aria-pressed={!!u.does_scheduling}
+        onClick={() => save({ does_scheduling: !u.does_scheduling }, u.does_scheduling ? 'Saiu da lista de quem agenda' : 'Agenda: recebe em Demandas o que agendar e aparece no Pedido de agendamento')}>
+        {u.does_scheduling ? 'Agenda ✓' : 'Agenda'}
+      </button>
       {(u.does_changes || u.does_design || u.writes_roteiros) && (
         <>
           <span className="small muted">Entrega:</span>

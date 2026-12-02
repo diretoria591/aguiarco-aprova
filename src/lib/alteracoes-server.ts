@@ -19,10 +19,10 @@ const lastAsk = (p: Post) => [...(p.comments ?? [])]
   .reverse().find((c) => c.author_role === 'client' && c.kind === 'adjustment') ?? null;
 
 export async function loadDoers(supabase: SupabaseClient): Promise<Doer[]> {
-  const { data } = await supabase.from('profiles')
-    .select('id, name, nickname, email, job, delivery_days, delivery_hours, does_changes').eq('does_changes', true).order('name');
-  return ((data ?? []) as { id: string; name: string; nickname: string | null; email: string; job: string | null; delivery_days: number[] | null; delivery_hours: string | null }[])
-    .map((p) => ({ id: p.id, name: p.name || 'Equipe', nickname: p.nickname ?? '', email: p.email, job: p.job ?? '', days: p.delivery_days ?? [1, 2, 3, 4, 5], hours: p.delivery_hours ?? '' }));
+  // '*': funciona com ou sem a coluna de quem agenda (does_scheduling)
+  const { data } = await supabase.from('profiles').select('*').eq('does_changes', true).order('name');
+  return ((data ?? []) as { id: string; name: string; nickname: string | null; email: string; job: string | null; delivery_days: number[] | null; delivery_hours: string | null; does_scheduling?: boolean }[])
+    .map((p) => ({ id: p.id, name: p.name || 'Equipe', nickname: p.nickname ?? '', email: p.email, job: p.job ?? '', days: p.delivery_days ?? [1, 2, 3, 4, 5], hours: p.delivery_hours ?? '', agenda: !!p.does_scheduling }));
 }
 
 const ALT_SELECT = '*, alteracao_etapas(*), alteracao_media(*), posts(*, post_media(*), comments(*)), clients(*)';
