@@ -19,6 +19,7 @@ import type { DemandaRow } from '@/lib/demandas';
 import type { QuadroCard } from '@/lib/quadro';
 import { Quadro } from '@/components/admin/quadro';
 import type { CoresClientes } from '@/lib/cliente-cor';
+import { BuscaDemandas } from '@/components/admin/busca-demandas';
 import { DriveProvider, type DrivesClientes } from '@/components/admin/cliente-drive';
 import { ClienteChips, MesNav, type ClienteOpcao } from '@/components/admin/filtros-demanda';
 import { DemandaCompacta } from '@/components/admin/demanda-compacta';
@@ -90,6 +91,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
           </Link>
         ))}
       </div>
+      {aba !== 'nova' && aba !== 'pedi' && <BuscaDemandas today={today} reviewer={reviewer} cores={cores} />}
       {ABAS[aba].hint && aba !== 'fazer' && <p className="muted small" style={{ margin: '-8px 0 14px' }}>
         {aba === 'quadro' && !reviewer ? 'Suas demandas em colunas: o que você precisa fazer, o que está fazendo, o que está em revisão e o que já foi feito. Vermelho = atrasado.' : ABAS[aba].hint}
       </p>}
