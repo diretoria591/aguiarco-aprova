@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type TextareaHTMLAttributes } from 'react';
 import { Icon } from '@/components/icon';
 import { Modal, useUI } from '@/components/ui';
 import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
@@ -12,6 +12,18 @@ import { FORMATOS, FORMATO_KEYS, formatosDe } from '@/lib/design';
 import { REDES, TIPOS_PERFIL, isAgendamento } from '@/lib/perfil';
 import type { DemandaKind } from '@/lib/demandas';
 import { editDemanda, getEditDados, type EditDados } from '@/app/dashboard/subi/actions';
+
+/** Caixa de texto que cresce com o texto (nada de rolar dentro dela para ler tudo). */
+function AutoTextarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [props.value]);
+  return <textarea {...props} ref={ref} style={{ minHeight: 52, resize: 'none', overflow: 'hidden', ...props.style }} />;
+}
 
 /** Botão "Editar" que abre o formulário da demanda. */
 export function EditarBtn({ kind, id }: { kind: DemandaKind; id: string }) {
@@ -117,7 +129,7 @@ function EditarDemanda({ kind, id, onClose }: { kind: DemandaKind; id: string; o
                     <div className="field"><label>Sequência termina em</label><input className="input" type="date" value={d.periodo_fim ?? ''} min={d.periodo_inicio ?? undefined} onChange={(e) => set({ periodo_fim: e.target.value })} /></div>
                   </div>
                   <div className="field"><label>Material e links</label>
-                    <textarea className="textarea" rows={3} value={d.links ?? ''} onChange={(e) => set({ links: e.target.value })} />
+                    <AutoTextarea className="textarea" rows={3} value={d.links ?? ''} onChange={(e) => set({ links: e.target.value })} />
                   </div>
                 </>
               ) : (
@@ -131,7 +143,7 @@ function EditarDemanda({ kind, id, onClose }: { kind: DemandaKind; id: string; o
                 </div>
               )}
               <div className="field"><label>Briefing</label>
-                <textarea className="textarea" rows={5} value={d.briefing ?? ''} onChange={(e) => set({ briefing: e.target.value })} />
+                <AutoTextarea className="textarea" rows={5} value={d.briefing ?? ''} onChange={(e) => set({ briefing: e.target.value })} />
               </div>
             </>
           )}
@@ -159,7 +171,7 @@ function EditarDemanda({ kind, id, onClose }: { kind: DemandaKind; id: string; o
                 </div>
               ))}
               <div className="field"><label>Observação para a equipe</label>
-                <textarea className="textarea" rows={4} value={d.forward_note ?? ''} onChange={(e) => set({ forward_note: e.target.value })} />
+                <AutoTextarea className="textarea" rows={4} value={d.forward_note ?? ''} onChange={(e) => set({ forward_note: e.target.value })} />
               </div>
             </>
           )}
@@ -180,10 +192,10 @@ function EditarDemanda({ kind, id, onClose }: { kind: DemandaKind; id: string; o
                 <input className="input" type="date" value={d.publish_date ?? ''} onChange={(e) => set({ publish_date: e.target.value })} />
               </div>
               <div className="field"><label>Referências</label>
-                <textarea className="textarea" rows={2} value={d.referencias ?? ''} onChange={(e) => set({ referencias: e.target.value })} />
+                <AutoTextarea className="textarea" rows={2} value={d.referencias ?? ''} onChange={(e) => set({ referencias: e.target.value })} />
               </div>
               <div className="field"><label>Observações</label>
-                <textarea className="textarea" rows={3} value={d.observacoes ?? ''} onChange={(e) => set({ observacoes: e.target.value })} />
+                <AutoTextarea className="textarea" rows={3} value={d.observacoes ?? ''} onChange={(e) => set({ observacoes: e.target.value })} />
               </div>
             </>
           )}
@@ -196,7 +208,7 @@ function EditarDemanda({ kind, id, onClose }: { kind: DemandaKind; id: string; o
                 </select>
               </div>
               <div className="field"><label>Briefing</label>
-                <textarea className="textarea" rows={5} value={d.briefing ?? ''} onChange={(e) => set({ briefing: e.target.value })} />
+                <AutoTextarea className="textarea" rows={5} value={d.briefing ?? ''} onChange={(e) => set({ briefing: e.target.value })} />
               </div>
             </>
           )}
@@ -248,7 +260,7 @@ function EditarDemanda({ kind, id, onClose }: { kind: DemandaKind; id: string; o
               </div>
               )}
               <div className="field"><label>Observação</label>
-                <textarea className="textarea" rows={3} value={d.observacao ?? ''} onChange={(e) => set({ observacao: e.target.value })} />
+                <AutoTextarea className="textarea" rows={3} value={d.observacao ?? ''} onChange={(e) => set({ observacao: e.target.value })} />
               </div>
             </>
           )}
