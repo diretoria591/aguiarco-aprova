@@ -19,11 +19,17 @@ import { LiveRefresh } from '@/components/admin/live-refresh';
 import { OnboardingCard } from '@/components/admin/onboarding-card';
 import { useMe } from '@/components/admin/me';
 import { isWhatsappNote, noteBody } from '@/lib/whatsapp-note';
+import { moverConteudos } from './actions';
 
 type Filter = 'todos' | PostStatus;
 
-export function ClientView({ client, posts, events }: { client: Client; posts: Post[]; events: ActivityLog[] }) {
+export function ClientView({ client, posts, events, others = [] }: { client: Client; posts: Post[]; events: ActivityLog[]; others?: { id: string; name: string }[] }) {
   const { toast, confirm } = useUI();
+  const router = useRouter();
+  // seleção de conteúdos (cadastrou no cliente errado: mover ou apagar de uma vez)
+  const [sel, setSel] = useState<Set<string> | null>(null);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   // "Só vê" (função Agendamento): olha o cliente e os conteúdos, mas não envia, edita nem exclui
   const ro = useMe().role === 'scheduler';
   const [filter, setFilter] = useState<Filter>('todos');
@@ -70,6 +76,54 @@ export function ClientView({ client, posts, events }: { client: Client; posts: P
     ...(counts.reprovado ? [['rejected', 'Reprovados', counts.reprovado] as [Filter, string, number]] : []),
   ];
   const detail = detailId ? posts.find((p) => p.id === detailId) ?? null : null;
+  const chosen = sel ? posts.filter((p) => sel.has(p.id)) : [];
+  const allOn = !!sel && list.length > 0 && list.every((p) => sel.has(p.id));
+
+  function toggle(id: string) {
+    setSel((cur) => {
+      const n = new Set(cur ?? []);
+      if (n.has(id)) n.delete(id); else n.add(id);
+      return n;
+    });
+  }
+  function toggleAll() {
+    setSel((cur) => {
+      const n = new Set(cur ?? []);
+      if (allOn) list.forEach((p) => n.delete(p.id)); else list.forEach((p) => n.add(p.id));
+      return n;
+    });
+  }
+
+  async function apagarSel() {
+    if (!chosen.length) return;
+    const ok = await confirm({
+      title: `Apagar ${chosen.length} conteúdo${chosen.length === 1 ? '' : 's'}?`,
+      text: `Os conteúdos selecionados de ${client.name}, com arquivos e comentários, serão apagados de vez. Não dá para desfazer.`,
+      okLabel: 'Apagar',
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    const ids = chosen.map((p) => p.id);
+    const { error } = await createClient().from('posts').delete().in('id', ids);
+    setBusy(false);
+    if (error) return toast(errMsg(error), 'err');
+    await removeFiles(chosen.flatMap((p) => p.post_media.map((x) => x.storage_path))).catch(() => {});
+    toast(`${ids.length} conteúdo${ids.length === 1 ? '' : 's'} apagado${ids.length === 1 ? '' : 's'}`);
+    setSel(null);
+    router.refresh();
+  }
+
+  async function moverSel(para: { id: string; name: string }) {
+    setBusy(true);
+    const r = await moverConteudos(chosen.map((p) => p.id), client.id, para.id);
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast(`${r.n} conteúdo${r.n === 1 ? '' : 's'} movido${r.n === 1 ? '' : 's'} para ${para.name}`);
+    setMoveOpen(false);
+    setSel(null);
+    router.refresh();
+  }
 
   async function copyLink() {
     const ok = await copyText(link);
@@ -136,10 +190,35 @@ export function ClientView({ client, posts, events }: { client: Client; posts: P
                 {l}<span className="n">{n}</span>
               </button>
             ))}
+            {!ro && list.length > 0 && (
+              <button className={`tab sel-toggle ${sel ? 'on' : ''}`} onClick={() => setSel(sel ? null : new Set())}>
+                <Icon name="check" />{sel ? 'Cancelar seleção' : 'Selecionar'}
+              </button>
+            )}
           </div>
+          {sel && (
+            <div className="card sel-bar">
+              <label className="sel-all">
+                <input type="checkbox" checked={allOn} onChange={toggleAll} />
+                Selecionar todos deste filtro ({list.length})
+              </label>
+              <span className="muted small">{chosen.length} selecionado{chosen.length === 1 ? '' : 's'}</span>
+              <div className="sel-acts">
+                <button className="btn sm line" disabled={!chosen.length || busy} onClick={() => setMoveOpen(true)}><Icon name="right" />Mover para outro cliente</button>
+                <button className="btn sm danger" disabled={!chosen.length || busy} onClick={apagarSel}><Icon name="trash" />Apagar</button>
+              </div>
+            </div>
+          )}
           {list.length ? (
             <div className="mats">
-              {list.map((m) => <MaterialCard key={m.id} m={m} onOpen={() => setDetailId(m.id)} />)}
+              {list.map((m) => (
+                <MaterialCard
+                  key={m.id}
+                  m={m}
+                  picked={sel ? sel.has(m.id) : undefined}
+                  onOpen={() => (sel ? toggle(m.id) : setDetailId(m.id))}
+                />
+              ))}
             </div>
           ) : posts.length ? (
             <div className="empty"><p>{monthList.length ? 'Nada por aqui neste filtro.' : `Nenhum conteúdo de ${monthLabel(month).toLowerCase()} ainda.`}</p></div>
@@ -213,6 +292,16 @@ export function ClientView({ client, posts, events }: { client: Client; posts: P
           onDone={askNotify}
         />
       )}
+      {moveOpen && (
+        <MoverModal
+          n={chosen.length}
+          from={client.name}
+          others={others}
+          busy={busy}
+          onPick={moverSel}
+          onClose={() => setMoveOpen(false)}
+        />
+      )}
       {notifyOpen && <NotifyForm client={client} posts={posts} link={link} onClose={() => setNotifyOpen(false)} />}
       {detail && (
         <PostDetail
@@ -226,7 +315,29 @@ export function ClientView({ client, posts, events }: { client: Client; posts: P
   );
 }
 
-function MaterialCard({ m, onOpen }: { m: Post; onOpen: () => void }) {
+function MoverModal({ n, from, others, busy, onPick, onClose }: { n: number; from: string; others: { id: string; name: string }[]; busy: boolean; onPick: (c: { id: string; name: string }) => void; onClose: () => void }) {
+  const [q, setQ] = useState('');
+  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const shown = others.filter((c) => norm(c.name).includes(norm(q)));
+  return (
+    <Modal title={<>Mover <b>{n} conteúdo{n === 1 ? '' : 's'}</b></>} onClose={onClose}>
+      <p className="muted" style={{ margin: '0 0 12px' }}>Saem de {from} e vão, com arquivos, comentários e alterações, para o cliente que você escolher.</p>
+      <input className="input" autoFocus placeholder="Buscar cliente…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="mover-list">
+        {shown.map((c) => (
+          <button key={c.id} className="mover-item" disabled={busy} onClick={() => onPick(c)}>
+            <Mono name={c.name} />
+            <span>{c.name}</span>
+            <Icon name="right" />
+          </button>
+        ))}
+        {!shown.length && <p className="muted small">Nenhum cliente com esse nome.</p>}
+      </div>
+    </Modal>
+  );
+}
+
+function MaterialCard({ m, onOpen, picked }: { m: Post; onOpen: () => void; picked?: boolean }) {
   const { cover, items } = splitMedia(m.post_media);
   const f = items[0];
   const t = TYPES[m.format] ?? { label: m.format, icon: 'image' as const };
@@ -252,7 +363,8 @@ function MaterialCard({ m, onOpen }: { m: Post; onOpen: () => void }) {
   );
 
   return (
-    <article className="card mcard" onClick={onOpen} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }}>
+    <article className={`card mcard ${picked ? 'picked' : ''}`} onClick={onOpen} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }}>
+      {picked !== undefined && <span className={`pick ${picked ? 'on' : ''}`}><Icon name="check" /></span>}
       {thumb}
       <div className="mb">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
