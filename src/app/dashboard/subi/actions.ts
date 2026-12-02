@@ -8,7 +8,7 @@ import { checkCarga } from '@/lib/carga-server';
 import { firstName } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
 import { tipoOf } from '@/lib/pedidos-roteiro';
-import { FORMATOS } from '@/lib/design';
+import { formatosDe, limparFormatos } from '@/lib/design';
 import { REDES, TIPOS_PERFIL, TIPO_AGENDAR, cleanItem, itemTemConteudo, type PerfilItem } from '@/lib/perfil';
 import { ASSIGNEE_PATH, demandaInfo, loadNaoLidas } from '@/lib/demandas-server';
 import { isKind, type Comentario, type DemandaKind } from '@/lib/demandas';
@@ -109,7 +109,7 @@ export type EditDados = {
   quantidade?: number;
   tipo?: string;
   objetivo?: string; periodo_inicio?: string | null; periodo_fim?: string | null; links?: string;
-  formato?: string; publish_date?: string | null; referencias?: string; observacoes?: string;
+  formato?: string; formatos?: string[]; publish_date?: string | null; referencias?: string; observacoes?: string;
   ref_month?: string;
   forward_note?: string;
   etapas?: { id: string; name: string; profile_id: string | null; due: string | null; feita: boolean }[];
@@ -148,7 +148,7 @@ export async function getEditDados(kind: DemandaKind, id: string): Promise<{ ok:
   }
   const base = { kind, title: info.title, assignee, due: r.due_date as string | null };
   if (kind === 'roteiro') return { ok: true, dados: { ...base, tipo: tipoOf(r.tipo), briefing: r.briefing, material: r.material, quantidade: r.quantidade, objetivo: r.objetivo ?? '', periodo_inicio: r.periodo_inicio, periodo_fim: r.periodo_fim, links: r.links ?? '' } };
-  if (kind === 'design') return { ok: true, dados: { ...base, formato: r.formato, publish_date: r.publish_date, referencias: r.referencias, observacoes: r.observacoes } };
+  if (kind === 'design') return { ok: true, dados: { ...base, formato: r.formato, formatos: formatosDe(r), publish_date: r.publish_date, referencias: r.referencias, observacoes: r.observacoes } };
   if (kind === 'planejamento') return { ok: true, dados: { ...base, briefing: r.briefing, ref_month: r.ref_month } };
   return { ok: true, dados: { ...base, client_name: r.client_name, sem_cadastro: !r.client_id, redes: r.redes ?? [], itens: r.itens ?? [], observacao: r.observacao } };
 }
@@ -214,11 +214,13 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
           set('material', s(v.material, 200), 'material', old.material);
         }
       } else if (kind === 'design') {
-        if (!v.formato || !(v.formato in FORMATOS)) return { ok: false, error: 'Escolha o formato.' };
+        const fs = limparFormatos(v.formatos?.length ? v.formatos : [v.formato]);
+        if (!fs.length) return { ok: false, error: 'Escolha o formato.' };
         const pub = date(v.publish_date);
         if (!pub) return { ok: false, error: 'Escolha a data de publicação.' };
         if (due > pub) return { ok: false, error: 'O prazo da arte fica depois da publicação.' };
-        set('formato', v.formato, 'formato', old.formato);
+        set('formatos', fs, 'formato', formatosDe(old));
+        if (patch.formatos) patch.formato = fs[0];
         set('publish_date', pub, 'data de publicação', old.publish_date);
         set('referencias', s(v.referencias), 'referências', old.referencias);
         set('observacoes', s(v.observacoes), 'observações', old.observacoes);

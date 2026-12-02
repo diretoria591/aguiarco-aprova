@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { filledItems, pedidoTitle, tipoOf, TIPOS, type RoteiroItem } from './pedidos-roteiro';
-import { designTitle, FORMATOS, formatoOf } from './design';
+import { designTitle, formatosLabel } from './design';
 import { planTitle } from './planejamento';
 import { isAgendamento, perfilCliente, tipoLabel, type PerfilItem } from './perfil';
 
@@ -64,7 +64,7 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
   for (const d of des.data ?? []) {
     const col: QuadroCol = d.status === 'aguardando' ? 'afazer' : d.status === 'fazendo' ? 'fazendo' : d.status === 'revisao' ? 'revisao' : 'feito';
     cards.push({
-      key: `d:${d.id}`, col, tipo: `Arte · ${FORMATOS[formatoOf(d.formato)].label}`, titulo: semCliente(designTitle({ ...d, clients: one(d.clients as Cli) })),
+      key: `d:${d.id}`, col, tipo: `Arte · ${formatosLabel(d)}`, titulo: semCliente(designTitle({ ...d, clients: one(d.clients as Cli) })),
       cliente: one(d.clients as Cli)?.name ?? 'Cliente', due: d.due_date, late: ['aguardando', 'fazendo'].includes(d.status) && late(d.due_date),
       feitoEm: col === 'feito' ? (d.done_at ?? d.updated_at) : null,
       quem: d.designer_name || 'Design', quemId: d.profile_id, pedidoPorId: d.created_by,

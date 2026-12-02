@@ -16,6 +16,17 @@ export const FORMATOS: Record<DesignFormato, { label: string; post: PostFormat }
 };
 export const FORMATO_KEYS = Object.keys(FORMATOS) as DesignFormato[];
 export const formatoOf = (f: string | null | undefined): DesignFormato => (f && f in FORMATOS ? (f as DesignFormato) : 'feed');
+/** Todos os formatos pedidos (pedidos antigos têm só `formato`). Sempre na ordem da lista. */
+export function formatosDe(d: { formato?: string | null; formatos?: string[] | null }): DesignFormato[] {
+  const l = (d.formatos ?? []).filter((f): f is DesignFormato => f in FORMATOS);
+  const list = l.length ? l : [formatoOf(d.formato)];
+  return FORMATO_KEYS.filter((k) => list.includes(k));
+}
+/** "Feed + Story" */
+export const formatosLabel = (d: { formato?: string | null; formatos?: string[] | null }) => formatosDe(d).map((k) => FORMATOS[k].label).join(' + ');
+/** Valida a lista vinda do formulário (sem repetidos, só formatos conhecidos). */
+export const limparFormatos = (v: unknown): DesignFormato[] =>
+  Array.isArray(v) ? FORMATO_KEYS.filter((k) => v.includes(k)) : [];
 
 export const DESIGN_STATUS: Record<DesignStatus, string> = {
   aguardando: 'Aguardando', fazendo: 'Fazendo', revisao: 'Revisão', entregue: 'Entregue', cancelado: 'Cancelado',
@@ -32,6 +43,8 @@ export interface DesignPedido {
   profile_id: string | null;
   designer_name: string;
   formato: DesignFormato;
+  /** todos os formatos pedidos (feed, story…) */
+  formatos?: string[];
   publish_date: string | null;
   due_date: string | null;
   referencias: string;
@@ -89,7 +102,7 @@ export function suggestDesignDue(days: number[], today: string, publish: string 
 export const isTight = (due: string, publish: string | null) => !!publish && due > minusWorkdays(publish, FOLGA_PUBLICACAO);
 
 /** Título curto: "Valéria · Carrossel · publica 12/12" */
-export function designTitle(d: Pick<DesignPedido, 'formato' | 'publish_date'> & { clients?: { name: string } | null }) {
+export function designTitle(d: Pick<DesignPedido, 'formato' | 'publish_date'> & { formatos?: string[] | null; clients?: { name: string } | null }) {
   const pub = d.publish_date ? `publica ${d.publish_date.slice(8, 10)}/${d.publish_date.slice(5, 7)}` : '';
-  return [d.clients?.name ?? 'Cliente', FORMATOS[formatoOf(d.formato)].label, pub].filter(Boolean).join(' · ');
+  return [d.clients?.name ?? 'Cliente', formatosLabel(d), pub].filter(Boolean).join(' · ');
 }
