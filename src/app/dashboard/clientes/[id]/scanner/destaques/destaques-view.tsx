@@ -27,6 +27,8 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
   const { toast } = useUI();
   const [step, setStep] = useState<Step>('link');
   const [url, setUrl] = useState('');
+  /** de onde ler: pasta do Drive ou doc do Google Docs */
+  const [via, setVia] = useState<'drive' | 'docs'>('drive');
   const [error, setError] = useState('');
   const [folderTitle, setFolderTitle] = useState('');
   const [notes, setNotes] = useState<string[]>([]);
@@ -44,13 +46,17 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
 
   async function read() {
     setError('');
-    const ref = driveRef(url);
-    if (!ref?.folder) { setError('Cole o link de uma pasta do Google Drive (drive.google.com/drive/folders/…).'); return; }
+    if (via === 'docs') {
+      if (!/docs\.google\.com\/document\//.test(url)) { setError('Cole o link de um Google Docs (docs.google.com/document/…).'); return; }
+    } else {
+      const ref = driveRef(url);
+      if (!ref?.folder) { setError('Cole o link de uma pasta do Google Drive (drive.google.com/drive/folders/…).'); return; }
+    }
     setStep('reading');
     try {
       const res = await fetch('/api/scanner/destaques', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: client.id, url }) });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Não consegui ler a pasta.');
+      if (!res.ok) throw new Error(data.error || (via === 'docs' ? 'Não consegui ler o doc.' : 'Não consegui ler a pasta.'));
       setFolderTitle(data.title || 'Destaques');
       setNotes(data.notes ?? []);
       setFiles(data.files ?? []);
@@ -256,27 +262,41 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
       <Link className="back" href={`/dashboard/clientes/${client.id}`}><Icon name="left" />{client.name}</Link>
       <h1 className="sc-h1">Destaques <b>pelo scanner</b></h1>
       <ol className="sc-steps">
-        {['Colar o link', 'Ler a pasta', 'Revisar', 'Importar', 'Pronto'].map((l, i) => (
+        {['Colar o link', via === 'docs' ? 'Ler o doc' : 'Ler a pasta', 'Revisar', 'Importar', 'Pronto'].map((l, i) => (
           <li key={l} className={i + 1 === stepIdx ? 'on' : i + 1 < stepIdx ? 'done' : ''}><i>{i + 1 < stepIdx ? '✓' : i + 1}</i>{l}</li>
         ))}
       </ol>
 
       {step === 'link' && (
         <section className="card sc-pad">
-          <div className="sc-warn"><b>Como organizar a pasta:</b> uma subpasta para cada destaque (o nome da pasta vira o nome do destaque). Dentro dela, os stories numerados na ordem (1, 2, 3…) e a capa com o nome do destaque ou “capa”. Escreva entre parênteses o que estiver pendente, ex.: “2 (aguardando foto).jpg”.</div>
-          <div className="field">
-            <label htmlFor="hl-url">Link da pasta de destaques no Google Drive</label>
-            <input className="input" id="hl-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://drive.google.com/drive/folders/…"
-              onKeyDown={(e) => { if (e.key === 'Enter') read(); }} />
-            <span className="hint">A pasta precisa estar aberta para “qualquer pessoa com o link”.</span>
+          <div className="chips" role="tablist" aria-label="Ler por" style={{ marginBottom: 14 }}>
+            <button type="button" role="tab" aria-selected={via === 'drive'} className={`chip-opt${via === 'drive' ? ' on' : ''}`} onClick={() => { setVia('drive'); setError(''); }}>Escanear pelo Drive</button>
+            <button type="button" role="tab" aria-selected={via === 'docs'} className={`chip-opt${via === 'docs' ? ' on' : ''}`} onClick={() => { setVia('docs'); setError(''); }}>Escanear pelo Docs</button>
           </div>
+          {via === 'drive' ? <>
+            <div className="sc-warn"><b>Como organizar a pasta:</b> uma subpasta para cada destaque (o nome da pasta vira o nome do destaque). Dentro dela, os stories numerados na ordem (1, 2, 3…) e a capa com o nome do destaque ou “capa”. Escreva entre parênteses o que estiver pendente, ex.: “2 (aguardando foto).jpg”.</div>
+            <div className="field">
+              <label htmlFor="hl-url">Link da pasta de destaques no Google Drive</label>
+              <input className="input" id="hl-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://drive.google.com/drive/folders/…"
+                onKeyDown={(e) => { if (e.key === 'Enter') read(); }} />
+              <span className="hint">A pasta precisa estar aberta para “qualquer pessoa com o link”.</span>
+            </div>
+          </> : <>
+            <div className="sc-warn"><b>Como montar o doc:</b> um título numerado para cada destaque (ex.: “1. HORÁRIOS”) com o link da pasta do Drive do destaque ao lado. Embaixo, o roteiro dos stories. Dentro de cada pasta, os stories numerados (1, 2, 3…) e a capa com o nome “capa” ou o nome da pasta.</div>
+            <div className="field">
+              <label htmlFor="hl-url">Link do doc de destaques no Google Docs</label>
+              <input className="input" id="hl-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://docs.google.com/document/d/…"
+                onKeyDown={(e) => { if (e.key === 'Enter') read(); }} />
+              <span className="hint">O doc e as pastas linkadas precisam estar abertos para “qualquer pessoa com o link”.</span>
+            </div>
+          </>}
           {error && <p className="sc-err">{error}</p>}
           <div className="sc-actions"><button className="btn" onClick={read} disabled={!url.trim()}><Icon name="sparkle" />Ler destaques</button></div>
         </section>
       )}
 
       {step === 'reading' && (
-        <section className="card sc-pad sc-reading"><div className="sc-spin" /><p>Abrindo as pastas e montando os destaques…</p></section>
+        <section className="card sc-pad sc-reading"><div className="sc-spin" /><p>{via === 'docs' ? 'Lendo o doc, abrindo as pastas e montando os destaques…' : 'Abrindo as pastas e montando os destaques…'}</p></section>
       )}
 
       {step === 'review' && (
@@ -284,7 +304,7 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
           <div className="sc-warn"><b>Confira cada destaque antes de enviar.</b> Veja a capa e a ordem dos stories. O cliente recebe exatamente o que estiver aqui.</div>
           <p className="small muted" style={{ margin: 0 }}>{folderTitle} · {items.length} {items.length === 1 ? 'destaque encontrado' : 'destaques encontrados'}</p>
           {notes.map((n) => <p key={n} className="small muted" style={{ margin: 0 }}>{n}</p>)}
-          {!items.length && <div className="card sc-pad"><p className="muted" style={{ margin: 0 }}>Não achei nenhum destaque nessa pasta.</p></div>}
+          {!items.length && <div className="card sc-pad"><p className="muted" style={{ margin: 0 }}>Não achei nenhum destaque {via === 'docs' ? 'nesse doc' : 'nessa pasta'}.</p></div>}
           <div className="sc-list">
             {items.map((it) => {
               const lk = it.state === 'dup';
@@ -309,6 +329,12 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
                       </div>
                     )}
                     {it.flags.length > 0 && <div className="sc-flags">{it.flags.map((f) => <span key={f}>{f}</span>)}</div>}
+                    {it.docText && (
+                      <details className="hl-doc">
+                        <summary>Roteiro do doc</summary>
+                        <div>{it.docText}</div>
+                      </details>
+                    )}
                     {!lk && <div><button className="btn line sm" onClick={() => startEdit(it)}><Icon name="edit" />{open === it.key ? 'Fechar edição' : 'Editar'}</button></div>}
                     {open === it.key && editor(it)}
                   </div>
