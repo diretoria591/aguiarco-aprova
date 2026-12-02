@@ -30,6 +30,8 @@ export type ScanHighlight = {
   why: string;
   /** avisos (story com observação, capa incerta…) */
   flags: string[];
+  /** scanner por Docs: o roteiro escrito no doc para esse destaque */
+  docText?: string;
 };
 
 const VIDEO_EXT = /\.(mp4|mov|m4v|avi|webm|mkv)$/i;
@@ -113,4 +115,99 @@ export function buildHighlight(folder: { id: string; name: string }, entries: Dr
     why: empty ? 'Pasta sem stories' : `${stories.length} ${stories.length === 1 ? 'story' : 'stories'}${cover ? ' + capa' : ''}`,
     flags,
   };
+}
+
+/* ---------- Scanner por Google Docs ---------- */
+
+/** Um destaque descrito no doc: título, pasta do Drive com os arquivos e o roteiro escrito. */
+export type DocHighlight = { title: string; folderId: string | null; folderName: string; text: string };
+
+const FOLDER_RE = /https?:\/\/drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?folders\/|open\?(?:[^)\s]*&)?id=|folderview\?(?:[^)\s]*&)?id=)([\w-]{10,})/;
+const plain = (s: string) => s
+  .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+  .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/<[^>]+>/g, '')
+  .replace(/\\([\\`*_{}[\]()#+\-.!|>~])/g, '$1')
+  .replace(/[*_`#>]+/g, '')
+  .replace(/\s+/g, ' ')
+  .trim();
+const DIVIDER = /^\s*([—–\-_*=]\s*){3,}\s*$/;
+
+/**
+ * Lê o Markdown do doc de destaques. Cada destaque é uma linha com número ("1. PROFISSIONAIS")
+ * ou título, seguida (na mesma linha ou logo abaixo) do link da pasta do Drive com os stories.
+ * O que vem depois, até o próximo destaque, é o roteiro (stories, CTA, direção da capa).
+ */
+export function parseDestaquesDoc(md: string): { title: string; highlights: DocHighlight[] } {
+  const lines = md.replace(/\r/g, '').split('\n');
+  let docTitle = '';
+  const out: DocHighlight[] = [];
+  let cur: (DocHighlight & { body: string[] }) | null = null;
+  const close = () => {
+    if (cur) out.push({ title: cur.title, folderId: cur.folderId, folderName: cur.folderName, text: cur.body.join('\n').replace(/\n{3,}/g, '\n\n').trim() });
+    cur = null;
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const txt = plain(raw);
+    if (DIVIDER.test(raw) || (!txt && !FOLDER_RE.test(raw))) { if (cur && txt === '' && !DIVIDER.test(raw)) cur.body.push(''); continue; }
+    const heading = /^\s*#{1,6}\s/.test(raw);
+    const numbered = /^\s*(?:\*\*|__)?\s*\d{1,2}\s*[.)\-–]\s+\S/.test(raw.replace(/^\s*#{1,6}\s*/, ''));
+    const link = raw.match(FOLDER_RE);
+    const linkText = raw.match(/\[([^\]]*)\]\([^)]*drive\.google\.com[^)]*\)/)?.[1]?.trim() ?? '';
+    // título do doc (primeiro cabeçalho sem número e sem link)
+    if (!docTitle && !out.length && !cur && heading && !numbered && !link) { docTitle = txt; continue; }
+    // seções gerais no fim ("DIREÇÃO GERAL DAS CAPAS") não são destaque
+    if (heading && !numbered && !link && cur) { close(); continue; }
+    if (numbered || (heading && link)) {
+      close();
+      let title = plain(raw.replace(/\[[^\]]*\]\([^)]*\)/g, '')).replace(/^\d{1,2}\s*[.)\-–]\s*/, '').trim();
+      let folderId = link?.[1] ?? null;
+      let folderName = linkText;
+      // link da pasta na linha de baixo
+      if (!folderId) {
+        for (let j = i + 1; j < Math.min(lines.length, i + 3); j++) {
+          const m = lines[j].match(FOLDER_RE);
+          if (m) { folderId = m[1]; folderName = lines[j].match(/\[([^\]]*)\]/)?.[1]?.trim() ?? ''; lines[j] = ''; break; }
+          if (plain(lines[j])) break;
+        }
+      }
+      if (!title) title = folderName || `Destaque ${out.length + 1}`;
+      cur = { title, folderId, folderName, text: '', body: [] };
+      continue;
+    }
+    if (cur) cur.body.push(txt);
+  }
+  close();
+  return { title: docTitle, highlights: out };
+}
+
+/** Destaque com nome em maiúsculas vira "Profissionais Hi" (o resto fica como está). */
+export function niceTitle(s: string): string {
+  const t = s.trim();
+  if (t !== t.toUpperCase()) return t;
+  const small = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'no', 'na', 'nos', 'nas', 'a', 'o', 'as', 'os', 'com', 'por', 'para']);
+  return t.split(/\s+/).map((w, i) => {
+    const low = w.toLowerCase();
+    if (i > 0 && small.has(low)) return low;
+    // sigla curta (HI, SPA…) fica como está
+    if (w.length <= 2 && /^\p{Lu}+$/u.test(w)) return w;
+    return low.charAt(0).toUpperCase() + low.slice(1);
+  }).join(' ');
+}
+
+/** HTML exportado pelo Docs → Markdown simples (só o que o parser usa: títulos, links e parágrafos). */
+export function docHtmlToMd(html: string): string {
+  const body = html.replace(/[\s\S]*<body[^>]*>/i, '').replace(/<\/body>[\s\S]*/i, '').replace(/<style[\s\S]*?<\/style>/gi, '');
+  const unq = (u: string) => {
+    const m = u.replace(/&amp;/g, '&').match(/[?&]q=([^&]+)/);
+    return m ? decodeURIComponent(m[1]) : u.replace(/&amp;/g, '&');
+  };
+  return body
+    .replace(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_, u, t) => `[${t.replace(/<[^>]+>/g, '')}](${unq(u)})`)
+    .replace(/<h(\d)\b[^>]*>/gi, (_, n) => `\n${'#'.repeat(Number(n))} `)
+    .replace(/<\/(p|h\d|li|div)>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 }

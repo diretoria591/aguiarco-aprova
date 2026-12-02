@@ -26,6 +26,15 @@ export async function fetchDocMarkdown(docId: string): Promise<string> {
   return res.text();
 }
 
+/** HTML do Google Docs (mantém os links dos "chips" de pasta quando o Markdown perde). */
+export async function fetchDocHtml(docId: string): Promise<string> {
+  const res = await fetch(`https://docs.google.com/document/d/${docId}/export?format=html`, {
+    headers: { 'User-Agent': UA }, redirect: 'follow', cache: 'no-store',
+  });
+  if (!res.ok) throw new DriveError('O Aprova não conseguiu abrir o doc.');
+  return res.text();
+}
+
 /** Arquivos de uma pasta pública do Drive, em ordem de nome (1, 2, 3… 10). */
 export async function listFolder(folderId: string): Promise<{ id: string; name: string }[]> {
   const res = await fetch(`https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(folderId)}`, {

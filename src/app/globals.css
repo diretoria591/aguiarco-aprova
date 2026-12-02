@@ -1393,3 +1393,6 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 @media (max-width:560px){.quadro.quadro-prazo{grid-template-columns:1fr}}
 .quadro-col.hot h3{color:var(--late)}
 .linkbtn{background:none;border:0;padding:0;color:var(--brown);text-decoration:underline;cursor:pointer;font:inherit}
+.hl-doc{margin:2px 0 8px;font-size:13px}
+.hl-doc summary{cursor:pointer;color:var(--brown);font-weight:600}
+.hl-doc>div{white-space:pre-wrap;line-height:1.55;background:var(--sand-3);border-radius:var(--r-sm);padding:10px 12px;margin-top:6px;color:var(--ink-2)}
