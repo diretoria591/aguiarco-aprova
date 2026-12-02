@@ -40,12 +40,14 @@ function EditarDemanda({ kind, id, onClose }: { kind: DemandaKind; id: string; o
     });
   }, [kind, id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pessoas = [d?.assignee?.id, ...(d?.etapas ?? []).map((e) => e.profile_id)].filter((x): x is string => !!x);
+  const pessoas = [...new Set([d?.assignee?.id, ...(d?.etapas ?? []).map((e) => e.profile_id), ...(d?.opcoes ?? []).map((p) => p.id)].filter((x): x is string => !!x))];
   const carga = useCarga(pessoas);
   const set = (patch: Partial<EditDados>) => setD((cur) => (cur ? { ...cur, ...patch } : cur));
   // dia cheio só importa se o prazo mudou
-  const cheioDue = !!d?.assignee && d.due !== orig?.due && diaCheio(carga, d.assignee.id, d.due);
-  const cheioEtapa = (d?.etapas ?? []).some((e) => !e.feita && e.profile_id && e.due !== orig?.etapas?.find((o) => o.id === e.id)?.due && diaCheio(carga, e.profile_id, e.due));
+  const trocou = !!d?.assignee && d.assignee.id !== orig?.assignee?.id;
+  const cheioDue = !!d?.assignee && (d.due !== orig?.due || trocou) && diaCheio(carga, d.assignee.id, d.due);
+  const mudouEtapa = (e: NonNullable<EditDados['etapas']>[number]) => { const o = orig?.etapas?.find((x) => x.id === e.id); return e.due !== o?.due || e.profile_id !== o?.profile_id; };
+  const cheioEtapa = (d?.etapas ?? []).some((e) => !e.feita && e.profile_id && mudouEtapa(e) && diaCheio(carga, e.profile_id, e.due));
   const bloqueado = (cheioDue || cheioEtapa) && !urgente;
 
   async function save() {
@@ -70,11 +72,33 @@ function EditarDemanda({ kind, id, onClose }: { kind: DemandaKind; id: string; o
         <>
           <p className="small muted" style={{ margin: '0 0 14px' }}>{d.title}</p>
 
+          {/* o que quem faz já anexou */}
+          {(!!d.anexos?.length || !!d.entrega) && (
+            <div className="alt-ask" style={{ marginBottom: 14, display: 'grid', gap: 6 }}>
+              <b>Já anexado</b>
+              {d.anexos?.map((a) => (
+                <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: 'anywhere' }}><Icon name="link" /> {a.label}</a>
+              ))}
+              {d.entrega && <span className="small" style={{ whiteSpace: 'pre-wrap' }}>Recado da entrega: {d.entrega}</span>}
+            </div>
+          )}
+
+          {/* passar para outra pessoa */}
+          {d.kind !== 'alteracao' && !!d.opcoes?.length && (
+            <div className="field" style={{ maxWidth: 360 }}><label>Quem faz</label>
+              <select className="input" value={d.assignee?.id ?? ''} onChange={(e) => { const p = d.opcoes!.find((x) => x.id === e.target.value); if (p) { set({ assignee: p }); setUrgente(false); } }}>
+                {!d.assignee && <option value="">Escolha…</option>}
+                {d.opcoes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              {trocou && <p className="small muted" style={{ margin: '6px 0 0' }}><Icon name="right" /> Passa de <b>{orig?.assignee?.name || 'ninguém'}</b> para <b>{d.assignee!.name}</b>. As duas recebem o aviso.</p>}
+            </div>
+          )}
+
           {/* prazo (todos menos alteração, que tem prazo por pessoa) */}
           {d.kind !== 'alteracao' && (
             <div className="field" style={{ maxWidth: 360 }}><label>Prazo{d.assignee?.name ? ` de ${d.assignee.name}` : ''}</label>
               <input className="input" type="date" value={d.due ?? ''} onChange={(e) => { set({ due: e.target.value }); setUrgente(false); }} />
-              {d.assignee && d.due !== orig?.due && (
+              {d.assignee && (d.due !== orig?.due || trocou) && (
                 <CargaAviso who={d.assignee.name || 'A pessoa'} id={d.assignee.id} due={d.due} carga={carga} urgente={urgente} setUrgente={setUrgente}
                   livre={d.due ? nextFreeDay(carga, d.assignee.id, d.assignee.days, d.due) : undefined} onLivre={() => set({ due: nextFreeDay(carga, d.assignee!.id, d.assignee!.days, d.due!) })} />
               )}
@@ -116,10 +140,20 @@ function EditarDemanda({ kind, id, onClose }: { kind: DemandaKind; id: string; o
             <>
               {(d.etapas ?? []).map((e, i) => (
                 <div key={e.id} className="field" style={{ maxWidth: 360 }}>
+                  {!e.feita && !!d.opcoes?.length && (
+                    <>
+                      <label>{i === 0 ? '1ª pessoa' : '2ª pessoa'}</label>
+                      <select className="input" style={{ marginBottom: 8 }} value={e.profile_id ?? ''}
+                        onChange={(ev) => { const p = d.opcoes!.find((x) => x.id === ev.target.value); if (p) { set({ etapas: d.etapas!.map((x, k) => (k === i ? { ...x, profile_id: p.id, name: p.name } : x)) }); setUrgente(false); } }}>
+                        {!e.profile_id && <option value="">Escolha…</option>}
+                        {d.opcoes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      </select>
+                    </>
+                  )}
                   <label>Prazo de {e.name}{e.feita ? ' (já fez)' : ''}</label>
                   <input className="input" type="date" value={e.due ?? ''} disabled={e.feita}
                     onChange={(ev) => { set({ etapas: d.etapas!.map((x, k) => (k === i ? { ...x, due: ev.target.value } : x)) }); setUrgente(false); }} />
-                  {!e.feita && e.profile_id && e.due !== orig?.etapas?.find((o) => o.id === e.id)?.due && (
+                  {!e.feita && e.profile_id && mudouEtapa(e) && (
                     <CargaAviso who={e.name} id={e.profile_id} due={e.due} carga={carga} urgente={urgente} setUrgente={setUrgente} />
                   )}
                 </div>
