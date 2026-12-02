@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { firstName, greet, initials, monthName } from '@/lib/format';
+import { firstName, fmtAgo, greet, initials, monthName } from '@/lib/format';
 import { Icon } from '@/components/icon';
 import { useMe } from './me';
 import { SECTIONS } from '@/lib/sections';
@@ -60,9 +60,10 @@ export type ShellExtra = {
   rotina?: number;
 } | null;
 
-export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null }: {
+export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [] }: {
   feedback?: ShellFeedback; design?: ShellDesign; plan?: ShellPlan; extra?: ShellExtra; pontoTutorial?: boolean;
   numerosNovos?: { month: string; by: string; clients: string[]; latest: string } | null;
+  feedbacks?: { id: string; client_id: string; cliente: string; author: string; body: string; at: string }[];
   children: ReactNode; queueCount?: number; cobrarCount?: number; tasks?: ShellTasks; team?: TeamOption[] | null; pautas?: ShellPauta[]; entregas?: ShellEntregas; alt?: ShellAlt | null;
 }) {
   const me = useMe();
@@ -209,6 +210,7 @@ export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = 
           greeted={!!entregas && section !== 'entregas'} />
         <RoteirosBanner data={alt?.roteiros ?? null} name={firstName(me.viewingAs?.name ?? me.name)} section={section} />
         <PautasBanner pautas={pautas} name={firstName(me.viewingAs?.name ?? me.name)} />
+        <FeedbackClienteBanner items={feedbacks} viewing={!!me.viewingAs} />
         <NumerosBanner data={numerosNovos} name={firstName(me.viewingAs?.name ?? me.name)} viewerId={me.viewingAs?.id ?? me.id} />
         <TaskBanner tasks={tasks} numbers={can('numeros') && (me.role === 'scheduler' || !can('relatorios'))} reports={can('relatorios')} name={firstName(me.viewingAs?.name ?? me.name)} section={section} />
         <main>{children}</main>
@@ -445,6 +447,35 @@ function NumerosBanner({ data, name, viewerId }: { data: { month: string; by: st
       </span>
       <Link className="btn sm ok" href={`/dashboard/relatorios?mes=${data.month}`} onClick={ok}>Fazer os relatórios</Link>
       <button className="btn sm line" onClick={ok}>Ok, já vi</button>
+    </div>
+  );
+}
+
+/** Feedback que o cliente deixou no fim da área de aprovação (sobre calendário e estratégia). Some quando a pessoa marca como lido. */
+function FeedbackClienteBanner({ items, viewing }: { items: { id: string; client_id: string; cliente: string; author: string; body: string; at: string }[]; viewing: boolean }) {
+  const [lidos, setLidos] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<string | null>(null);
+  const list = items.filter((f) => !lidos.has(f.id));
+  if (!list.length) return null;
+  async function lido(id: string) {
+    setBusy(id);
+    const { error } = await createClient().rpc('feedback_lido', { p_id: id });
+    setBusy(null);
+    if (!error) setLidos((s) => new Set(s).add(id));
+  }
+  return (
+    <div className="task-banner fb-banner">
+      <span className="fb-head"><b>Feedback de cliente sobre o calendário e a estratégia</b> · {list.length === 1 ? '1 recado novo' : `${list.length} recados novos`}</span>
+      {list.map((f) => (
+        <div key={f.id} className="fb-item">
+          <div className="fb-meta"><b>{f.cliente}</b>{f.author ? ` · ${f.author}` : ''} · <span suppressHydrationWarning>{fmtAgo(f.at)}</span></div>
+          <p>“{f.body}”</p>
+          <div className="fb-act">
+            <Link className="btn sm line" href={`/dashboard/clientes/${f.client_id}`}>Abrir o cliente</Link>
+            <button className="btn sm" disabled={viewing || busy === f.id} title={viewing ? 'No “Ver como” não marca como lido' : undefined} onClick={() => lido(f.id)}>Ok, li</button>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

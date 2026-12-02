@@ -19,6 +19,7 @@ import { loadPlanCounts } from '@/lib/planejamento-server';
 import { loadNaoLidas, loadSubiCounts } from '@/lib/demandas-server';
 import type { TeamRole } from '@/lib/types';
 import { loadNumerosNovos } from '@/lib/numeros-aviso';
+import { loadFeedbacks } from '@/lib/feedback-server';
 import { agruparAgendar, loadRotina } from '@/lib/rotina-server';
 
 export const dynamic = 'force-dynamic';
@@ -105,6 +106,9 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const numerosNovos = view.sections.includes('relatorios') && !view.owner
     ? await loadNumerosNovos(supabase, view.id, view.name).catch(() => null) : null;
 
+  // feedback que os clientes deixaram no fim da área de aprovação (para quem está envolvido)
+  const feedbacks = await loadFeedbacks(supabase, view.id).catch(() => []);
+
   return (
     <MeProvider me={{ id: real.id, name: real.name, email: real.email, role, owner: real.owner, sections: view.sections, viewingAs: view.id !== real.id ? { id: view.id, name: view.name } : undefined }}>
       <AdminShell feedback={feedback} queueCount={queueCount} cobrarCount={cobrarCount} tasks={tasks} pautas={pautas} entregas={entregasAlert}
@@ -114,7 +118,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           tutorial: !!doer.does_changes && !doer.tutorial_demandas_at && view.id === real.id,
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
-        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos}
+        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks}
         extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
     </MeProvider>

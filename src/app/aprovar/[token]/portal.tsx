@@ -189,6 +189,10 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
             <div className="card empty"><p style={{ margin: 0 }}>Nenhum conteúdo aqui.</p></div>
           )}
         </div>
+        {/* quando não há mais nada para aprovar: recado para a equipe sobre o calendário e a estratégia */}
+        {allPosts.length > 0 && cAll.pendente === 0 && (
+          <FeedbackBox token={token} supabase={supabase} askName={askName} />
+        )}
         <footer className="pfoot">
           <Wordmark />
           <div>Inovação através da criatividade.</div>
@@ -412,5 +416,46 @@ function PostCard({
         </details>
       )}
     </article>
+  );
+}
+
+/** Feedback do cliente para a equipe, no fim da área de aprovação. */
+function FeedbackBox({ token, supabase, askName }: {
+  token: string; supabase: ReturnType<typeof portalSupabase>; askName: () => Promise<string | null>;
+}) {
+  const { toast } = useUI();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  async function send() {
+    const body = text.trim();
+    if (!body) return toast('Escreva seu feedback.', 'err');
+    const who = await askName();
+    if (!who) return;
+    setBusy(true);
+    const { error } = await supabase.rpc('portal_feedback', { p_token: token, p_name: who, p_body: body });
+    setBusy(false);
+    if (error) return toast(rpcError(error), 'err');
+    setText(''); setSent(true);
+  }
+  if (sent) {
+    return (
+      <section className="card pfeedback ok">
+        <div className="ring"><Icon name="check" /></div>
+        <h3>Recebemos seu <b>feedback</b>!</h3>
+        <p className="muted">A equipe já está vendo. Você vai sentir a diferença nas suas próximas entregas.</p>
+        <button className="btn line sm" onClick={() => setSent(false)}>Mandar outro recado</button>
+      </section>
+    );
+  }
+  return (
+    <section className="card pfeedback">
+      <p className="eyebrow">Calendário de conteúdo e estratégia</p>
+      <h3>Precisa dar um <b>feedback</b> para a equipe?</h3>
+      <p className="muted">Coloque aqui o que achou do calendário e da estratégia: o que gostou, o que quer mais, o que quer mudar. Você já vê o resultado nas suas próximas entregas.</p>
+      <textarea className="textarea" value={text} maxLength={5000} onChange={(e) => setText(e.target.value)}
+        placeholder="Ex.: Gostei muito dos reels de bastidores. Quero mais conteúdos mostrando os resultados das clientes." aria-label="Seu feedback para a equipe" />
+      <button className="btn" disabled={busy || !text.trim()} onClick={send}><Icon name="send" />{busy ? 'Enviando…' : 'Enviar feedback'}</button>
+    </section>
   );
 }
