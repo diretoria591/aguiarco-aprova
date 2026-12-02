@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Icon } from '@/components/icon';
-import { useUI } from '@/components/ui';
+import { Modal, useUI } from '@/components/ui';
 import { UploadForm } from '@/components/admin/upload-form';
 import { AskBox, ClientTabs, MediaModal, MediaStrip, ObsBox, Thumb, Trail } from '@/components/admin/alteracoes-ui';
 import { TYPES } from '@/lib/constants';
@@ -12,7 +12,7 @@ import { fmtDate } from '@/lib/format';
 import { splitMedia } from '@/lib/media';
 import { currentEtapa, dayLabel, etapasOf, type Alteracao, type Doer } from '@/lib/alteracoes';
 import type { Client, Post, PostFormat, PostMedia } from '@/lib/types';
-import { approveAlteracao, cancelAlteracao, sendBack, sendInternalToClient, validarReeditado } from './actions';
+import { approveAlteracao, cancelAlteracao, declinarMaterial, sendBack, sendInternalToClient, validarReeditado } from './actions';
 import { ForwardPicker } from '@/components/admin/forward-picker';
 
 export type Aba = 'encaminhar' | 'equipe' | 'revisar';
@@ -134,6 +134,30 @@ function PedidoCard({ p, doers, today }: { p: Pedido; doers: Doer[]; today: stri
   const router = useRouter();
   const { toast, confirm } = useUI();
   const [mine, setMine] = useState(false);
+  const [agendar, setAgendar] = useState(false);
+  const [recado, setRecado] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function declinar() {
+    if (!(await confirm({
+      title: 'Declinar este material?',
+      text: `“${p.post.title}” fica como reprovado pelo cliente e sai da fila de alterações. Ninguém da equipe recebe nada para fazer.`,
+      okLabel: 'Declinar material', danger: true,
+    }))) return;
+    const r = await declinarMaterial({ postId: p.post.id });
+    if (!r.ok) return toast(r.error, 'err');
+    toast('Material declinado: ficou como reprovado');
+    router.refresh();
+  }
+  async function mandarAgendar() {
+    setBusy(true);
+    const r = await validarReeditado({ postId: p.post.id, note: recado, semAlterar: true });
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast('Aprovado e enviado para agendar, com o pedido do cliente junto');
+    if (r.warning) toast(r.warning, 'err');
+    setAgendar(false);
+    router.refresh();
+  }
   async function sendAsIs() {
     if (!(await confirm({ title: 'Enviar ao cliente sem alterar?', text: `“${p.post.title}” vai para aguardando aprovação do jeito que foi cadastrado.`, okLabel: 'Enviar ao cliente' }))) return;
     const r = await sendInternalToClient(p.post.id);
@@ -159,13 +183,35 @@ function PedidoCard({ p, doers, today }: { p: Pedido; doers: Doer[]; today: stri
               <button type="button" className="btn line sm" onClick={sendAsIs}><Icon name="send" />Enviar ao cliente assim mesmo</button>
               <span className="small muted">O cliente ainda não vê este material. Encaminhe para a equipe alterar ou, se mudou de ideia, envie como está.</span>
             </div>
-          ) : <div className="alt-self">
-            <button type="button" className="btn line sm" onClick={() => setMine(true)}><Icon name="check" />Já reeditei o material</button>
-            <span className="small muted">Você mesma fez a alteração? Suba a versão nova e escolha: reenviar para o cliente aprovar ou já validar e mandar para agendar.</span>
-          </div>}
+          ) : <>
+            <div className="alt-self alt-atalhos">
+              <button type="button" className="btn line sm" onClick={() => setAgendar(true)}><Icon name="calendar" />Aprovado: mandar para agendar</button>
+              <button type="button" className="btn danger sm" onClick={declinar}><Icon name="x" />Declinar: cliente reprovou</button>
+              <span className="small muted">O pedido é para a hora de agendar (música, horário, marcar perfil…)? Mande direto para quem agenda. O cliente não quer este material? Decline.</span>
+            </div>
+            <div className="alt-self">
+              <button type="button" className="btn line sm" onClick={() => setMine(true)}><Icon name="check" />Já reeditei o material</button>
+              <span className="small muted">Você mesma fez a alteração? Suba a versão nova e escolha: reenviar para o cliente aprovar ou já validar e mandar para agendar.</span>
+            </div>
+          </>}
           <ForwardPicker postId={p.post.id} publish={p.publish} doers={doers} today={today} />
         </div>
       </div>
+      {agendar && (
+        <Modal title={<>Mandar <b>para agendar</b></>} onClose={() => setAgendar(false)}>
+          <p className="muted" style={{ margin: '0 0 12px' }}>
+            “{p.post.title}” fica <b>aprovado</b> do jeito que está e vai para a fila de agendamento.
+            O pedido do cliente vai junto, para quem agendar fazer na hora (por exemplo, a música ou marcar o perfil).
+          </p>
+          {p.ask?.content && <AskBox text={p.ask.content} by={null} />}
+          <label className="small" style={{ display: 'block', margin: '12px 0 6px', fontWeight: 600 }}>Recado para quem agenda (opcional)</label>
+          <textarea className="textarea" rows={3} value={recado} onChange={(e) => setRecado(e.target.value)} placeholder="Ex.: usar a música que ela mandou no WhatsApp" />
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
+            <button type="button" className="btn ghost" onClick={() => setAgendar(false)}>Voltar</button>
+            <button type="button" className="btn" disabled={busy} onClick={mandarAgendar}><Icon name="calendar" />Aprovar e mandar para agendar</button>
+          </div>
+        </Modal>
+      )}
       {mine && (
         <UploadForm
           client={p.client}

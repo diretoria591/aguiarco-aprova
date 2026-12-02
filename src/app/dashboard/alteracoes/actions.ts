@@ -278,7 +278,7 @@ export async function cancelAlteracao(id: string): Promise<Result> {
  * Kim ou João já reeditaram o material (a versão nova já foi salva pelo formulário) e validam
  * na hora: o conteúdo fica aprovado e entra na fila de agendamento, com aviso por e-mail para quem agenda.
  */
-export async function validarReeditado(input: { postId: string; note?: string }): Promise<Result> {
+export async function validarReeditado(input: { postId: string; note?: string; semAlterar?: boolean }): Promise<Result> {
   const u = await me();
   if (!u?.reviewer) return { ok: false, error: 'Só a Kim e o João validam alterações.' };
   const supabase = await createClient();
@@ -293,19 +293,23 @@ export async function validarReeditado(input: { postId: string; note?: string })
     .filter((c) => c.author_role === 'client' && c.kind === 'adjustment').sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   const note = String(input.note ?? '').trim().slice(0, 1500);
   const scheduleNote = [
-    `Alteração feita e validada por ${u.name} (v${post.version}).`,
+    input.semAlterar
+      ? `Aprovado por ${u.name} sem mudar o material: o pedido do cliente é para fazer na hora de agendar.`
+      : `Alteração feita e validada por ${u.name} (v${post.version}).`,
     ask?.content ? `Pedido do cliente: ${ask.content}` : '',
     note ? `Recado de ${u.name}: ${note}` : '',
   ].filter(Boolean).join('\n\n').slice(0, 5000);
 
   const { data: done, error } = await supabase.from('posts').update({
-    status: 'approved', decided_at: new Date().toISOString(), decided_by: `${u.name} (alteração validada pela equipe)`, schedule_note: scheduleNote,
+    status: 'approved', decided_at: new Date().toISOString(), decided_by: input.semAlterar ? `${u.name} (aprovado para agendar)` : `${u.name} (alteração validada pela equipe)`, schedule_note: scheduleNote,
   }).eq('id', post.id).eq('status', 'adjustment_requested').select('approved_at').maybeSingle();
   if (error) return { ok: false, error: error.message };
   if (!done) return { ok: false, error: 'Não foi possível validar: o conteúdo mudou de status.' };
   await supabase.from('activity_logs').insert({
     client_id: post.client_id, post_id: post.id, type: 'alteracao_validada', actor: u.name,
-    action_text: `${u.name} reeditou e validou ${post.title} (v${post.version}): foi para a fila de agendamento`,
+    action_text: input.semAlterar
+      ? `${u.name} aprovou ${post.title} sem alterar e mandou para agendar (o pedido do cliente vai junto)`
+      : `${u.name} reeditou e validou ${post.title} (v${post.version}): foi para a fila de agendamento`,
   });
 
   // aprovação da equipe não avisa sozinha (o gatilho só avisa a do cliente): avisa quem agenda aqui
@@ -327,6 +331,29 @@ export async function validarReeditado(input: { postId: string; note?: string })
   revalidatePath('/dashboard/agendamento');
   revalidatePath(`/dashboard/clientes/${post.client_id}`);
   return { ok: true, warning };
+}
+
+/** O cliente pediu alteração, mas na verdade não quer o material: fica como reprovado e sai da fila. */
+export async function declinarMaterial(input: { postId: string; note?: string }): Promise<Result> {
+  const u = await me();
+  if (!u?.reviewer) return { ok: false, error: 'Só a Kim e o João declinam materiais.' };
+  const supabase = await createClient();
+  const { count } = await supabase.from('alteracoes').select('id', { count: 'exact', head: true })
+    .eq('post_id', input.postId).in('status', ['fazendo', 'revisao']);
+  if (count) return { ok: false, error: 'Essa alteração já está com a equipe. Cancele o encaminhamento antes.' };
+  const { data: post, error } = await supabase.from('posts').update({
+    status: 'rejected', decided_at: new Date().toISOString(), decided_by: `${u.name} (cliente não quis o material)`,
+  }).eq('id', input.postId).eq('status', 'adjustment_requested').select('client_id, title').maybeSingle();
+  if (error) return { ok: false, error: error.message };
+  if (!post) return { ok: false, error: 'Esse conteúdo não está mais esperando alteração.' };
+  const note = String(input.note ?? '').trim().slice(0, 500);
+  await supabase.from('activity_logs').insert({
+    client_id: post.client_id, post_id: input.postId, type: 'material_declinado', actor: u.name,
+    action_text: `${u.name} declinou ${post.title}: o cliente reprovou o material${note ? ` (${note})` : ''}`,
+  });
+  refresh();
+  revalidatePath(`/dashboard/clientes/${post.client_id}`);
+  return { ok: true };
 }
 
 /** Material que estava com a equipe (pedido interno) vai para o cliente do jeito que está. */
