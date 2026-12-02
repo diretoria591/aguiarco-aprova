@@ -76,11 +76,19 @@ export async function loadEquipeAbertas(supabase: SupabaseClient, today: string)
   return loadDemandaRows(supabase, today, { open: true });
 }
 
+/** O que a equipe entregou desde `since` (ISO), de todos os tipos. Mais recente primeiro. */
+export async function loadConcluidas(supabase: SupabaseClient, today: string, since: string) {
+  const r = await loadDemandaRows(supabase, today, { done: since });
+  const rows = r.rows.filter((x) => x.estado !== 'cancelada' && x.estado !== 'aberta' && !!x.entregue && x.entregue >= since)
+    .sort((a, b) => (b.entregue ?? '').localeCompare(a.entregue ?? ''));
+  return { rows, error: r.error };
+}
+
 /**
  * Demandas de todos os tipos numa lista só. `createdBy`: só as que a pessoa pediu (abertas e fechadas
  * dos últimos 6 meses) · `open`: só as abertas, de todo mundo.
  */
-async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { createdBy?: string; open?: boolean }): Promise<{ rows: DemandaRow[]; error: string | null }> {
+async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { createdBy?: string; open?: boolean; done?: string }): Promise<{ rows: DemandaRow[]; error: string | null }> {
   const since = new Date(Date.now() - 183 * 86400e3).toISOString();
   const ALT = 'id, nome, status, created_at, created_by_name, sent_at, forward_note, publish_date, clients(name), posts(title), alteracao_etapas(id, ordem, name, profile_id, due_date, status, done_at)';
   // filtro comum: quem pediu + recentes, ou só os abertos
@@ -88,6 +96,11 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
     let x = supabase.from(table).select(sel);
     if (o.createdBy) x = x.eq('created_by', o.createdBy).gte(dateCol, since);
     if (o.open) x = x.in('status', open);
+    if (o.done) {
+      // alteração não tem "entregue": pega as que passaram da equipe e filtra pela etapa feita depois
+      if (table === 'alteracoes') x = x.in('status', ['revisao', 'enviada']).gte('created_at', new Date(Date.parse(o.done) - 120 * 86400e3).toISOString());
+      else x = x.gte('delivered_at', o.done);
+    }
     return x.order('created_at', { ascending: false });
   };
   const [rot, alt, des, pla, per] = await Promise.all([
@@ -117,7 +130,9 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
     const last = etapas[etapas.length - 1];
     const doneAt = etapas.filter((e) => e.done_at).map((e) => e.done_at!).sort().pop() ?? null;
     rows.push({
-      kind: 'alteracao', id: a.id, paraIds: vez?.profile_id ? [vez.profile_id] : [], pedidoPor: a.created_by_name, tipo: 'Alteração', title: [one(a.clients as Cli)?.name, (a.nome as string | null)?.trim() || one(a.posts as unknown as { title: string } | null)?.title].filter(Boolean).join(' · '),
+      kind: 'alteracao', id: a.id,
+      // concluídas: quem fez (todas as etapas feitas) · abertas: de quem é a vez
+      paraIds: o.done ? [...new Set(etapas.filter((e) => e.done_at && e.profile_id).map((e) => e.profile_id!))] : vez?.profile_id ? [vez.profile_id] : [], pedidoPor: a.created_by_name, tipo: 'Alteração', title: [one(a.clients as Cli)?.name, (a.nome as string | null)?.trim() || one(a.posts as unknown as { title: string } | null)?.title].filter(Boolean).join(' · '),
       cliente: one(a.clients as Cli)?.name ?? 'Cliente', para: etapas.map((e) => e.name).join(' → ') || 'Equipe',
       due: (a.status === 'fazendo' ? vez?.due_date : last?.due_date) ?? null, entregue: a.status === 'fazendo' ? null : doneAt, criado: a.created_at,
       estado: estado(a.status === 'fazendo', a.status === 'revisao', a.status === 'enviada'),

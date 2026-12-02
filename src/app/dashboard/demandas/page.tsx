@@ -10,7 +10,7 @@ import type { PedidoRoteiro } from '@/lib/pedidos-roteiro';
 import type { Planejamento } from '@/lib/planejamento';
 import { DESIGN_SELECT, loadClientsFull, loadDesignAsked, loadDesignByPedido, loadDesigners, normDesign } from '@/lib/design-server';
 import { PLAN_SELECT, loadEstrategistas } from '@/lib/planejamento-server';
-import { loadEquipeAbertas, loadSubi } from '@/lib/demandas-server';
+import { loadConcluidas, loadEquipeAbertas, loadSubi } from '@/lib/demandas-server';
 import { DemandasView } from './demandas-view';
 import { loadCores } from '@/lib/cliente-cor-server';
 import { loadDrives } from '@/lib/cliente-drive-server';
@@ -28,7 +28,7 @@ export const dynamic = 'force-dynamic';
  * Demandas: tudo num lugar só. Para eu fazer · Que eu pedi · Nova demanda
  * e, para Kim e João, Conferir e Equipe.
  */
-export default async function DemandasPage({ searchParams }: { searchParams: Promise<{ cliente?: string; aba?: string; novo?: string; mes?: string; prazo?: string }> }) {
+export default async function DemandasPage({ searchParams }: { searchParams: Promise<{ cliente?: string; aba?: string; novo?: string; mes?: string; prazo?: string; dias?: string }> }) {
   const v = await currentViewer();
   if (!v) redirect('/login');
   const sp = await searchParams;
@@ -38,7 +38,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
   const month = currentMonth();
   const reviewer = v.view.owner || v.view.sections.includes('alteracoes');
   // o quadro vem primeiro e é o que abre de cara (links com filtro de cliente/prazo continuam abrindo "Para eu fazer")
-  const abas: HubAba[] = reviewer ? ['quadro', 'fazer', 'pedi', 'nova', 'conferir', 'equipe'] : ['quadro', 'fazer', 'pedi', 'nova'];
+  const abas: HubAba[] = reviewer ? ['quadro', 'fazer', 'pedi', 'nova', 'conferir', 'equipe', 'concluidas'] : ['quadro', 'fazer', 'pedi', 'nova', 'concluidas'];
   const aba: HubAba = (abas as string[]).includes(sp.aba ?? '') ? (sp.aba as HubAba) : sp.cliente || sp.prazo || sp.mes ? 'fazer' : 'quadro';
   const clientsRes = await supabase.from('clients').select('id, name, strategist_id, client_type').order('name');
   const allClients = (clientsRes.data ?? []) as { id: string; name: string; strategist_id: string | null; client_type: string | null }[];
@@ -164,6 +164,20 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
     const ids = new Set(cards.map((c) => c.key.split(':')[1]));
     return <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives} quadro={cards}
       quadroRows={abertas.rows.filter((r) => ids.has(r.id))} />;
+  }
+
+  /* ---------- Concluídas ---------- */
+  if (aba === 'concluidas') {
+    const dias = [30, 90].includes(Number(sp.dias)) ? Number(sp.dias) : 7;
+    const since = new Date(Date.now() - dias * 86400e3).toISOString();
+    const [r, team] = await Promise.all([
+      loadConcluidas(supabase, today, since),
+      supabase.from('profiles').select('id, name').order('name'),
+    ]);
+    // a equipe vê o que ela mesma concluiu; Kim e João veem todo mundo
+    const rows = reviewer ? r.rows : r.rows.filter((x) => x.paraIds?.includes(me));
+    return <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives}
+      concluidas={{ rows, dias, team: (team.data ?? []) as { id: string; name: string }[], error: r.error }} />;
   }
 
   /* ---------- Conferir (Kim e João) ---------- */
