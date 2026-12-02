@@ -54,7 +54,7 @@ const NOVAS: { key: NovaKey; icon: IconName; title: string; sub: string; reviewe
 ];
 const TEXTO_TIPOS: Record<'texto' | 'roteiro' | 'stories', PedidoTipo[]> = { texto: ['copy', 'legenda', 'texto'], roteiro: ['roteiro'], stories: ['stories'] };
 
-export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe, cores, drives, filtros, quadro }: {
+export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe, cores, drives, filtros, quadro, quadroRows }: {
   aba: HubAba; abas: HubAba[]; reviewer: boolean; meId: string; today: string; children?: ReactNode;
   /** cor de cada cliente */
   cores?: CoresClientes;
@@ -74,6 +74,8 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
   conferir?: { textos: PedidoRoteiro[]; artes: DesignPedido[]; perfis: PerfilPedido[]; alteracoes: number };
   equipe?: { rows: DemandaRow[]; team: { id: string; name: string; nickname: string | null; max_por_dia: number | null }[] };
   quadro?: QuadroCard[];
+  /** demandas abertas completas do quadro (abrem ao clicar) */
+  quadroRows?: DemandaRow[];
 }) {
   return (
     <DriveProvider value={drives}>
@@ -187,7 +189,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
 
       {aba === 'conferir' && conferir && <Conferir c={conferir} today={today} meId={meId} />}
 
-      {aba === 'quadro' && quadro && <Quadro cards={quadro} today={today} cores={cores} equipe={reviewer} />}
+      {aba === 'quadro' && quadro && <Quadro cards={quadro} rows={quadroRows} today={today} cores={cores} equipe={reviewer} />}
 
       {aba === 'equipe' && equipe && <Equipe rows={equipe.rows} team={equipe.team} today={today} cores={cores} />}
     </DriveProvider>

@@ -1,6 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { Modal } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { DemandaRowCard } from '@/app/dashboard/subi/subi-view';
+import type { DemandaRow } from '@/lib/demandas';
 import { ClientePill } from '@/components/admin/filtros-demanda';
 import { addDays, dayLabel } from '@/lib/alteracoes';
 import { fmtDate } from '@/lib/format';
@@ -8,6 +12,9 @@ import { QUADRO_COLS, FEITO_DIAS, type QuadroCard } from '@/lib/quadro';
 import type { CoresClientes } from '@/lib/cliente-cor';
 
 const primeiro = (n: string) => n.trim().split(/\s+/)[0] || n;
+/** chave do cartão ("d:id") → chave da demanda ("design:id") */
+const KIND: Record<string, DemandaRow['kind']> = { r: 'roteiro', a: 'alteracao', d: 'design', p: 'planejamento', f: 'perfil' };
+const rowKey = (cardKey: string) => { const [k, id] = cardKey.split(':'); return `${KIND[k]}:${id}`; };
 
 /** Prazo em palavras: "hoje", "amanhã", "atrasado 2 dias", "sex, 04/12". */
 function prazo(c: QuadroCard, today: string) {
@@ -26,8 +33,16 @@ function prazo(c: QuadroCard, today: string) {
  * Quadro da equipe (só leitura): A fazer · Fazendo · Em revisão · Feito, com filtro por pessoa.
  * As colunas mudam sozinhas conforme cada pessoa marca o andamento nas demandas.
  */
-export function Quadro({ cards, today, cores, equipe = true }: { cards: QuadroCard[]; today: string; cores?: CoresClientes; /** false: quadro só da pessoa (sem escolher quem) */ equipe?: boolean }) {
+export function Quadro({ cards, rows = [], today, cores, equipe = true }: {
+  cards: QuadroCard[]; today: string; cores?: CoresClientes;
+  /** demandas abertas completas: abrem ao clicar no cartão */
+  rows?: DemandaRow[];
+  /** false: quadro só da pessoa (sem escolher quem) */ equipe?: boolean;
+}) {
   const [who, setWho] = useState('');
+  const [sel, setSel] = useState<QuadroCard | null>(null);
+  const byKey = new Map(rows.map((r) => [`${r.kind}:${r.id}`, r]));
+  const selRow = sel ? byKey.get(rowKey(sel.key)) : undefined;
   const pessoas = [...new Map(cards.filter((c) => c.quemId).map((c) => [c.quemId!, c.quem])).entries()]
     .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
   const shown = cards.filter((c) => !who || c.quemId === who);
@@ -49,7 +64,8 @@ export function Quadro({ cards, today, cores, equipe = true }: { cards: QuadroCa
               <h3><span>{col.label}</span><span className="cnt">{list.length}</span></h3>
               {!list.length && <p className="small muted" style={{ margin: '4px 6px' }}>{col.key === 'feito' ? `Nada feito nos últimos ${FEITO_DIAS} dias.` : 'Nada aqui.'}</p>}
               {list.map((c) => (
-                <article key={c.key} className={`quadro-card${c.late ? ' late' : ''}`}>
+                <article key={c.key} className={`quadro-card clicavel${c.late ? ' late' : ''}`} role="button" tabIndex={0}
+                  title="Abrir a demanda" onClick={() => setSel(c)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(c); } }}>
                   <b>{c.titulo}</b>
                   <div className="quadro-tags"><ClientePill nome={c.cliente} cores={cores} /><span className="small muted">{c.tipo}</span></div>
                   <div className="quadro-meta">
@@ -62,6 +78,22 @@ export function Quadro({ cards, today, cores, equipe = true }: { cards: QuadroCa
           );
         })}
       </div>
+      {sel && (
+        <Modal wide title={<>{sel.cliente} · <b>{sel.tipo}</b></>} onClose={() => setSel(null)}>
+          {selRow
+            ? <DemandaRowCard r={selRow} today={today} reviewer={equipe} showPedidoPor cores={cores} />
+            : (
+              <div className="card rt-pad">
+                <div className="alt-title" style={{ marginBottom: 6 }}>{sel.titulo}</div>
+                <div className="subi-meta">
+                  <span>Com: <b>{sel.quem}</b></span>
+                  <span suppressHydrationWarning>{prazo(sel, today)}</span>
+                </div>
+                <p className="small muted" style={{ margin: '10px 0 0' }}><Icon name="check" /> Esta demanda já foi concluída.</p>
+              </div>
+            )}
+        </Modal>
+      )}
     </>
   );
 }

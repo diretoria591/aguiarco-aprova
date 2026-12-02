@@ -159,8 +159,10 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
 
   /* ---------- Quadro da equipe (só leitura) ---------- */
   if (aba === 'quadro') {
-    const cards = await loadQuadro(supabase, me, reviewer, today);
-    return <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives} quadro={cards} />;
+    const [cards, abertas] = await Promise.all([loadQuadro(supabase, me, reviewer, today), loadEquipeAbertas(supabase, today)]);
+    const ids = new Set(cards.map((c) => c.key.split(':')[1]));
+    return <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives} quadro={cards}
+      quadroRows={abertas.rows.filter((r) => ids.has(r.id))} />;
   }
 
   /* ---------- Conferir (Kim e João) ---------- */

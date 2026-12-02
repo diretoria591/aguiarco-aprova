@@ -1307,6 +1307,8 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .quadro-card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg);margin-bottom:10px;display:flex;flex-direction:column;gap:8px}
 .quadro-card.late{border-color:#F2C2BE;background:var(--late-bg)}
 .quadro-card>b{font-weight:500;font-size:13.5px;line-height:1.35;overflow-wrap:anywhere}
+.quadro-card.clicavel{cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.quadro-card.clicavel:hover,.quadro-card.clicavel:focus-visible{border-color:var(--brown);box-shadow:0 2px 10px rgba(0,0,0,.06);outline:none}
 .quadro-tags{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .quadro-meta{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
 .quadro-meta .atrasado{color:var(--late);font-weight:500}
