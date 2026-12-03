@@ -148,6 +148,24 @@ export async function finishEtapa(input: { etapaId: string; plan: Plan; note: st
   return { ok: true, warning };
 }
 
+/** Revisão: Kim ou João mexem no que a equipe entregou (legenda, tirar ou trocar item) antes de enviar. */
+export async function editarRevisao(input: { alteracaoId: string; plan: Plan; summary: string }): Promise<Result> {
+  const u = await me();
+  if (!u?.reviewer) return { ok: false, error: 'Só a Kim e o João editam na revisão.' };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('alteracoes').update({ plan: input.plan })
+    .eq('id', input.alteracaoId).eq('status', 'revisao').select('client_id, post_id, posts(title)').maybeSingle();
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: 'Essa alteração não está mais em revisão.' };
+  const title = (Array.isArray(data.posts) ? data.posts[0] : data.posts as { title: string } | null)?.title ?? 'o conteúdo';
+  await supabase.from('activity_logs').insert({
+    client_id: data.client_id, post_id: data.post_id, type: 'alteracao_editada', actor: u.name,
+    action_text: `${u.name} editou na revisão ${title}${input.summary ? ` (${input.summary.replace(/^O que mudou: /, '').replace(/\.$/, '')})` : ''}`,
+  });
+  refresh();
+  return { ok: true };
+}
+
 /** Revisão: volta para uma das pessoas com recado. */
 export async function sendBack(input: { alteracaoId: string; etapaId: string; note: string }): Promise<Result> {
   const u = await me();
