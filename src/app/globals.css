@@ -1407,3 +1407,8 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .alt-hand-item a{color:var(--brown);word-break:break-all}
 .alt-hand-item summary{cursor:pointer}
 .alt-hand-cap{white-space:pre-wrap;background:var(--surface);border-radius:var(--r-sm);padding:8px 10px;margin-top:6px}
+/* atenção: link de documento no meio do material */
+.alerta-link{background:#FDECEA;border:2px solid var(--late);color:#8A1F17;border-radius:var(--r-sm);padding:12px 14px;margin:8px 0 12px;font-size:14px;line-height:1.5}
+.alerta-link b{color:var(--late)}
+.alerta-link ul{margin:6px 0 0;padding-left:18px}
+.alerta-link a{color:#8A1F17;word-break:break-all;text-decoration:underline}

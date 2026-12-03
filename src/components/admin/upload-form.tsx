@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { removeFiles, safePath, uploadFile } from '@/lib/upload';
 import { MAX_UPLOAD_MB, TYPES } from '@/lib/constants';
-import { COVER_PREFIX, EMBED_PREFIX, embedLabel, embedThumb, isEmbed, parseVideoLink, splitMedia, type Embed } from '@/lib/media';
+import { COVER_PREFIX, EMBED_PREFIX, embedLabel, embedThumb, isEmbed, parseVideoLink, splitMedia, type Embed, isLooseEmbed } from '@/lib/media';
 import type { Client, Post, PostFormat, PostMedia } from '@/lib/types';
 import { Icon } from '@/components/icon';
 import { Modal, useUI } from '@/components/ui';
@@ -121,7 +121,7 @@ export function UploadForm({
   const isVersion = !!material;
   const router = useRouter();
   const me = useMe();
-  const { toast } = useUI();
+  const { toast, confirm } = useUI();
   const formRef = useRef<HTMLFormElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const coverRef = useRef<HTMLInputElement>(null);
@@ -288,6 +288,15 @@ export function UploadForm({
       setLink('');
     }
     if (!items.length && !caption.trim()) return toast('Envie pelo menos um arquivo, um link ou um texto.', 'err');
+    // link de documento no meio do material vira um "slide" para o cliente: confirma antes
+    if (items.some((it) => it.kind === 'link' && isLooseEmbed(it.embed))) {
+      const ok = await confirm({
+        title: 'Atenção: tem um link no material',
+        text: 'Link de documento (Google Docs, planilha, pasta…) entra no carrossel e o cliente recebe como se fosse uma imagem. Se é a copy nova, cole o texto na legenda ou mande o link no recado. Quer continuar assim mesmo?',
+        okLabel: 'Continuar com o link', danger: true,
+      });
+      if (!ok) return;
+    }
     if (toTeam && !teamAsk.trim()) return toast('Escreva o que a equipe precisa alterar.', 'err');
 
     const supabase = createClient();
@@ -592,6 +601,12 @@ export function UploadForm({
               placeholder="Ou cole o link de um vídeo (YouTube, Vimeo, Drive, Instagram, TikTok, Loom…)" />
             <button type="button" className="btn line" onClick={addLink} disabled={!link.trim()}><Icon name="link" />Adicionar</button>
           </div>
+          {items.some((it) => it.kind === 'link' && isLooseEmbed(it.embed)) && (
+            <div className="alerta-link" role="alert">
+              <b>⚠ ATENÇÃO:</b> você colocou um <b>link de documento</b> como se fosse imagem ou vídeo. Ele vai para o cliente como um item do carrossel.
+              {' '}Se é a <b>copy nova</b>, cole o texto na <b>legenda</b> ou mande o link no <b>recado</b>. Para tirar, clique em remover no item.
+            </div>
+          )}
           {!isVersion && items.length > 0 && renderPreviews()}
           <input ref={replaceRef} type="file" accept="image/*,video/*,application/pdf" hidden
             onChange={(e) => { replaceFile(e.target.files); e.target.value = ''; }} />

@@ -9,7 +9,7 @@ import { UploadForm } from '@/components/admin/upload-form';
 import { AskBox, ClientTabs, MediaModal, MediaStrip, ObsBox, Thumb, Trail } from '@/components/admin/alteracoes-ui';
 import { TYPES } from '@/lib/constants';
 import { fmtDate } from '@/lib/format';
-import { splitMedia } from '@/lib/media';
+import { isLooseLink, splitMedia } from '@/lib/media';
 import { currentEtapa, dayLabel, etapasOf, type Alteracao, type Doer } from '@/lib/alteracoes';
 import type { Client, Post, PostFormat, PostMedia } from '@/lib/types';
 import { approveAlteracao, cancelAlteracao, declinarMaterial, sendBack, sendInternalToClient, validarReeditado } from './actions';
@@ -285,7 +285,7 @@ function planMedia(a: AltRow): PostMedia[] {
 
 function RevisarCard({ a, today }: { a: AltRow; today: string }) {
   const router = useRouter();
-  const { toast } = useUI();
+  const { toast, confirm } = useUI();
   const [msg, setMsg] = useState('');
   const [back, setBack] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -299,7 +299,13 @@ function RevisarCard({ a, today }: { a: AltRow; today: string }) {
   const beforeLabel = internal ? 'Como foi cadastrado' : `Antes · v${a.posts.version}`;
   const afterLabel = internal ? 'Como vai para o cliente' : `Depois · v${a.posts.version + 1}`;
 
+  const soltos = after.filter((m) => isLooseLink(m));
   async function approve() {
+    if (soltos.length && !(await confirm({
+      title: 'ATENÇÃO: tem link no material',
+      text: `${soltos.length === 1 ? 'Um item do material é um link' : `${soltos.length} itens do material são links`} (documento, planilha ou pasta), não imagem nem vídeo. Se você enviar assim, a cliente recebe esse link como se fosse um slide. O certo é voltar para quem fez e pedir para tirar.`,
+      okLabel: 'Enviar mesmo assim', danger: true,
+    }))) return;
     setBusy(true);
     const r = await approveAlteracao({ alteracaoId: a.id, message: msg });
     setBusy(false);
@@ -339,6 +345,18 @@ function RevisarCard({ a, today }: { a: AltRow; today: string }) {
               tagFor={(m, i) => (live.has(m.id) ? (after.length > 1 ? String(i + 1) : undefined) : `${after.length > 1 ? `${i + 1} · ` : ''}novo`)} />
           </div>
         </div>
+        {soltos.length > 0 && (
+          <div className="alerta-link" role="alert">
+            <b>⚠ ATENÇÃO: tem {soltos.length === 1 ? 'um link' : `${soltos.length} links`} no meio do material.</b>
+            {' '}Não é imagem nem vídeo: se enviar assim, a cliente recebe como um slide. Abra, use o conteúdo (ex.: copy nova na legenda) e devolva para quem fez tirar o link.
+            <ul>
+              {soltos.map((m) => {
+                const u = m.file_name?.startsWith('http') ? m.file_name : m.file_url;
+                return <li key={m.id}><a href={u} target="_blank" rel="noopener noreferrer">{u.length > 80 ? `${u.slice(0, 80)}…` : u}</a></li>;
+              })}
+            </ul>
+          </div>
+        )}
         {captionChanged && (
           <div className="alt-caption">
             <span className="eyebrow">Legenda nova</span>
