@@ -28,7 +28,7 @@ type AltRow = Alteracao & { posts: Post; clients: Client };
 type State = 'vez' | 'depois' | 'entregue';
 
 /** Conteúdo como está na versão em andamento (o que a pessoa anterior já fez). */
-function baseMaterial(a: AltRow): Post {
+export function baseMaterial(a: Alteracao & { posts: Post }): Post {
   if (!a.plan) return a.posts;
   const live = new Map(a.posts.post_media.map((m) => [m.id, m]));
   const staged = new Map((a.alteracao_media ?? []).map((m) => [m.id, m]));

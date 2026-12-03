@@ -12,8 +12,9 @@ import { fmtDate } from '@/lib/format';
 import { isLooseLink, splitMedia } from '@/lib/media';
 import { currentEtapa, dayLabel, etapasOf, type Alteracao, type Doer } from '@/lib/alteracoes';
 import type { Client, Post, PostFormat, PostMedia } from '@/lib/types';
-import { approveAlteracao, cancelAlteracao, declinarMaterial, sendBack, sendInternalToClient, validarReeditado } from './actions';
+import { approveAlteracao, cancelAlteracao, declinarMaterial, editarRevisao, sendBack, sendInternalToClient, validarReeditado } from './actions';
 import { ForwardPicker } from '@/components/admin/forward-picker';
+import { baseMaterial } from '@/app/dashboard/demandas/demandas-view';
 
 export type Aba = 'encaminhar' | 'equipe' | 'revisar';
 type AltRow = Alteracao & { posts: Post & { publish_at?: string | null }; clients: Client };
@@ -300,6 +301,8 @@ function RevisarCard({ a, today }: { a: AltRow; today: string }) {
   const afterLabel = internal ? 'Como vai para o cliente' : `Depois · v${a.posts.version + 1}`;
 
   const soltos = after.filter((m) => isLooseLink(m));
+  const [editar, setEditar] = useState(false);
+  const material = useMemo(() => baseMaterial(a), [a]);
   async function approve() {
     if (soltos.length && !(await confirm({
       title: 'ATENÇÃO: tem link no material',
@@ -374,6 +377,9 @@ function RevisarCard({ a, today }: { a: AltRow; today: string }) {
           <input id={`msg-${a.id}`} className="input" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder={internal ? 'Ex.: Segue o carrossel de dezembro para você aprovar.' : 'Ex.: Fizemos a alteração que você pediu.'} />
         </div>
         <div className="row">
+          <button type="button" className="btn line" disabled={busy} onClick={() => setEditar(true)}><Icon name="edit" />Editar antes de enviar</button>
+        </div>
+        <div className="row">
           <button type="button" className="btn ok2" disabled={busy} onClick={approve}><Icon name="check" />Tudo certo, enviar ao cliente</button>
           {etapas.map((e) => (
             <button key={e.id} type="button" className={`btn line${back === e.id ? ' on' : ''}`} disabled={busy} onClick={() => setBack(back === e.id ? null : e.id)}>
@@ -381,6 +387,25 @@ function RevisarCard({ a, today }: { a: AltRow; today: string }) {
             </button>
           ))}
         </div>
+        {editar && (
+          <UploadForm
+            client={a.clients}
+            material={material}
+            onClose={() => setEditar(false)}
+            stage={{
+              alteracaoId: a.id,
+              submitLabel: 'Salvar edição',
+              goesTo: 'de volta para esta revisão (depois é só clicar em “Tudo certo, enviar ao cliente”)',
+              onFinish: async (plan, _note, summary) => {
+                const r = await editarRevisao({ alteracaoId: a.id, plan, summary });
+                if (!r.ok) { toast(r.error, 'err'); return false; }
+                toast('Edição salva. Confira e envie ao cliente.');
+                router.refresh();
+                return true;
+              },
+            }}
+          />
+        )}
         {back && (
           <div className="alt-backform">
             <label htmlFor={`back-${a.id}`}>O que falta ajustar? <span className="muted">({etapas.find((e) => e.id === back)?.name} recebe por e-mail)</span></label>
