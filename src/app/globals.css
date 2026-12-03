@@ -1402,3 +1402,8 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .concl-quem{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 6px;color:var(--ink-2)}
 .concl-quem svg{width:14px;height:14px;color:var(--ok, #3b7a57)}
 .concl-atraso{color:var(--late)}
+.alt-hand-item{margin-top:6px;line-height:1.5}
+.alt-hand-item ul{margin:4px 0 0;padding-left:18px}
+.alt-hand-item a{color:var(--brown);word-break:break-all}
+.alt-hand-item summary{cursor:pointer}
+.alt-hand-cap{white-space:pre-wrap;background:var(--surface);border-radius:var(--r-sm);padding:8px 10px;margin-top:6px}

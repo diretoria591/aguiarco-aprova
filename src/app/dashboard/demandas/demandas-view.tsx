@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { useMe } from '@/components/admin/me';
+import { Linkify } from '@/components/linkify';
 import { AskBox, ClientTabs, MediaModal, MediaStrip, ObsBox, Thumb, Trail } from '@/components/admin/alteracoes-ui';
 import { UploadForm } from '@/components/admin/upload-form';
 import { PrintCliente } from '@/components/admin/print-cliente';
@@ -158,6 +159,57 @@ export function DemandasView({ rows, error, meId, name, cliente, today, days, ho
   );
 }
 
+const linkLabel = (u: string) =>
+  /docs\.google\.com\/document/.test(u) ? 'Google Docs' : /docs\.google\.com\/spreadsheets/.test(u) ? 'Planilha' : /drive\.google\.com/.test(u) ? 'Drive' : /canva\./.test(u) ? 'Canva' : 'Link';
+
+/** O que a pessoa anterior fez: recado, resumo, links e arquivos que ela anexou e a legenda nova. */
+function FeitoAntes({ a, prev }: { a: AltRow; prev: Etapa[] }) {
+  const noPlano = new Set((a.plan?.items ?? []).concat(a.plan?.cover ? [a.plan.cover] : []).filter((r) => r.src === 'staged').map((r) => r.id));
+  const novos = (a.alteracao_media ?? []).filter((m) => noPlano.has(m.id));
+  const links = novos.filter((m) => m.file_type.startsWith('embed/') || !m.storage_path);
+  const arquivos = novos.filter((m) => !links.includes(m));
+  const legendaNova = !!a.plan && (a.plan.caption ?? '').trim() !== (a.posts.caption ?? '').trim();
+  const nomes = prev.map((p) => p.name).join(' e ');
+  return (
+    <div className="alt-hand">
+      <b>{nomes} já {prev.length > 1 ? 'fizeram a parte delas' : 'fez a parte dela'}.</b>
+      {prev.map((p) => (
+        <div key={p.id} className="alt-hand-item">
+          {prev.length > 1 && <b>{p.name}: </b>}
+          {p.summary && <span>{p.summary}</span>}
+          {p.note && <div><b>Recado:</b> “<Linkify text={p.note} />”</div>}
+        </div>
+      ))}
+      {links.length > 0 && (
+        <div className="alt-hand-item">
+          <b>{links.length === 1 ? 'Link anexado' : 'Links anexados'}:</b>
+          <ul>
+            {links.map((m) => {
+              const u = m.file_url || m.file_name;
+              return <li key={m.id}><a href={u} target="_blank" rel="noopener noreferrer">{linkLabel(u)}: {u.length > 70 ? `${u.slice(0, 70)}…` : u}</a></li>;
+            })}
+          </ul>
+        </div>
+      )}
+      {arquivos.length > 0 && (
+        <div className="alt-hand-item">
+          <b>{arquivos.length === 1 ? 'Arquivo novo' : 'Arquivos novos'}:</b>{' '}
+          {arquivos.map((m, i) => <span key={m.id}>{i ? ', ' : ''}<a href={m.file_url} target="_blank" rel="noopener noreferrer">{m.file_name}</a></span>)}
+        </div>
+      )}
+      {legendaNova && (
+        <details className="alt-hand-item">
+          <summary><b>Legenda alterada</b> · ver a nova</summary>
+          <div className="alt-hand-cap">{a.plan!.caption}</div>
+        </details>
+      )}
+      {!links.length && !arquivos.length && !legendaNova && !prev.some((p) => p.note || p.summary) && (
+        <div className="alt-hand-item muted">Não deixou recado nem anexou nada novo. Se faltar algo, fale com {prev[prev.length - 1].name.split(/\s+/)[0]} ou com quem encaminhou.</div>
+      )}
+    </div>
+  );
+}
+
 function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa; state: State; meId: string; today: string }) {
   const { toast } = useUI();
   const me = useMe();
@@ -199,9 +251,7 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
           <Trail etapas={a.alteracao_etapas} review={a.status === 'revisao'} today={today} meId={meId} />
           {state === 'vez' && <PrazoBox aviso={prazoAviso({ due: etapa.due_date, today, next: next ? { name: next.name, due: next.due_date } : null, publish: a.publish_date })} />}
           {state === 'vez' && etapa.back_note && <div className="alt-back"><b>Recado da revisão:</b> {etapa.back_note}</div>}
-          {state === 'vez' && prev.map((p) => (
-            <div key={p.id} className="alt-hand"><b>{p.name} já fez a parte dela.</b>{p.note ? ` “${p.note}”` : ''}</div>
-          ))}
+          {state === 'vez' && prev.length > 0 && <FeitoAntes a={a} prev={prev} />}
           {state === 'depois' && <p className="small muted" style={{ margin: '0 0 8px' }}>Vem para você quando {before?.name ?? 'a outra pessoa'} terminar. Você recebe um e-mail.</p>}
           <AskBox text={a.request_text} by={a.origem === 'equipe' ? (a.posts.internal_request_by || a.created_by_name) : null} />
           {items.length > 1 && (
