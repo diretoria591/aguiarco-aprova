@@ -12,6 +12,14 @@ export const isCover = (m: { file_type: string }) => m.file_type.startsWith(COVE
 export const isEmbed = (m: { file_type: string }) => m.file_type.startsWith(EMBED_PREFIX);
 export const isVideoLike = (m: { file_type: string }) => m.file_type.startsWith('video/') || isEmbed(m);
 
+/** Link de documento (Docs, Planilha, Slides, pasta do Drive) ou link genérico: não é imagem nem vídeo do post. */
+const DOC_LINK = /docs\.google\.com\/(document|spreadsheets|presentation|forms)|drive\.google\.com\/drive\/(u\/\d+\/)?folders/i;
+export function isLooseLink(m: { file_type: string; file_url?: string; file_name?: string }) {
+  if (m.file_type === `${EMBED_PREFIX}link`) return true;
+  return isEmbed(m) && DOC_LINK.test(`${m.file_url ?? ''} ${m.file_name ?? ''}`);
+}
+export const isLooseEmbed = (e: { provider: string; original: string; src: string }) => e.provider === 'link' || DOC_LINK.test(`${e.original} ${e.src}`);
+
 /** Separa a capa dos itens que aparecem no visualizador/carrossel. */
 export function splitMedia<T extends Pick<PostMedia, 'file_type'>>(media: T[]) {
   return { cover: media.find(isCover) ?? null, items: media.filter((m) => !isCover(m)) };
