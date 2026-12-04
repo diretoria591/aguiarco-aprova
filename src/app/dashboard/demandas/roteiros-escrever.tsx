@@ -64,7 +64,7 @@ export function PedidosTexto({ rows, asked, today, month, meId, writers, clients
         <section className="rp-section">
           <h2>Para escrever{vez ? ` · ${vez}` : ''}</h2>
           <div className="alt-list">{rows.map((p) => (
-            <DemandaCompacta key={p.id} cliente={p.clients?.name ?? 'Interno'} tipo={TIPOS[tipoOf(p.tipo)].label} titulo={semCliente(pedidoTitle(p))} cores={cores}
+            <DemandaCompacta key={p.id} alvo={`roteiro:${p.id}`} cliente={p.clients?.name ?? 'Interno'} tipo={TIPOS[tipoOf(p.tipo)].label} titulo={semCliente(pedidoTitle(p))} cores={cores}
               aberta={p.status === 'fazendo' && !!p.back_note} status={p.status === 'fazendo' ? <DueStatus p={p} today={today} /> : <span className="status alt-rev">Entregue</span>}>
               <EscreverCard p={p} today={today} meId={meId} design={design} ligadas={ligadas(p.id)} writers={writers} />
             </DemandaCompacta>
@@ -75,7 +75,7 @@ export function PedidosTexto({ rows, asked, today, month, meId, writers, clients
         <section className="rp-section">
           <h2>Entregues · enviar para design ou legenda</h2>
           <div className="alt-list">{design!.entregues.map((p) => (
-            <DemandaCompacta key={p.id} cliente={p.clients?.name ?? 'Interno'} tipo={TIPOS[tipoOf(p.tipo)].label} titulo={semCliente(pedidoTitle(p))} cores={cores}
+            <DemandaCompacta key={p.id} alvo={`roteiro:${p.id}`} cliente={p.clients?.name ?? 'Interno'} tipo={TIPOS[tipoOf(p.tipo)].label} titulo={semCliente(pedidoTitle(p))} cores={cores}
               status={<span className="status aprovado">{ligadas(p.id).length ? 'Em design' : 'Pode ir para design'}</span>}>
               <EscreverCard p={p} today={today} meId={meId} design={design} ligadas={ligadas(p.id)} writers={writers} />
             </DemandaCompacta>
