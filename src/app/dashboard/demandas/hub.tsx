@@ -160,7 +160,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
               <DesignLive />
               <h2>Artes para fazer · {fazer.artes.filter((d) => d.status !== 'revisao').length}</h2>
               <div className="alt-list">{fazer.artes.map((d) => (
-                <DemandaCompacta key={d.id} cliente={d.clients?.name ?? 'Cliente'} tipo="Arte" titulo={designTitle(d).split(' · ').slice(1).join(' · ')} cores={cores}
+                <DemandaCompacta key={d.id} alvo={`design:${d.id}`} cliente={d.clients?.name ?? 'Cliente'} tipo="Arte" titulo={designTitle(d).split(' · ').slice(1).join(' · ')} cores={cores}
                   aberta={d.status === 'fazendo' && !!d.back_note} status={<DesignStatusTag d={d} today={today} />}>
                   <DesignCard d={d} today={today} meId={meId} reviewer={reviewer} />
                 </DemandaCompacta>
@@ -174,7 +174,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
                 const late = p.status === 'fazendo' && !!p.due_date && p.due_date < today;
                 const quando = dataApresentacao(p);
                 return (
-                  <DemandaCompacta key={p.id} cliente={p.clients?.name ?? 'Cliente'} tipo="Planejamento" titulo={planTitle(p)} cores={cores}
+                  <DemandaCompacta key={p.id} alvo={`planejamento:${p.id}`} cliente={p.clients?.name ?? 'Cliente'} tipo="Planejamento" titulo={planTitle(p)} cores={cores}
                     status={colunaOf(p) === 'fazer'
                       ? <span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(p.due_date)}` : `Prazo ${dayLabel(p.due_date)}`}</span>
                       : <span className="status alt-rev">{quando ? `Apresentar ${dayLabel(quando)}` : 'Marcar apresentação'}</span>}>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Modal } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import { DemandaRowCard } from '@/app/dashboard/subi/subi-view';
@@ -58,8 +59,17 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true }: {
   rows?: DemandaRow[];
   /** false: quadro só da pessoa (sem escolher quem) */ equipe?: boolean;
 }) {
+  const router = useRouter();
   const [who, setWho] = useState('');
   const [sel, setSel] = useState<QuadroCard | null>(null);
+  /** "Meu quadro" (quem não revisa): o cartão leva direto para a demanda aberta em "Para eu fazer", pronta para trabalhar */
+  const irPara = (c: QuadroCard) => router.push(`/dashboard/demandas?aba=fazer&prazo=tudo&abrir=${encodeURIComponent(rowKey(c.key))}`);
+  const abrir = (c: QuadroCard) => (equipe || c.col === 'feito' ? setSel(c) : irPara(c));
+  const abrirGrupo = (g: QuadroCard[]) => (equipe ? setGrupo(g) : irPara(g[0]));
+  /** botão visível "Abrir" dentro do cartão (o cartão inteiro também abre) */
+  const botao = (fn: () => void) => (
+    <button type="button" className="btn sm quadro-abrir" onClick={(e) => { e.stopPropagation(); fn(); }}><Icon name="eye" />Abrir</button>
+  );
   /** grupo de alterações aberto (mesmo cliente, mesma pessoa, mesma coluna) */
   const [grupo, setGrupo] = useState<QuadroCard[] | null>(null);
   const byKey = new Map(rows.map((r) => [`${r.kind}:${r.id}`, r]));
@@ -122,26 +132,28 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true }: {
                   const p = prazo({ ...c, due, late }, today);
                   return (
                     <article key={`g:${c.key}`} className={`quadro-card clicavel${late ? ' late' : ''}`} role="button" tabIndex={0}
-                      title="Abrir as alterações" onClick={() => setGrupo(g)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setGrupo(g); } }}>
+                      title="Abrir as alterações" onClick={() => abrirGrupo(g)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrirGrupo(g); } }}>
                       <b>Alterações {c.cliente} · {g.length} conteúdos</b>
                       <div className="quadro-tags"><ClientePill nome={c.cliente} cores={cores} /><span className="small muted">Alterações</span></div>
                       <div className="quadro-meta">
                         <span className={late ? 'atrasado' : ''} suppressHydrationWarning>{p}</span>
                         <span className="quadro-av" title={c.quem}>{primeiro(c.quem).charAt(0).toUpperCase()}</span>
                       </div>
+                      {botao(() => abrirGrupo(g))}
                     </article>
                   );
                 }
                 const c = g[0];
                 return (
                 <article key={c.key} className={`quadro-card clicavel${c.late ? ' late' : ''}`} role="button" tabIndex={0}
-                  title="Abrir a demanda" onClick={() => setSel(c)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(c); } }}>
+                  title="Abrir a demanda" onClick={() => abrir(c)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrir(c); } }}>
                   <b>{c.titulo}</b>
                   <div className="quadro-tags"><ClientePill nome={c.cliente} cores={cores} /><span className="small muted">{c.tipo}</span></div>
                   <div className="quadro-meta">
                     <span className={c.late ? 'atrasado' : ''} suppressHydrationWarning>{prazo(c, today)}</span>
                     <span className="quadro-av" title={c.quem}>{primeiro(c.quem).charAt(0).toUpperCase()}</span>
                   </div>
+                  {botao(() => abrir(c))}
                 </article>
                 );
               })}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { ClientePill } from '@/components/admin/filtros-demanda';
 import { cardCor, type CoresClientes } from '@/lib/cliente-cor';
@@ -10,16 +10,28 @@ import { DriveBtn } from '@/components/admin/cliente-drive';
  * Demanda resumida (cor do cliente, tipo, título curto, prazo e "Abrir demanda").
  * Ao abrir, mostra a demanda inteira (briefing, links, botões) e dá para recolher de novo.
  */
-export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta = false, children }: {
+export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta = false, alvo, children }: {
   cliente: string; tipo: string; titulo: string; status?: ReactNode; cores?: CoresClientes;
   /** já abre aberta (ex.: devolvida para ajuste) */
   aberta?: boolean;
+  /** chave(s) da demanda ("roteiro:id"): abre sozinha e rola até ela quando o link tem ?abrir=essa-chave (vindo do quadro) */
+  alvo?: string | string[];
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(aberta);
+  const ref = useRef<HTMLDivElement>(null);
+  const chaves = (Array.isArray(alvo) ? alvo : alvo ? [alvo] : []).join('|');
+  useEffect(() => {
+    if (!chaves) return;
+    const pedida = new URLSearchParams(window.location.search).get('abrir');
+    if (!pedida || !chaves.split('|').includes(pedida)) return;
+    setOpen(true);
+    const t = setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+    return () => clearTimeout(t);
+  }, [chaves]);
   if (open) {
     return (
-      <div className="dem-wrap" style={cardCor(cliente, cores)}>
+      <div ref={ref} className="dem-wrap" style={cardCor(cliente, cores)}>
         <div className="dem-wrap-top">
           <ClientePill nome={cliente} cores={cores} />
           <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
