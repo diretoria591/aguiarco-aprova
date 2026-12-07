@@ -134,6 +134,11 @@ h1 b,h2 b,h3 b{font-weight:600}
 .vw-ver-h.old{background:#C0392B}
 .vw-ver-h.nova{background:#2F7D45}
 .vw-ver + .vw-ver{margin-top:14px}
+.vw-empilhado{padding-bottom:12px}
+.vw-empilhado .vw-ver{width:min(42%,230px);margin:10px auto 0;border-radius:10px;overflow:hidden;box-shadow:var(--shadow)}
+.vw-empilhado .vw-ver + .vw-ver{margin-top:10px}
+.vw-empilhado .vw-ver-h{padding:7px 10px;font-size:12px;gap:5px}
+.vw-empilhado .vw-ver-h svg{width:13px;height:13px}
 .vw-lado{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
 .vw-lado .vw-ver + .vw-ver{margin-top:0}
 .vw-lado .vw-ver{border-radius:10px;overflow:hidden;box-shadow:var(--shadow)}
