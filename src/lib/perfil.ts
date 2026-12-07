@@ -9,6 +9,10 @@ export type Midia = { url: string; path: string; name: string; type: string };
 export type PerfilItem = {
   tipo: string; detalhe: string; feito: boolean;
   formato?: string; quando?: string; legenda?: string; link?: string; obs?: string; midia?: Midia[];
+  /** só o direcionamento: quem agenda procura os conteúdos (no link), faz legenda e capa e agenda. `obs` = o direcionamento */
+  direcionamento?: boolean;
+  /** quantos conteúdos (opcional, no direcionamento) */
+  qtd?: number;
 };
 
 export const FORMATOS_AGENDA = [
@@ -28,9 +32,12 @@ export function cleanItem(i: Partial<PerfilItem>, keepFeito = false): PerfilItem
   const midia = (Array.isArray(i.midia) ? i.midia : []).slice(0, 20)
     .filter((m) => m && /^https:\/\//.test(String(m.url)))
     .map((m) => ({ url: s(m.url, 1000), path: s(m.path, 500), name: s(m.name, 300), type: s(m.type, 100) }));
+  const dir = !!i.direcionamento;
+  const qtd = Math.max(0, Math.min(500, Math.floor(Number(i.qtd) || 0)));
   return {
     ...base, formato, quando: /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(String(i.quando ?? '')) ? String(i.quando) : '',
-    legenda: formato === 'story' ? '' : s(i.legenda, 5000), obs: s(i.obs, 500), link: /^https?:\/\//.test(String(i.link ?? '')) ? s(i.link, 1000) : '', midia,
+    legenda: formato === 'story' || dir ? '' : s(i.legenda, 5000), obs: s(i.obs, dir ? 5000 : 500), link: /^https?:\/\//.test(String(i.link ?? '')) ? s(i.link, 1000) : '', midia,
+    ...(dir ? { direcionamento: true, ...(qtd ? { qtd } : {}) } : {}),
   };
 }
 /** Tem o que agendar? (arquivo, link ou descrição) */
@@ -89,6 +96,10 @@ export function perfilTitle(p: Pick<PerfilPedido, 'client_name' | 'redes' | 'ite
   if (p.nome?.trim()) return [perfilCliente(p), p.nome.trim()].join(' · ');
   if (isAgendamento(p)) {
     const n = p.itens.length;
+    const dir = p.itens.find((i) => i.direcionamento);
+    if (dir && n === 1) {
+      return [perfilCliente(p), (p.redes ?? []).join(', '), dir.qtd ? `agendar ${dir.qtd} conteúdo${dir.qtd > 1 ? 's' : ''} pelo direcionamento` : 'agendar pelo direcionamento'].filter(Boolean).join(' · ');
+    }
     return [perfilCliente(p), (p.redes ?? []).join(', '), `agendar ${n} conteúdo${n > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
   }
   const what = [...new Set((p.itens ?? []).map((i) => tipoLabel(i.tipo).toLowerCase()))];

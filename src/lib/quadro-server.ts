@@ -83,7 +83,7 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
     const itens = (p.itens ?? []) as PerfilItem[];
     const col: QuadroCol = p.status === 'fazendo' ? (itens.some((i) => i.feito) ? 'fazendo' : 'afazer') : p.status === 'revisao' ? 'revisao' : 'feito';
     cards.push({
-      key: `f:${p.id}`, col, tipo: isAgendamento({ itens }) ? 'Agendamento' : 'Perfil', titulo: p.nome?.trim() || isAgendamento({ itens }) ? [(p.redes ?? []).join(', '), `agendar ${itens.length}`].filter(Boolean).join(' · ') : [(p.redes ?? []).join(', '), itens.map((i) => tipoLabel(i.tipo).toLowerCase()).join(', ')].filter(Boolean).join(' · ') || 'Alteração no perfil',
+      key: `f:${p.id}`, col, tipo: isAgendamento({ itens }) ? 'Agendamento' : 'Perfil', titulo: p.nome?.trim() || isAgendamento({ itens }) ? [(p.redes ?? []).join(', '), itens[0]?.direcionamento ? `agendar${itens[0].qtd ? ` ${itens[0].qtd}` : ''} pelo direcionamento` : `agendar ${itens.length}`].filter(Boolean).join(' · ') : [(p.redes ?? []).join(', '), itens.map((i) => tipoLabel(i.tipo).toLowerCase()).join(', ')].filter(Boolean).join(' · ') || 'Alteração no perfil',
       cliente: perfilCliente({ ...p, clients: one(p.clients as Cli) }), due: p.due_date, late: p.status === 'fazendo' && late(p.due_date),
       feitoEm: col === 'feito' ? p.done_at : null,
       quem: p.assignee_name || 'Equipe', quemId: p.profile_id, pedidoPorId: p.created_by,

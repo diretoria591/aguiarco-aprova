@@ -1,14 +1,17 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
+import { Linkify } from '@/components/linkify';
 import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { MAX_UPLOAD_MB } from '@/lib/constants';
 import { safePath, uploadFile } from '@/lib/upload';
 import { FORMATOS_AGENDA, TIPO_AGENDAR, formatoLabel, type Midia, type PerfilItem } from '@/lib/perfil';
 
-export type Conteudo = { formato: string; quando: string; legenda: string; link: string; detalhe: string; midia: Midia[] };
+export type Conteudo = { formato: string; quando: string; legenda: string; link: string; detalhe: string; midia: Midia[];
+  /** só o direcionamento (quem agenda procura, faz legenda e capa) */ direcionamento?: boolean; qtd?: string };
 export const conteudoVazio = (): Conteudo => ({ formato: 'post', quando: '', legenda: '', link: '', detalhe: '', midia: [] });
+export const direcionamentoVazio = (): Conteudo => ({ ...conteudoVazio(), formato: 'video', direcionamento: true, qtd: '' });
 
 /** "26/12 às 18h" */
 export function quandoLabel(v?: string) {
@@ -20,6 +23,11 @@ export function quandoLabel(v?: string) {
 
 /** Conteúdo do formulário → item do checklist (com um resumo em texto para e-mail e listas). */
 export function toItem(c: Conteudo): Omit<PerfilItem, 'feito'> {
+  if (c.direcionamento) {
+    const qtd = Math.max(0, Math.floor(Number(c.qtd) || 0));
+    const resumo = ['Só direcionamento', formatoLabel(c.formato), qtd ? `${qtd} conteúdo${qtd > 1 ? 's' : ''}` : '', c.detalhe.trim().slice(0, 300)].filter(Boolean).join(' · ');
+    return { tipo: TIPO_AGENDAR, detalhe: resumo, formato: c.formato, quando: c.quando, legenda: '', link: c.link.trim(), obs: c.detalhe.trim(), midia: c.midia, direcionamento: true, ...(qtd ? { qtd } : {}) };
+  }
   const resumo = [formatoLabel(c.formato), c.quando ? `agendar para ${quandoLabel(c.quando)}` : '', c.midia.length ? `${c.midia.length} arquivo${c.midia.length > 1 ? 's' : ''}` : '', c.detalhe.trim()]
     .filter(Boolean).join(' · ');
   return { tipo: TIPO_AGENDAR, detalhe: resumo, formato: c.formato, quando: c.quando, legenda: c.formato === 'story' ? '' : c.legenda, link: c.link.trim(), obs: c.detalhe.trim(), midia: c.midia };
@@ -28,6 +36,7 @@ export const temConteudo = (c: Conteudo) => !!(c.midia.length || c.link.trim() |
 /** Item salvo → formulário (para editar). */
 export const fromItem = (it: PerfilItem): Conteudo => ({
   formato: it.formato || 'post', quando: it.quando ?? '', legenda: it.legenda ?? '', link: it.link ?? '', detalhe: it.obs ?? '', midia: it.midia ?? [],
+  ...(it.direcionamento ? { direcionamento: true, qtd: it.qtd ? String(it.qtd) : '' } : {}),
 });
 
 /** Um conteúdo para agendar: formato, arquivos, data e hora, legenda (como no cadastro de conteúdo). */
@@ -66,6 +75,30 @@ export function ConteudoEditor({ n, c, today, onChange, onRemove }: {
     [m[i], m[j]] = [m[j], m[i]];
     onChange({ ...c, midia: m });
   };
+
+  if (c.direcionamento) {
+    return (
+      <div className="ag-card">
+        <div className="ag-head"><b>Direcionamento</b>{onRemove && <button type="button" className="btn sm ghost" onClick={onRemove}><Icon name="x" />Tirar</button>}</div>
+        <p className="small muted" style={{ margin: '0 0 12px' }}>Quem agenda procura os conteúdos no link, cria a legenda e a capa de cada um e agenda.</p>
+        <div className="field"><label>Formato</label>
+          <div className="chips">{FORMATOS_AGENDA.map((f) => <button key={f.key} type="button" className={`chip-opt${c.formato === f.key ? ' on' : ''}`} onClick={() => onChange({ ...c, formato: f.key })}>{f.label}</button>)}</div>
+        </div>
+        <div className="field"><label>O que é para fazer</label>
+          <textarea className="textarea" rows={5} maxLength={5000} value={c.detalhe} onChange={(e) => onChange({ ...c, detalhe: e.target.value })}
+            placeholder="Ex.: Agendar os vídeos da pasta no TikTok, 1 por dia de segunda a sexta às 18h. Criar a legenda com 3 a 5 hashtags e escolher a capa." />
+        </div>
+        <div className="row2">
+          <div className="field"><label>Link (pasta do Drive, Instagram…)</label>
+            <input className="input" type="url" value={c.link} onChange={(e) => onChange({ ...c, link: e.target.value })} placeholder="https://drive.google.com/…" />
+          </div>
+          <div className="field"><label>Quantos conteúdos <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
+            <input className="input" type="number" min={1} max={500} inputMode="numeric" value={c.qtd ?? ''} onChange={(e) => onChange({ ...c, qtd: e.target.value })} placeholder="Ex.: 10" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="ag-card">
@@ -141,6 +174,20 @@ export function ConteudoView({ it }: { it: PerfilItem }) {
   async function copiar() {
     try { await navigator.clipboard.writeText(legenda); toast('Legenda copiada'); } catch { toast('Não foi possível copiar.', 'err'); }
   }
+  if (it.direcionamento) {
+    return (
+      <div className="ag-view">
+        <div className="ag-meta">
+          <span className="status alt-rev">Só direcionamento</span>
+          {it.formato && <span className="status">{formatoLabel(it.formato)}</span>}
+          {it.qtd ? <span className="status ajustes">{it.qtd} conteúdo{it.qtd > 1 ? 's' : ''}</span> : null}
+        </div>
+        <div className="small muted">Você procura os conteúdos, cria a legenda e a capa de cada um e agenda.</div>
+        {it.obs && <div className="ag-legenda"><p style={{ whiteSpace: 'pre-wrap' }}><Linkify text={it.obs} /></p></div>}
+        {it.link && <a className="btn sm line" style={{ alignSelf: 'flex-start' }} href={it.link} target="_blank" rel="noopener noreferrer"><Icon name="link" />Abrir o link</a>}
+      </div>
+    );
+  }
   return (
     <div className="ag-view">
       <div className="ag-meta">
@@ -176,6 +223,7 @@ export function useConteudos() {
     add: () => setList((cur) => [...cur, conteudoVazio()]),
     remove: (i: number) => setList((cur) => cur.filter((_, k) => k !== i)),
     reset: () => setList([conteudoVazio()]),
+    replace: (l: Conteudo[]) => setList(l),
   }), []);
   return [list, api] as const;
 }
