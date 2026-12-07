@@ -14,6 +14,9 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
   const { toast, confirm } = useUI();
   const [data, setData] = useState(initial);
   const [cliente, setCliente] = useState('');
+  const [outro, setOutro] = useState('');
+  const OUTRO = '__outro__';
+  const nomeCliente = cliente === OUTRO ? outro.trim() : cliente.trim();
   const [video, setVideo] = useState('');
   const [link, setLink] = useState('');
   const [dia, setDia] = useState(todayYMD());
@@ -26,11 +29,11 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
   }
 
   async function enviar() {
-    if (!cliente.trim()) return toast('Escolha o cliente.', 'err');
+    if (!nomeCliente) return toast(cliente === OUTRO ? 'Escreva o nome do cliente.' : 'Escolha o cliente.', 'err');
     if (!/^https?:\/\//i.test(link.trim())) return toast('Cole o link do vídeo (começa com https://).', 'err');
     setBusy(true);
     const { error } = await edicoesSupabase().rpc('editora_add', {
-      p_token: token, p_cliente: cliente.trim(), p_video: video.trim(), p_link: link.trim(), p_data: dia || null,
+      p_token: token, p_cliente: nomeCliente, p_video: video.trim(), p_link: link.trim(), p_data: dia || null,
     });
     setBusy(false);
     if (error) return toast(errMsg(error), 'err');
@@ -87,7 +90,12 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
             <select id="ed-cli" className="input" value={cliente} onChange={(e) => setCliente(e.target.value)}>
               <option value="">Escolha o cliente…</option>
               {data.clientes.map((c) => <option key={c} value={c}>{c}</option>)}
+              <option value={OUTRO}>Outro cliente (escrever o nome)</option>
             </select>
+            {cliente === OUTRO && (
+              <input className="input" value={outro} maxLength={120} autoFocus aria-label="Nome do cliente"
+                onChange={(e) => setOutro(e.target.value)} placeholder="Nome do cliente" />
+            )}
           </div>
           <div className="field"><label htmlFor="ed-vid">Qual vídeo? <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
             <input id="ed-vid" className="input" value={video} maxLength={200} onChange={(e) => setVideo(e.target.value)} placeholder="Ex.: Reels 08/12 · skincare" />
