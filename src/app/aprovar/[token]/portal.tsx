@@ -260,11 +260,19 @@ function PostCard({
       ...older.flatMap((v) => verFiles(splitMedia([...v.media].sort((a, b) => a.order_index - b.order_index)).items, verLabel(v.version), true)),
     ]
     : items.map((f) => ({ url: f.file_url, mime: f.file_type, name: f.file_name }));
-  // o que o cliente pediu em cada versão anterior (para lembrar o que foi mudado)
-  const pedidos = older.map((v) => ({
-    v: v.version,
-    ask: [...m.comments].reverse().find((c) => c.author_role === 'client' && c.kind === 'adjustment' && c.version === v.version)?.content ?? '',
-  })).filter((x) => x.ask);
+  // histórico das alterações: o que o cliente pediu em cada versão e o que a equipe mudou na seguinte
+  // (aparece mesmo quando os arquivos da versão antiga não existem mais)
+  const curto = (t: string, n = 280) => (t.length > n ? `${t.slice(0, n)}…` : t);
+  const pedidoDe = (v: number) => [...m.comments].reverse().find((c) => c.author_role === 'client' && c.kind === 'adjustment' && c.version === v)?.content.trim() ?? '';
+  const mudouEm = (v: number) => {
+    const c = [...m.comments].reverse().find((x) => x.author_role === 'agency' && x.kind === 'version' && x.version === v);
+    return c ? c.content.split('\n').filter((l) => !/^Nova versão enviada \(v\d+\)\.?$/i.test(l.trim())).join(' ').replace(/^O que mudou:\s*/i, '').trim() : '';
+  };
+  const historico = Array.from({ length: Math.max(0, m.version - 1) }, (_, k) => k + 1)
+    .map((v) => ({ v, ask: pedidoDe(v), fez: mudouEm(v + 1) }))
+    .filter((x) => x.ask || x.fez);
+  // último pedido de alteração (mostrado ao pedir de novo)
+  const ultimoPedido = [...m.comments].reverse().find((c) => c.author_role === 'client' && c.kind === 'adjustment');
   const isVideo = m.format === 'reels' || m.format === 'stories' || m.format === 'destaque' || (items.length > 0 && items.every(isVideoLike));
   const [panel, setPanel] = useState<null | 'changes' | 'comment' | 'reject'>(null);
   const [text, setText] = useState('');
@@ -360,9 +368,17 @@ function PostCard({
       )}
       <div className="pb">
         <h2>{m.title}</h2>
-        {pedidos.map((x) => (
-          <div key={x.v} className="ver-ask"><b>Na versão {x.v} você pediu:</b> “{x.ask.length > 280 ? `${x.ask.slice(0, 280)}…` : x.ask}”</div>
-        ))}
+        {historico.length > 0 && (
+          <div className="ver-hist">
+            <div className="ver-hist-t"><Icon name="edit" />Histórico das alterações</div>
+            {historico.map((x) => (
+              <div key={x.v} className="ver-hist-i">
+                {x.ask && <div><b>Na versão {x.v} você pediu:</b> “{curto(x.ask)}”</div>}
+                {x.fez && <div className="ver-hist-fez"><Icon name="check" /><span><b>O que mudamos na versão {x.v + 1}:</b> {curto(x.fez)}</span></div>}
+              </div>
+            ))}
+          </div>
+        )}
         {m.scheduled_date && (
           <div className="pdate"><span><Icon name="calendar" />Publicação prevista: {fmtDay(m.scheduled_date)}</span></div>
         )}
@@ -406,6 +422,18 @@ function PostCard({
           <label className="small" style={{ fontWeight: 500 }}>
             {panel === 'changes' ? 'O que você gostaria de alterar?' : panel === 'reject' ? 'Reprovar: este conteúdo não será publicado. Quer contar o motivo? (opcional)' : 'Seu comentário'}
           </label>
+          {panel === 'changes' && ultimoPedido && (
+            <div className="ver-ask" style={{ margin: '8px 0' }}>
+              <b>Seu último pedido de alteração{ultimoPedido.version ? ` (versão ${ultimoPedido.version})` : ''}:</b> “{curto(ultimoPedido.content.trim())}”
+              {m.version > (ultimoPedido.version ?? 0) && <div style={{ marginTop: 4 }}>Esse pedido já foi feito nesta versão {m.version}. Confira acima antes de pedir de novo.</div>}
+            </div>
+          )}
+          {panel === 'changes' && limit > 0 && !overLimit && (
+            <div className="note" style={{ margin: '8px 0' }}><span>
+              <b>Faça o pedido todo de uma vez:</b> escreva aqui tudo o que precisa mudar neste conteúdo.
+              {' '}{limit === 1 ? 'A 1ª revisão está incluída' : `As ${limit} primeiras revisões estão incluídas`}; a partir da {limit + 1}ª, cada revisão pedida é cobrada à parte na fatura do mês.
+            </span></div>
+          )}
           {panel === 'changes' && (overLimit ? (
             <div className="note" role="alert" style={{ margin: '8px 0' }}><span>
               <b>Atenção:</b> {limit === 1 ? 'a rodada de revisão incluída' : `as ${limit} rodadas de revisão incluídas`} neste conteúdo já {limit === 1 ? 'foi utilizada' : 'foram utilizadas'}.
