@@ -142,7 +142,9 @@ export function Lightbox({ src, onClose }: { src: string; onClose: () => void })
   );
 }
 
-export type ViewerFile = { url: string; mime: string; name: string };
+export type ViewerFile = { url: string; mime: string; name: string;
+  /** etiqueta no canto do slide (ex.: "Versão 2 · nova") */ tag?: string;
+  /** slide de versão anterior (etiqueta em tom mais apagado) */ old?: boolean };
 
 /** Visualizador: imagens, vídeos (arquivo ou link), PDFs e carrosséis com swipe. */
 export function Viewer({
@@ -187,6 +189,7 @@ export function Viewer({
       <div className="track" ref={track} onScroll={many ? onScroll : undefined}>
         {files.map((f, i) => (
           <div className="slide" key={f.url + i}>
+            {f.tag && <span className={`ver-tag${f.old ? ' old' : ''}`}>{f.tag}</span>}
             {f.mime.startsWith('image/') ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img loading="lazy" alt={f.name} src={f.url} onClick={() => setLb(f.url)} />

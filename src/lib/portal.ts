@@ -1,6 +1,6 @@
 import { createClient as createPlainClient, type SupabaseClient } from '@supabase/supabase-js';
 import { supabaseEnv } from './supabase/env';
-import type { Post } from './types';
+import type { Post, PostVersion } from './types';
 
 export type PortalClient = { name: string; contact_name: string; logo_url: string | null; revision_limit: number };
 export type PortalData = { client: PortalClient; posts: Post[] };
@@ -30,12 +30,20 @@ export async function fetchPortal(supabase: SupabaseClient): Promise<PortalData 
     .order('scheduled_date', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: true });
   if (e2) throw e2;
+  // versões anteriores (a versão nova aparece primeiro e o cliente arrasta para ver as antigas)
+  const ids = (posts ?? []).filter((p) => (p as Post).version > 1).map((p) => (p as Post).id);
+  const { data: vers } = ids.length
+    ? await supabase.from('post_versions').select('post_id, version, caption, media, created_at').in('post_id', ids)
+    : { data: [] };
+  const byPost = new Map<string, PostVersion[]>();
+  for (const v of (vers ?? []) as PostVersion[]) byPost.set(v.post_id, [...(byPost.get(v.post_id) ?? []), v]);
   return {
     client: { name: client.name, contact_name: client.contact_name, logo_url: client.logo_url, revision_limit: client.revision_limit ?? 2 },
     posts: ((posts ?? []) as Post[]).map((p) => ({
       ...p,
       post_media: [...p.post_media].sort((a, b) => a.order_index - b.order_index),
       comments: [...p.comments].sort((a, b) => a.created_at.localeCompare(b.created_at)),
+      versions: (byPost.get(p.id) ?? []).filter((v) => v.version < p.version && v.media.length > 0).sort((a, b) => b.version - a.version),
     })),
   };
 }

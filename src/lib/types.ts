@@ -97,6 +97,17 @@ export interface Post {
   internal_request_by?: string;
   post_media: PostMedia[];
   comments: Comment[];
+  /** versões anteriores já vistas pelo cliente (mais nova primeiro); só na área de aprovação */
+  versions?: PostVersion[];
+}
+
+/** Cópia de uma versão que o cliente já viu, guardada antes de a equipe trocar o material. */
+export interface PostVersion {
+  post_id: string;
+  version: number;
+  caption: string;
+  media: Pick<PostMedia, 'file_url' | 'file_type' | 'file_name' | 'order_index'>[];
+  created_at: string;
 }
 
 export interface ActivityLog {

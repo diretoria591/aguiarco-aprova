@@ -226,7 +226,8 @@ export async function approveAlteracao(input: { alteracaoId: string; message: st
   const goneLive = [...live.values()].filter((m) => !usedLive.has(m.id));
   if (goneLive.length) await supabase.from('post_media').delete().in('id', goneLive.map((m) => m.id));
   const unusedStaged = [...staged.values()].filter((m) => !usedStaged.has(m.id));
-  const removePaths = [...goneLive, ...unusedStaged].map((m) => m.storage_path).filter((p): p is string => !!p);
+  // o que saiu do post continua no armazenamento: o cliente vê a versão anterior (histórico de versões)
+  const removePaths = unusedStaged.map((m) => m.storage_path).filter((p): p is string => !!p);
   if (removePaths.length) await supabase.storage.from(MEDIA_BUCKET).remove(removePaths);
   await supabase.from('alteracao_media').delete().eq('alteracao_id', alt.id);
 
