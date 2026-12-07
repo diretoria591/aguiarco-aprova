@@ -249,6 +249,22 @@ function PostCard({
   const { toast } = useUI();
   const t = TYPES[m.format] ?? { label: m.format, icon: 'image' as const };
   const { cover, items } = splitMedia(m.post_media);
+  // versão nova primeiro; arrastando para o lado, as anteriores (cada slide com a etiqueta da versão)
+  const older = m.versions ?? [];
+  const verLabel = (v: number) => (v === 1 ? 'Versão 1 · a primeira que enviamos' : `Versão ${v} · anterior`);
+  const verFiles = (list: { file_url: string; file_type: string; file_name: string }[], tag: string, old: boolean) =>
+    list.map((f, i) => ({ url: f.file_url, mime: f.file_type, name: f.file_name, old, tag: list.length > 1 ? `${tag} · ${i + 1}/${list.length}` : tag }));
+  const files = older.length
+    ? [
+      ...verFiles(items, `Versão ${m.version} · nova`, false),
+      ...older.flatMap((v) => verFiles(splitMedia([...v.media].sort((a, b) => a.order_index - b.order_index)).items, verLabel(v.version), true)),
+    ]
+    : items.map((f) => ({ url: f.file_url, mime: f.file_type, name: f.file_name }));
+  // o que o cliente pediu em cada versão anterior (para lembrar o que foi mudado)
+  const pedidos = older.map((v) => ({
+    v: v.version,
+    ask: [...m.comments].reverse().find((c) => c.author_role === 'client' && c.kind === 'adjustment' && c.version === v.version)?.content ?? '',
+  })).filter((x) => x.ask);
   const isVideo = m.format === 'reels' || m.format === 'stories' || m.format === 'destaque' || (items.length > 0 && items.every(isVideoLike));
   const [panel, setPanel] = useState<null | 'changes' | 'comment' | 'reject'>(null);
   const [text, setText] = useState('');
@@ -329,15 +345,24 @@ function PostCard({
       </div>
       <div className="vw">
         <Viewer
-          files={items.map((f) => ({ url: f.file_url, mime: f.file_type, name: f.file_name }))}
+          files={files}
           cover={cover?.file_url}
           caption={m.caption}
           ratio={isVideo ? '9 / 16' : '4 / 5'}
           maxHeight={isVideo ? '78vh' : undefined}
         />
       </div>
+      {older.length > 0 && (
+        <div className="ver-hint">
+          <span><b>Esta é a versão {m.version}, já com as alterações.</b></span>
+          <span>Arraste para o lado <Icon name="right" /> e veja {older.length > 1 ? 'as versões anteriores' : 'a versão anterior'}</span>
+        </div>
+      )}
       <div className="pb">
         <h2>{m.title}</h2>
+        {pedidos.map((x) => (
+          <div key={x.v} className="ver-ask"><b>Na versão {x.v} você pediu:</b> “{x.ask.length > 280 ? `${x.ask.slice(0, 280)}…` : x.ask}”</div>
+        ))}
         {m.scheduled_date && (
           <div className="pdate"><span><Icon name="calendar" />Publicação prevista: {fmtDay(m.scheduled_date)}</span></div>
         )}

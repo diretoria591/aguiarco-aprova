@@ -394,8 +394,8 @@ export function UploadForm({
           ...(oldCover && (newCover || dropOldCover) ? [oldCover] : []),
         ];
         if (gone.length) {
+          // os arquivos ficam guardados: o cliente ainda vê a versão anterior (histórico de versões)
           await supabase.from('post_media').delete().in('id', gone.map((m) => m.id));
-          await removeFiles(gone.map((m) => m.storage_path)).catch(() => {});
         }
         const note = String(fd.get('note') ?? '').trim();
         const summary = changeSummary(caption);
