@@ -291,6 +291,8 @@ function PostCard({
   const long = m.caption.length > 260;
   const used = roundsUsed(m.comments);
   const overLimit = used >= limit; // próxima alteração já é rodada extra (cobrada à parte)
+  // pedido anterior marcado como "não conta" (erro nosso): avisa que este novo pedido entra no lugar dele
+  const naoContou = m.comments.some((c) => c.author_role === 'client' && c.kind === 'adjustment' && c.agency_error);
 
   useEffect(() => { if (panel) ta.current?.focus(); }, [panel]);
 
@@ -488,7 +490,15 @@ function PostCard({
               Esta nova alteração será <b>cobrada à parte</b>. Se mesmo assim quiser prosseguir, é só enviar.
             </span></div>
           ) : limit > 0 ? (
-            <p className="small muted" style={{ margin: '4px 0 8px' }}>Esta será a rodada {used + 1} de {limit} incluídas neste conteúdo.</p>
+            naoContou ? (
+              <div className="ver-ask" style={{ margin: '8px 0' }}>
+                <b>Seu pedido anterior não foi contado.</b> Como precisamos reenviar este conteúdo por um ajuste do nosso sistema,
+                {' '}este novo pedido conta como a <b>{used + 1}ª revisão</b>{used + 1 === limit ? ', a última incluída' : ''}.
+                {' '}A partir da {limit + 1}ª, cada revisão é cobrada à parte na fatura do mês.
+              </div>
+            ) : (
+              <p className="small muted" style={{ margin: '4px 0 8px' }}>Esta será a rodada {used + 1} de {limit} incluídas neste conteúdo.</p>
+            )
           ) : null)}
           <textarea ref={ta} className="textarea" value={text} maxLength={5000} onChange={(e) => setText(e.target.value)}
             placeholder={panel === 'changes' ? 'Ex.: Trocar a foto da 3ª tela e deixar o título mais curto.' : panel === 'reject' ? 'Ex.: Não combina com a campanha deste mês.' : 'Escreva para a equipe…'} />
