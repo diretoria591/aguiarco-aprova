@@ -1443,3 +1443,19 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .alerta-link b{color:var(--late)}
 .alerta-link ul{margin:6px 0 0;padding-left:18px}
 .alerta-link a{color:#8A1F17;word-break:break-all;text-decoration:underline}
+
+/* Área da editora (minhas edições) */
+.ed-mes{padding:0;overflow:hidden}
+.ed-mes summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 18px}
+.ed-mes summary::-webkit-details-marker{display:none}
+.ed-mes[open] summary{border-bottom:1px solid var(--line)}
+.ed-mes-t{font-weight:600;font-size:16px;display:flex;align-items:center;gap:8px}
+.ed-mes-n{font-size:13.5px;color:var(--ink-2)}
+.ed-atual{font-size:11px;font-weight:500;background:#2F7D45;color:#fff;border-radius:999px;padding:2px 8px}
+.ed-lista{padding:4px 18px 8px}
+.ed-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--sand)}
+.ed-item:last-child{border-bottom:0}
+.ed-info{min-width:0}
+.ed-info .small{overflow-wrap:anywhere}
+.ed-acoes{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.ed-mes + .ed-mes{margin-top:12px}
