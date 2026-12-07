@@ -13,7 +13,7 @@ import { dayLabel, doerName, type Doer } from '@/lib/alteracoes';
 import { diaCheio } from '@/lib/carga';
 import { safePath, uploadFile } from '@/lib/upload';
 import { REDES, TIPOS_PERFIL, TIPO_AGENDAR, perfilCliente, perfilKind, tipoLabel, type PerfilPedido } from '@/lib/perfil';
-import { ConteudoEditor, ConteudoView, temConteudo, toItem, useConteudos } from '@/components/admin/agendamento-ui';
+import { ConteudoEditor, ConteudoView, direcionamentoVazio, temConteudo, toItem, useConteudos } from '@/components/admin/agendamento-ui';
 import { approvePerfil, cancelPerfil, createPerfil, deliverPerfil, sendBackPerfil, togglePerfilItem } from '@/app/dashboard/perfil/actions';
 
 type Res = { ok: true; warning?: string } | { ok: false; error: string };
@@ -34,6 +34,7 @@ export function PedirPerfil({ doers, clients, today, onDone, agendamento }: { do
   const [redes, setRedes] = useState<string[]>([]);
   const [itens, setItens] = useState<{ tipo: string; detalhe: string }[]>([]);
   const [conteudos, cApi] = useConteudos();
+  const soDir = !!agendamento && conteudos.some((c) => c.direcionamento);
   const [who, setWho] = useState<string | null>(null);
   const [due, setDue] = useState('');
   const [obs, setObs] = useState('');
@@ -69,6 +70,7 @@ export function PedirPerfil({ doers, clients, today, onDone, agendamento }: { do
     const lista = agendamento
       ? conteudos.filter(temConteudo).map(toItem)
       : itens;
+    if (soDir && !conteudos[0]?.detalhe.trim()) return toast('Escreva o direcionamento: o que é para fazer.', 'err');
     if (!lista.length) return toast(agendamento ? 'Coloque pelo menos um conteúdo para agendar (arquivo, link ou observação).' : 'Escolha o que precisa mudar.', 'err');
     if (agendamento && conteudos.some((c) => !temConteudo(c) && (c.legenda.trim() || c.quando))) return toast('Tem conteúdo com legenda ou data mas sem arquivo nem link. Anexe o arquivo ou tire esse conteúdo.', 'err');
     if (!who) return toast('Escolha quem faz.', 'err');
@@ -110,14 +112,22 @@ export function PedirPerfil({ doers, clients, today, onDone, agendamento }: { do
       <div className="field"><label>Rede</label>
         <div className="chips">{REDES.map((r) => <button key={r} type="button" className={`chip-opt${redes.includes(r) ? ' on' : ''}`} onClick={() => toggleRede(r)}>{r}</button>)}</div>
       </div>
+      {agendamento && (
+        <div className="field"><label>Como você vai mandar?</label>
+          <div className="chips">
+            <button type="button" className={`chip-opt${!soDir ? ' on' : ''}`} onClick={() => { if (soDir) cApi.reset(); }}>Conteúdos prontos (arquivo, legenda, data)</button>
+            <button type="button" className={`chip-opt${soDir ? ' on' : ''}`} onClick={() => { if (!soDir) cApi.replace([direcionamentoVazio()]); }}>Só o direcionamento (quem agenda procura e faz)</button>
+          </div>
+        </div>
+      )}
       {agendamento ? (
-        <div className="field"><label>Conteúdos para agendar</label>
+        <div className="field"><label>{soDir ? 'Direcionamento' : 'Conteúdos para agendar'}</label>
           <div className="ag-list">
             {conteudos.map((c, i) => (
               <ConteudoEditor key={i} n={i + 1} c={c} today={today} onChange={(x) => cApi.set(i, x)} onRemove={conteudos.length > 1 ? () => cApi.remove(i) : undefined} />
             ))}
           </div>
-          <div><button type="button" className="btn line" style={{ marginTop: 10 }} onClick={cApi.add}><Icon name="plus" />Mais um conteúdo</button></div>
+          {!soDir && <div><button type="button" className="btn line" style={{ marginTop: 10 }} onClick={cApi.add}><Icon name="plus" />Mais um conteúdo</button></div>}
         </div>
       ) : <>
       <div className="field"><label>O que mudar <span className="muted" style={{ fontWeight: 400 }}>(pode marcar mais de um)</span></label>
@@ -221,7 +231,7 @@ export function PerfilCard({ p, today, meId, reviewer }: { p: PerfilPedido; toda
             const box = (
               <label key={i} className={it.feito ? 'done' : ''}>
                 <input type="checkbox" checked={it.feito} disabled={!(mine || reviewer) || !fazendo} onChange={() => toggle(i)} />
-                <span className="t"><b>{it.tipo === TIPO_AGENDAR ? `Conteúdo ${i + 1}${it.feito ? ' · agendado' : ''}` : tipoLabel(it.tipo)}</b>{it.tipo !== TIPO_AGENDAR && it.detalhe ? `: ${it.detalhe}` : ''}</span>
+                <span className="t"><b>{it.tipo === TIPO_AGENDAR ? `${it.direcionamento ? 'Direcionamento' : `Conteúdo ${i + 1}`}${it.feito ? ' · agendado' : ''}` : tipoLabel(it.tipo)}</b>{it.tipo !== TIPO_AGENDAR && it.detalhe ? `: ${it.detalhe}` : ''}</span>
               </label>
             );
             if (it.tipo !== TIPO_AGENDAR) return box;
