@@ -375,13 +375,13 @@ function PostCard({
           </div>
         </div>
       ) : empilhar ? (
-        <div className="vw-stack">
-          <div className="ver-hint"><span><b>Este conteúdo foi alterado.</b> Em cima, como era antes; embaixo, a versão nova após as suas alterações.</span></div>
+        <div className="vw-stack vw-empilhado">
+          <div className="ver-hint"><span><b>Este conteúdo foi alterado.</b> Em cima, como era antes; embaixo, a versão nova após as suas alterações. Arraste cada uma para o lado para ver todas as telas.</span></div>
           {[...older].reverse().map((v) => {
             const o = oldItems(v);
             return (
               <section key={v.version} className="vw-ver">
-                <div className="vw-ver-h old"><Icon name="x" />{verLabel(v.version)}</div>
+                <div className="vw-ver-h old"><Icon name="x" />Versão {v.version} · antes</div>
                 <div className="vw">
                   <Viewer files={o.items.map((f) => ({ url: f.file_url, mime: f.file_type, name: f.file_name }))} cover={o.cover?.file_url}
                     ratio={isVideo ? '9 / 16' : '4 / 5'} maxHeight={isVideo ? '78vh' : undefined} />
@@ -390,7 +390,7 @@ function PostCard({
             );
           })}
           <section className="vw-ver">
-            <div className="vw-ver-h nova"><Icon name="check" />{novaLabel}</div>
+            <div className="vw-ver-h nova"><Icon name="check" />Versão {m.version} · nova</div>
             <div className="vw">
               <Viewer files={items.map((f) => ({ url: f.file_url, mime: f.file_type, name: f.file_name }))} cover={cover?.file_url}
                 caption={m.caption} ratio={isVideo ? '9 / 16' : '4 / 5'} maxHeight={isVideo ? '78vh' : undefined} />
