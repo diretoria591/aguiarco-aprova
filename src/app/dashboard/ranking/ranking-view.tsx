@@ -25,7 +25,7 @@ export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, a
     <>
       {atual && <RankingLive />}
       <div className="hello">
-        <div><p className="eyebrow">Disputa saudável 💛</p><h1>Ranking de <b>{mesNome}</b></h1></div>
+        <div><p className="eyebrow">Ranking da equipe</p><h1>Ranking de <b>{mesNome}</b></h1></div>
         <div className="row" style={{ gap: 6 }}>
           <Link className="btn line sm" href={`/dashboard/ranking?mes=${anterior}`}>← Mês anterior</Link>
           {proximo && <Link className="btn line sm" href={`/dashboard/ranking?mes=${proximo}`}>Próximo mês →</Link>}
@@ -72,7 +72,7 @@ export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, a
         <details className="rk-como-funciona">
           <summary>Como funciona a pontuação?</summary>
         <div className="rk-regras">
-          <div><b>⏰ No prazo</b>Das demandas com prazo no mês, quantas foram entregues até o prazo. Atrasada e ainda aberta pesa contra. <i>Atraso num dia cheio (mais demandas no dia do que o seu limite) conta só pela metade.</i></div>
+          <div><b>⏰ No prazo</b>Das demandas com prazo no mês, quantas foram entregues até o prazo. <i>Só conta quando a Kim ou o João conferem e marcam como concluída.</i> Atrasada e ainda aberta pesa contra. <i>Atraso num dia cheio (mais demandas no dia do que o seu limite) conta só pela metade.</i></div>
           <div><b>📦 Quantidade</b>Só contam as entregues no prazo, por dia de trabalho de cada uma. A que mais entregou vale 100, e a conta diminui a distância para quem tem menos demanda.</div>
           <div><b>✨ Sem retrabalho</b>Das entregues, quantas não voltaram para ajuste. <i>Bônus: até +{BONUS_MAX} pontos por entregar antes do prazo.</i></div>
         </div>
@@ -121,6 +121,7 @@ function GanhadoraLinha({ g, dona }: { g: Ganhadora; dona: boolean }) {
 }
 
 const SIT: Record<DetalheSit, { label: string; cls: string }> = {
+  conferir: { label: 'Entregue · conta quando for concluída', cls: '' },
   antes: { label: 'Antes do prazo ⚡', cls: 'aprovado' },
   prazo: { label: 'No prazo', cls: 'aprovado' },
   atrasada: { label: 'Atrasada', cls: 'atraso' },

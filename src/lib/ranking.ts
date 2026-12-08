@@ -1,5 +1,7 @@
 /*
- * Ranking do mês (disputa saudável): cada demanda com prazo no mês conta para quem faz.
+ * Ranking do mês: cada demanda com prazo no mês conta para quem faz.
+ * Só conta como entregue quando a Kim/João marcam como concluída (a data de entrega é a de quando a pessoa entregou).
+ * Entregue e ainda esperando conferir: não conta nem a favor nem contra até ser concluída.
  * - No prazo (50%): entregues até o prazo ÷ (entregues + atrasadas ainda abertas). Justo com quem tem muita demanda:
  *   atraso num dia em que a pessoa estava acima do limite dela (mais entregas que o máximo por dia) conta pela metade.
  * - Quantidade (30%): só as entregues no prazo, por dia de trabalho da pessoa; a que mais entregou vale 100.
@@ -18,7 +20,7 @@ export const MIN_ENTREGAS = 5;
 /** Depois de "Já vi", o aviso volta depois desses dias (ou na hora, se alguém passar). */
 export const AVISO_DIAS = 3;
 
-export type RankItem = { id: string; profile_id: string; titulo: string; due: string; entregue: string | null; retrabalho: boolean };
+export type RankItem = { id: string; profile_id: string; titulo: string; due: string; entregue: string | null; retrabalho: boolean; /** entregue, mas ainda falta conferir e marcar como concluída: não conta */ conferir?: boolean };
 export type RankPessoa = { id: string; nome: string; dias: number[]; foto?: string | null; /** limite de entregas por dia (sem limite: 3) */ max?: number | null };
 /** Sem limite cadastrado: acima disso no mesmo dia é dia cheio. */
 export const LIMITE_PADRAO = 3;
@@ -45,7 +47,9 @@ export function diasTrabalhados(dias: number[], mes: string, hoje: string) {
 
 export function calcular(pessoas: RankPessoa[], itens: RankItem[], mes: string, hoje: string): RankLinha[] {
   const base = pessoas.map((p) => {
-    const meus = itens.filter((i) => i.profile_id === p.id && i.due.slice(0, 7) === mes);
+    const doMes = itens.filter((i) => i.profile_id === p.id && i.due.slice(0, 7) === mes);
+    // esperando conferir não conta (só entra no dia cheio)
+    const meus = doMes.filter((i) => !i.conferir);
     const entregues = meus.filter((i) => i.entregue);
     const noPrazoN = entregues.filter((i) => i.entregue! <= i.due).length;
     const antes = entregues.filter((i) => i.entregue! < i.due).length;
@@ -53,7 +57,7 @@ export function calcular(pessoas: RankPessoa[], itens: RankItem[], mes: string, 
     const retrabalhos = entregues.filter((i) => i.retrabalho).length;
     // dias cheios: mais demandas com prazo no mesmo dia do que o limite da pessoa
     const porDia = new Map<string, number>();
-    for (const i of meus) porDia.set(i.due, (porDia.get(i.due) ?? 0) + 1);
+    for (const i of doMes) porDia.set(i.due, (porDia.get(i.due) ?? 0) + 1);
     const limite = p.max || LIMITE_PADRAO;
     const atrasos = meus.filter((i) => (i.entregue ? i.entregue > i.due : i.due < hoje));
     const cheios = atrasos.filter((i) => (porDia.get(i.due) ?? 0) > limite).length;
@@ -96,7 +100,7 @@ export function paraPassar(pessoas: RankPessoa[], itens: RankItem[], mes: string
   const eu = linhas.find((l) => l.id === meId);
   if (!eu || eu.posicao === 1) return null;
   const alvo = linhas[eu.posicao - 2];
-  const abertas = itens.filter((i) => i.profile_id === meId && !i.entregue && i.due >= hoje && i.due.slice(0, 7) === mes)
+  const abertas = itens.filter((i) => i.profile_id === meId && !i.entregue && !i.conferir && i.due >= hoje && i.due.slice(0, 7) === mes)
     .sort((a, b) => a.due.localeCompare(b.due));
   for (let k = 1; k <= Math.min(10, abertas.length); k++) {
     const feitas = new Set(abertas.slice(0, k).map((i) => i.id));
@@ -109,7 +113,7 @@ export function paraPassar(pessoas: RankPessoa[], itens: RankItem[], mes: string
   return { alvo, k: 0, itens: [] as RankItem[] };
 }
 
-export type DetalheSit = 'antes' | 'prazo' | 'atrasada' | 'atrasada_cheio' | 'aberta_atrasada' | 'aberta_atrasada_cheio' | 'aberta';
+export type DetalheSit = 'conferir' | 'antes' | 'prazo' | 'atrasada' | 'atrasada_cheio' | 'aberta_atrasada' | 'aberta_atrasada_cheio' | 'aberta';
 export type Detalhe = RankItem & { sit: DetalheSit };
 
 /** Como a pessoa fez os pontos: cada demanda com prazo no mês e o que ela valeu (mais recentes primeiro). */
@@ -119,7 +123,7 @@ export function detalhar(p: RankPessoa, itens: RankItem[], mes: string, hoje: st
   for (const i of meus) porDia.set(i.due, (porDia.get(i.due) ?? 0) + 1);
   const cheio = (d: string) => (porDia.get(d) ?? 0) > (p.max || LIMITE_PADRAO);
   return meus.map((i): Detalhe => {
-    const sit: DetalheSit = i.entregue
+    const sit: DetalheSit = i.conferir ? 'conferir' : i.entregue
       ? i.entregue < i.due ? 'antes' : i.entregue === i.due ? 'prazo' : cheio(i.due) ? 'atrasada_cheio' : 'atrasada'
       : i.due < hoje ? (cheio(i.due) ? 'aberta_atrasada_cheio' : 'aberta_atrasada') : 'aberta';
     return { ...i, sit };
