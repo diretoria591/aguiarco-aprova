@@ -56,12 +56,12 @@ export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, a
                 <tbody>
                   {linhas.map((l) => (
                     <tr key={l.id} className={l.id === meId ? 'eu' : undefined}>
-                      <td><button type="button" className="linklike" onClick={() => setAberto(l.id)}><b>{l.nome}</b></button><div className="small muted">{l.entregas} entrega{l.entregas === 1 ? '' : 's'}</div></td>
-                      <td><Barra v={l.noPrazo} /><div className="small muted">{l.noPrazoN} no prazo · {l.atrasadas} atrasada{l.atrasadas === 1 ? '' : 's'}{l.atrasosCheios ? ` (${l.atrasosCheios} em dia cheio)` : ''}</div></td>
-                      <td><Barra v={l.quantidade} /></td>
-                      <td><Barra v={l.semRetrabalho} /><div className="small muted">{l.retrabalhos ? `${l.retrabalhos} voltou${l.retrabalhos > 1 ? 'aram' : ''} para ajuste` : 'nenhuma voltou'}</div></td>
-                      <td>+{l.bonus.toFixed(1).replace('.', ',')}<div className="small muted">{l.antes} antes do prazo</div></td>
-                      <td><b style={{ fontSize: 16 }}>{pts(l.total)}</b></td>
+                      <td data-l="Pessoa"><button type="button" className="linklike" onClick={() => setAberto(l.id)}><b>{l.nome}</b></button><div className="small muted">{l.entregas} entrega{l.entregas === 1 ? '' : 's'}</div></td>
+                      <td data-l={`No prazo (${pct(PESOS.noPrazo)})`}><Barra v={l.noPrazo} /><div className="small muted">{l.noPrazoN} no prazo · {l.atrasadas} atrasada{l.atrasadas === 1 ? '' : 's'}{l.atrasosCheios ? ` (${l.atrasosCheios} em dia cheio)` : ''}</div></td>
+                      <td data-l={`Quantidade (${pct(PESOS.quantidade)})`}><Barra v={l.quantidade} /></td>
+                      <td data-l={`Sem retrabalho (${pct(PESOS.semRetrabalho)})`}><Barra v={l.semRetrabalho} /><div className="small muted">{l.retrabalhos ? `${l.retrabalhos} voltou${l.retrabalhos > 1 ? 'aram' : ''} para ajuste` : 'nenhuma voltou'}</div></td>
+                      <td data-l="Bônus">+{l.bonus.toFixed(1).replace('.', ',')}<div className="small muted">{l.antes} antes do prazo</div></td>
+                      <td data-l="Total"><b style={{ fontSize: 16 }}>{pts(l.total)}</b></td>
                     </tr>
                   ))}
                 </tbody>
@@ -134,6 +134,9 @@ const SIT: Record<DetalheSit, { label: string; cls: string }> = {
 /** Como a pessoa fez os pontos: as notas e cada demanda do mês. */
 function ComoFez({ l, itens, meId, onClose }: { l: RankLinha; itens: Detalhe[]; meId: string; onClose: () => void }) {
   const eu = l.id === meId;
+  // só o que já conta (ou foi entregue e espera conferir); o que está no prazo e sem entregar fica de fora
+  const contam = itens.filter((i) => i.sit !== 'aberta');
+  const fora = itens.length - contam.length;
   const contas = [
     { k: 'No prazo', v: l.noPrazo, peso: PESOS.noPrazo, txt: `${l.noPrazoN} no prazo de ${l.noPrazoN + l.atrasadas} já vencidas${l.atrasosCheios ? ` (${l.atrasosCheios} atraso${l.atrasosCheios > 1 ? 's' : ''} em dia cheio, valendo metade)` : ''}` },
     { k: 'Quantidade', v: l.quantidade, peso: PESOS.quantidade, txt: `${l.noPrazoN} entregue${l.noPrazoN === 1 ? '' : 's'} no prazo, pelos dias de trabalho` },
@@ -151,9 +154,9 @@ function ComoFez({ l, itens, meId, onClose }: { l: RankLinha; itens: Detalhe[]; 
         ))}
         <div><span className="small muted">Bônus</span><b>+{l.bonus.toFixed(1).replace('.', ',')}</b><span className="small muted">{l.antes} entregue{l.antes === 1 ? '' : 's'} antes do prazo</span></div>
       </div>
-      {!itens.length ? <p className="small muted" style={{ margin: 0 }}>Nenhuma demanda com prazo neste mês ainda.</p> : (
+      {!contam.length ? <p className="small muted" style={{ margin: 0 }}>Nenhuma demanda contou ainda neste mês.</p> : (
         <ul className="rk-itens">
-          {itens.map((i) => (
+          {contam.map((i) => (
             <li key={i.id}>
               <span className="rk-it-t">{i.titulo}{i.retrabalho ? <span className="small muted"> · voltou para ajuste</span> : null}</span>
               <span className="small muted" suppressHydrationWarning>prazo {dayLabel(i.due)}{i.entregue ? ` · entregue ${dayLabel(i.entregue)}` : ''}</span>
@@ -162,6 +165,7 @@ function ComoFez({ l, itens, meId, onClose }: { l: RankLinha; itens: Detalhe[]; 
           ))}
         </ul>
       )}
+      {fora > 0 && <p className="small muted" style={{ margin: 0 }}>Mais {fora} demanda{fora === 1 ? '' : 's'} ainda no prazo, sem entregar: não conta{fora === 1 ? '' : 'm'} até ser entregue{fora === 1 ? '' : 's'} e concluída{fora === 1 ? '' : 's'}.</p>}
     </div>
   );
 }
