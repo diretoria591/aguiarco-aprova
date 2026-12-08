@@ -13,8 +13,8 @@ type Pessoa = { id: string; name: string; days: number[] };
 type C = { id: string; name: string };
 const dm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 
-export function AutomaticasView({ hoje, autos, ciclos, clientes, escritoras, designers }: {
-  hoje: string; autos: AutoDemanda[]; ciclos: AutoCiclo[]; clientes: C[]; escritoras: Pessoa[]; designers: Pessoa[];
+export function AutomaticasView({ hoje, carga, autos, ciclos, clientes, escritoras, designers }: {
+  hoje: string; carga: Record<string, Record<string, number>>; autos: AutoDemanda[]; ciclos: AutoCiclo[]; clientes: C[]; escritoras: Pessoa[]; designers: Pessoa[];
 }) {
   const todos = [...escritoras, ...designers];
   const diasDe = (id: string) => todos.find((p) => p.id === id)?.days ?? [1, 2, 3, 4, 5];
@@ -35,7 +35,7 @@ export function AutomaticasView({ hoje, autos, ciclos, clientes, escritoras, des
 
       <h2 style={{ fontSize: 16, margin: '18px 0 8px' }}>Cronograma</h2>
       <div className="rt-stack">
-        {ciclos.map((c) => <CicloCard key={c.id} c={c} hoje={hoje} autos={ativos} diasDe={diasDe} nome={nome} clientes={clientes} />)}
+        {ciclos.map((c) => <CicloCard key={c.id} c={c} hoje={hoje} carga={carga} autos={ativos} diasDe={diasDe} nome={nome} clientes={clientes} />)}
       </div>
 
       <h2 style={{ fontSize: 16, margin: '22px 0 8px' }}>Clientes</h2>
@@ -55,32 +55,35 @@ export function AutomaticasView({ hoje, autos, ciclos, clientes, escritoras, des
   );
 }
 
-function CicloCard({ c, hoje, autos, diasDe, nome, clientes }: {
-  c: AutoCiclo; hoje: string; autos: AutoDemanda[]; diasDe: (id: string) => number[]; nome: (id: string | null) => string; clientes: C[];
+function CicloCard({ c, hoje, carga, autos, diasDe, nome, clientes }: {
+  c: AutoCiclo; hoje: string; carga: Record<string, Record<string, number>>; autos: AutoDemanda[]; diasDe: (id: string) => number[]; nome: (id: string | null) => string; clientes: C[];
 }) {
   const router = useRouter();
   const { toast, confirm } = useUI();
+  const [sobe, setSobe] = useState(c.sobe_em);
   const [ini, setIni] = useState(c.texto_ini);
   const [fim, setFim] = useState(c.texto_fim);
   const [arte, setArte] = useState(c.arte_fim);
+  const [rot, setRot] = useState(c.roteiro_fim);
   const [ver, setVer] = useState(false);
   const [busy, setBusy] = useState(false);
   const subiu = !!c.criado_em;
-  const mudou = ini !== c.texto_ini || fim !== c.texto_fim || arte !== c.arte_fim;
+  const mudou = sobe !== c.sobe_em || ini !== c.texto_ini || fim !== c.texto_fim || arte !== c.arte_fim || rot !== c.roteiro_fim;
   const titulo = `${monthName(c.ref_month)}${Number(c.fracao) < 1 ? ` (${dm(c.periodo_ini)} a ${dm(c.periodo_fim)})` : ''}`;
-  const plano = useMemo(() => (subiu ? [] : planejar({ texto_ini: ini, texto_fim: fim, arte_fim: arte }, autos, diasDe)), [subiu, ini, fim, arte, autos, diasDe]);
+  const plano = useMemo(() => (subiu ? [] : planejar({ sobe_em: sobe, texto_ini: ini, texto_fim: fim, arte_fim: arte, roteiro_fim: rot, fracao: c.fracao }, autos, diasDe, hoje > sobe ? hoje : sobe, (id) => carga[id] ?? {})),
+    [subiu, sobe, ini, fim, arte, rot, c.fracao, autos, diasDe, hoje, carga]);
   const cli = (id: string) => clientes.find((x) => x.id === id)?.name ?? 'Cliente';
 
   async function salvar() {
     setBusy(true);
-    const r = await salvarCiclo({ id: c.id, textoIni: ini, textoFim: fim, arteFim: arte });
+    const r = await salvarCiclo({ id: c.id, sobeEm: sobe, textoIni: ini, textoFim: fim, arteFim: arte, roteiroFim: rot });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast('Datas salvas.');
     router.refresh();
   }
   async function subir() {
-    const ok = await confirm({ title: <>Subir agora as demandas de <b>{titulo}</b>?</>, text: `${plano.length} demandas vão para a equipe agora, sem esperar ${dayLabel(c.texto_ini)}.`, okLabel: 'Subir agora' });
+    const ok = await confirm({ title: <>Subir agora as demandas de <b>{titulo}</b>?</>, text: `${plano.length} demandas vão para a equipe agora, com os prazos do plano.`, okLabel: 'Subir agora' });
     if (!ok) return;
     setBusy(true);
     const r = await subirAgora(c.id);
@@ -89,26 +92,28 @@ function CicloCard({ c, hoje, autos, diasDe, nome, clientes }: {
     toast(r.info ?? 'Demandas criadas.');
     router.refresh();
   }
+  const data = (label: string, v: string, set: (x: string) => void, min?: string) => (
+    <div className="field"><label>{label}</label>
+      <input className="input" type="date" value={v} disabled={subiu} min={min} onChange={(e) => set(e.target.value)} />
+    </div>
+  );
 
   return (
     <section className="card rt-pad">
       <div className="rp-head" style={{ marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
         <h3 style={{ margin: 0 }}>{titulo}</h3>
         <span className={`status ${subiu ? 'aprovado' : 'pendente'}`} suppressHydrationWarning>
-          {subiu ? `Subiu · ${c.criado_n} demandas` : c.texto_ini <= hoje ? 'Sobe em instantes' : `Sobe ${dayLabel(c.texto_ini)}`}
+          {subiu ? `Subiu · ${c.criado_n} demandas` : c.esperar_ok ? 'Esperando você revisar e subir' : c.sobe_em <= hoje ? 'Sobe em instantes' : `Sobe ${dayLabel(c.sobe_em)}`}
         </span>
       </div>
       <div className="row3">
-        <div className="field"><label>Sobe no dia</label>
-          <input className="input" type="date" value={ini} disabled={subiu} onChange={(e) => setIni(e.target.value)} />
-        </div>
-        <div className="field"><label>Textos prontos até</label>
-          <input className="input" type="date" value={fim} disabled={subiu} min={ini} onChange={(e) => setFim(e.target.value)} />
-        </div>
-        <div className="field"><label>Artes prontas até</label>
-          <input className="input" type="date" value={arte} disabled={subiu} min={fim} onChange={(e) => setArte(e.target.value)} />
-        </div>
+        {data('Sobe no dia', sobe, setSobe)}
+        {data('Roteiros prontos até', rot, setRot, sobe)}
+        {data('Calendários a partir de', ini, setIni)}
+        {data('Calendários prontos até', fim, setFim, ini)}
+        {data('Artes prontas até', arte, setArte, fim)}
       </div>
+      {c.recado && <p className="small muted" style={{ margin: '0 0 8px' }}>Recado junto: “{c.recado}”</p>}
       {!subiu && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           {mudou && <button className="btn sm" disabled={busy} onClick={salvar}><Icon name="check" />Salvar datas</button>}
@@ -120,8 +125,8 @@ function CicloCard({ c, hoje, autos, diasDe, nome, clientes }: {
         <div className="small" style={{ marginTop: 10, display: 'grid', gap: 4 }}>
           {!plano.length && <span className="muted">Nenhum cliente ligado.</span>}
           {[...plano].sort((a, b) => a.texto.localeCompare(b.texto)).map((it) => (
-            <div key={it.auto.id}>
-              <b>{dm(it.texto)}</b> · {cli(it.auto.client_id)} · {it.auto.tipo === 'calendario' ? 'calendário' : `roteiros (${Math.max(1, Math.round(it.auto.quantidade * Number(c.fracao || 1)))})`} com {nome(it.auto.profile_id)}
+            <div key={`${it.auto.id}-${it.parte}`}>
+              <b>{dm(it.texto)}</b> · {it.auto.nome || cli(it.auto.client_id)} · {it.auto.tipo === 'calendario' ? 'calendário' : `${it.quantidade} roteiros${it.partes > 1 ? ` (parte ${it.parte + 1}/${it.partes})` : ''}`} com {nome(it.auto.profile_id)}
               {it.arte && <> → artes com {nome(it.auto.designer_id)} até <b>{dm(it.arte)}</b></>}
             </div>
           ))}

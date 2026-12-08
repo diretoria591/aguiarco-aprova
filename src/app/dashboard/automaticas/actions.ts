@@ -36,15 +36,18 @@ export async function salvarAuto(input: { clientId: string; tipo: AutoTipo; ativ
 }
 
 /** Muda as datas de um ciclo que ainda não subiu. */
-export async function salvarCiclo(input: { id: string; textoIni: string; textoFim: string; arteFim: string }): Promise<Result> {
+export async function salvarCiclo(input: { id: string; sobeEm: string; textoIni: string; textoFim: string; arteFim: string; roteiroFim: string }): Promise<Result> {
   if (!(await revisor())) return { ok: false, error: 'Só a Kim e o João mexem nas demandas automáticas.' };
-  if (![input.textoIni, input.textoFim, input.arteFim].every((d) => YMD.test(d))) return { ok: false, error: 'Confira as datas.' };
-  if (input.textoFim <= input.textoIni) return { ok: false, error: 'O prazo do texto precisa ser depois do dia em que sobe.' };
-  if (input.arteFim <= input.textoFim) return { ok: false, error: 'O prazo das artes precisa ser depois do prazo do texto.' };
+  if (![input.sobeEm, input.textoIni, input.textoFim, input.arteFim, input.roteiroFim].every((d) => YMD.test(d))) return { ok: false, error: 'Confira as datas.' };
+  if (input.textoFim <= input.textoIni) return { ok: false, error: 'O prazo dos calendários precisa ser depois do dia em que começam.' };
+  if (input.arteFim <= input.textoFim) return { ok: false, error: 'O prazo das artes precisa ser depois do prazo dos calendários.' };
+  if (input.roteiroFim <= input.sobeEm) return { ok: false, error: 'O prazo dos roteiros precisa ser depois do dia em que sobe.' };
+  if (input.textoIni < input.sobeEm) return { ok: false, error: 'Os calendários não começam antes do dia em que sobe.' };
   try {
     const supabase = await createClient();
-    const { data, error } = await supabase.from('auto_ciclos').update({ texto_ini: input.textoIni, texto_fim: input.textoFim, arte_fim: input.arteFim })
-      .eq('id', input.id).is('criado_em', null).select('id');
+    const { data, error } = await supabase.from('auto_ciclos').update({
+      sobe_em: input.sobeEm, texto_ini: input.textoIni, texto_fim: input.textoFim, arte_fim: input.arteFim, roteiro_fim: input.roteiroFim,
+    }).eq('id', input.id).is('criado_em', null).select('id');
     if (error) throw error;
     if (!data?.length) return { ok: false, error: 'Este ciclo já subiu: as datas não mudam mais.' };
     refresh();
@@ -62,7 +65,7 @@ export async function subirAgora(id: string): Promise<Result> {
     if (!c) return { ok: false, error: 'Ciclo não encontrado.' };
     if (c.criado_em) return { ok: false, error: 'Este ciclo já subiu.' };
     const hoje = todayYMD();
-    if (hoje >= c.texto_fim) return { ok: false, error: 'O prazo do texto deste ciclo já passou. Mude as datas antes de subir.' };
+    if (hoje >= c.texto_fim) return { ok: false, error: 'O prazo dos calendários deste ciclo já passou. Mude as datas antes de subir.' };
     const n = await criarCiclo(supabase, c, hoje);
     refresh();
     return { ok: true, info: `${n} demandas criadas.` };
