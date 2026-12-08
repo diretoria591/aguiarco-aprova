@@ -21,14 +21,14 @@ export async function gerarRotinas(supabase: SupabaseClient) {
   const hoje = todayYMD();
   const hm = nowHM();
   const { data: rs } = await supabase.from('rotinas').select('*').eq('ativo', true);
-  const min = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
-  // o repost é um aviso na hora: se passou mais de 1 hora (expediente acabou), não cria mais naquele dia
-  const devidas = ((rs ?? []) as Rotina[]).filter((r) => ehDia(r, hoje) && hm >= r.hora && (r.tipo !== 'repost' || min(hm) - min(r.hora) <= 60));
-  if (!devidas.length) return [];
+  const doDia = ((rs ?? []) as Rotina[]).filter((r) => ehDia(r, hoje));
+  const avisos = await lembrar(supabase, doDia, hoje, hm);
+  const devidas = doDia.filter((r) => hm >= r.hora);
+  if (!devidas.length) return avisos;
   const { data: ja } = await supabase.from('tarefas').select('rotina_id').eq('rotina_data', hoje).in('rotina_id', devidas.map((r) => r.id));
   const feitas = new Set((ja ?? []).map((t) => t.rotina_id as string));
   const pendentes = devidas.filter((r) => !feitas.has(r.id));
-  if (!pendentes.length) return [];
+  if (!pendentes.length) return avisos;
 
   const [{ data: ps }, { data: cs }] = await Promise.all([
     supabase.from('profiles').select('id, name, nickname, owner, does_scheduling, agenda_resto, agenda_clientes'),
@@ -37,7 +37,7 @@ export async function gerarRotinas(supabase: SupabaseClient) {
   const pessoas = (ps ?? []) as Prof[];
   const ativos = (cs ?? []) as Cli[];
   const dono = pessoas.find((p) => p.owner);
-  const out: string[] = [];
+  const out: string[] = [...avisos];
   for (const r of pendentes) {
     const p = pessoas.find((x) => x.id === r.profile_id);
     if (!p) continue;
@@ -58,15 +58,35 @@ export async function gerarRotinas(supabase: SupabaseClient) {
       await supabase.from('tarefas').update({ status: 'cancelado', updated_at: new Date().toISOString() })
         .eq('rotina_id', r.id).eq('status', 'fazendo').lt('rotina_data', hoje);
     }
-    // o aviso
-    const lead = r.tipo === 'repost' ? `Faltam 30 minutos para o fim do seu expediente: hora de repostar nos stories o último post de ${clientes.length === 1 ? clientes[0].name : `cada um dos ${clientes.length} clientes`}.`
-      : r.tipo === 'overview' ? `Segunda-feira: hora de revisar se está tudo certo nos perfis (${clientes.map((c) => c.name).join(', ')}).`
+    out.push(`${r.tipo} ${p.name}: ${rows.length}`);
+    // repost é fixo todo dia: o e-mail vai só no lembrete (se não estiver feito); os outros avisam ao criar
+    if (r.tipo === 'repost') continue;
+    const lead = r.tipo === 'overview' ? `Segunda-feira: hora de revisar se está tudo certo nos perfis (${clientes.map((c) => c.name).join(', ')}).`
       : `Hora de atualizar os destaques de ${clientes.map((c) => c.name).join(', ')}. Prazo: ${due.split('-').reverse().slice(0, 2).join('/')}.`;
     await teamMail(supabase, p.id, {
-      tag: r.tipo === 'repost' ? 'REPOST NOS STORIES' : r.tipo === 'overview' ? 'REVISÃO DOS PERFIS' : 'DESTAQUES', subject: rows.length === 1 ? rows[0].titulo : `Atualizar os destaques · ${rows.length} clientes`,
+      tag: r.tipo === 'overview' ? 'REVISÃO DOS PERFIS' : 'DESTAQUES', subject: rows.length === 1 ? rows[0].titulo : `Atualizar os destaques · ${rows.length} clientes`,
       lead, button: 'Abrir o meu quadro', path: '/dashboard/demandas', foot: 'O passo a passo está na própria demanda. Quando terminar, clique em Feito.', key: `rotina-${r.id}-${hoje}`,
     }).catch(() => null);
-    out.push(`${r.tipo} ${p.name}: ${rows.length}`);
+  }
+  return out;
+}
+
+/** Lembrete do repost, 30 min antes do fim do expediente, só se a demanda de hoje ainda estiver aberta (uma vez por dia). */
+async function lembrar(supabase: SupabaseClient, rotinas: Rotina[], hoje: string, hm: string) {
+  const min = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
+  const agora = rotinas.filter((r) => r.aviso && hm >= r.aviso && min(hm) - min(r.aviso) <= 60);
+  if (!agora.length) return [];
+  const { data } = await supabase.from('tarefas').select('id, titulo, profile_id, rotina_id')
+    .eq('rotina_data', hoje).eq('status', 'fazendo').is('aviso_em', null).in('rotina_id', agora.map((r) => r.id));
+  const out: string[] = [];
+  for (const t of (data ?? []) as { id: string; titulo: string; profile_id: string; rotina_id: string }[]) {
+    await supabase.from('tarefas').update({ aviso_em: new Date().toISOString() }).eq('id', t.id);
+    await teamMail(supabase, t.profile_id, {
+      tag: 'LEMBRETE', subject: 'Não esqueça: repostar nos stories hoje',
+      lead: 'Faltam 30 minutos para o fim do seu expediente e o repost de hoje ainda não foi marcado como feito. Dá tempo: reposte nos stories o último post de cada cliente e clique em Feito.',
+      button: 'Abrir a demanda', path: `/dashboard/demandas?aba=fazer&abrir=tarefa:${t.id}`, foot: 'Se já fez, é só clicar em Feito na demanda.', key: `lembrete-${t.id}`,
+    }).catch(() => null);
+    out.push(`lembrete ${t.titulo}`);
   }
   return out;
 }

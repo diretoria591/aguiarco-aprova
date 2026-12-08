@@ -7,8 +7,10 @@ export type Rotina = {
   id: string; tipo: RotinaTipo; profile_id: string; freq: RotinaFreq;
   /** semanal: 1 = segunda … 5 = sexta */
   dia_semana: number;
-  /** a partir de que hora cria (e avisa), "HH:MM" */
+  /** a partir de que hora cria, "HH:MM" */
   hora: string;
+  /** repost: lembrete por e-mail nesta hora (30 min antes do fim do expediente), se ainda não estiver feito */
+  aviso?: string | null;
   /** clientes; vazio = os clientes que a pessoa agenda */
   client_ids: string[];
   /** uma tarefa por cliente (destaques) ou uma só com a lista */
@@ -49,12 +51,12 @@ const lista = (nomes: string[]) => nomes.map((n) => `• ${n}`).join('\n');
 export const MSG_DESTAQUES = 'Oi, tudo bem? 😊 Passando para avisar que hoje a gente atualizou os seus destaques no Instagram com os stories mais recentes. Dá uma olhadinha! Qualquer coisa, estamos por aqui. 🤍';
 
 /** Título e briefing de cada rotina. */
-export function textoRotina(r: Pick<Rotina, 'tipo' | 'hora'>, o: { pessoa: string; clientes: string[]; cliente?: string }) {
+export function textoRotina(r: Pick<Rotina, 'tipo' | 'hora' | 'aviso'>, o: { pessoa: string; clientes: string[]; cliente?: string }) {
   if (r.tipo === 'repost') {
     return {
       titulo: `Repostar nos stories · ${o.clientes.length} cliente${o.clientes.length === 1 ? '' : 's'}`,
       descricao: [
-        `Oi, ${o.pessoa}! Todo dia, de segunda a sexta, 30 minutos antes de terminar o seu expediente (às ${r.hora.replace(':', 'h')}), reposte nos stories de cada cliente abaixo o último conteúdo que NÓS postamos no feed dele (Reels ou post).`,
+        `Oi, ${o.pessoa}! Esta é uma demanda fixa: todo dia, de segunda a sexta, reposte nos stories de cada cliente abaixo o último conteúdo que NÓS postamos no feed dele (Reels ou post). Pode fazer na hora que for melhor para você, do começo ao fim do expediente.${r.aviso ? ` Se ainda não tiver feito, às ${r.aviso.replace(':', 'h')} (30 minutos antes de terminar o seu expediente) chega um lembrete por e-mail.` : ''}`,
         `Clientes:\n${lista(o.clientes)}`,
         'Como fazer, em cada cliente:\n1. Abra o perfil do cliente no Instagram e veja o último Reels ou post que nós publicamos.\n2. Toque no avião de papel (compartilhar) → "Adicionar ao story" e publique nos stories do próprio cliente. Pode pôr um texto curto ou figurinha chamando para ver (ex.: "Post novo 👀", "Já viu esse?").\n3. Se esse mesmo post já foi repostado ontem, escolha o anterior: o mais antigo que ainda não foi repostado.\n4. Só reposte o que foi feito e postado por nós no perfil do cliente.',
         'Por que: o repost leva quem vê os stories para o post e aumenta o engajamento.',
