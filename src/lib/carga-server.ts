@@ -15,7 +15,7 @@ export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promis
   const today = todayYMD();
   type R = { profile_id: string; due_date: string | null };
   const [profs, alts, peds, arts, plans, perfis, esteira] = await Promise.all([
-    supabase.from('profiles').select('id, max_por_dia').in('id', list),
+    supabase.from('profiles').select('id, max_por_dia, delivery_days, backup_id').in('id', list),
     supabase.from('alteracao_etapas').select('profile_id, due_date, alteracoes!inner(status)')
       .in('profile_id', list).in('status', ['aguardando', 'fazendo']).eq('alteracoes.status', 'fazendo').gte('due_date', today),
     supabase.from('roteiro_pedidos').select('profile_id, due_date').in('profile_id', list).eq('status', 'fazendo').gte('due_date', today),
@@ -26,7 +26,18 @@ export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promis
     supabase.from('roteiro_pedidos').select('depois').in('status', ['fazendo', 'revisao']).not('depois', 'is', null),
   ]);
   const max: Carga['max'] = {};
-  for (const p of (profs.data ?? []) as { id: string; max_por_dia: number | null }[]) max[p.id] = p.max_por_dia ?? null;
+  const trab: NonNullable<Carga['trab']> = {};
+  const backupId: Record<string, string | null> = {};
+  for (const p of (profs.data ?? []) as { id: string; max_por_dia: number | null; delivery_days: number[] | null; backup_id: string | null }[]) {
+    max[p.id] = p.max_por_dia ?? null;
+    trab[p.id] = p.delivery_days ?? [1, 2, 3, 4, 5];
+    backupId[p.id] = p.backup_id ?? null;
+  }
+  // nome de quem pode receber quando a semana está cheia
+  const bIds = [...new Set(Object.values(backupId).filter((x): x is string => !!x))];
+  const { data: bs } = bIds.length ? await supabase.from('profiles').select('id, name, nickname').in('id', bIds) : { data: [] };
+  const bNome = new Map(((bs ?? []) as { id: string; name: string; nickname: string | null }[]).map((b) => [b.id, b.nickname?.trim() || b.name.split(' ')[0]]));
+  const backup: NonNullable<Carga['backup']> = Object.fromEntries(Object.entries(backupId).map(([k, v]) => [k, v ? bNome.get(v) ?? null : null]));
   const dias: Carga['dias'] = {};
   const aCaminho = ((esteira.data ?? []) as { depois: { profile_id?: string; due_date?: string; design_id?: string | null } | null }[])
     .map((x) => x.depois).filter((d) => !!d && !d.design_id && !!d.profile_id && list.includes(d.profile_id) && !!d.due_date && d.due_date >= today)
@@ -36,7 +47,7 @@ export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promis
     const d = (dias[r.profile_id] ??= {});
     d[r.due_date] = (d[r.due_date] ?? 0) + 1;
   }
-  return { max, dias };
+  return { max, dias, trab, backup };
 }
 
 /**

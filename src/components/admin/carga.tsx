@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { dayLabel, nextWorkday } from '@/lib/alteracoes';
-import { CARGA_VAZIA, diaCheio, textoCheio, type Carga } from '@/lib/carga';
+import { CARGA_VAZIA, diaCheio, semanaCheia, textoCheio, type Carga } from '@/lib/carga';
 import { cargaEquipe } from '@/app/dashboard/carga-actions';
 
 /** Carga do dia de cada pessoa da lista (carrega uma vez ao abrir a tela). */
@@ -35,11 +35,23 @@ export function CargaAviso({ who, id, due, carga, urgente, setUrgente, livre, on
   /** dia livre sugerido (botão "Usar …") */
   livre?: string; onLivre?: () => void;
 }) {
-  if (!id || !due || !diaCheio(carga, id, due)) return null;
+  const sem = semanaCheia(carga, id, due);
+  const nome = who.split(' ')[0];
+  const delegar = sem && <>A semana de <b>{nome}</b> ({sem.periodo}) está <b>extremamente cheia</b>: {sem.total} entregas.{sem.backup ? <> Se possível, delegue para a <b>{sem.backup}</b>.</> : ' Se possível, escolha outra pessoa ou outra semana.'}</>;
+  if (!id || !due || !diaCheio(carga, id, due)) {
+    if (!delegar) return null;
+    return (
+      <div className="alt-warn" role="alert" style={{ marginTop: 8 }}>
+        <b className="t"><Icon name="alert" /> Semana cheia</b>
+        <p style={{ margin: '6px 0 0' }}>{delegar}</p>
+      </div>
+    );
+  }
   return (
     <div className="alt-warn" role="alert" style={{ marginTop: 8 }}>
       <b className="t"><Icon name="alert" /> Dia cheio</b>
       <p style={{ margin: '6px 0 10px' }}>{textoCheio(who, carga, id, due)} {urgente ? 'Vai como muito urgente.' : 'Escolha outro dia.'}</p>
+      {delegar && <p style={{ margin: '0 0 10px' }}>{delegar}</p>}
       <div className="row">
         {livre && onLivre && !urgente && <button type="button" className="btn sm" onClick={onLivre}>Usar {dayLabel(livre)}</button>}
         <button type="button" className={`btn sm ${urgente ? '' : 'line'}`} aria-pressed={urgente} onClick={() => setUrgente(!urgente)}>
