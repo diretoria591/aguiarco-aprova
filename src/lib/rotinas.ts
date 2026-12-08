@@ -1,0 +1,75 @@
+/* Rotinas: tarefas que o Aprova cria sozinho (repost diário, overview semanal, destaques a cada 15 dias). Sem banco. */
+import { addDays } from './alteracoes';
+
+export type RotinaTipo = 'repost' | 'overview' | 'destaques';
+export type RotinaFreq = 'diaria' | 'semanal' | 'quinzenal';
+export type Rotina = {
+  id: string; tipo: RotinaTipo; profile_id: string; freq: RotinaFreq;
+  /** semanal: 1 = segunda … 5 = sexta */
+  dia_semana: number;
+  /** a partir de que hora cria (e avisa), "HH:MM" */
+  hora: string;
+  /** clientes; vazio = os clientes que a pessoa agenda */
+  client_ids: string[];
+  /** uma tarefa por cliente (destaques) ou uma só com a lista */
+  por_cliente: boolean;
+  ativo: boolean;
+};
+
+/** 1 = segunda … 7 = domingo */
+export const diaSemana = (ymd: string) => ((new Date(`${ymd}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+const util = (ymd: string) => diaSemana(ymd) <= 5;
+const proxUtil = (ymd: string) => { let d = ymd; while (!util(d)) d = addDays(d, 1); return d; };
+/** n dias úteis depois */
+export const diasUteis = (ymd: string, n: number) => { let d = ymd; for (let i = 0; i < n; i++) d = proxUtil(addDays(d, 1)); return d; };
+
+/** Hoje é dia desta rotina? Diária: seg a sex. Semanal: no dia da semana. Quinzenal: dia 1 e 16 (ou o próximo dia útil). */
+export function ehDia(r: Pick<Rotina, 'freq' | 'dia_semana'>, hoje: string) {
+  if (!util(hoje)) return false;
+  if (r.freq === 'diaria') return true;
+  if (r.freq === 'semanal') return diaSemana(hoje) === (r.dia_semana || 1);
+  const ancora = `${hoje.slice(0, 8)}${Number(hoje.slice(8, 10)) >= 16 ? '16' : '01'}`;
+  return proxUtil(ancora) === hoje;
+}
+
+/** Prazo da tarefa: repost e overview no mesmo dia; destaques em 2 dias úteis. */
+export const prazoRotina = (r: Pick<Rotina, 'tipo'>, hoje: string) => (r.tipo === 'destaques' ? diasUteis(hoje, 2) : hoje);
+
+const lista = (nomes: string[]) => nomes.map((n) => `• ${n}`).join('\n');
+
+export const MSG_DESTAQUES = 'Oi, tudo bem? 😊 Passando para avisar que hoje a gente atualizou os seus destaques no Instagram com os stories mais recentes. Dá uma olhadinha! Qualquer coisa, estamos por aqui. 🤍';
+
+/** Título e briefing de cada rotina. */
+export function textoRotina(r: Pick<Rotina, 'tipo' | 'hora'>, o: { pessoa: string; clientes: string[]; cliente?: string }) {
+  if (r.tipo === 'repost') {
+    return {
+      titulo: `Repostar nos stories · ${o.clientes.length} cliente${o.clientes.length === 1 ? '' : 's'}`,
+      descricao: [
+        `Oi, ${o.pessoa}! Todo dia, de segunda a sexta, 30 minutos antes de terminar o seu expediente (às ${r.hora.replace(':', 'h')}), reposte nos stories de cada cliente abaixo o último conteúdo que NÓS postamos no feed dele (Reels ou post).`,
+        `Clientes:\n${lista(o.clientes)}`,
+        'Como fazer, em cada cliente:\n1. Abra o perfil do cliente no Instagram e veja o último Reels ou post que nós publicamos.\n2. Toque no avião de papel (compartilhar) → "Adicionar ao story" e publique nos stories do próprio cliente. Pode pôr um texto curto ou figurinha chamando para ver (ex.: "Post novo 👀", "Já viu esse?").\n3. Se esse mesmo post já foi repostado ontem, escolha o anterior: o mais antigo que ainda não foi repostado.\n4. Só reposte o que foi feito e postado por nós no perfil do cliente.',
+        'Por que: o repost leva quem vê os stories para o post e aumenta o engajamento.',
+        'Quando terminar todos os clientes, clique em Feito.',
+      ].join('\n\n'),
+    };
+  }
+  if (r.tipo === 'overview') {
+    return {
+      titulo: `Revisão dos perfis da semana · ${o.clientes.length} cliente${o.clientes.length === 1 ? '' : 's'}`,
+      descricao: [
+        `Oi, ${o.pessoa}! Toda segunda, faça um overview dos perfis abaixo para ver se está tudo certo.`,
+        `Clientes:\n${lista(o.clientes)}`,
+        'O que olhar em cada perfil:\n• Destaques: estão atualizados, com os stories recentes?\n• Capas dos destaques: estão no padrão e atualizadas?\n• Bio, foto e link: certos e funcionando?\n• Feed: os posts saíram certinho, sem nada faltando ou fora do lugar?',
+        'Achou algo para arrumar? Peça em Demandas → Nova demanda → Alteração no perfil, ou avise no grupo. Quando terminar, clique em Feito.',
+      ].join('\n\n'),
+    };
+  }
+  return {
+    titulo: `Atualizar os destaques · ${o.cliente ?? 'cliente'}`,
+    descricao: [
+      `Oi, ${o.pessoa}! A cada 15 dias, atualize os destaques do Instagram de ${o.cliente ?? 'o cliente'}.`,
+      '1. Veja os stories postados nos últimos 15 dias.\n2. Coloque nos destaques certos os que valem ficar: procedimentos, resultados, depoimentos, novidades e promoções que ainda valem.\n3. Tire dos destaques o que venceu (promoção que acabou, data que já passou).\n4. Confira as capas dos destaques. Se precisar de capa nova, peça uma arte em Nova demanda.',
+      'Quando terminar, clique em Feito: aparece a mensagem pronta para avisar o cliente no WhatsApp.',
+    ].join('\n\n'),
+  };
+}

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/icon';
-import { useUI } from '@/components/ui';
+import { Modal, useUI } from '@/components/ui';
 import { Linkify } from '@/components/linkify';
 import { Conversa } from '@/components/admin/conversa';
 import { DemandaCompacta } from '@/components/admin/demanda-compacta';
@@ -13,7 +13,9 @@ import { concluirTarefa } from '@/app/dashboard/demandas/tarefas-actions';
 
 export type Tarefa = {
   id: string; titulo: string; descricao: string; due_date: string | null; status: string; origem: string;
-  created_by_name: string; clients?: { name: string } | null;
+  created_by_name: string; clients?: { name: string; whatsapp?: string | null } | null;
+  /** mensagem para avisar o cliente quando terminar (ex.: destaques atualizados) */
+  msg_cliente?: string | null;
 };
 
 /** Tarefa aberta pelo quadro: o que fazer, prazo, quem pediu, conversa e o botão Feito. */
@@ -22,16 +24,22 @@ export function TarefaItem({ t, today, cores }: { t: Tarefa; today: string; core
   const { toast } = useUI();
   const [busy, setBusy] = useState(false);
   const late = !!t.due_date && t.due_date < today;
+  const [avisar, setAvisar] = useState(false);
+  const [msg, setMsg] = useState(t.msg_cliente ?? '');
   async function feito() {
     setBusy(true);
     const r = await concluirTarefa(t.id);
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast('Tarefa concluída.');
+    // destaques: na hora, a mensagem pronta para o cliente
+    if (t.msg_cliente) return setAvisar(true);
     router.refresh();
   }
+  const fone = (t.clients?.whatsapp ?? '').replace(/\D/g, '');
+  const fechar = () => { setAvisar(false); router.refresh(); };
   return (
-    <DemandaCompacta alvo={`tarefa:${t.id}`} cliente={t.clients?.name ?? 'Interno'} tipo={t.origem === 'reuniao' ? 'Tarefa · reunião' : 'Tarefa'} titulo={t.titulo} cores={cores}
+    <DemandaCompacta alvo={`tarefa:${t.id}`} cliente={t.clients?.name ?? 'Interno'} tipo={t.origem === 'reuniao' ? 'Tarefa · reunião' : t.origem === 'rotina' ? 'Rotina' : 'Tarefa'} titulo={t.titulo} cores={cores}
       status={<span className={`status ${late ? 'atraso' : 'ajustes'}`}>{t.due_date ? (late ? `Atrasada · era ${dayLabel(t.due_date)}` : t.due_date === today ? 'Hoje' : dayLabel(t.due_date)) : 'Sem prazo'}</span>}>
       <div className="card" style={{ padding: '14px 16px', display: 'grid', gap: 8 }}>
         <b>{t.titulo}</b>
@@ -40,6 +48,18 @@ export function TarefaItem({ t, today, cores }: { t: Tarefa; today: string; core
         <div><button className="btn sm" disabled={busy} onClick={feito}><Icon name="check" />{busy ? 'Salvando…' : 'Feito'}</button></div>
         <Conversa kind="tarefa" id={t.id} />
       </div>
+      {avisar && (
+        <Modal title={<>Avisar <b>{t.clients?.name ?? 'o cliente'}</b></>} onClose={fechar}>
+          <p className="small" style={{ margin: '0 0 8px' }}>Feito! Agora mande esta mensagem para o cliente (dá para mudar antes):</p>
+          <textarea className="textarea" rows={4} value={msg} onChange={(e) => setMsg(e.target.value)} />
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+            <button className="btn" onClick={() => { window.open(`https://wa.me/${fone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener'); }}><Icon name="send" />Enviar no WhatsApp</button>
+            <button className="btn line" onClick={async () => { await navigator.clipboard.writeText(msg).catch(() => null); toast('Mensagem copiada.'); }}><Icon name="copy" />Copiar</button>
+            <button className="btn ghost" onClick={fechar}>Fechar</button>
+          </div>
+          {!fone && <p className="small muted" style={{ margin: '8px 0 0' }}>O WhatsApp abre para você escolher o grupo ou a conversa do cliente.</p>}
+        </Modal>
+      )}
     </DemandaCompacta>
   );
 }
