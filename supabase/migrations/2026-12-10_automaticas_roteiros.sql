@@ -65,3 +65,14 @@ update public.auto_demandas set nome = 'Neu Professional e Mega Hair Invisível'
 insert into public.auto_demandas (client_id, tipo, profile_id, quantidade, ativo)
 select id, 'roteiros', '2d347bd6-9ae2-44c3-ba02-d1126c7750d1', 8, true from public.clients where name = 'Valéria bichara'
 on conflict (client_id, tipo) do update set profile_id = excluded.profile_id, quantidade = 8, ativo = true;
+
+-- texto da quantidade no calendário (sem TikTok e artes pontuais, que são outras demandas)
+alter table public.auto_demandas add column if not exists meta_texto text not null default '';
+update public.auto_demandas a set meta_texto = x.t from (values
+  ('Oper Lead', '4 conteúdos por semana no feed'),
+  ('Ellen Amadi', '3 conteúdos por semana no feed'),
+  ('VIVIANE NEU', '3 a 4 posts por semana'),
+  ('VN CONCEPT', '3 a 4 publicações por semana'),
+  ('Valéria bichara', '15 posts de feed por mês (os 10 vídeos editados já entram nesses 15)')
+) as x(cli, t), public.clients c
+where c.name = x.cli and a.client_id = c.id and a.tipo = 'calendario';

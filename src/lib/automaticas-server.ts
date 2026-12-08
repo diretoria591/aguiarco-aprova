@@ -62,7 +62,7 @@ export async function criarCiclo(supabase: SupabaseClient, ciclo: AutoCiclo, hoj
       nome: nomeAuto({ ...ciclo, tipo: a.tipo, parte: it.parte, partes: it.partes }),
       briefing: briefingAuto({
         tipo: a.tipo, pessoa, cliente: cli, ref_month: ciclo.ref_month, periodo_ini: ciclo.periodo_ini, periodo_fim: ciclo.periodo_fim, fracao: Number(ciclo.fracao),
-        metaObs: ci?.meta_obs, metaPosts: ci?.meta_posts_max, metaPostsMin: ci?.meta_posts_min, quantidade: it.quantidade, parte: it.parte, partes: it.partes,
+        metaObs: (cal && a.meta_texto) || ci?.meta_obs, metaPosts: ci?.meta_posts_max, metaPostsMin: ci?.meta_posts_min, quantidade: it.quantidade, parte: it.parte, partes: it.partes,
         grupo: a.nome || undefined, obs: a.obs || undefined, designer: depois?.designer_name, arteDue: depois?.due_date,
         recado: cal ? ciclo.recado || undefined : undefined,
       }),
