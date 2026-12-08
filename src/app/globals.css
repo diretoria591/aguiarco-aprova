@@ -1477,3 +1477,15 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
   .row3{grid-template-columns:1fr}
   .auto-cli{grid-template-columns:1fr}
 }
+
+/* Links (Drive, Docs, Canva, arquivo ou link anexado): em todo o Aprova, com cara de botão para ficar claro que dá para clicar */
+a[target="_blank"]:not(.btn):not(.ag-thumb):not(.more):not([class*="card"]),.rt-link,.alt-link{
+  display:inline-flex;align-items:center;gap:6px;max-width:100%;vertical-align:middle;
+  padding:5px 12px;margin:2px 0;border:1px solid var(--brown);border-radius:999px;background:var(--sand-3);
+  color:var(--brown);font-weight:600;font-size:13px;line-height:1.35;text-decoration:none;cursor:pointer;
+  overflow-wrap:anywhere;word-break:normal;transition:background .15s,color .15s}
+a[target="_blank"]:not(.btn):not(.ag-thumb):not(.more):not([class*="card"]):hover,.rt-link:hover,.alt-link:hover{background:var(--brown);color:#fff}
+a[target="_blank"]:not(.btn):not(.ag-thumb):not(.more):not([class*="card"])::after,.rt-link::after,.alt-link::after{content:"↗";font-weight:600;flex:none}
+a[target="_blank"]:not(.btn):not(.ag-thumb):not(.more):not([class*="card"]) svg{width:14px;height:14px;flex:none}
+/* links dentro do texto (ex.: "Que eu pedi"): sublinhados */
+p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){text-decoration:underline;text-underline-offset:2px;font-weight:600;color:var(--brown)}

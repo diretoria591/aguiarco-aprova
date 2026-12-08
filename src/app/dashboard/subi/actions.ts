@@ -354,7 +354,7 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
       subject: `${firstName(u.name)} passou para você: ${info.title}`,
       lead: `${firstName(u.name)} passou a demanda ${info.title} para você.`,
       button: 'Ver a demanda', path: ASSIGNEE_PATH[kind],
-      foot: 'Ela já aparece em Demandas · Para eu fazer.',
+      foot: 'Ela já aparece em Demandas · Meu quadro.',
       key: `passou-${kind}-${id}-${pid}`,
     })));
     refresh();

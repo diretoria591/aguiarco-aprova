@@ -90,7 +90,7 @@ export async function criarCiclo(supabase: SupabaseClient, ciclo: AutoCiclo, hoj
       tag: 'DEMANDAS DO MÊS', subject: `Demandas automáticas de ${mes}: ${its.length}`,
       lead: `${cals.length && ciclo.recado ? `${ciclo.recado} ` : ''}Chegaram as demandas do mês: ${partesTxt.join(' e ')}.`,
       extra: [...its].sort((x, y) => x.texto.localeCompare(y.texto)).map((i) => `• ${dm(i.texto)} · ${i.auto.nome || clientes.get(i.auto.client_id)} · ${i.auto.tipo === 'calendario' ? 'calendário' : `${i.quantidade} roteiros${i.partes > 1 ? ` (parte ${i.parte + 1}/${i.partes})` : ''}`}`).join('\n'),
-      button: 'Abrir Para eu fazer', path: '/dashboard/demandas?aba=fazer&prazo=tudo',
+      button: 'Abrir o meu quadro', path: '/dashboard/demandas',
       foot: 'Os prazos já estão espalhados pelos seus dias de entrega. Os calendários, ao serem entregues com o link, vão sozinhos para a designer.',
       key: `auto-${ciclo.id}-${pid}`,
     }).catch(() => null);

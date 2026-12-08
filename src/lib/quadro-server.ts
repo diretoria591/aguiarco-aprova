@@ -99,7 +99,7 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
       quem: t.assignee_name || 'Equipe', quemId: t.profile_id, pedidoPorId: t.created_by,
     });
   }
-  // demandas da rotina (relatório do mês e agendar), as mesmas de "Para eu fazer"
+  // demandas da rotina (relatório do mês e agendar), que abrem pelo quadro
   cards.push(...await rotinaCards(supabase, reviewer ? null : me, today));
   // Kim e João veem a equipe toda; as outras pessoas, só as demandas delas (o que fazem)
   return reviewer ? cards : cards.filter((c) => c.quemId === me);
@@ -120,7 +120,7 @@ async function rotinaCards(supabase: SupabaseClient, so: string | null, today: s
     for (const g of agruparAgendar(r.agendar)) out.push({
       key: `ag:${g.client_id}:${p.id}`, col: 'afazer', tipo: 'Agendar', titulo: `Agendar ${g.posts.length} conteúdo${g.posts.length > 1 ? 's' : ''}`,
       cliente: g.cliente, due: g.due, late: !!g.due && g.due < today, feitoEm: null, quem: p.name, quemId: p.id, pedidoPorId: null,
-      href: '/dashboard/demandas?aba=fazer&prazo=tudo',
+      href: `/dashboard/demandas?aba=fazer&abrir=agendar:${g.client_id}`,
     });
   }));
   return out;

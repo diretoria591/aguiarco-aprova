@@ -16,7 +16,7 @@ export type Tarefa = {
   created_by_name: string; clients?: { name: string } | null;
 };
 
-/** Tarefa em "Para eu fazer": o que fazer, prazo, quem pediu, conversa e o botão Feito. */
+/** Tarefa aberta pelo quadro: o que fazer, prazo, quem pediu, conversa e o botão Feito. */
 export function TarefaItem({ t, today, cores }: { t: Tarefa; today: string; cores?: CoresClientes }) {
   const router = useRouter();
   const { toast } = useUI();

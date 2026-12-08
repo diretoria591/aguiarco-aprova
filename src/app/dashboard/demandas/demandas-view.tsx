@@ -52,12 +52,14 @@ function agrupar(list: Item[]): Item[][] {
   return [...m.values()];
 }
 
-export function DemandasView({ rows, error, meId, name, cliente, today, days, hours, pedidos, design, perfil = [], bare = false, topo, cores }: {
+export function DemandasView({ rows, error, meId, name, cliente, today, days, hours, pedidos, design, perfil = [], bare = false, foco = false, topo, cores }: {
   rows: AltRow[]; error: string | null; meId: string; name: string; cliente: string | null; today: string; days: number[]; hours: string; pedidos?: Pedidos; design?: DesignData;
   /** alterações no perfil da pessoa */
   perfil?: PerfilPedido[];
   /** dentro da aba Demandas: sem o título e sem o botão de pedir (pedir fica em "Nova demanda") */
   bare?: boolean;
+  /** só uma demanda aberta pelo quadro: sem o texto de cima */
+  foco?: boolean;
   /** o que mais a pessoa tem para fazer (artes, planejamentos), logo no começo */
   topo?: React.ReactNode;
   /** cor de cada cliente (cards resumidos) */
@@ -99,11 +101,11 @@ export function DemandasView({ rows, error, meId, name, cliente, today, days, ho
       )}
       {help && <DemandasTutorial name={firstName(name)} days={days} hours={hours} profileId={meId} save={false} onClose={() => setHelp(false)} />}
       {error && <div className="card empty" style={{ marginBottom: 16 }}><p style={{ margin: 0 }}>Não foi possível carregar: {error}</p></div>}
-      <p className="muted small" style={{ margin: bare ? '-8px 0 16px' : '-14px 0 16px' }}>
+      {!foco && <p className="muted small" style={{ margin: bare ? '-8px 0 16px' : '-14px 0 16px' }}>
         {total ? `${firstName(name)}, você tem ${total} alteraç${total > 1 ? 'ões' : 'ão'} para fazer. Escolha o cliente.` : roteiros.some((r) => r.status === 'fazendo') ? 'Nenhuma alteração agora.' : 'Nada para fazer agora.'}
         {' '}O cliente só vê depois da revisão da Kim ou do João.
         {bare && <>{' '}<button type="button" className="btn ghost sm" style={{ padding: '0 6px' }} onClick={() => setHelp(true)}>Como funciona</button></>}
-      </p>
+      </p>}
       {topo}
       {pedidos && <PedidosTexto rows={pedidos.rows} asked={pedidos.asked} today={today} month={pedidos.month} meId={meId} writers={pedidos.writers} clients={pedidos.clients} design={design} semPedir={bare} cores={cores} />}
       {perfil.length > 0 && (

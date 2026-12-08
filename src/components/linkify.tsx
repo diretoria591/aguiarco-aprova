@@ -12,7 +12,7 @@ export function Linkify({ text }: { text: string }) {
         const drive = /drive\.google\.com|docs\.google\.com/.test(url);
         return (
           <Fragment key={i}>
-            <a href={url} target="_blank" rel="noopener noreferrer" className="alt-link">{drive ? 'Abrir no Drive ↗' : url}</a>{rest}
+            <a href={url} target="_blank" rel="noopener noreferrer" className="alt-link">{drive ? 'Abrir no Drive' : url}</a>{rest}
           </Fragment>
         );
       })}
