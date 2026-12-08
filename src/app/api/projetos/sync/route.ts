@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
 import { googleConfigured, syncAll } from '@/lib/gmail';
 import { syncReunioes } from '@/lib/reunioes-server';
+import { gerarAutomaticas } from '@/lib/automaticas-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,9 +17,11 @@ function authorized(req: NextRequest) {
 /** Chamado pelo Supabase (pg_cron, a cada 10 min): lê os e-mails novos dos projetos e as anotações de reunião do Gemini. */
 export async function POST(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
-  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.' });
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ error: 'SUPABASE_SERVICE_ROLE_KEY não configurada.' }, { status: 500 });
+  // demandas automáticas do mês (calendários e roteiros), no dia em que o ciclo começa
+  const automaticas = await gerarAutomaticas(admin).catch((e) => String(e));
+  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas });
   const [result, reunioes] = await Promise.all([syncAll(admin), syncReunioes(admin).catch((e) => String(e))]);
-  return NextResponse.json({ result, reunioes });
+  return NextResponse.json({ result, reunioes, automaticas });
 }
