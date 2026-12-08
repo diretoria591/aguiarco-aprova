@@ -108,26 +108,26 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
           )}
           {!!fazer.tarefas?.length && (
             <section className="rp-section">
-              <h2>Tarefas · {fazer.tarefas.length}</h2>
+              <h2>Tarefas</h2>
               <div className="alt-list">{fazer.tarefas.map((t) => <TarefaItem key={t.id} t={t} today={today} cores={cores} />)}</div>
             </section>
           )}
           {!!fazer.agendar?.length && (
             <section className="rp-section">
-              <h2>Agendar · {fazer.agendar.length} cliente{fazer.agendar.length > 1 ? 's' : ''}</h2>
+              <h2>Agendar</h2>
               <div className="alt-list">{fazer.agendar.map((g) => <AgendarItem key={g.client_id} g={g} today={today} cores={cores} />)}</div>
             </section>
           )}
           {!!fazer.relatorios?.length && (
             <section className="rp-section">
-              <h2>Relatórios do mês · {fazer.relatorios.length}</h2>
+              <h2>Relatórios do mês</h2>
               <div className="alt-list">{fazer.relatorios.map((r) => <RelatorioItem key={r.client_id} r={r} today={today} cores={cores} />)}</div>
             </section>
           )}
           {fazer.artes.length > 0 && (
             <section className="rp-section">
               <DesignLive />
-              <h2>Artes para fazer · {fazer.artes.filter((d) => d.status !== 'revisao').length}</h2>
+              <h2>Artes para fazer</h2>
               <div className="alt-list">{fazer.artes.map((d) => (
                 <DemandaCompacta key={d.id} alvo={`design:${d.id}`} cliente={d.clients?.name ?? 'Cliente'} tipo="Arte" titulo={designTitle(d).split(' · ').slice(1).join(' · ')} cores={cores}
                   aberta={d.status === 'fazendo' && !!d.back_note} status={<DesignStatusTag d={d} today={today} />}>
@@ -138,7 +138,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
           )}
           {fazer.planos.length > 0 && (
             <section className="rp-section">
-              <h2>Planejamento estratégico · {fazer.planos.length}</h2>
+              <h2>Planejamento estratégico</h2>
               <div className="alt-list">{fazer.planos.map((p) => {
                 const late = p.status === 'fazendo' && !!p.due_date && p.due_date < today;
                 const quando = dataApresentacao(p);

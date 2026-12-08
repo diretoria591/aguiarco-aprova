@@ -102,7 +102,7 @@ export function DemandasView({ rows, error, meId, name, cliente, today, days, ho
       {help && <DemandasTutorial name={firstName(name)} days={days} hours={hours} profileId={meId} save={false} onClose={() => setHelp(false)} />}
       {error && <div className="card empty" style={{ marginBottom: 16 }}><p style={{ margin: 0 }}>Não foi possível carregar: {error}</p></div>}
       {!foco && <p className="muted small" style={{ margin: bare ? '-8px 0 16px' : '-14px 0 16px' }}>
-        {total ? `${firstName(name)}, você tem ${total} alteraç${total > 1 ? 'ões' : 'ão'} para fazer. Escolha o cliente.` : roteiros.some((r) => r.status === 'fazendo') ? 'Nenhuma alteração agora.' : 'Nada para fazer agora.'}
+        {total ? `${firstName(name)}, você tem alteraç${total > 1 ? 'ões' : 'ão'} para fazer. Escolha o cliente.` : roteiros.some((r) => r.status === 'fazendo') ? 'Nenhuma alteração agora.' : 'Nada para fazer agora.'}
         {' '}O cliente só vê depois da revisão da Kim ou do João.
         {bare && <>{' '}<button type="button" className="btn ghost sm" style={{ padding: '0 6px' }} onClick={() => setHelp(true)}>Como funciona</button></>}
       </p>}
@@ -110,7 +110,7 @@ export function DemandasView({ rows, error, meId, name, cliente, today, days, ho
       {pedidos && <PedidosTexto rows={pedidos.rows} asked={pedidos.asked} today={today} month={pedidos.month} meId={meId} writers={pedidos.writers} clients={pedidos.clients} design={design} semPedir={bare} cores={cores} />}
       {perfil.length > 0 && (
         <section className="rp-section">
-          <h2>Alterações no perfil{perfil.filter((p) => p.status === 'fazendo').length ? ` · ${perfil.filter((p) => p.status === 'fazendo').length}` : ''}</h2>
+          <h2>Alterações no perfil</h2>
           <div className="alt-list">{perfil.map((p) => {
             const late = p.status === 'fazendo' && !!p.due_date && p.due_date < today;
             return (

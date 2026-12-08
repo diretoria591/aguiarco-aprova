@@ -1493,3 +1493,17 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 /* roteiro e calendário: aviso para ler o grupo do cliente antes de começar */
 .alerta-grupo{background:#FFF4D6;border:2px solid var(--wait);color:#5C3A00;border-radius:var(--r-sm);padding:12px 14px;margin:8px 0 12px;font-size:14.5px;line-height:1.5}
 .alerta-grupo b{color:var(--wait);font-size:15px}
+/* sininho de novidades (topo) */
+.sino{position:relative;display:inline-flex}
+.sino .icon-btn{position:relative}
+.sino-dot{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--late);box-shadow:0 0 0 2px var(--surface)}
+.sino-pop{position:absolute;right:0;top:calc(100% + 8px);width:min(360px,88vw);max-height:70vh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:12px;z-index:60;display:grid;gap:8px;text-align:left}
+.sino-tit{font-size:13px;color:var(--ink)}
+.sino-pop ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.sino-item{display:grid;gap:2px;padding:8px 10px;border-radius:10px;color:var(--ink);text-decoration:none;font-size:13px;line-height:1.35}
+.sino-item::after{content:none!important}
+.sino-item:hover{background:var(--sand-2)}
+.sino-pop li.novo .sino-item{background:var(--sand-3)}
+.sino-pop li.novo .sino-item span::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--late);margin-right:6px;vertical-align:1px}
+/* Demandas: aviso sem número (não mostra quantas são) */
+.ndot{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--late);color:#fff;font-size:12px;font-weight:700;line-height:1;margin-left:6px}
