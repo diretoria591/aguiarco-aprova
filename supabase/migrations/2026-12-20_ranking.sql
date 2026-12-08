@@ -44,3 +44,33 @@ begin
     end if;
   end loop;
 end $$;
+
+-- demandas feitas fora do Aprova (Bitrix) que a pessoa lança para contar no ranking
+create table if not exists public.ranking_manuais (
+  id uuid primary key default gen_random_uuid(),
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  titulo text not null,
+  cliente text not null default '',
+  inicio date not null,
+  prazo date not null,
+  entregue date not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists ranking_manuais_prazo on public.ranking_manuais (prazo);
+alter table public.ranking_manuais enable row level security;
+drop policy if exists "team reads ranking_manuais" on public.ranking_manuais;
+create policy "team reads ranking_manuais" on public.ranking_manuais for select to authenticated using (public.is_team());
+drop policy if exists "own inserts ranking_manuais" on public.ranking_manuais;
+create policy "own inserts ranking_manuais" on public.ranking_manuais for insert to authenticated
+  with check (profile_id = auth.uid() and public.is_team());
+drop policy if exists "own or owner deletes ranking_manuais" on public.ranking_manuais;
+create policy "own or owner deletes ranking_manuais" on public.ranking_manuais for delete to authenticated
+  using (profile_id = auth.uid() or exists (select 1 from public.profiles p where p.id = auth.uid() and p.owner));
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'ranking_manuais') then
+    alter publication supabase_realtime add table public.ranking_manuais;
+  end if;
+end $$;
+
+-- aviso único: "lance as demandas que você entregou no Bitrix" (some quando a pessoa clica em Terminei)
+alter table public.profiles add column if not exists bitrix_ok_em timestamptz;

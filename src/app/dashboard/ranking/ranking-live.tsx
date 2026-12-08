@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
-const TABELAS = ['roteiro_pedidos', 'design_pedidos', 'alteracao_etapas', 'perfil_pedidos', 'planejamentos', 'tarefas', 'relatorios'];
+const TABELAS = ['roteiro_pedidos', 'design_pedidos', 'alteracao_etapas', 'perfil_pedidos', 'planejamentos', 'tarefas', 'relatorios', 'ranking_manuais'];
 
 /** Ranking ao vivo: quando qualquer demanda muda (entregue, concluída…), a página recalcula. Também a cada minuto e ao voltar para a aba. */
 export function RankingLive() {

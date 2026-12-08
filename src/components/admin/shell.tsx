@@ -12,6 +12,7 @@ import { DemandasTutorial } from './demandas-tutorial';
 import { Sino } from './novidades';
 import { FotoPerfil, useFotos } from './foto';
 import { RankingBanner } from './ranking-banner';
+import { BitrixAviso } from './bitrix-aviso';
 import type { RankingAviso } from '@/lib/ranking-server';
 import type { Novidades } from '@/lib/novidades-server';
 import { PontoTutorial } from './ponto-tutorial';
@@ -67,7 +68,7 @@ export type ShellExtra = {
   reunioes?: number;
 } | null;
 
-export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, rankingNav = false }: {
+export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, rankingNav = false, bitrixAviso = false }: {
   lembretes?: { month: string; items: { title: string; theme: string }[] } | null;
   /** reuniões com sugestões de demanda esperando revisão */
   reunioes?: { id: string; titulo: string; n: number }[];
@@ -79,6 +80,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   novidades?: Novidades | null;
   /** ranking do mês: o aviso da pessoa e se o link aparece no menu */
   rankingAviso?: RankingAviso | null; rankingNav?: boolean;
+  /** aviso único: lançar as demandas entregues pelo Bitrix */
+  bitrixAviso?: boolean;
   feedbacks?: { id: string; client_id: string; cliente: string; author: string; body: string; at: string }[];
   children: ReactNode; queueCount?: number; cobrarCount?: number; tasks?: ShellTasks; team?: TeamOption[] | null; pautas?: ShellPauta[]; entregas?: ShellEntregas; alt?: ShellAlt | null;
 }) {
@@ -231,6 +234,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
           </div>
         )}
         <FeedbackBanner data={feedback} viewing={!!me.viewingAs} />
+        {bitrixAviso && <BitrixAviso profileId={me.viewingAs?.id ?? me.id} name={firstName(me.viewingAs?.name ?? me.name)} mes="2026-12" viewing={!!me.viewingAs} />}
         {section !== 'ranking' && <RankingBanner data={rankingAviso} name={firstName(me.viewingAs?.name ?? me.name)} profileId={me.viewingAs?.id ?? me.id} viewing={!!me.viewingAs} />}
         {section !== 'entregas' && <EntregasBanner data={entregas} name={firstName(me.viewingAs?.name ?? me.name)} />}
         <HelloBanner alt={alt} name={firstName(me.viewingAs?.name ?? me.name)} section={section}

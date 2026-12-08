@@ -1547,3 +1547,9 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 .rk-itens{list-style:none;margin:0;padding:0;display:grid;gap:0;max-height:420px;overflow:auto}
 .rk-itens li{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line-2);font-size:13px}
 @media (max-width:640px){.rk-itens li{grid-template-columns:1fr}}
+.rk-como-funciona{margin-top:16px}
+.rk-como-funciona summary{cursor:pointer;color:var(--brown);font-size:13px;font-weight:500}
+
+.rk-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.rk-form label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.bitrix-aviso{border-left:4px solid var(--late)}

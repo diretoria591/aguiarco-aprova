@@ -68,12 +68,15 @@ export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, a
             </div>
           </>
         )}
+        <details className="rk-como-funciona">
+          <summary>Como funciona a pontuação?</summary>
         <div className="rk-regras">
           <div><b>⏰ No prazo</b>Das demandas com prazo no mês, quantas foram entregues até o prazo. Atrasada e ainda aberta pesa contra. <i>Atraso num dia cheio (mais demandas no dia do que o seu limite) conta só pela metade.</i></div>
           <div><b>📦 Quantidade</b>Só contam as entregues no prazo, por dia de trabalho de cada uma. A que mais entregou vale 100, e a conta diminui a distância para quem tem menos demanda.</div>
           <div><b>✨ Sem retrabalho</b>Das entregues, quantas não voltaram para ajuste. <i>Bônus: até +{BONUS_MAX} pontos por entregar antes do prazo.</i></div>
         </div>
         <p className="small muted" style={{ margin: '10px 0 0' }}>Contam textos, artes, alterações, perfil, planejamento, relatórios e tarefas. Agendamento e rotinas não contam. Para concorrer ao prêmio, são pelo menos {MIN_ENTREGAS} entregas no mês.</p>
+        </details>
         {ganhadoras.length > 0 && (
           <div className="rk-gan">
             <b>🏆 Ganhadoras</b>
@@ -160,3 +163,4 @@ function ComoFez({ l, itens, meId, onClose }: { l: RankLinha; itens: Detalhe[]; 
     </div>
   );
 }
+

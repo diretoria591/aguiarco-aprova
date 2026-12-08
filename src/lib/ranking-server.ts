@@ -21,7 +21,7 @@ export async function loadRanking(supabase: SupabaseClient, mes = currentMonth()
   const ini = `${mes}-01`, fim = fimDoMes(mes);
   const noMes = <Q extends { gte: (c: string, v: string) => Q; lte: (c: string, v: string) => Q }>(q: Q) => q.gte('due_date', ini).lte('due_date', fim);
 
-  const [txt, arte, alt, perfil, plan, tar, rel] = await Promise.all([
+  const [txt, arte, alt, perfil, plan, tar, rel, man] = await Promise.all([
     noMes(supabase.from('roteiro_pedidos').select('id, profile_id, due_date, delivered_at, back_note, tipo, nome, clients(name)').in('profile_id', ids).neq('status', 'cancelado')),
     noMes(supabase.from('design_pedidos').select('id, profile_id, due_date, delivered_at, back_note, nome, clients(name)').in('profile_id', ids).neq('status', 'cancelado')),
     noMes(supabase.from('alteracao_etapas').select('id, profile_id, due_date, done_at, status, back_note, alteracoes!inner(status, clients(name))').in('profile_id', ids).in('status', ['feita', 'fazendo']).neq('alteracoes.status', 'cancelado')),
@@ -30,6 +30,8 @@ export async function loadRanking(supabase: SupabaseClient, mes = currentMonth()
     noMes(supabase.from('tarefas').select('id, profile_id, due_date, delivered_at, titulo, origem').in('profile_id', ids).neq('status', 'cancelado').neq('origem', 'rotina')),
     // relatórios do mês anterior: prazo dia 5, da estrategista do cliente
     supabase.from('relatorios').select('id, client_id, status, reviewed_at, clients!inner(name, strategist_id, client_type)').eq('ref_month', addMonths(mes, -1)).in('clients.strategist_id', ids),
+    // lançadas à mão (feitas no Bitrix)
+    supabase.from('ranking_manuais').select('id, profile_id, titulo, cliente, prazo, entregue').in('profile_id', ids).gte('prazo', ini).lte('prazo', fim),
   ]);
   const itens: RankItem[] = [];
   const push = (id: string, profile_id: string | null, due: string | null, entregue: string | null, retrabalho: boolean, titulo: string) => {
@@ -53,6 +55,8 @@ export async function loadRanking(supabase: SupabaseClient, mes = currentMonth()
     if (!c || c.client_type === 'pontual') continue;
     push(`r:${r.id}`, c.strategist_id, dueRel, r.status === 'pronto' ? dia(r.reviewed_at) : null, false, `relatório de ${c.name}`);
   }
+  for (const r of (man.data ?? []) as { id: string; profile_id: string; titulo: string; cliente: string; prazo: string; entregue: string }[])
+    push(`m:${r.id}`, r.profile_id, r.prazo, r.entregue, false, `${r.titulo}${r.cliente ? ` · ${r.cliente}` : ''} (Bitrix)`);
   return { pessoas, itens, mes };
 }
 
