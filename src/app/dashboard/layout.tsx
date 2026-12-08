@@ -22,6 +22,7 @@ import type { TeamRole } from '@/lib/types';
 import { loadNumerosNovos } from '@/lib/numeros-aviso';
 import { loadNovidades } from '@/lib/novidades-server';
 import { loadRankingAviso } from '@/lib/ranking-server';
+import { TOUR_VERSAO, type TourInfo } from '@/components/admin/novidades-tour';
 import { loadFeedbacks } from '@/lib/feedback-server';
 import { agruparAgendar, loadRotina } from '@/lib/rotina-server';
 
@@ -149,6 +150,26 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     && await supabase.from('profiles').select('bitrix_ok_em').eq('id', view.id).maybeSingle()
       .then((r) => !r.error && !(r.data as { bitrix_ok_em: string | null } | null)?.bitrix_ok_em, () => false);
 
+  // mini tutorial das novidades (uma vez por pessoa; não abre no "Ver como")
+  const tour = view.id === real.id ? await (async (): Promise<TourInfo | null> => {
+    const [{ data: me }, rots, autos] = await Promise.all([
+      supabase.from('profiles').select('tour_visto, writes_roteiros, does_design').eq('id', real.id).maybeSingle(),
+      supabase.from('rotinas').select('tipo').eq('profile_id', real.id).eq('ativo', true),
+      supabase.from('auto_demandas').select('id', { count: 'exact', head: true }).eq('profile_id', real.id),
+    ]);
+    const p = me as { tour_visto: string | null; writes_roteiros: boolean | null; does_design: boolean | null } | null;
+    if (!p || p.tour_visto === TOUR_VERSAO) return null;
+    const rotinas = [...new Set(((rots.data ?? []) as { tipo: string }[]).map((r) => r.tipo))];
+    const passos: TourInfo['passos'] = ['demandas', 'foto'];
+    if (rankingIds.includes(real.id)) passos.push('ranking');
+    if (rotinas.length) passos.push('rotinas');
+    if (p.writes_roteiros || (autos.count ?? 0) > 0) passos.push('textos');
+    if (!real.owner) passos.push('semana');
+    if (!real.owner && view.sections.includes('alteracoes')) passos.push('delegar');
+    if (real.owner) passos.push('delegar', 'dona');
+    return { passos, rotinas };
+  })().catch(() => null) : null;
+
   // fotos da equipe (cartões das demandas e topo)
   const fotos = await supabase.from('profiles').select('id, avatar_url').not('avatar_url', 'is', null)
     .then((r) => Object.fromEntries(((r.data ?? []) as { id: string; avatar_url: string | null }[]).filter((p) => p.avatar_url).map((p) => [p.id, p.avatar_url!])), () => ({} as Record<string, string>));
@@ -166,7 +187,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           tutorial: !!doer.does_changes && !doer.tutorial_demandas_at && view.id === real.id,
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
-        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} rankingAviso={rankingAviso} rankingNav={rankingNav} bitrixAviso={bitrixAviso}
+        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} rankingAviso={rankingAviso} rankingNav={rankingNav} bitrixAviso={bitrixAviso} tour={tour}
         extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length + tarefasN, reunioes: rascunhosN }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
       </FotosProvider>

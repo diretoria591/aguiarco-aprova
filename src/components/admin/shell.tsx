@@ -13,6 +13,7 @@ import { Sino } from './novidades';
 import { FotoPerfil, useFotos } from './foto';
 import { RankingBanner } from './ranking-banner';
 import { BitrixAviso } from './bitrix-aviso';
+import { NovidadesTour, type TourInfo } from './novidades-tour';
 import type { RankingAviso } from '@/lib/ranking-server';
 import type { Novidades } from '@/lib/novidades-server';
 import { PontoTutorial } from './ponto-tutorial';
@@ -68,7 +69,7 @@ export type ShellExtra = {
   reunioes?: number;
 } | null;
 
-export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, rankingNav = false, bitrixAviso = false }: {
+export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, rankingNav = false, bitrixAviso = false, tour = null }: {
   lembretes?: { month: string; items: { title: string; theme: string }[] } | null;
   /** reuniões com sugestões de demanda esperando revisão */
   reunioes?: { id: string; titulo: string; n: number }[];
@@ -82,6 +83,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   rankingAviso?: RankingAviso | null; rankingNav?: boolean;
   /** aviso único: lançar as demandas entregues pelo Bitrix */
   bitrixAviso?: boolean;
+  /** mini tutorial das novidades (uma vez) */
+  tour?: TourInfo | null;
   feedbacks?: { id: string; client_id: string; cliente: string; author: string; body: string; at: string }[];
   children: ReactNode; queueCount?: number; cobrarCount?: number; tasks?: ShellTasks; team?: TeamOption[] | null; pautas?: ShellPauta[]; entregas?: ShellEntregas; alt?: ShellAlt | null;
 }) {
@@ -92,6 +95,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   const [depth, setDepth] = useState(0);
   const [tutorial, setTutorial] = useState(!!alt?.tutorial);
   const [tutPonto, setTutPonto] = useState(pontoTutorial);
+  const [tourOpen, setTourOpen] = useState(!!tour);
   const section = path.startsWith('/dashboard/reunioes') ? 'reunioes'
     : path.startsWith('/dashboard/automaticas') ? 'demandas'
     : path.startsWith('/dashboard/equipe') ? 'equipe'
@@ -210,7 +214,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
             )}
             <Sino data={novidades} profileId={me.viewingAs?.id ?? me.id} viewing={!!me.viewingAs} />
             <span>{me.name}</span>
-            <FotoPerfil id={me.id} name={me.name} temFoto={!!fotos[me.id]} viewing={!!me.viewingAs} />
+            <FotoPerfil id={me.id} name={me.name} temFoto={!!fotos[me.id]} viewing={!!me.viewingAs} pausado={tourOpen || tutPonto || tutorial} />
             <button className="icon-btn" onClick={logout} title="Sair" aria-label="Sair"><Icon name="out" /></button>
           </div>
         </div>
@@ -250,6 +254,10 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
         {tutorial && alt && (
           <DemandasTutorial name={firstName(me.name)} days={alt.days ?? [1, 2, 3, 4, 5]} hours={alt.hours ?? ''} profileId={me.id} save
             onClose={() => { setTutorial(false); router.push('/dashboard/demandas'); router.refresh(); }} />
+        )}
+        {/* novidades: depois dos tutoriais de Demandas e do Ponto; a foto só é pedida depois */}
+        {tourOpen && tour && !tutorial && !tutPonto && (
+          <NovidadesTour name={firstName(me.name)} profileId={me.id} info={tour} save onClose={() => { setTourOpen(false); router.refresh(); }} />
         )}
         {/* depois do tutorial de Demandas (se houver), o do Ponto */}
         {tutPonto && !tutorial && (

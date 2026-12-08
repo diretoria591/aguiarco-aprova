@@ -46,7 +46,7 @@ const ADIADO = 'aprova-foto-depois';
  * Pede a foto: abre sozinho para quem ainda não tem (uma vez por visita, até colocar),
  * e também ao clicar na bolinha do topo (para trocar).
  */
-export function FotoPerfil({ id, name, temFoto, viewing }: { id: string; name: string; temFoto: boolean; viewing: boolean }) {
+export function FotoPerfil({ id, name, temFoto, viewing, pausado = false }: { id: string; name: string; temFoto: boolean; viewing: boolean; /** outro tutorial aberto: pede a foto depois */ pausado?: boolean }) {
   const router = useRouter();
   const { toast } = useUI();
   const [open, setOpen] = useState(false);
@@ -56,11 +56,11 @@ export function FotoPerfil({ id, name, temFoto, viewing }: { id: string; name: s
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (temFoto || viewing) return;
+    if (temFoto || viewing || pausado) return;
     try { if (sessionStorage.getItem(ADIADO)) return; } catch { /* noop */ }
     const t = setTimeout(() => setOpen(true), 600);
     return () => clearTimeout(t);
-  }, [temFoto, viewing]);
+  }, [temFoto, viewing, pausado]);
 
   function fechar() {
     if (!temFoto) { try { sessionStorage.setItem(ADIADO, '1'); } catch { /* noop */ } }
