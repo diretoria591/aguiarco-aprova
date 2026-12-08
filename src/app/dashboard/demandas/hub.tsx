@@ -294,7 +294,7 @@ function Nova({ nova, reviewer, meId, today, novo, editora }: {
           <div className="rp-head" style={{ marginBottom: 8 }}><h2 style={{ margin: 0, fontSize: 16, color: 'var(--ink)' }}>{cur.title}</h2>
             <button className="btn sm ghost" onClick={done}><Icon name="x" />Fechar</button></div>
           {(cur.key === 'texto' || cur.key === 'roteiro' || cur.key === 'stories') && (
-            <PedirTexto key={cur.key} tipos={TEXTO_TIPOS[cur.key]} writers={nova.writers} clients={nova.clients} today={today} month={nova.month} meId={meId} peer={!reviewer} onDone={done} />
+            <PedirTexto key={cur.key} tipos={TEXTO_TIPOS[cur.key]} writers={nova.writers} clients={nova.clients} today={today} month={nova.month} meId={meId} peer={!reviewer} onDone={done} designers={nova.designers} />
           )}
           {cur.key === 'design' && <EnviarDesign clients={nova.clients} designers={nova.designers} today={today} onDone={done} />}
           {cur.key === 'edicao' && editora && <PedirEdicao editora={editora} clients={nova.clients} today={today} onDone={done} />}

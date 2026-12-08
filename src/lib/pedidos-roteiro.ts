@@ -23,7 +23,17 @@ export const tipoOf = (t: string | null | undefined): PedidoTipo => (t && t in T
 export const qtdTipo = (n: number, t: string | null | undefined) => `${n} ${n === 1 ? TIPOS[tipoOf(t)].one : TIPOS[tipoOf(t)].many}`;
 export type RoteiroItem = { title: string; content: string };
 
+/** Esteira: quem entrega depois do texto (a arte é criada sozinha quando o texto é entregue). */
+export type DepoisDesign = {
+  profile_id: string; designer_name: string; formatos: string[]; publish_date: string; due_date: string;
+  observacoes: string; urgente?: boolean;
+  /** a arte já foi criada (texto entregue) */
+  design_id?: string | null;
+};
+
 export interface PedidoRoteiro {
+  /** esteira: depois do texto, vai para design */
+  depois?: DepoisDesign | null;
   /** nome que quem pediu deu (opcional) */
   nome?: string;
   id: string;

@@ -10,8 +10,11 @@ import { dayLabel, worksOn } from '@/lib/alteracoes';
 import { currentMonth, firstName, monthLabel } from '@/lib/format';
 import {
   TIPOS, filledItems, fixoPeriod, pedidoTitle, periodoLabel, soDoc, tipoOf, writerName,
-  type PedidoRoteiro, type PedidoTipo, type RoteiroItem,
+  type DepoisDesign, type PedidoRoteiro, type PedidoTipo, type RoteiroItem,
 } from '@/lib/pedidos-roteiro';
+import { limparFormatos, type DesignFormato } from '@/lib/design';
+import { DESIGN_SELECT, normDesign } from '@/lib/design-server';
+import { notifyDesigner } from '@/lib/design-mail';
 
 type Result = { ok: true; warning?: string } | { ok: false; error: string };
 type Supa = Awaited<ReturnType<typeof createClient>>;
@@ -130,6 +133,8 @@ export async function createPedido(input: {
   urgente?: boolean;
   /** legenda pedida a partir de um texto entregue: o prazo dela fica antes do prazo da arte */
   origemId?: string | null;
+  /** esteira: quando o texto for entregue, já vai para a designer */
+  depois?: { profileId: string; formatos: DesignFormato[]; publishDate: string; due: string; observacoes: string; urgente?: boolean } | null;
 }): Promise<Result> {
   const u = await me();
   if (!u) return { ok: false, error: 'Faça login de novo.' };
@@ -169,6 +174,26 @@ export async function createPedido(input: {
     // limite de demandas por dia
     const cheio = await checkCarga(supabase, [{ profileId: input.profileId, due: input.due, name: prof ? writerName(prof as { name: string; nickname: string | null }) : 'A pessoa' }], !!input.urgente);
     if (cheio) return { ok: false, error: cheio };
+    // esteira: depois do texto, a arte (fica guardada e vai para a designer quando o texto for entregue)
+    let depois: DepoisDesign | null = null;
+    if (input.depois) {
+      const d = input.depois;
+      const formatos = limparFormatos(d.formatos);
+      if (!input.clientId) return { ok: false, error: 'Para seguir para design, escolha o cliente.' };
+      if (!d.profileId) return { ok: false, error: 'Escolha a designer que entrega depois.' };
+      if (!formatos.length) return { ok: false, error: 'Escolha o formato da arte.' };
+      if (!YMD.test(d.publishDate ?? '')) return { ok: false, error: 'Escolha a data de publicação da arte.' };
+      if (!YMD.test(d.due ?? '')) return { ok: false, error: 'Escolha o prazo da arte.' };
+      if (d.due <= input.due) return { ok: false, error: `O prazo da arte precisa ser depois do prazo do texto (${dayLabel(input.due, true)}).` };
+      if (d.due > d.publishDate) return { ok: false, error: 'O prazo da arte fica depois da publicação.' };
+      const { data: des } = await supabase.from('profiles').select('name, nickname, does_design').eq('id', d.profileId).maybeSingle();
+      if (!des || !(des as { does_design?: boolean }).does_design) return { ok: false, error: 'Escolha uma designer da lista.' };
+      const nomeDes = writerName(des as { name: string; nickname: string | null });
+      const cheioDes = await checkCarga(supabase, [{ profileId: d.profileId, due: d.due, name: nomeDes }], !!d.urgente);
+      if (cheioDes) return { ok: false, error: cheioDes };
+      depois = { profile_id: d.profileId, designer_name: nomeDes, formatos, publish_date: d.publishDate, due_date: d.due,
+        observacoes: (d.observacoes ?? '').trim().slice(0, 4000), urgente: !!d.urgente, design_id: null };
+    }
     const { data, error } = await supabase.from('roteiro_pedidos').insert({ nome: String(input.nome ?? '').trim().slice(0, 120), 
       tipo, client_id: input.clientId || null, profile_id: input.profileId,
       assignee_name: prof ? writerName(prof as { name: string; nickname: string | null }) : '',
@@ -180,12 +205,34 @@ export async function createPedido(input: {
       } : {}),
       created_by: u.id, created_by_name: u.name,
       ...(input.origemId ? { origem_id: input.origemId } : {}),
+      ...(depois ? { depois } : {}),
     }).select(SELECT).single();
     if (error) throw error;
     const warning = await notifyWriter(supabase, data as PedidoRoteiro, 'nova', u.name);
     refresh();
     return { ok: true, warning };
   } catch (e) { return fail(e); }
+}
+
+/**
+ * Esteira copy → design: o texto foi entregue, então a arte que estava esperando vai para a designer
+ * (com o link do Doc). Quem confere a arte e manda ao cliente é quem pediu o texto.
+ */
+async function soltarArte(supabase: Supa, p: PedidoRoteiro, d: DepoisDesign, by: string): Promise<string | undefined> {
+  try {
+    const { data, error } = await supabase.from('design_pedidos').insert({
+      pedido_id: p.id, client_id: p.client_id, doc_url: p.doc_url,
+      profile_id: d.profile_id, designer_name: d.designer_name, nome: (p.nome ?? '').trim().slice(0, 120),
+      formato: d.formatos[0], formatos: d.formatos, publish_date: d.publish_date, due_date: d.due_date,
+      referencias: '', observacoes: [d.observacoes, p.briefing ? `Briefing do texto: ${p.briefing}` : ''].filter(Boolean).join('\n\n').slice(0, 4000),
+      created_by: p.created_by, created_by_name: p.created_by_name || by,
+    }).select(DESIGN_SELECT).single();
+    if (error) throw error;
+    await supabase.from('roteiro_pedidos').update({ depois: { ...d, design_id: data.id } }).eq('id', p.id);
+    return await notifyDesigner(supabase, normDesign(data as Record<string, unknown>), 'nova', p.created_by_name || by);
+  } catch (e) {
+    return `O texto foi entregue, mas a arte não foi para ${d.designer_name}: ${e instanceof Error ? e.message : String(e)}. Use “Enviar para design”.`;
+  }
 }
 
 /** Quem escreve salva o rascunho ou entrega (avisa quem pediu por e-mail). */
@@ -204,6 +251,9 @@ export async function savePedido(input: { id: string; itens: RoteiroItem[]; docU
     if (cur.profile_id !== u.id && !u.reviewer) return { ok: false, error: 'Este pedido é de outra pessoa.' };
     // direcionamento de stories: feito no Google Docs; no Aprova só o link (obrigatório para entregar)
     if (soDoc(cur.tipo) && input.deliver && !doc) return { ok: false, error: 'Cole o link do Google Doc para marcar como entregue.' };
+    // esteira: a designer faz a arte a partir do Doc
+    const esteira = input.deliver && cur.depois && !cur.depois.design_id ? cur.depois : null;
+    if (esteira && !doc) return { ok: false, error: `Cole o link do Google Doc: depois do texto, a arte vai para ${esteira.designer_name} e ela faz a partir do Doc.` };
     const now = new Date().toISOString();
     const values = {
       itens: soDoc(cur.tipo) ? [] : itens, doc_url: doc, entrega_note: (input.note ?? '').trim().slice(0, 2000), updated_at: now,
@@ -211,7 +261,8 @@ export async function savePedido(input: { id: string; itens: RoteiroItem[]; docU
     };
     const { error } = await supabase.from('roteiro_pedidos').update(values).eq('id', input.id);
     if (error) throw error;
-    const warning = input.deliver ? await notifyRequester(supabase, { ...cur, ...values }) : undefined;
+    let warning = input.deliver ? await notifyRequester(supabase, { ...cur, ...values }) : undefined;
+    if (esteira) warning = (await soltarArte(supabase, { ...cur, doc_url: doc }, esteira, u.name)) ?? warning;
     refresh();
     return { ok: true, warning };
   } catch (e) { return fail(e); }

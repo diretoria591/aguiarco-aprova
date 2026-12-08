@@ -92,10 +92,24 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   ]);
   // tarefas abertas da pessoa (reuniões e eventos) e, para Kim e João, rascunhos de reunião para revisar
   const reviewerView = view.owner || view.sections.includes('alteracoes');
-  const [tarefasN, rascunhosN] = await Promise.all([
+  const [tarefasN, reunioesPend] = await Promise.all([
     supabase.from('tarefas').select('id', { count: 'exact', head: true }).eq('profile_id', view.id).eq('status', 'fazendo').then((r) => r.count ?? 0, () => 0),
-    reviewerView ? supabase.from('reuniao_rascunhos').select('id', { count: 'exact', head: true }).eq('status', 'pendente').then((r) => r.count ?? 0, () => 0) : 0,
+    // sugestões de demanda das reuniões: Kim e João veem todas; cada pessoa vê as das reuniões que o Gmail dela leu
+    (() => {
+      let q = supabase.from('reuniao_rascunhos').select('nota_id, reuniao_notas!inner(titulo, lido_por)').eq('status', 'pendente').limit(500);
+      if (!reviewerView) q = q.eq('reuniao_notas.lido_por', view.id);
+      return q.then((r) => {
+        const m = new Map<string, { id: string; titulo: string; n: number }>();
+        for (const x of (r.data ?? []) as { nota_id: string; reuniao_notas: { titulo: string } | { titulo: string }[] | null }[]) {
+          const nota = Array.isArray(x.reuniao_notas) ? x.reuniao_notas[0] : x.reuniao_notas;
+          const g = m.get(x.nota_id) ?? { id: x.nota_id, titulo: nota?.titulo || 'Reunião', n: 0 };
+          g.n++; m.set(x.nota_id, g);
+        }
+        return [...m.values()];
+      }, () => [] as { id: string; titulo: string; n: number }[]);
+    })(),
   ]);
+  const rascunhosN = reunioesPend.reduce((a, g) => a + g.n, 0);
   const entregasAlert = entregas && entregas.rows.length ? {
     atrasado: entregas.rows.filter((r) => r.status === 'atrasado').map((r) => r.name),
     atencao: entregas.rows.filter((r) => r.status === 'atencao').map((r) => r.name),
@@ -124,7 +138,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
 
   return (
     <MeProvider me={{ id: real.id, name: real.name, email: real.email, role, owner: real.owner, sections: view.sections, viewingAs: view.id !== real.id ? { id: view.id, name: view.name } : undefined }}>
-      <AdminShell lembretes={lembretes} feedback={feedback} queueCount={queueCount} cobrarCount={cobrarCount} tasks={tasks} pautas={pautas} entregas={entregasAlert}
+      <AdminShell lembretes={lembretes} reunioes={reunioesPend} reunioesNav={reviewerView || view.sections.includes('planejamento') || reunioesPend.length > 0} feedback={feedback} queueCount={queueCount} cobrarCount={cobrarCount} tasks={tasks} pautas={pautas} entregas={entregasAlert}
         alt={{
           ...altCounts, doesChanges: !!doer.does_changes, roteiros: rotCounts,
           // tutorial no primeiro acesso de quem faz alterações (não abre no "Ver como")

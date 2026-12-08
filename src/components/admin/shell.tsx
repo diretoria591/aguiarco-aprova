@@ -62,8 +62,12 @@ export type ShellExtra = {
   reunioes?: number;
 } | null;
 
-export function AdminShell({ lembretes = null, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [] }: {
+export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [] }: {
   lembretes?: { month: string; items: { title: string; theme: string }[] } | null;
+  /** reuniões com sugestões de demanda esperando revisão */
+  reunioes?: { id: string; titulo: string; n: number }[];
+  /** mostra o item Reuniões no menu */
+  reunioesNav?: boolean;
   feedback?: ShellFeedback; design?: ShellDesign; plan?: ShellPlan; extra?: ShellExtra; pontoTutorial?: boolean;
   numerosNovos?: { month: string; by: string; clients: string[]; latest: string } | null;
   feedbacks?: { id: string; client_id: string; cliente: string; author: string; body: string; at: string }[];
@@ -157,7 +161,7 @@ export function AdminShell({ lembretes = null, children, queueCount = 0, cobrarC
   const conferirN = reviewer ? (r?.revisar ?? 0) + (extra?.perfilConferir ?? 0) : 0;
   links.unshift({ key: 'demandas', href: '/dashboard/demandas', label: 'Demandas', extra: badge(fazer + (extra?.msgPediu ?? 0) + conferirN), show: true });
   // reuniões do Meet → rascunhos de demanda para Kim e João revisarem
-  links.splice(1, 0, { key: 'reunioes', href: '/dashboard/reunioes', label: 'Reuniões', extra: badge(extra?.reunioes ?? 0), show: reviewer || !!me.owner });
+  links.splice(1, 0, { key: 'reunioes', href: '/dashboard/reunioes', label: 'Reuniões', extra: badge(extra?.reunioes ?? 0), show: reunioesNav || reviewer || !!me.owner });
 
   return (
     <div className="shell">
@@ -215,6 +219,7 @@ export function AdminShell({ lembretes = null, children, queueCount = 0, cobrarC
         <HelloBanner alt={alt} name={firstName(me.viewingAs?.name ?? me.name)} section={section}
           greeted={!!entregas && section !== 'entregas'} />
         <RoteirosBanner data={alt?.roteiros ?? null} name={firstName(me.viewingAs?.name ?? me.name)} section={section} />
+        {section !== 'reunioes' && <ReunioesBanner data={reunioes} name={firstName(me.viewingAs?.name ?? me.name)} />}
         {section !== 'lembretes' && <LembretesBanner data={lembretes} name={firstName(me.viewingAs?.name ?? me.name)} />}
         <PautasBanner pautas={pautas} name={firstName(me.viewingAs?.name ?? me.name)} />
         <FeedbackClienteBanner items={feedbacks} viewing={!!me.viewingAs} />
@@ -261,6 +266,36 @@ function TaskBanner({ tasks, numbers, reports, name, section }: { tasks: ShellTa
 }
 
 /** Segunda a sexta: pautas que chegaram no sábado e ainda não foram revisadas. */
+/** Reunião lida no Gmail com próximas etapas: "segue sugestões de demanda após a reunião". Some até chegar outra reunião. */
+function ReunioesBanner({ data, name }: { data: { id: string; titulo: string; n: number }[]; name: string }) {
+  const key = data.map((g) => g.id).sort().join(',');
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => {
+    let ok = '';
+    try { ok = localStorage.getItem('reunioes-ok') || ''; } catch { /* sem storage */ }
+    // escondido só enquanto não chega reunião nova
+    setHidden(!key || data.every((g) => ok.split(',').includes(g.id)));
+  }, [key, data]);
+  if (!data.length || hidden) return null;
+  function depois() {
+    try { localStorage.setItem('reunioes-ok', key); } catch { /* sem storage */ }
+    setHidden(true);
+  }
+  const total = data.reduce((a, g) => a + g.n, 0);
+  return (
+    <div className="task-banner">
+      <span>
+        <b>{name}, segue sugestões de demanda após {data.length === 1 ? `a reunião “${data[0].titulo}”` : `${data.length} reuniões (${data.map((g) => `“${g.titulo}”`).join(', ')})`}:</b>{' '}
+        {total} {total === 1 ? 'sugestão' : 'sugestões'} para revisar e passar para a equipe.
+      </span>
+      <span className="row" style={{ gap: 6 }}>
+        <Link className="btn sm" href="/dashboard/reunioes">Revisar sugestões</Link>
+        <button className="btn sm line" onClick={depois}>Depois</button>
+      </span>
+    </div>
+  );
+}
+
 /** Lembretes sazonais do mês que vem (ex.: em dezembro, "prepare os conteúdos de janeiro: verão"). Some por 7 dias ao marcar. */
 function LembretesBanner({ data, name }: { data: { month: string; items: { title: string; theme: string }[] } | null; name: string }) {
   const key = data ? `lembretes-ok-${data.month}` : '';
