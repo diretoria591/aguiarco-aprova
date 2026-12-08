@@ -117,6 +117,9 @@ const fill = (p: PedidoRoteiro): RoteiroItem[] => {
 /** Título sem o nome do cliente (o cliente já aparece na bolinha colorida). */
 export const semCliente = (t: string) => t.split(' · ').slice(1).join(' · ') || t;
 
+/** Roteiro e calendário de conteúdo: antes de escrever, ler o grupo do cliente. */
+const lerGrupo = (p: PedidoRoteiro) => tipoOf(p.tipo) === 'roteiro' || /calend[aá]rio/i.test(`${p.nome ?? ''} ${p.material ?? ''}`);
+
 function DueStatus({ p, today }: { p: PedidoRoteiro; today: string }) {
   const late = !!p.due_date && p.due_date < today;
   const hoje = p.due_date === today;
@@ -170,6 +173,9 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
             : <span className="status aprovado">{p.status === 'enviado' ? 'Enviado ao cliente' : 'Concluído'} · entregue {fmtDate(p.delivered_at)}</span>}
         </div>
         {doing && p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> {p.back_note}</div>}
+        {doing && lerGrupo(p) && (
+          <div className="alerta-grupo" role="alert"><b>⚠️ Atenção: leia o grupo com o cliente</b> antes de começar. Lá estão os pedidos, as datas e as novidades do cliente que precisam entrar.</div>
+        )}
         {doc0 && p.objetivo && <div className="alt-ask"><b>Objetivo:</b> {p.objetivo}</div>}
         {doc0 && (p.periodo_inicio || p.periodo_fim) && <div className="alt-ask"><b>Sequência:</b> {periodoLabel(p.periodo_inicio, p.periodo_fim)}</div>}
         {doc0 && p.links && <div className="alt-ask" style={{ whiteSpace: 'pre-wrap' }}><b>Material e links:</b> <Linkify text={p.links} /></div>}
