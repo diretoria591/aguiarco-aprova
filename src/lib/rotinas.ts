@@ -14,6 +14,8 @@ export type Rotina = {
   /** uma tarefa por cliente (destaques) ou uma só com a lista */
   por_cliente: boolean;
   ativo: boolean;
+  /** recesso: não cria nada entre essas datas (inclusive) */
+  pausa_ini?: string | null; pausa_fim?: string | null;
 };
 
 /** 1 = segunda … 7 = domingo */
@@ -24,12 +26,16 @@ const proxUtil = (ymd: string) => { let d = ymd; while (!util(d)) d = addDays(d,
 export const diasUteis = (ymd: string, n: number) => { let d = ymd; for (let i = 0; i < n; i++) d = proxUtil(addDays(d, 1)); return d; };
 
 /** Hoje é dia desta rotina? Diária: seg a sex. Semanal: no dia da semana. Quinzenal: dia 1 e 16 (ou o próximo dia útil). */
-export function ehDia(r: Pick<Rotina, 'freq' | 'dia_semana'>, hoje: string) {
-  if (!util(hoje)) return false;
+export function ehDia(r: Pick<Rotina, 'freq' | 'dia_semana' | 'pausa_ini' | 'pausa_fim'>, hoje: string) {
+  const pausado = (d: string) => !!r.pausa_ini && !!r.pausa_fim && d >= r.pausa_ini && d <= r.pausa_fim;
+  if (!util(hoje) || pausado(hoje)) return false;
   if (r.freq === 'diaria') return true;
   if (r.freq === 'semanal') return diaSemana(hoje) === (r.dia_semana || 1);
+  // quinzenal: o dia 1 ou 16 que caiu no recesso passa para o primeiro dia útil depois dele
   const ancora = `${hoje.slice(0, 8)}${Number(hoje.slice(8, 10)) >= 16 ? '16' : '01'}`;
-  return proxUtil(ancora) === hoje;
+  let d = proxUtil(ancora);
+  while (pausado(d)) d = proxUtil(addDays(d, 1));
+  return d === hoje;
 }
 
 /** Prazo da tarefa: repost e overview no mesmo dia; destaques em 2 dias úteis. */
