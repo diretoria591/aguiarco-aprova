@@ -8,7 +8,7 @@ import { useUI } from '@/components/ui';
 import { EnviarLegenda, PedirTexto, type PedirClient } from '@/components/admin/pedir-texto';
 import { fmtDate } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
-import { TIPOS, filledItems, materialEhLink, pedidoTitle, periodoLabel, soDoc, tipoOf, type PedidoRoteiro, type RoteiroItem, type Writer } from '@/lib/pedidos-roteiro';
+import { TIPOS, filledItems, materialEhLink, pedidoTitle, periodoLabel, soDoc, tipoOf, type PedidoRoteiro, type Writer } from '@/lib/pedidos-roteiro';
 import { DesignCard, DesignStatusTag, EnviarDesign } from '@/components/admin/design-ui';
 import { DemandaCompacta } from '@/components/admin/demanda-compacta';
 import type { CoresClientes } from '@/lib/cliente-cor';
@@ -108,12 +108,6 @@ export function PedidosTexto({ rows, asked, today, month, meId, writers, clients
   );
 }
 
-const fill = (p: PedidoRoteiro): RoteiroItem[] => {
-  const have = [...(p.itens ?? [])];
-  while (have.length < p.quantidade) have.push({ title: '', content: '' });
-  return have;
-};
-
 /** Título sem o nome do cliente (o cliente já aparece na bolinha colorida). */
 export const semCliente = (t: string) => t.split(' · ').slice(1).join(' · ') || t;
 
@@ -132,11 +126,11 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
   const t = TIPOS[tipoOf(p.tipo)];
   const doing = p.status === 'fazendo';
   const [open, setOpen] = useState(false);
-  const [itens, setItens] = useState<RoteiroItem[]>(() => fill(p));
+  // textos antigos escritos no Aprova continuam; o novo vai só pelo link do Doc
+  const itens = p.itens ?? [];
   const [doc, setDoc] = useState(p.doc_url ?? '');
   const [note, setNote] = useState(p.entrega_note ?? '');
   const [busy, setBusy] = useState(false);
-  const feitos = filledItems(itens).length;
   // direcionamento de stories: só o link do Google Doc
   const doc0 = soDoc(p.tipo);
   // depois de entregar: mandar para design e/ou para legenda (ao mesmo tempo; a legenda fica pronta antes da arte)
@@ -147,7 +141,6 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
   // texto entregue com link do Doc: pode ir para a designer
   const podeDesign = !!design && !doing && !!p.doc_url && !!p.client_id && (p.profile_id === meId || design.reviewer);
   const backTo = p.peer ? p.created_by_name || 'quem pediu' : 'a revisão da Kim ou do João';
-  const set = (i: number, patch: Partial<RoteiroItem>) => setItens((all) => all.map((x, k) => (k === i ? { ...x, ...patch } : x)));
 
   async function save(deliver: boolean) {
     setBusy(true);
@@ -166,7 +159,7 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
         <div className="alt-head">
           <div style={{ minWidth: 0 }}>
             <div className="alt-title">{pedidoTitle(p)}</div>
-            <div className="small muted">{t.label} · {p.fixo_id ? 'demanda fixa do contrato' : `pedido por ${p.created_by_name || 'Kim ou João'}`}{doing && feitos && !doc0 ? ` · rascunho: ${feitos} de ${p.quantidade}` : ''}</div>
+            <div className="small muted">{t.label} · {p.fixo_id ? 'demanda fixa do contrato' : `pedido por ${p.created_by_name || 'Kim ou João'}`}</div>
           </div>
           {doing ? <DueStatus p={p} today={today} />
             : p.status === 'revisao' ? <span className="status alt-rev">{p.peer ? `Com ${p.created_by_name || 'quem pediu'}` : 'Em revisão'} · entregue {fmtDate(p.delivered_at)}</span>
@@ -204,50 +197,19 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
           </>
         )}
         {doing && !open && (
-          <div className="row">
-            {doc0
-              ? <button className="btn" onClick={() => setOpen(true)}><Icon name="send" />Entregar</button>
-              : <button className="btn" onClick={() => setOpen(true)}><Icon name="pen" />{feitos ? 'Continuar escrevendo' : 'Escrever agora'}</button>}
-          </div>
+          <div className="row"><button className="btn" onClick={() => setOpen(true)}><Icon name="send" />Entregar</button></div>
         )}
-        {doing && open && doc0 && (
+        {doing && open && (
           <>
-            <div className="field" style={{ marginBottom: 0 }}><label>Link do Google Doc com o direcionamento</label>
+            <div className="field" style={{ marginBottom: 0 }}><label>Link do documento (Google Docs)</label>
               <input className="input" type="url" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="https://docs.google.com/…" />
+              <span className="hint">Escreva no Google Docs e cole o link aqui. No Aprova vai só o link.</span>
             </div>
             <div className="field" style={{ marginBottom: 0 }}><label>Recado para {p.peer ? p.created_by_name || 'quem pediu' : 'a revisão'} (opcional)</label>
               <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
             </div>
             <div className="row">
               <button className="btn" disabled={busy || !doc.trim()} onClick={() => save(true)}><Icon name="send" />Marcar como entregue</button>
-              <button className="btn ghost" onClick={() => setOpen(false)}>Fechar</button>
-            </div>
-            <p className="small muted" style={{ margin: 0 }}>O direcionamento fica no Google Doc. Ao entregar, vai para {backTo}{p.peer ? '' : ' antes de chegar ao cliente'}, com aviso por e-mail.</p>
-          </>
-        )}
-        {doing && open && !doc0 && (
-          <>
-            {itens.map((it, i) => (
-              <div key={i} className="rp-item">
-                <div className="rp-head">
-                  <span>{t.item} {i + 1}</span>
-                  {itens.length > 1 && i >= p.quantidade && <button className="btn sm ghost" onClick={() => setItens((all) => all.filter((_, k) => k !== i))}><Icon name="trash" /></button>}
-                </div>
-                <input className="input" value={it.title} maxLength={200} onChange={(e) => set(i, { title: e.target.value })}
-                  placeholder={p.tipo === 'roteiro' ? 'Título (ex.: 3 cuidados depois do procedimento)' : 'Título ou para qual post'} />
-                <textarea className="textarea" rows={7} value={it.content} onChange={(e) => set(i, { content: e.target.value })} placeholder={t.hint} />
-              </div>
-            ))}
-            <div className="row"><button className="btn sm line" onClick={() => setItens((all) => [...all, { title: '', content: '' }])}><Icon name="plus" />Mais um</button></div>
-            <div className="field" style={{ marginBottom: 0 }}><label>Ou cole o link do documento (Google Docs)</label>
-              <input className="input" type="url" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="https://docs.google.com/…" />
-            </div>
-            <div className="field" style={{ marginBottom: 0 }}><label>Recado para {p.peer ? p.created_by_name || 'quem pediu' : 'a revisão'} (opcional)</label>
-              <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
-            </div>
-            <div className="row">
-              <button className="btn" disabled={busy} onClick={() => save(true)}><Icon name="send" />Entregar</button>
-              <button className="btn line" disabled={busy} onClick={() => save(false)}>Salvar rascunho</button>
               <button className="btn ghost" onClick={() => setOpen(false)}>Fechar</button>
             </div>
             <p className="small muted" style={{ margin: 0 }}>Ao entregar, vai para {backTo}{p.peer ? '' : ' antes de chegar ao cliente'}, com aviso por e-mail.</p>
