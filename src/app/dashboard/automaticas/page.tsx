@@ -22,7 +22,7 @@ export default async function AutomaticasPage() {
   await garantirCiclos(supabase, hoje).catch(() => null);
   const [{ autos, pessoas }, ciclos, clientes, profs] = await Promise.all([
     carregarBase(supabase),
-    supabase.from('auto_ciclos').select('*').gte('periodo_fim', addDays(hoje, -20)).order('texto_ini').limit(8),
+    supabase.from('auto_ciclos').select('*').gte('periodo_fim', addDays(hoje, -20)).order('sobe_em').order('so').limit(10),
     supabase.from('clients').select('id, name').eq('situacao', 'ativo').order('name'),
     supabase.from('profiles').select('id, writes_roteiros, does_design'),
   ]);

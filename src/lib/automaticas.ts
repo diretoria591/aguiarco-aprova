@@ -20,23 +20,32 @@ export type AutoCiclo = {
   /** roteiros: prazos depois de sobe_em, até roteiro_fim */
   roteiro_fim: string;
   fracao: number; recado: string; esperar_ok: boolean; criado_em: string | null; criado_n: number;
+  /** o que este ciclo sobe: os dois, só os calendários ou só os roteiros */
+  so: CicloSo;
 };
+/** Roteiros vêm um mês antes do calendário: o cliente grava e a Renata coloca o vídeo no calendário. */
+export type CicloSo = 'ambos' | 'calendario' | 'roteiros';
 
 /** A partir deste mês (do conteúdo), o ciclo segue a regra padrão. Antes disso, só os ciclos cadastrados. */
 export const AUTO_PADRAO_DESDE = '2027-03';
-/** Regra padrão (no mês anterior): sobe dia 5, calendários até 15, artes até 20, roteiros até 20 (dia 25 vai para o cliente). */
+/**
+ * Regra padrão. Calendário do mês M: sobe dia 5 do mês anterior, calendários até 15, artes até 20 (dia 25 vai para o cliente).
+ * Roteiros do mês M: um mês antes do calendário (sobem dia 5 e ficam prontos até 20, dois meses antes),
+ * para o cliente gravar e a Renata colocar os vídeos no calendário.
+ */
 export const PADRAO = { sobe: 5, textoFim: 15, arteFim: 20, roteiroFim: 20 };
 /** Roteiros em partes de até 5 (para diluir). */
 export const PARTE_MAX = 5;
 
-export function cicloPadrao(ref: string): Omit<AutoCiclo, 'id' | 'criado_em' | 'criado_n'> {
-  const ant = addMonths(ref, -1);
+export function cicloPadrao(ref: string, so: 'calendario' | 'roteiros'): Omit<AutoCiclo, 'id' | 'criado_em' | 'criado_n'> {
+  const ant = addMonths(ref, so === 'roteiros' ? -2 : -1);
   const d = (n: number) => `${ant}-${String(n).padStart(2, '0')}`;
   const [y, m] = ref.split('-').map(Number);
   const fim = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return {
-    ref_month: ref, periodo_ini: `${ref}-01`, periodo_fim: `${ref}-${String(fim).padStart(2, '0')}`,
-    sobe_em: d(PADRAO.sobe), texto_ini: d(PADRAO.sobe), texto_fim: d(PADRAO.textoFim), arte_fim: d(PADRAO.arteFim), roteiro_fim: d(PADRAO.roteiroFim),
+    ref_month: ref, periodo_ini: `${ref}-01`, periodo_fim: `${ref}-${String(fim).padStart(2, '0')}`, so,
+    sobe_em: d(PADRAO.sobe), texto_ini: d(PADRAO.sobe), texto_fim: d(so === 'roteiros' ? PADRAO.roteiroFim : PADRAO.textoFim),
+    arte_fim: d(PADRAO.arteFim), roteiro_fim: d(PADRAO.roteiroFim),
     fracao: 1, recado: '', esperar_ok: false,
   };
 }
@@ -91,12 +100,13 @@ function distribuir<T>(itens: T[], janela: (t: T) => [string, string], days: num
  * O plano de um ciclo: calendários (texto → arte) e roteiros em partes, com os prazos espalhados
  * pelos dias de entrega de cada pessoa. A arte é sempre depois do texto.
  */
-export function planejar(ciclo: Pick<AutoCiclo, 'sobe_em' | 'texto_ini' | 'texto_fim' | 'arte_fim' | 'roteiro_fim' | 'fracao'>, autos: AutoDemanda[], diasDe: (id: string) => number[], hoje = ciclo.sobe_em,
+export function planejar(ciclo: Pick<AutoCiclo, 'sobe_em' | 'texto_ini' | 'texto_fim' | 'arte_fim' | 'roteiro_fim' | 'fracao'> & { so?: CicloSo }, autos: AutoDemanda[], diasDe: (id: string) => number[], hoje = ciclo.sobe_em,
   /** o que cada pessoa já tem em cada dia (para não empilhar) */
   jaTem: (id: string) => Record<string, number> = () => ({})): PlanoItem[] {
   const depoisDe = (d: string) => (hoje > d ? hoje : d);
   const out: PlanoItem[] = [];
-  for (const a of autos.filter((x) => x.ativo && x.profile_id)) {
+  const so = ciclo.so ?? 'ambos';
+  for (const a of autos.filter((x) => x.ativo && x.profile_id && (so === 'ambos' || x.tipo === so))) {
     if (a.tipo === 'calendario') out.push({ auto: a, parte: 0, partes: 1, quantidade: 1, texto: '', arte: null });
     else partes(a.quantidade, ciclo.fracao).forEach((q, i, all) => out.push({ auto: a, parte: i, partes: all.length, quantidade: q, texto: '', arte: null }));
   }

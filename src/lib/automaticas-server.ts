@@ -11,12 +11,16 @@ import { AUTO_PADRAO_DESDE, briefingAuto, cicloPadrao, nomeAuto, planejar, type 
 type Prof = { id: string; name: string; nickname: string | null; delivery_days: number[] | null; owner: boolean | null };
 const dm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 
-/** Garante os ciclos da regra padrão dos próximos meses (a partir de março de 2027). */
+/** Garante os ciclos da regra padrão dos próximos meses: calendários a partir de março de 2027, roteiros (um mês antes) a partir de abril. */
 export async function garantirCiclos(supabase: SupabaseClient, hoje = todayYMD()) {
   const mes = hoje.slice(0, 7);
-  const refs = [1, 2, 3].map((k) => addMonths(mes, k)).filter((r) => r >= AUTO_PADRAO_DESDE);
-  if (!refs.length) return;
-  await supabase.from('auto_ciclos').upsert(refs.map(cicloPadrao), { onConflict: 'ref_month,periodo_ini', ignoreDuplicates: true });
+  const refs = [1, 2, 3].map((k) => addMonths(mes, k));
+  const novos = [
+    ...refs.filter((r) => r >= AUTO_PADRAO_DESDE).map((r) => cicloPadrao(r, 'calendario')),
+    ...refs.filter((r) => r > AUTO_PADRAO_DESDE).map((r) => cicloPadrao(r, 'roteiros')),
+  ];
+  if (!novos.length) return;
+  await supabase.from('auto_ciclos').upsert(novos, { onConflict: 'ref_month,periodo_ini,so', ignoreDuplicates: true });
 }
 
 export async function carregarBase(supabase: SupabaseClient) {
@@ -103,7 +107,7 @@ export async function gerarAutomaticas(supabase: SupabaseClient) {
   const hoje = todayYMD();
   await garantirCiclos(supabase, hoje);
   // os que pedem revisão antes (esperar_ok) só sobem pelo botão "Subir agora"
-  const { data } = await supabase.from('auto_ciclos').select('*').is('criado_em', null).eq('esperar_ok', false).lte('sobe_em', hoje).gte('texto_fim', hoje);
+  const { data } = await supabase.from('auto_ciclos').select('*').is('criado_em', null).eq('esperar_ok', false).lte('sobe_em', hoje).or(`texto_fim.gte.${hoje},roteiro_fim.gte.${hoje}`).order('ref_month').order('periodo_ini');
   const out: { ciclo: string; n: number }[] = [];
   for (const c of (data ?? []) as AutoCiclo[]) out.push({ ciclo: `${c.ref_month} ${c.periodo_ini}`, n: await criarCiclo(supabase, c, hoje) });
   return out;

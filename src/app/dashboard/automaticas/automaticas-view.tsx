@@ -30,7 +30,7 @@ export function AutomaticasView({ hoje, carga, autos, ciclos, clientes, escritor
       </div>
       <p className="muted" style={{ margin: '0 0 6px', maxWidth: 820 }}>
           Configuração (só para você e o João). Para a equipe, as demandas aparecem normalmente em Demandas, com briefing. Todo mês o Aprova sobe sozinho os <b>calendários de conteúdo</b> ({nCal} clientes) e os <b>roteiros</b> ({nRot} clientes), com os prazos
-          espalhados pelos dias de entrega de cada pessoa. Quando o calendário é entregue (com o link), vai sozinho para a designer fazer as artes.
+          espalhados pelos dias de entrega de cada pessoa. Os <b>roteiros vêm um mês antes</b>: o cliente grava e a Renata coloca os vídeos no calendário. Quando o calendário é entregue (com o link), vai sozinho para a designer fazer as artes.
       </p>
 
       <h2 style={{ fontSize: 16, margin: '18px 0 8px' }}>Cronograma</h2>
@@ -69,9 +69,10 @@ function CicloCard({ c, hoje, carga, autos, diasDe, nome, clientes }: {
   const [busy, setBusy] = useState(false);
   const subiu = !!c.criado_em;
   const mudou = sobe !== c.sobe_em || ini !== c.texto_ini || fim !== c.texto_fim || arte !== c.arte_fim || rot !== c.roteiro_fim;
-  const titulo = `${monthName(c.ref_month)}${Number(c.fracao) < 1 ? ` (${dm(c.periodo_ini)} a ${dm(c.periodo_fim)})` : ''}`;
-  const plano = useMemo(() => (subiu ? [] : planejar({ sobe_em: sobe, texto_ini: ini, texto_fim: fim, arte_fim: arte, roteiro_fim: rot, fracao: c.fracao }, autos, diasDe, hoje > sobe ? hoje : sobe, (id) => carga[id] ?? {})),
-    [subiu, sobe, ini, fim, arte, rot, c.fracao, autos, diasDe, hoje, carga]);
+  const so = c.so ?? 'ambos';
+  const titulo = `${so === 'roteiros' ? 'Roteiros de ' : so === 'calendario' ? 'Calendários de ' : ''}${monthName(c.ref_month)}${Number(c.fracao) < 1 ? ` (${dm(c.periodo_ini)} a ${dm(c.periodo_fim)})` : ''}`;
+  const plano = useMemo(() => (subiu ? [] : planejar({ sobe_em: sobe, texto_ini: ini, texto_fim: fim, arte_fim: arte, roteiro_fim: rot, fracao: c.fracao, so }, autos, diasDe, hoje > sobe ? hoje : sobe, (id) => carga[id] ?? {})),
+    [subiu, sobe, ini, fim, arte, rot, c.fracao, so, autos, diasDe, hoje, carga]);
   const cli = (id: string) => clientes.find((x) => x.id === id)?.name ?? 'Cliente';
 
   async function salvar() {
@@ -108,17 +109,17 @@ function CicloCard({ c, hoje, carga, autos, diasDe, nome, clientes }: {
       </div>
       <div className="row3">
         {data('Sobe no dia', sobe, setSobe)}
-        {data('Roteiros prontos até', rot, setRot, sobe)}
-        {data('Calendários a partir de', ini, setIni)}
-        {data('Calendários prontos até', fim, setFim, ini)}
-        {data('Artes prontas até', arte, setArte, fim)}
+        {so !== 'calendario' && data('Roteiros prontos até', rot, setRot, sobe)}
+        {so !== 'roteiros' && data('Calendários a partir de', ini, setIni)}
+        {so !== 'roteiros' && data('Calendários prontos até', fim, setFim, ini)}
+        {so !== 'roteiros' && data('Artes prontas até', arte, setArte, fim)}
       </div>
       {c.recado && <p className="small muted" style={{ margin: '0 0 8px' }}>Recado junto: “{c.recado}”</p>}
       {!subiu && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           {mudou && <button className="btn sm" disabled={busy} onClick={salvar}><Icon name="check" />Salvar datas</button>}
           <button className="btn sm line" onClick={() => setVer(!ver)}><Icon name="eye" />{ver ? 'Esconder o plano' : 'Ver o plano'}</button>
-          {!mudou && hoje < c.texto_fim && <button className="btn sm line" disabled={busy || !plano.length} onClick={subir}><Icon name="send" />Subir agora</button>}
+          {!mudou && hoje < (so === 'roteiros' ? c.roteiro_fim : c.texto_fim) && <button className="btn sm line" disabled={busy || !plano.length} onClick={subir}><Icon name="send" />Subir agora</button>}
         </div>
       )}
       {ver && !subiu && (
