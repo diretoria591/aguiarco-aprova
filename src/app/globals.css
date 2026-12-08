@@ -622,6 +622,12 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .rt-note{margin-top:8px;padding:8px 12px;border-radius:10px;background:#f8e7c8;font-size:13px}
 .rt-links{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:13px}
 .rt-links a,.rt-link{display:inline-flex;align-items:center;gap:5px;color:var(--ink)}
+/* links do roteiro (Roteiro, Inspiração…): com cara de botão, para ficar claro que dá para clicar */
+.rt-links a{border:1px solid var(--ink);background:var(--surface);border-radius:999px;padding:7px 14px;font-weight:600;font-size:13.5px;text-decoration:none}
+.rt-links a:hover{background:var(--ink);color:#fff}
+.rt-links a svg{width:15px;height:15px;flex:none}
+.rt-links a::after{content:"↗";font-weight:600}
+.rt-link{font-weight:600;text-decoration:underline;text-underline-offset:2px}
 .rt-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .rt-pad{padding:18px}
 .rt-form{display:grid;gap:14px;max-width:760px}
