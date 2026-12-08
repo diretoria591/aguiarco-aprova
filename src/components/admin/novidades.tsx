@@ -7,7 +7,7 @@ import { fmtAgo } from '@/lib/format';
 import type { Novidades } from '@/lib/novidades-server';
 import { Icon } from '@/components/icon';
 
-/** Sininho no topo: o que a equipe entregou (vídeo da editora, números, relatório, reunião). Ponto vermelho = tem novidade. */
+/** Sininho no topo: entregas esperando conferir (Kim e João) e o que a equipe entregou (vídeo da editora, números, relatório, reunião). Ponto vermelho = tem novidade. */
 export function Sino({ data, profileId, viewing }: { data: Novidades | null; profileId: string; viewing: boolean }) {
   const [open, setOpen] = useState(false);
   const [visto, setVisto] = useState(data?.visto ?? null);
@@ -24,6 +24,20 @@ export function Sino({ data, profileId, viewing }: { data: Novidades | null; pro
   if (!data) return null;
   const nova = (q: string) => !visto || q > visto;
   const tem = data.items.some((i) => nova(i.quando));
+
+  const rev = data.items.filter((i) => i.revisar);
+  const outras = data.items.filter((i) => !i.revisar);
+  const item = (i: Novidades['items'][number]) => {
+    const conteudo = <><span>{i.texto}</span><small className="muted" suppressHydrationWarning>{fmtAgo(i.quando)}</small></>;
+    const cls = !data.visto || i.quando > data.visto ? 'novo' : undefined;
+    return (
+      <li key={i.id} className={cls}>
+        {i.externo
+          ? <a href={i.href} target="_blank" rel="noreferrer" className="sino-item" onClick={() => setOpen(false)}>{conteudo}</a>
+          : <Link href={i.href} className="sino-item" onClick={() => setOpen(false)}>{conteudo}</Link>}
+      </li>
+    );
+  };
 
   function abrir() {
     const agora = !open;
@@ -43,21 +57,11 @@ export function Sino({ data, profileId, viewing }: { data: Novidades | null; pro
       </button>
       {open && (
         <div className="sino-pop" role="dialog" aria-label="Novidades">
-          <b className="sino-tit">Novidades da equipe</b>
+          {rev.length > 0 && <b className="sino-tit">Para revisar ({rev.length})</b>}
+          {rev.length > 0 && <ul>{rev.map(item)}</ul>}
+          {(outras.length > 0 || !rev.length) && <b className="sino-tit">Novidades da equipe</b>}
           {!data.items.length && <p className="small muted" style={{ margin: 0 }}>Nada de novo nos últimos dias.</p>}
-          <ul>
-            {data.items.map((i) => {
-              const conteudo = <><span>{i.texto}</span><small className="muted" suppressHydrationWarning>{fmtAgo(i.quando)}</small></>;
-              const cls = !data.visto || i.quando > data.visto ? 'novo' : undefined;
-              return (
-                <li key={i.id} className={cls}>
-                  {i.externo
-                    ? <a href={i.href} target="_blank" rel="noreferrer" className="sino-item" onClick={() => setOpen(false)}>{conteudo}</a>
-                    : <Link href={i.href} className="sino-item" onClick={() => setOpen(false)}>{conteudo}</Link>}
-                </li>
-              );
-            })}
-          </ul>
+          {outras.length > 0 && <ul>{outras.map(item)}</ul>}
         </div>
       )}
     </div>

@@ -241,6 +241,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
         {bitrixAviso && <BitrixAviso profileId={me.viewingAs?.id ?? me.id} name={firstName(me.viewingAs?.name ?? me.name)} mes="2026-12" viewing={!!me.viewingAs} />}
         {section !== 'ranking' && <RankingBanner data={rankingAviso} name={firstName(me.viewingAs?.name ?? me.name)} profileId={me.viewingAs?.id ?? me.id} viewing={!!me.viewingAs} />}
         {section !== 'entregas' && <EntregasBanner data={entregas} name={firstName(me.viewingAs?.name ?? me.name)} />}
+        <RevisarBanner items={novidades?.items.filter((i) => i.revisar) ?? []} name={firstName(me.viewingAs?.name ?? me.name)} />
         <HelloBanner alt={alt} name={firstName(me.viewingAs?.name ?? me.name)} section={section}
           greeted={!!entregas && section !== 'entregas'} />
         <RoteirosBanner data={alt?.roteiros ?? null} name={firstName(me.viewingAs?.name ?? me.name)} section={section} />
@@ -410,6 +411,27 @@ function EntregasBanner({ data, name }: { data: ShellEntregas; name: string }) {
  * "Bom dia, Brenda!": o que a pessoa tem para fazer hoje, sempre à vista.
  * Prazo vencido fica vermelho; prazo hoje, âmbar. Para a Kim e o João, também os pedidos para encaminhar e revisar.
  */
+/** Kim e João: cada entrega da equipe esperando conferir ("Brenda entregou a arte de X · revise"). Some quando for concluída. */
+function RevisarBanner({ items, name }: { items: Novidades['items']; name: string }) {
+  const [mais, setMais] = useState(false);
+  if (!items.length) return null;
+  const vis = mais ? items : items.slice(0, 3);
+  return (
+    <div className="task-banner hello-banner rev-banner">
+      <span suppressHydrationWarning>
+        <b>{greet()}, {name}!</b> {items.length === 1 ? 'Tem 1 entrega para revisar:' : `Tem ${items.length} entregas para revisar:`}
+        <ul className="rev-lista">
+          {vis.map((i) => <li key={i.id}><Link href={i.href}>{i.texto}</Link> <small className="muted">{fmtAgo(i.quando)}</small></li>)}
+        </ul>
+        {items.length > 3 && <button type="button" className="linklike small" onClick={() => setMais(!mais)}>{mais ? 'Ver menos' : `Ver mais ${items.length - 3}`}</button>}
+      </span>
+      <div className="hello-actions">
+        <Link className="btn sm" href="/dashboard/demandas?aba=conferir">Conferir agora</Link>
+      </div>
+    </div>
+  );
+}
+
 function HelloBanner({ alt, name, section, greeted }: { alt: ShellAlt | null; name: string; section: string; greeted: boolean }) {
   if (!alt) return null;
   const today = todayYMD();
