@@ -10,6 +10,9 @@ export const dynamic = 'force-dynamic';
 export default async function TeamPage() {
   await requireSection('equipe');
   const supabase = await createClient();
-  const { data } = await supabase.from('profiles').select('*').order('created_at');
-  return <TeamView team={(data ?? []) as Profile[]} canManage={!!process.env.SUPABASE_SERVICE_ROLE_KEY} />;
+  const [{ data }, { data: cls }] = await Promise.all([
+    supabase.from('profiles').select('*').order('created_at'),
+    supabase.from('clients').select('id, name').order('name'),
+  ]);
+  return <TeamView team={(data ?? []) as Profile[]} clients={(cls ?? []) as { id: string; name: string }[]} canManage={!!process.env.SUPABASE_SERVICE_ROLE_KEY} />;
 }

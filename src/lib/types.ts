@@ -142,6 +142,10 @@ export interface Profile {
   does_design?: boolean;
   /** agenda os posts aprovados (Demandas: o que agendar e em que dia; aparece no Pedido de agendamento) */
   does_scheduling?: boolean;
+  /** divisão do agendamento: pega os stories, os clientes da lista e/ou o resto */
+  agenda_stories?: boolean;
+  agenda_resto?: boolean;
+  agenda_clientes?: string[] | null;
   /** limite de entregas no mesmo dia (null = sem limite) */
   max_por_dia?: number | null;
   nickname?: string;

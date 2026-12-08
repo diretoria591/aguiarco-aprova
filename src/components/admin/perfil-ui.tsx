@@ -97,7 +97,15 @@ export function PedirPerfil({ doers, clients, today, onDone, agendamento }: { do
       </div>
       <div className="row2">
         <div className="field"><label>Cliente</label>
-          <select className="input" value={clientId} onChange={(e) => setClientId(e.target.value)}>
+          <select className="input" value={clientId} onChange={(e) => {
+              const id = e.target.value;
+              setClientId(id);
+              // agendamento: já marca quem agenda esse cliente (pela divisão da aba Equipe)
+              if (agendamento) {
+                const dono = doers.find((d) => d.agendaClientes?.includes(id)) ?? doers.find((d) => d.agendaResto);
+                if (dono && (!who || doers.some((d) => d.id === who && (d.agendaClientes?.length || d.agendaResto)))) pick(dono.id);
+              }
+            }}>
             <option value="">Escolha…</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             <option value={SEM_CADASTRO}>Não está cadastrado (escrever o nome)</option>
