@@ -21,6 +21,7 @@ import { loadNaoLidas, loadSubiCounts } from '@/lib/demandas-server';
 import type { TeamRole } from '@/lib/types';
 import { loadNumerosNovos } from '@/lib/numeros-aviso';
 import { loadNovidades } from '@/lib/novidades-server';
+import { loadRankingAviso } from '@/lib/ranking-server';
 import { loadFeedbacks } from '@/lib/feedback-server';
 import { agruparAgendar, loadRotina } from '@/lib/rotina-server';
 
@@ -138,6 +139,12 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   // sininho da dona: vídeo da editora, números, relatório e reunião entregues
   const novidades = view.owner ? await loadNovidades(supabase, view.id, view.name).catch(() => null) : null;
 
+  // ranking: quem participa (o link no menu) e o aviso da pessoa no "Bom dia"
+  const rankingIds = await supabase.from('profiles').select('id').eq('ranking', true)
+    .then((r) => ((r.data ?? []) as { id: string }[]).map((p) => p.id), () => [] as string[]);
+  const rankingAviso = rankingIds.includes(view.id) ? await loadRankingAviso(supabase, view.id).catch(() => null) : null;
+  const rankingNav = !!view.owner || rankingIds.includes(view.id);
+
   // fotos da equipe (cartões das demandas e topo)
   const fotos = await supabase.from('profiles').select('id, avatar_url').not('avatar_url', 'is', null)
     .then((r) => Object.fromEntries(((r.data ?? []) as { id: string; avatar_url: string | null }[]).filter((p) => p.avatar_url).map((p) => [p.id, p.avatar_url!])), () => ({} as Record<string, string>));
@@ -155,7 +162,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           tutorial: !!doer.does_changes && !doer.tutorial_demandas_at && view.id === real.id,
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
-        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades}
+        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} rankingAviso={rankingAviso} rankingNav={rankingNav}
         extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length + tarefasN, reunioes: rascunhosN }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
       </FotosProvider>
