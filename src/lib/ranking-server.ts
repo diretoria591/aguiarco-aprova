@@ -24,7 +24,7 @@ export async function loadRanking(supabase: SupabaseClient, mes = currentMonth()
   const [txt, arte, alt, perfil, plan, tar, rel, man] = await Promise.all([
     noMes(supabase.from('roteiro_pedidos').select('id, profile_id, due_date, delivered_at, status, back_note, tipo, nome, clients(name)').in('profile_id', ids).neq('status', 'cancelado')),
     noMes(supabase.from('design_pedidos').select('id, profile_id, due_date, delivered_at, status, back_note, nome, clients(name)').in('profile_id', ids).neq('status', 'cancelado')),
-    noMes(supabase.from('alteracao_etapas').select('id, profile_id, due_date, done_at, status, back_note, alteracoes!inner(status, clients(name))').in('profile_id', ids).in('status', ['feita', 'fazendo']).neq('alteracoes.status', 'cancelado')),
+    noMes(supabase.from('alteracao_etapas').select('id, profile_id, due_date, done_at, status, back_note, alteracoes!inner(status, clients(name))').in('profile_id', ids).in('status', ['feita', 'fazendo']).neq('alteracoes.status', 'cancelada')),
     noMes(supabase.from('perfil_pedidos').select('id, profile_id, due_date, delivered_at, status, back_note, client_name').in('profile_id', ids).neq('status', 'cancelado')),
     noMes(supabase.from('planejamentos').select('id, profile_id, due_date, delivered_at, status, clients(name)').in('profile_id', ids).neq('status', 'cancelado')),
     noMes(supabase.from('tarefas').select('id, profile_id, due_date, delivered_at, status, titulo, origem').in('profile_id', ids).neq('status', 'cancelado').neq('origem', 'rotina')),
