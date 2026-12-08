@@ -3,13 +3,13 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { initials } from '@/lib/format';
 import type { Profile, TeamRole } from '@/lib/types';
 
 const ROLE_LABEL: Record<TeamRole, string> = { admin: 'Admin', team: 'Equipe', scheduler: 'Só vê e agenda' };
 import { Icon } from '@/components/icon';
 import { Modal, useUI } from '@/components/ui';
 import { useMe } from '@/components/admin/me';
+import { Avatar } from '@/components/admin/foto';
 import { addMember, removeMember } from './actions';
 import { SECTIONS, allowedSections } from '@/lib/sections';
 import { WEEKDAYS } from '@/lib/alteracoes';
@@ -57,7 +57,7 @@ export function TeamView({ team, clients = [], canManage }: { team: Profile[]; c
         <section className="team-list">
           {team.map((u) => (
             <div className="card member" key={u.id}>
-              <div className="avatar">{initials(u.name)}</div>
+              <Avatar id={u.id} name={u.name} />
               <div className="grow">
                 <div style={{ fontWeight: 500 }}>{u.name}{u.id === me.id && <> <span className="muted small">(você)</span></>}</div>
                 <div className="small muted">{u.email}</div>

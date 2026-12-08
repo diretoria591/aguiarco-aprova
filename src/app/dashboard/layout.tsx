@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { AdminShell } from '@/components/admin/shell';
 import { MeProvider } from '@/components/admin/me';
+import { FotosProvider } from '@/components/admin/foto';
 import { ConfigWarning } from '@/components/config-warning';
 import { Wordmark } from '@/components/ui';
 import { loadCobrar, loadCobrarReuniao } from '@/lib/cobrar-server';
@@ -137,11 +138,16 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   // sininho da dona: vídeo da editora, números, relatório e reunião entregues
   const novidades = view.owner ? await loadNovidades(supabase, view.id, view.name).catch(() => null) : null;
 
+  // fotos da equipe (cartões das demandas e topo)
+  const fotos = await supabase.from('profiles').select('id, avatar_url').not('avatar_url', 'is', null)
+    .then((r) => Object.fromEntries(((r.data ?? []) as { id: string; avatar_url: string | null }[]).filter((p) => p.avatar_url).map((p) => [p.id, p.avatar_url!])), () => ({} as Record<string, string>));
+
   // feedback que os clientes deixaram no fim da área de aprovação (para quem está envolvido)
   const feedbacks = await loadFeedbacks(supabase, view.id).catch(() => []);
 
   return (
     <MeProvider me={{ id: real.id, name: real.name, email: real.email, role, owner: real.owner, sections: view.sections, viewingAs: view.id !== real.id ? { id: view.id, name: view.name } : undefined }}>
+      <FotosProvider fotos={fotos}>
       <AdminShell lembretes={lembretes} reunioes={reunioesPend} reunioesNav={reviewerView || view.sections.includes('planejamento') || reunioesPend.length > 0} feedback={feedback} queueCount={queueCount} cobrarCount={cobrarCount} tasks={tasks} pautas={pautas} entregas={entregasAlert}
         alt={{
           ...altCounts, doesChanges: !!doer.does_changes, roteiros: rotCounts,
@@ -152,6 +158,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades}
         extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length + tarefasN, reunioes: rascunhosN }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
+      </FotosProvider>
     </MeProvider>
   );
 }
