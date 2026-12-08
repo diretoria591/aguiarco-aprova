@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { currentMonth, firstName, monthLabel, todayYMD } from '@/lib/format';
-import { EDICOES_TOKEN_RE, brl, edicoesSupabase, type EdicoesData, type EdicaoEntrega } from '@/lib/edicoes';
+import { EDICAO_STATUS, EDICOES_TOKEN_RE, brl, edicoesSupabase, type EdicoesData, type EdicaoEntrega, type EdicaoPedido } from '@/lib/edicoes';
 import { Icon } from '@/components/icon';
 import { Wordmark, useUI } from '@/components/ui';
 import { errMsg } from '@/components/admin/client-form';
@@ -55,6 +55,31 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
     await reload();
   }
 
+  // pedidos de edição da equipe: ela marca "Editando" e entrega colando o link
+  const [entregar, setEntregar] = useState<string | null>(null);
+  const [linkPedido, setLinkPedido] = useState('');
+  const [verEntregues, setVerEntregues] = useState(false);
+  const pedidos = data.pedidos ?? [];
+  const abertos = pedidos.filter((p) => p.status !== 'entregue');
+  const feitos = pedidos.filter((p) => p.status === 'entregue');
+  const hoje = todayYMD();
+
+  async function mudar(p: EdicaoPedido, status: 'editando' | 'entregue', l = '') {
+    if (status === 'entregue' && !/^https?:\/\//i.test(l.trim())) return toast('Cole o link do vídeo editado (começa com https://).', 'err');
+    setBusy(true);
+    const { error } = await edicoesSupabase().rpc('editora_pedido_status', { p_token: token, p_id: p.id, p_status: status, p_link: l.trim() });
+    setBusy(false);
+    if (error) return toast(errMsg(error), 'err');
+    if (status === 'entregue') { setEntregar(null); setLinkPedido(''); toast('Entregue! Já entrou nas suas entregas do mês.'); }
+    else toast(p.status === 'entregue' ? 'Entrega desfeita. O pedido voltou para Editando.' : 'Marcado como Editando.');
+    await reload();
+  }
+
+  async function desfazer(p: EdicaoPedido) {
+    const ok = await confirm({ title: <>Desfazer <b>esta entrega</b>?</>, text: `${p.cliente} · ${p.titulo}. Ela sai das suas entregas do mês.`, okLabel: 'Desfazer' });
+    if (ok) await mudar(p, 'editando');
+  }
+
   // separado por mês (mais recente primeiro)
   const meses = useMemo(() => {
     const m = new Map<string, EdicaoEntrega[]>();
@@ -84,7 +109,60 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
           <div className="s">{doMes.length === 1 ? 'edição' : 'edições'} · <b>{brl(totalMes)}</b> a receber</div>
         </div>
 
-        <h2 className="rt-h2">Registrar <b>entrega</b></h2>
+        <h2 className="rt-h2">Pedidos para <b>editar</b></h2>
+        <div className="chips" style={{ marginBottom: 12 }} role="group" aria-label="Pedidos">
+          <button type="button" className={`chip-opt${!verEntregues ? ' on' : ''}`} onClick={() => setVerEntregues(false)}>Para fazer <span className="n">{abertos.length}</span></button>
+          <button type="button" className={`chip-opt${verEntregues ? ' on' : ''}`} onClick={() => setVerEntregues(true)}>Entregues <span className="n">{feitos.length}</span></button>
+        </div>
+        {!(verEntregues ? feitos : abertos).length && (
+          <div className="card empty"><p style={{ margin: 0 }}>{verEntregues ? 'Nenhum pedido entregue nos últimos 60 dias.' : 'Nenhum pedido novo agora. Quando a equipe pedir uma edição, ela aparece aqui.'}</p></div>
+        )}
+        <div className="rt-stack">
+          {(verEntregues ? feitos : abertos).map((p) => {
+            const late = p.status !== 'entregue' && !!p.prazo && p.prazo < hoje;
+            const st = EDICAO_STATUS[p.status];
+            return (
+              <div key={p.id} className="card rt-pad">
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <b>{p.cliente}</b>
+                    <div>{p.titulo}</div>
+                    <div className="muted small">
+                      {p.prazo ? <>Prazo: <b style={late ? { color: 'var(--late)' } : undefined}>{fmtDia(p.prazo)}{p.prazo === hoje ? ' (hoje)' : ''}</b></> : 'Sem prazo'}
+                      {p.criado_por_nome ? ` · pedido por ${firstName(p.criado_por_nome)}` : ''}
+                    </div>
+                  </div>
+                  <span className={`status ${late ? 'atraso' : st.cls}`}>{late ? 'Atrasado' : st.label}</span>
+                </div>
+                {p.briefing && <p className="small" style={{ margin: '10px 0 0', whiteSpace: 'pre-wrap' }}>{p.briefing}</p>}
+                <div className="row" style={{ marginTop: 12, gap: 8, flexWrap: 'wrap' }}>
+                  {p.material_link && <a className="btn sm ghost" href={p.material_link} target="_blank" rel="noreferrer"><Icon name="ext" />Abrir material</a>}
+                  {p.status === 'pedido' && <button className="btn sm line" disabled={busy} onClick={() => mudar(p, 'editando')}><Icon name="pen" />Comecei a editar</button>}
+                  {p.status !== 'entregue' && entregar !== p.id && <button className="btn sm" disabled={busy} onClick={() => { setEntregar(p.id); setLinkPedido(''); }}><Icon name="check" />Entregar</button>}
+                  {p.status === 'entregue' && p.entrega_link && <a className="btn sm" href={p.entrega_link} target="_blank" rel="noreferrer"><Icon name="play" />Ver vídeo</a>}
+                  {p.status === 'entregue' && p.entregue_em && Date.now() - new Date(p.entregue_em).getTime() < SETE_DIAS && (
+                    <button className="btn sm ghost" disabled={busy} onClick={() => desfazer(p)}>Desfazer entrega</button>
+                  )}
+                </div>
+                {entregar === p.id && (
+                  <div className="field" style={{ marginTop: 12, marginBottom: 0 }}>
+                    <label htmlFor={`ent-${p.id}`}>Link do vídeo editado</label>
+                    <input id={`ent-${p.id}`} className="input" type="url" inputMode="url" autoFocus value={linkPedido} maxLength={1000}
+                      onChange={(e) => setLinkPedido(e.target.value)} placeholder="https://drive.google.com/…" />
+                    <div className="row" style={{ gap: 8 }}>
+                      <button className="btn sm" disabled={busy} onClick={() => mudar(p, 'entregue', linkPedido)}>{busy ? 'Enviando…' : 'Confirmar entrega'}</button>
+                      <button className="btn sm ghost" onClick={() => setEntregar(null)}>Cancelar</button>
+                    </div>
+                    <span className="hint">Ao entregar, a edição entra sozinha nas suas entregas do mês ({brl(data.valor)}).</span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <h2 className="rt-h2">Registrar <b>outra entrega</b></h2>
+        <p className="muted small" style={{ margin: '-6px 0 10px' }}>Para uma edição que não veio pelos pedidos acima.</p>
         <div className="card rt-pad">
           <div className="field"><label htmlFor="ed-cli">Cliente</label>
             <select id="ed-cli" className="input" value={cliente} onChange={(e) => setCliente(e.target.value)}>

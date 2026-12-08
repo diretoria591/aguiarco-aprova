@@ -7,7 +7,19 @@ export type EdicaoEntrega = {
   id: string; cliente: string; video: string; link: string;
   valor: number; entregue_em: string; created_at: string;
 };
-export type EdicoesData = { nome: string; valor: number; clientes: string[]; entregas: EdicaoEntrega[] };
+export type EdicaoStatus = 'pedido' | 'editando' | 'entregue';
+export type EdicaoPedido = {
+  id: string; cliente: string; titulo: string; briefing: string; material_link: string;
+  prazo: string | null; status: EdicaoStatus; entrega_link: string; criado_por_nome: string;
+  created_at: string; entregue_em: string | null;
+};
+export type EdicoesData = { nome: string; valor: number; clientes: string[]; entregas: EdicaoEntrega[]; pedidos?: EdicaoPedido[] };
+
+export const EDICAO_STATUS: Record<EdicaoStatus, { label: string; cls: string }> = {
+  pedido: { label: 'Na fila', cls: 'pendente' },
+  editando: { label: 'Editando', cls: 'ajustes' },
+  entregue: { label: 'Entregue', cls: 'aprovado' },
+};
 
 /** Cliente anônimo: a editora só chama as funções editora_* com o token do link. */
 export function edicoesSupabase(): SupabaseClient {
