@@ -90,6 +90,12 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     // rotina: relatórios do mês (estrategista) e posts para agendar (quem agenda)
     loadRotina(supabase, view.id).catch(() => ({ relatorios: [], agendar: [] })),
   ]);
+  // tarefas abertas da pessoa (reuniões e eventos) e, para Kim e João, rascunhos de reunião para revisar
+  const reviewerView = view.owner || view.sections.includes('alteracoes');
+  const [tarefasN, rascunhosN] = await Promise.all([
+    supabase.from('tarefas').select('id', { count: 'exact', head: true }).eq('profile_id', view.id).eq('status', 'fazendo').then((r) => r.count ?? 0, () => 0),
+    reviewerView ? supabase.from('reuniao_rascunhos').select('id', { count: 'exact', head: true }).eq('status', 'pendente').then((r) => r.count ?? 0, () => 0) : 0,
+  ]);
   const entregasAlert = entregas && entregas.rows.length ? {
     atrasado: entregas.rows.filter((r) => r.status === 'atrasado').map((r) => r.name),
     atencao: entregas.rows.filter((r) => r.status === 'atencao').map((r) => r.name),
@@ -126,7 +132,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
         design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks}
-        extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length }}
+        extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length + tarefasN, reunioes: rascunhosN }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
     </MeProvider>
   );

@@ -58,6 +58,8 @@ export type ShellExtra = {
   subi: { abertas: number; conferir: number }; msgPediu: number; msgFaz: number; perfilMinhas: number; perfilConferir: number;
   /** relatórios do mês e posts para agendar (Demandas da rotina) */
   rotina?: number;
+  /** rascunhos de reunião esperando revisão (Kim e João) */
+  reunioes?: number;
 } | null;
 
 export function AdminShell({ lembretes = null, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [] }: {
@@ -74,7 +76,8 @@ export function AdminShell({ lembretes = null, children, queueCount = 0, cobrarC
   const [depth, setDepth] = useState(0);
   const [tutorial, setTutorial] = useState(!!alt?.tutorial);
   const [tutPonto, setTutPonto] = useState(pontoTutorial);
-  const section = path.startsWith('/dashboard/equipe') ? 'equipe'
+  const section = path.startsWith('/dashboard/reunioes') ? 'reunioes'
+    : path.startsWith('/dashboard/equipe') ? 'equipe'
     : path.startsWith('/dashboard/desempenho') ? 'desempenho'
     : path.startsWith('/dashboard/projetos') ? 'projetos'
     : path.startsWith('/dashboard/roteiros/pedidos') ? 'pedidos'
@@ -153,6 +156,8 @@ export function AdminShell({ lembretes = null, children, queueCount = 0, cobrarC
     + (plan?.acao ?? 0) + (extra?.perfilMinhas ?? 0) + (extra?.msgFaz ?? 0) + (extra?.rotina ?? 0);
   const conferirN = reviewer ? (r?.revisar ?? 0) + (extra?.perfilConferir ?? 0) : 0;
   links.unshift({ key: 'demandas', href: '/dashboard/demandas', label: 'Demandas', extra: badge(fazer + (extra?.msgPediu ?? 0) + conferirN), show: true });
+  // reuniões do Meet → rascunhos de demanda para Kim e João revisarem
+  links.splice(1, 0, { key: 'reunioes', href: '/dashboard/reunioes', label: 'Reuniões', extra: badge(extra?.reunioes ?? 0), show: reviewer || !!me.owner });
 
   return (
     <div className="shell">

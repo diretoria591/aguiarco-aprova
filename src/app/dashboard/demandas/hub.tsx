@@ -31,6 +31,7 @@ import type { AgendarGrupo, RelatorioDemanda } from '@/lib/rotina-server';
 import { fmtDate, monthName, ymdOf } from '@/lib/format';
 import { EdicoesPedidas, PedirEdicao, type Editora } from '@/components/admin/edicoes-ui';
 import type { EdicaoPedido } from '@/lib/edicoes';
+import { TarefaItem, type Tarefa } from '@/components/admin/tarefa-ui';
 
 export type Prazo = 'hoje' | 'semana' | 'tudo';
 export type HubAba = 'fazer' | 'pedi' | 'nova' | 'quadro' | 'conferir' | 'equipe' | 'concluidas';
@@ -72,7 +73,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
     prazo: Prazo; mostrando: Prazo; vazioHoje: boolean; fimSemana: string;
     contagem: { hoje: number; atrasadas: number; semana: number; tudo: number };
   };
-  fazer?: { artes: DesignPedido[]; planos: Planejamento[]; relatorios?: RelatorioDemanda[]; agendar?: AgendarGrupo[] };
+  fazer?: { artes: DesignPedido[]; planos: Planejamento[]; relatorios?: RelatorioDemanda[]; agendar?: AgendarGrupo[]; tarefas?: Tarefa[] };
   pedi?: { rows: DemandaRow[]; error: string | null };
   nova?: { writers: Writer[]; designers: Designer[]; doers: Doer[]; estrategistas: Estrategista[]; clients: C[]; planClients: { id: string; name: string; strategist_id: string | null }[]; month: string };
   novo?: string | null;
@@ -148,6 +149,12 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
               </>
             );
           })()}
+          {!!fazer.tarefas?.length && (
+            <section className="rp-section">
+              <h2>Tarefas · {fazer.tarefas.length}</h2>
+              <div className="alt-list">{fazer.tarefas.map((t) => <TarefaItem key={t.id} t={t} today={today} cores={cores} />)}</div>
+            </section>
+          )}
           {!!fazer.agendar?.length && (
             <section className="rp-section">
               <h2>Agendar · {fazer.agendar.length} cliente{fazer.agendar.length > 1 ? 's' : ''}</h2>

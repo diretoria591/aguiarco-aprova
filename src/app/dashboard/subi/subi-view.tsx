@@ -141,7 +141,7 @@ export function DemandaRowCard({ r, today, reviewer, showPedidoPor = false, core
             <span>Pedido{showPedidoPor && r.pedidoPor ? ` por ${r.pedidoPor}` : ''} em {fmtDate(r.criado)}</span>
           </div>
           <div className="row">
-            {(r.estado === 'aberta' || r.estado === 'conferir') && <EditarBtn kind={r.kind} id={r.id} />}
+            {(r.estado === 'aberta' || r.estado === 'conferir') && r.kind !== 'tarefa' && <EditarBtn kind={r.kind} id={r.id} />}
             <Link className={`btn sm ${r.estado === 'conferir' ? '' : 'ghost'}`} href={hrefFor(r, reviewer)}>
               <Icon name={r.estado === 'conferir' ? 'check' : 'eye'} />{r.estado === 'conferir' ? 'Conferir' : 'Abrir'}
             </Link>

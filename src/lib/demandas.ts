@@ -1,7 +1,7 @@
 /* Demandas de todos os tipos, do ponto de vista de quem pediu ("Demandas que eu subi"). */
 
-export type DemandaKind = 'roteiro' | 'alteracao' | 'design' | 'planejamento' | 'perfil';
-export const DEMANDA_KINDS: DemandaKind[] = ['roteiro', 'alteracao', 'design', 'planejamento', 'perfil'];
+export type DemandaKind = 'roteiro' | 'alteracao' | 'design' | 'planejamento' | 'perfil' | 'tarefa';
+export const DEMANDA_KINDS: DemandaKind[] = ['roteiro', 'alteracao', 'design', 'planejamento', 'perfil', 'tarefa'];
 export const isKind = (k: unknown): k is DemandaKind => typeof k === 'string' && (DEMANDA_KINDS as string[]).includes(k);
 
 /** aberta: com a pessoa · conferir: entregue, falta conferir · concluida · cancelada */
