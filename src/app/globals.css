@@ -1547,7 +1547,22 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 .rk-contas>div{background:var(--sand-3);border-radius:10px;padding:10px;display:grid;gap:2px}
 .rk-itens{list-style:none;margin:0;padding:0;display:grid;gap:0;max-height:420px;overflow:auto}
 .rk-itens li{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line-2);font-size:13px}
-@media (max-width:640px){.rk-itens li{grid-template-columns:1fr}}
+@media (max-width:640px){
+  .rk-itens li{grid-template-columns:1fr auto;gap:4px 10px}
+  .rk-it-t{grid-column:1/-1}
+  /* tabela vira um cartão por pessoa no celular */
+  .rk-tab{min-width:0}
+  .rk-tab thead{display:none}
+  .rk-tab,.rk-tab tbody{display:block}
+  .rk-tab tr{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;padding:12px 4px;border-bottom:1px solid var(--line)}
+  .rk-tab td{padding:0;border:0}
+  .rk-tab td::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
+  .rk-tab td[data-l="Pessoa"]::before{display:none}
+  .rk-tab td[data-l="Pessoa"]{grid-column:1/2}
+  .rk-tab td[data-l="Total"]{grid-column:2/3;grid-row:1;text-align:right}
+  .rk-tab tr.eu{background:var(--sand-3);border-radius:10px}
+  .rk-tab tr.eu td{background:none}
+}
 .rk-como-funciona{margin-top:16px}
 .rk-como-funciona summary{cursor:pointer;color:var(--brown);font-size:13px;font-weight:500}
 
