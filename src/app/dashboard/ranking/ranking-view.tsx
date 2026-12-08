@@ -35,6 +35,7 @@ export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, a
         <p className="muted" style={{ marginTop: 0 }}>
           {atual ? <>Atualiza sozinho. No dia 5 de {proxNome} sai a ganhadora, que leva o presente do mês. 🎁</> : g ? <>🏆 Ganhadora: <b>{g.nome}</b>, com {g.pontos} pontos.</> : <>O mês fechou no dia 5 de {proxNome}.</>}
         </p>
+        <div className="rk-zap">📵 <b>Só conta o que está no sistema.</b> Demanda pedida ou entregue pelo WhatsApp (ou fora do Aprova) não entra no ranking. Se alguém te pedir algo por WhatsApp, responda: <b>“sobe no Aprova pra mim, por favor”</b>.</div>
         {!linhas.length ? <p className="muted">Ninguém participando ainda.</p> : (
           <>
             <div className="rk-podio">

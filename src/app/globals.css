@@ -1553,3 +1553,4 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 .rk-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .rk-form label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
 .bitrix-aviso{border-left:4px solid var(--late)}
+.rk-zap{background:#FBEDEA;border:1px solid #F0CFC9;color:var(--ink);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5;margin:0 0 14px}

@@ -80,6 +80,7 @@ export function BitrixAviso({ profileId, name, mes, viewing }: { profileId: stri
             <button className="btn" onClick={terminei} disabled={busy}>{lista.length ? `Terminei (${lista.length} lançada${lista.length > 1 ? 's' : ''})` : 'Não tenho nenhuma'}</button>
           </>}>
           <p className="muted small" style={{ marginTop: 0 }}>Uma por uma: o que fez, de qual cliente, quando começou, o prazo que estava no Bitrix e quando entregou. Entregue até o prazo conta como no prazo.</p>
+          <div className="rk-zap">📵 Só vale o que foi pedido no <b>Bitrix</b> ou no Aprova. O que foi pedido ou entregue pelo <b>WhatsApp não conta</b>. Daqui pra frente, se alguém pedir por WhatsApp, responda: <b>“sobe no Aprova pra mim, por favor”</b>.</div>
           <div className="rk-form">
             <label>O que você fez<input className="input" value={f.titulo} onChange={set('titulo')} placeholder="Ex.: 3 artes de feed" maxLength={200} /></label>
             <label>Cliente<input className="input" value={f.cliente} onChange={set('cliente')} placeholder="Ex.: Bela Escala" maxLength={120} /></label>
