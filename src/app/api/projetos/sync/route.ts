@@ -5,6 +5,7 @@ import { googleConfigured, syncAll } from '@/lib/gmail';
 import { syncReunioes } from '@/lib/reunioes-server';
 import { gerarAutomaticas } from '@/lib/automaticas-server';
 import { gerarRotinas } from '@/lib/rotinas-server';
+import { avisarSemanaCheia } from '@/lib/semana-cheia';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,9 @@ export async function POST(req: NextRequest) {
   const automaticas = await gerarAutomaticas(admin).catch((e) => String(e));
   // rotinas: repost diário, revisão semanal dos perfis e destaques a cada 15 dias
   const rotinas = await gerarRotinas(admin).catch((e) => String(e));
-  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas });
+  // quarta-feira: avisa quem tem a semana que vem cheia, para adiantar
+  const semanaCheia = await avisarSemanaCheia(admin).catch((e) => String(e));
+  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas, semanaCheia });
   const [result, reunioes] = await Promise.all([syncAll(admin), syncReunioes(admin).catch((e) => String(e))]);
-  return NextResponse.json({ result, reunioes, automaticas, rotinas });
+  return NextResponse.json({ result, reunioes, automaticas, rotinas, semanaCheia });
 }
