@@ -10,7 +10,7 @@ import { loadMonthTasks } from '@/lib/month-tasks';
 import { currentViewer } from '@/lib/auth';
 import { loadPendingPautas } from '@/lib/pautas-pending';
 import { loadEntregas } from '@/lib/entregas-server';
-import { currentMonth, todayYMD } from '@/lib/format';
+import { addMonths, currentMonth, todayYMD } from '@/lib/format';
 import { loadAltCounts } from '@/lib/alteracoes-server';
 import { ensureFixos, loadPedidoCounts } from '@/lib/pedidos-roteiro-server';
 import { loadUnseenFeedback } from '@/lib/desempenho-server';
@@ -106,12 +106,19 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const numerosNovos = view.sections.includes('relatorios') && !view.owner
     ? await loadNumerosNovos(supabase, view.id, view.name).catch(() => null) : null;
 
+  // lembretes sazonais: no mês anterior, aviso no topo para quem planeja (ex.: em dezembro, o que vem em janeiro)
+  const proxMes = addMonths(currentMonth(), 1);
+  const lembretes = view.sections.includes('lembretes') && !view.owner
+    ? await supabase.from('lembretes').select('title, theme').eq('ref_month', proxMes).order('sort_order')
+      .then((r) => (r.data?.length ? { month: proxMes, items: r.data as { title: string; theme: string }[] } : null), () => null)
+    : null;
+
   // feedback que os clientes deixaram no fim da área de aprovação (para quem está envolvido)
   const feedbacks = await loadFeedbacks(supabase, view.id).catch(() => []);
 
   return (
     <MeProvider me={{ id: real.id, name: real.name, email: real.email, role, owner: real.owner, sections: view.sections, viewingAs: view.id !== real.id ? { id: view.id, name: view.name } : undefined }}>
-      <AdminShell feedback={feedback} queueCount={queueCount} cobrarCount={cobrarCount} tasks={tasks} pautas={pautas} entregas={entregasAlert}
+      <AdminShell lembretes={lembretes} feedback={feedback} queueCount={queueCount} cobrarCount={cobrarCount} tasks={tasks} pautas={pautas} entregas={entregasAlert}
         alt={{
           ...altCounts, doesChanges: !!doer.does_changes, roteiros: rotCounts,
           // tutorial no primeiro acesso de quem faz alterações (não abre no "Ver como")
