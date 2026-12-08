@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays, dayLabel } from './alteracoes';
 import { nowHM, todayYMD } from './format';
 import { loadCarga } from './carga-server';
+import { semanaCheia } from './carga';
 import { writerName } from './pedidos-roteiro';
 import { teamMail } from './team-mail';
 import { diaSemana } from './rotinas';
@@ -10,9 +11,6 @@ import { diaSemana } from './rotinas';
 /** Quando avisa: quarta-feira, a partir das 10h (dá tempo de adiantar na quarta, quinta e sexta). */
 const DIA_AVISO = 3;
 const HORA_AVISO = '10:00';
-/** Semana cheia: em média 3 ou mais entregas por dia de trabalho, ou algum dia com 4 ou mais (ou acima do limite da pessoa). */
-const MEDIA = 3;
-const PICO = 4;
 
 type Prof = { id: string; name: string; nickname: string | null; owner: boolean | null; delivery_days: number[] | null };
 
@@ -43,9 +41,7 @@ export async function avisarSemanaCheia(supabase: SupabaseClient) {
     if (!dias.length) continue;
     const n = dias.map((d) => carga.dias[p.id]?.[d] ?? 0);
     const total = n.reduce((a, b) => a + b, 0);
-    const max = carga.max[p.id];
-    const pico = Math.max(...n);
-    const cheia = total / dias.length >= MEDIA || pico >= PICO || (!!max && pico > max);
+    const cheia = !!semanaCheia(carga, p.id, dias[0]);
     // marca a semana como vista, cheia ou não (não confere de novo)
     await supabase.from('avisos_semana').upsert({ profile_id: p.id, semana, cheia, total }, { onConflict: 'profile_id,semana', ignoreDuplicates: true });
     if (!cheia) continue;
