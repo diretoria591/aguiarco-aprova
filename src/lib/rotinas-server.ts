@@ -6,7 +6,7 @@ import { teamMail } from './team-mail';
 import { MSG_DESTAQUES, ehDia, prazoRotina, textoRotina, type Rotina } from './rotinas';
 
 type Prof = { id: string; name: string; nickname: string | null; owner: boolean | null; does_scheduling: boolean | null; agenda_resto: boolean | null; agenda_clientes: string[] | null };
-type Cli = { id: string; name: string };
+type Cli = { id: string; name: string; drive_url?: string | null };
 
 /** Os clientes que cada pessoa agenda (quem pega "o resto" fica com os que ninguém pegou). */
 function clientesQueAgenda(p: Prof, todos: Prof[], ativos: Cli[]): Cli[] {
@@ -32,7 +32,7 @@ export async function gerarRotinas(supabase: SupabaseClient) {
 
   const [{ data: ps }, { data: cs }] = await Promise.all([
     supabase.from('profiles').select('id, name, nickname, owner, does_scheduling, agenda_resto, agenda_clientes'),
-    supabase.from('clients').select('id, name').eq('client_type', 'recorrente').eq('situacao', 'ativo').order('name'),
+    supabase.from('clients').select('id, name, drive_url').eq('client_type', 'recorrente').eq('situacao', 'ativo').order('name'),
   ]);
   const pessoas = (ps ?? []) as Prof[];
   const ativos = (cs ?? []) as Cli[];
@@ -50,21 +50,22 @@ export async function gerarRotinas(supabase: SupabaseClient) {
     type Row = typeof base & { titulo: string; descricao: string; client_id: string | null; msg_cliente: string };
     const rows: Row[] = r.por_cliente
       ? clientes.map((c) => ({ ...base, ...textoRotina(r, { pessoa, clientes: [c.name], cliente: c.name }), client_id: c.id, msg_cliente: r.tipo === 'destaques' ? MSG_DESTAQUES : '' }))
-      : [{ ...base, ...textoRotina(r, { pessoa, clientes: clientes.map((c) => c.name) }), client_id: null, msg_cliente: '' }];
+      : [{ ...base, ...textoRotina(r, { pessoa, clientes: clientes.map((c) => c.name), pastas: clientes.map((c) => ({ nome: c.name, url: c.drive_url ?? '' })) }), client_id: null, msg_cliente: '' }];
     const { error } = await supabase.from('tarefas').insert(rows);
     if (error) { out.push(`${r.tipo} ${p.name}: ${error.message}`); continue; }
-    // o repost de ontem que ficou aberto sai (o de hoje vale no lugar)
-    if (r.tipo === 'repost') {
+    // o repost (e a conferida do Drive) que ficou aberto sai: o de hoje vale no lugar
+    if (r.tipo === 'repost' || r.tipo === 'drive') {
       await supabase.from('tarefas').update({ status: 'cancelado', updated_at: new Date().toISOString() })
         .eq('rotina_id', r.id).eq('status', 'fazendo').lt('rotina_data', hoje);
     }
     out.push(`${r.tipo} ${p.name}: ${rows.length}`);
     // repost é fixo todo dia: o e-mail vai só no lembrete (se não estiver feito); os outros avisam ao criar
     if (r.tipo === 'repost') continue;
-    const lead = r.tipo === 'overview' ? `Segunda-feira: hora de revisar se está tudo certo nos perfis (${clientes.map((c) => c.name).join(', ')}).`
+    const lead = r.tipo === 'drive' ? `Hora de conferir os vídeos novos que o Felipe subiu no Drive (${clientes.map((c) => c.name).join(' e ')}) e separar os que são prioridade.`
+      : r.tipo === 'overview' ? `Segunda-feira: hora de revisar se está tudo certo nos perfis (${clientes.map((c) => c.name).join(', ')}).`
       : `Hora de atualizar os destaques de ${clientes.map((c) => c.name).join(', ')}. Prazo: ${due.split('-').reverse().slice(0, 2).join('/')}.`;
     await teamMail(supabase, p.id, {
-      tag: r.tipo === 'overview' ? 'REVISÃO DOS PERFIS' : 'DESTAQUES', subject: rows.length === 1 ? rows[0].titulo : `Atualizar os destaques · ${rows.length} clientes`,
+      tag: r.tipo === 'drive' ? 'VÍDEOS NO DRIVE' : r.tipo === 'overview' ? 'REVISÃO DOS PERFIS' : 'DESTAQUES', subject: rows.length === 1 ? rows[0].titulo : `Atualizar os destaques · ${rows.length} clientes`,
       lead, button: 'Abrir o meu quadro', path: '/dashboard/demandas', foot: 'O passo a passo está na própria demanda. Quando terminar, clique em Feito.', key: `rotina-${r.id}-${hoje}`,
     }).catch(() => null);
   }
