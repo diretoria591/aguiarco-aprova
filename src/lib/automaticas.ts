@@ -64,7 +64,7 @@ export function diasDeEntrega(days: number[], de: string, ate: string): string[]
   return out;
 }
 /** Primeiro dia de entrega depois de `ymd`. */
-function proximoDia(days: number[], ymd: string) {
+export function proximoDia(days: number[], ymd: string) {
   let d = addDays(ymd, 1);
   for (let i = 0; i < 60 && !worksOn(days, d); i++) d = addDays(d, 1);
   return d;
