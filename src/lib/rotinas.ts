@@ -16,6 +16,8 @@ export type Rotina = {
   ativo: boolean;
   /** recesso: não cria nada entre essas datas (inclusive) */
   pausa_ini?: string | null; pausa_fim?: string | null;
+  /** outras pausas (feriados), cada uma de ini a fim */
+  pausas?: { ini: string; fim: string }[] | null;
 };
 
 /** 1 = segunda … 7 = domingo */
@@ -26,8 +28,9 @@ const proxUtil = (ymd: string) => { let d = ymd; while (!util(d)) d = addDays(d,
 export const diasUteis = (ymd: string, n: number) => { let d = ymd; for (let i = 0; i < n; i++) d = proxUtil(addDays(d, 1)); return d; };
 
 /** Hoje é dia desta rotina? Diária: seg a sex. Semanal: no dia da semana. Quinzenal: dia 1 e 16 (ou o próximo dia útil). */
-export function ehDia(r: Pick<Rotina, 'freq' | 'dia_semana' | 'pausa_ini' | 'pausa_fim'>, hoje: string) {
-  const pausado = (d: string) => !!r.pausa_ini && !!r.pausa_fim && d >= r.pausa_ini && d <= r.pausa_fim;
+export function ehDia(r: Pick<Rotina, 'freq' | 'dia_semana' | 'pausa_ini' | 'pausa_fim' | 'pausas'>, hoje: string) {
+  const pausado = (d: string) => (!!r.pausa_ini && !!r.pausa_fim && d >= r.pausa_ini && d <= r.pausa_fim)
+    || (r.pausas ?? []).some((p) => d >= p.ini && d <= p.fim);
   if (!util(hoje) || pausado(hoje)) return false;
   if (r.freq === 'diaria') return true;
   if (r.freq === 'semanal') return diaSemana(hoje) === (r.dia_semana || 1);
