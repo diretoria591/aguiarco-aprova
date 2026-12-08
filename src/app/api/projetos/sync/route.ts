@@ -7,6 +7,7 @@ import { gerarAutomaticas } from '@/lib/automaticas-server';
 import { gerarRotinas } from '@/lib/rotinas-server';
 import { avisarSemanaCheia } from '@/lib/semana-cheia';
 import { completarPosts } from '@/lib/completar-posts';
+import { fecharRanking } from '@/lib/ranking-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +31,9 @@ export async function POST(req: NextRequest) {
   const semanaCheia = await avisarSemanaCheia(admin).catch((e) => String(e));
   // sexta-feira: cliente com menos posts no mês do que o contrato → demanda para completar
   const completar = await completarPosts(admin).catch((e) => String(e));
-  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas, semanaCheia, completar });
+  // dia 5: fecha o ranking do mês anterior e avisa a ganhadora
+  const ranking = await fecharRanking(admin).catch((e) => String(e));
+  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas, semanaCheia, completar, ranking });
   const [result, reunioes] = await Promise.all([syncAll(admin), syncReunioes(admin).catch((e) => String(e))]);
-  return NextResponse.json({ result, reunioes, automaticas, rotinas, semanaCheia, completar });
+  return NextResponse.json({ result, reunioes, automaticas, rotinas, semanaCheia, completar, ranking });
 }
