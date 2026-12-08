@@ -1,12 +1,14 @@
 /* Rotinas: tarefas que o Aprova cria sozinho (repost diário, overview semanal, destaques a cada 15 dias). Sem banco. */
 import { addDays } from './alteracoes';
 
-export type RotinaTipo = 'repost' | 'overview' | 'destaques';
+export type RotinaTipo = 'repost' | 'overview' | 'destaques' | 'drive';
 export type RotinaFreq = 'diaria' | 'semanal' | 'quinzenal';
 export type Rotina = {
   id: string; tipo: RotinaTipo; profile_id: string; freq: RotinaFreq;
   /** semanal: 1 = segunda … 5 = sexta */
   dia_semana: number;
+  /** diária só nestes dias da semana (vazio = seg a sex) */
+  dias?: number[] | null;
   /** a partir de que hora cria, "HH:MM" */
   hora: string;
   /** repost: lembrete por e-mail nesta hora (30 min antes do fim do expediente), se ainda não estiver feito */
@@ -30,11 +32,11 @@ const proxUtil = (ymd: string) => { let d = ymd; while (!util(d)) d = addDays(d,
 export const diasUteis = (ymd: string, n: number) => { let d = ymd; for (let i = 0; i < n; i++) d = proxUtil(addDays(d, 1)); return d; };
 
 /** Hoje é dia desta rotina? Diária: seg a sex. Semanal: no dia da semana. Quinzenal: dia 1 e 16 (ou o próximo dia útil). */
-export function ehDia(r: Pick<Rotina, 'freq' | 'dia_semana' | 'pausa_ini' | 'pausa_fim' | 'pausas'>, hoje: string) {
+export function ehDia(r: Pick<Rotina, 'freq' | 'dia_semana' | 'pausa_ini' | 'pausa_fim' | 'pausas' | 'dias'>, hoje: string) {
   const pausado = (d: string) => (!!r.pausa_ini && !!r.pausa_fim && d >= r.pausa_ini && d <= r.pausa_fim)
     || (r.pausas ?? []).some((p) => d >= p.ini && d <= p.fim);
   if (!util(hoje) || pausado(hoje)) return false;
-  if (r.freq === 'diaria') return true;
+  if (r.freq === 'diaria') return !r.dias?.length || r.dias.includes(diaSemana(hoje));
   if (r.freq === 'semanal') return diaSemana(hoje) === (r.dia_semana || 1);
   // quinzenal: o dia 1 ou 16 que caiu no recesso passa para o primeiro dia útil depois dele
   const ancora = `${hoje.slice(0, 8)}${Number(hoje.slice(8, 10)) >= 16 ? '16' : '01'}`;
@@ -51,7 +53,19 @@ const lista = (nomes: string[]) => nomes.map((n) => `• ${n}`).join('\n');
 export const MSG_DESTAQUES = 'Oi, tudo bem? 😊 Passando para avisar que hoje a gente atualizou os seus destaques no Instagram com os stories mais recentes. Dá uma olhadinha! Qualquer coisa, estamos por aqui. 🤍';
 
 /** Título e briefing de cada rotina. */
-export function textoRotina(r: Pick<Rotina, 'tipo' | 'hora' | 'aviso'>, o: { pessoa: string; clientes: string[]; cliente?: string }) {
+export function textoRotina(r: Pick<Rotina, 'tipo' | 'hora' | 'aviso'>, o: { pessoa: string; clientes: string[]; cliente?: string; pastas?: { nome: string; url: string }[] }) {
+  if (r.tipo === 'drive') {
+    const pastas = (o.pastas ?? []).filter((p) => p.url);
+    return {
+      titulo: `Conferir os vídeos novos no Drive · ${o.clientes.join(' e ')}`,
+      descricao: [
+        `Oi, ${o.pessoa}! Agora somos nós que editamos os vídeos do Felipe (Espaço Hi). Ele sobe os vídeos brutos na pasta do Drive. Dia sim, dia não (segunda, quarta e sexta), confira a pasta para a gente não perder o tempo dos vídeos.`,
+        pastas.length ? `Pastas:\n${pastas.map((p) => `• ${p.nome}: ${p.url}`).join('\n')}` : 'Pasta: a pasta do Drive do cliente.',
+        'O que fazer:\n1. Abra a pasta e veja os vídeos novos desde a última vez que você conferiu.\n2. Separe os que são prioridade: os que têm data (ex.: Natal, fim de ano, promoção, evento) e os que precisam sair logo.\n3. Escreva na conversa desta demanda quais vídeos são prioridade (nome ou link do vídeo e para quando), para a edição entrar na fila.\n4. Se não tiver nada novo, é só clicar em Feito.',
+        'Quando terminar, clique em Feito.',
+      ].join('\n\n'),
+    };
+  }
   if (r.tipo === 'repost') {
     return {
       titulo: `Repostar nos stories · ${o.clientes.length} cliente${o.clientes.length === 1 ? '' : 's'}`,
