@@ -70,7 +70,7 @@ export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, a
           <summary>Como funciona a pontuação?</summary>
         <div className="rk-regras">
           <div><b>✅ Entregou no prazo: +1</b>Cada demanda entregue até o prazo e <i>marcada como concluída</i> pela Kim ou pelo João vale 1 ponto.</div>
-          <div><b>⏰ Entregou atrasada: −1</b>Cada demanda concluída que foi entregue depois do prazo tira 1 ponto.</div>
+          <div><b>⏰ Entregou atrasada: −1</b>Cada demanda concluída que foi entregue depois do prazo tira 1 ponto. O total nunca fica abaixo de zero.</div>
           <div><b>🚫 Não conta</b>O que ainda não foi entregue, e o que foi entregue mas ainda não foi conferido e concluído.</div>
         </div>
         <p className="small muted" style={{ margin: '10px 0 0' }}>Contam textos, artes, alterações, perfil, planejamento, relatórios e tarefas, pelo mês do prazo. Agendamento e rotinas não contam. Para concorrer ao prêmio, são pelo menos {MIN_ENTREGAS} entregas concluídas no mês.</p>
@@ -130,7 +130,7 @@ function ComoFez({ l, itens, meId, onClose }: { l: RankLinha; itens: Detalhe[]; 
       <div className="rk-contas">
         <div><span className="small muted">Entregues no prazo</span><b>{l.noPrazoN} × (+1) = +{l.noPrazoN}</b></div>
         <div><span className="small muted">Entregues atrasadas</span><b>{l.atrasadas} × (−1) = {l.atrasadas ? `−${l.atrasadas}` : '0'}</b></div>
-        <div><span className="small muted">Total</span><b>{pts(l.total)} ponto{Math.abs(l.total) === 1 ? '' : 's'}</b></div>
+        <div><span className="small muted">Total</span><b>{pts(l.total)} ponto{l.total === 1 ? '' : 's'}</b>{l.noPrazoN < l.atrasadas && <span className="small muted">o total não fica abaixo de zero</span>}</div>
       </div>
       {!itens.length ? <p className="small muted" style={{ margin: 0 }}>Nenhuma demanda entregue e concluída ainda neste mês.</p> : (
         <ul className="rk-itens">

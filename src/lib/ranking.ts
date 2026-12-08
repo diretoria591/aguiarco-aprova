@@ -1,7 +1,7 @@
 /*
  * Ranking do mês: só pontua o que foi ENTREGUE e CONCLUÍDO (a Kim ou o João conferiram e marcaram como concluída).
  * - Cada demanda concluída que foi entregue até o prazo: +1 ponto.
- * - Cada demanda concluída que foi entregue depois do prazo: perde 1 ponto (−1).
+ * - Cada demanda concluída que foi entregue depois do prazo: perde 1 ponto (−1). O total não fica abaixo de zero.
  * O que está aberto (no prazo ou atrasado) e o que foi entregue mas ainda espera conferir não aparece e não pontua.
  * Conta a demanda no mês do prazo. Agendamento e rotinas não contam. Dia 5 fecha o mês anterior e sai a ganhadora.
  */
@@ -32,7 +32,7 @@ export function calcular(pessoas: RankPessoa[], itens: RankItem[], mes: string, 
     const meus = pontuam(itens, p.id, mes);
     const noPrazoN = meus.filter((i) => i.entregue! <= i.due).length;
     const atrasadas = meus.length - noPrazoN;
-    return { id: p.id, nome: p.nome, foto: p.foto ?? null, total: noPrazoN - atrasadas, entregas: meus.length, noPrazoN, atrasadas, posicao: 0, elegivel: meus.length >= MIN_ENTREGAS };
+    return { id: p.id, nome: p.nome, foto: p.foto ?? null, total: Math.max(0, noPrazoN - atrasadas), entregas: meus.length, noPrazoN, atrasadas, posicao: 0, elegivel: meus.length >= MIN_ENTREGAS };
   });
   // quem ainda não tem o mínimo de entregas fica depois; empate: mais no prazo
   linhas.sort((a, b) => Number(b.elegivel) - Number(a.elegivel) || b.total - a.total || b.noPrazoN - a.noPrazoN || a.nome.localeCompare(b.nome, 'pt-BR'));
