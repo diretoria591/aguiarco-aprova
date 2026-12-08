@@ -5,7 +5,7 @@ import { AdminShell } from '@/components/admin/shell';
 import { MeProvider } from '@/components/admin/me';
 import { ConfigWarning } from '@/components/config-warning';
 import { Wordmark } from '@/components/ui';
-import { loadCobrar } from '@/lib/cobrar-server';
+import { loadCobrar, loadCobrarReuniao } from '@/lib/cobrar-server';
 import { loadMonthTasks } from '@/lib/month-tasks';
 import { currentViewer } from '@/lib/auth';
 import { loadPendingPautas } from '@/lib/pautas-pending';
@@ -19,6 +19,7 @@ import { loadPlanCounts } from '@/lib/planejamento-server';
 import { loadNaoLidas, loadSubiCounts } from '@/lib/demandas-server';
 import type { TeamRole } from '@/lib/types';
 import { loadNumerosNovos } from '@/lib/numeros-aviso';
+import { loadNovidades } from '@/lib/novidades-server';
 import { loadFeedbacks } from '@/lib/feedback-server';
 import { agruparAgendar, loadRotina } from '@/lib/rotina-server';
 
@@ -61,7 +62,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   // demandas fixas: cria os pedidos de roteiro do mês (uma vez por mês, sem duplicar)
   await ensureFixos(supabase);
   const [cobrarCount, tasks, pautas, entregas, altCounts, doer, rotCounts, feedback, designCounts, planCounts, subiCounts, naoLidas, perfilCounts, rotina] = await Promise.all([
-    view.sections.includes('cobrar') ? loadCobrar(supabase).then((r) => r.items.length) : 0,
+    view.sections.includes('cobrar') ? Promise.all([loadCobrar(supabase), loadCobrarReuniao(supabase).catch(() => [])]).then(([r, e]) => r.items.length + e.length) : 0,
     loadMonthTasks(supabase, view.owner ? null : view.id),
     // pautas de sábado: lembrete na segunda para quem cuida da estratégia (aba Relatórios)
     view.sections.includes('relatorios') ? loadPendingPautas(supabase, view.owner ? null : view.id) : Promise.resolve([]),
@@ -133,6 +134,9 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       .then((r) => (r.data?.length ? { month: proxMes, items: r.data as { title: string; theme: string }[] } : null), () => null)
     : null;
 
+  // sininho da dona: vídeo da editora, números, relatório e reunião entregues
+  const novidades = view.owner ? await loadNovidades(supabase, view.id, view.name).catch(() => null) : null;
+
   // feedback que os clientes deixaram no fim da área de aprovação (para quem está envolvido)
   const feedbacks = await loadFeedbacks(supabase, view.id).catch(() => []);
 
@@ -145,7 +149,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           tutorial: !!doer.does_changes && !doer.tutorial_demandas_at && view.id === real.id,
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
-        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks}
+        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades}
         extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length + tarefasN, reunioes: rascunhosN }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
     </MeProvider>

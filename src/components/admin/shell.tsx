@@ -9,6 +9,8 @@ import { Icon } from '@/components/icon';
 import { useMe } from './me';
 import { SECTIONS } from '@/lib/sections';
 import { DemandasTutorial } from './demandas-tutorial';
+import { Sino } from './novidades';
+import type { Novidades } from '@/lib/novidades-server';
 import { PontoTutorial } from './ponto-tutorial';
 import { addDays, dayLabel } from '@/lib/alteracoes';
 import { todayYMD } from '@/lib/format';
@@ -62,7 +64,7 @@ export type ShellExtra = {
   reunioes?: number;
 } | null;
 
-export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [] }: {
+export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null }: {
   lembretes?: { month: string; items: { title: string; theme: string }[] } | null;
   /** reuniões com sugestões de demanda esperando revisão */
   reunioes?: { id: string; titulo: string; n: number }[];
@@ -70,6 +72,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   reunioesNav?: boolean;
   feedback?: ShellFeedback; design?: ShellDesign; plan?: ShellPlan; extra?: ShellExtra; pontoTutorial?: boolean;
   numerosNovos?: { month: string; by: string; clients: string[]; latest: string } | null;
+  /** sininho da dona: o que a equipe entregou */
+  novidades?: Novidades | null;
   feedbacks?: { id: string; client_id: string; cliente: string; author: string; body: string; at: string }[];
   children: ReactNode; queueCount?: number; cobrarCount?: number; tasks?: ShellTasks; team?: TeamOption[] | null; pautas?: ShellPauta[]; entregas?: ShellEntregas; alt?: ShellAlt | null;
 }) {
@@ -104,6 +108,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   const can = (k: string) => allowed.has(k);
   const home = links0.find((l) => can(l.key))?.href ?? (alt?.doesChanges ? '/dashboard/demandas' : '/dashboard');
   const badge = (n: number) => (n > 0 ? <span className="nbadge">{n}</span> : null);
+  // Demandas: só um sinal vermelho, sem dizer quantas são (o número assusta)
+  const alerta = (n: number) => (n > 0 ? <span className="ndot" title="Tem coisa para você" aria-label="Tem demanda para você">!</span> : null);
   // a aba Números só aparece na época de preencher (começo do mês) ou quando alguém abre a página
   const showNumeros = can('numeros') && (!!tasks || section === 'numeros');
 
@@ -160,7 +166,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   const fazer = (alt?.minhas ?? 0) + (r?.escrever ?? 0) + (r?.recebidos ?? 0) + (design?.fila ?? 0) + (design?.conferir ?? 0)
     + (plan?.acao ?? 0) + (extra?.perfilMinhas ?? 0) + (extra?.msgFaz ?? 0) + (extra?.rotina ?? 0);
   const conferirN = reviewer ? (r?.revisar ?? 0) + (extra?.perfilConferir ?? 0) : 0;
-  links.unshift({ key: 'demandas', href: '/dashboard/demandas', label: 'Demandas', extra: badge(fazer + (extra?.msgPediu ?? 0) + conferirN), show: true });
+  links.unshift({ key: 'demandas', href: '/dashboard/demandas', label: 'Demandas', extra: alerta(fazer + (extra?.msgPediu ?? 0) + conferirN), show: true });
   // reuniões do Meet → rascunhos de demanda para Kim e João revisarem
   links.splice(1, 0, { key: 'reunioes', href: '/dashboard/reunioes', label: 'Reuniões', extra: badge(extra?.reunioes ?? 0), show: reunioesNav || reviewer || !!me.owner });
 
@@ -191,6 +197,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
                 </select>
               </label>
             )}
+            <Sino data={novidades} profileId={me.viewingAs?.id ?? me.id} viewing={!!me.viewingAs} />
             <span>{me.name}</span>
             <div className="avatar">{initials(me.name)}</div>
             <button className="icon-btn" onClick={logout} title="Sair" aria-label="Sair"><Icon name="out" /></button>
@@ -405,11 +412,11 @@ function HelloBanner({ alt, name, section, greeted }: { alt: ShellAlt | null; na
   const H = greeted ? 'hoje' : 'Hoje';
   if (showMine) {
     if (late.length === 1) mine = <><b>{V} precisa fazer a alteração de {nome(late[0])}.</b> O prazo era {when(late[0].due)}.</>;
-    else if (late.length > 1) mine = <><b>{V} tem {late.length} alterações atrasadas</b> ({names(late)}).</>;
-    else if (hoje.length) mine = <><b>{H} é o prazo de {hoje.length === 1 ? `1 alteração: ${nome(hoje[0])}` : `${hoje.length} alterações (${names(hoje)})`}.</b></>;
-    else mine = <>{V} tem <b>{lista.length} alteraç{lista.length > 1 ? 'ões' : 'ão'} para fazer</b>. A próxima vence {when(rest[0]?.due ?? null) || 'sem prazo'} ({rest[0]?.client}).</>;
-    if (late.length && hoje.length) mine = <>{mine} E {hoje.length} vence{hoje.length > 1 ? 'm' : ''} hoje.</>;
-    if ((late.length || hoje.length) && rest.length) mine = <>{mine} Depois: {rest.length} com prazo mais pra frente.</>;
+    else if (late.length > 1) mine = <><b>{V} tem alterações atrasadas</b> ({names(late)}).</>;
+    else if (hoje.length) mine = <><b>{H} é o prazo de {hoje.length === 1 ? `1 alteração: ${nome(hoje[0])}` : `alterações (${names(hoje)})`}.</b></>;
+    else mine = <>{V} tem <b>alteraç{lista.length > 1 ? 'ões' : 'ão'} para fazer</b>. A próxima vence {when(rest[0]?.due ?? null) || 'sem prazo'} ({rest[0]?.client}).</>;
+    if (late.length && hoje.length) mine = <>{mine} E também tem prazo hoje.</>;
+    if ((late.length || hoje.length) && rest.length) mine = <>{mine} Depois, outras com prazo mais pra frente.</>;
   }
   const filaTxt = showFila ? (
     <>{[alt.encaminhar ? `${alt.encaminhar} pedido${alt.encaminhar > 1 ? 's' : ''} de alteração para encaminhar` : '', alt.revisar ? `${alt.revisar} para revisar` : ''].filter(Boolean).join(' e ')}.</>
@@ -451,10 +458,10 @@ function RoteirosBanner({ data, name, section }: { data: ShellAlt['roteiros'] | 
   const parts: React.ReactNode[] = [];
   if (showMine) {
     parts.push(late.length
-      ? <><b>{late.length} pedido{late.length > 1 ? 's' : ''} para escrever com prazo vencido</b> ({list(late.map((d) => d.client))}).</>
+      ? <><b>Pedido{late.length > 1 ? 's' : ''} para escrever com prazo vencido</b> ({list(late.map((d) => d.client))}).</>
       : hoje.length
         ? <><b>Hoje é o prazo de {list(hoje.map((d) => d.client))}.</b></>
-        : <>Você tem <b>{data.escrever} pedido{data.escrever > 1 ? 's' : ''} para escrever</b>.{next ? <> O próximo vence {dayLabel(next.due)} ({next.client}).</> : null}</>);
+        : <>Você tem <b>pedido{data.escrever > 1 ? 's' : ''} para escrever</b>.{next ? <> O próximo vence {dayLabel(next.due)} ({next.client}).</> : null}</>);
   }
   if (showRec) parts.push(<><b>Chegou {data.recebidos === 1 ? 'o que você pediu' : `${data.recebidos} coisas que você pediu`}</b> para outra pessoa da equipe.</>);
   if (showLate) parts.push(<><b>{data.atrasados.length} pedido{data.atrasados.length > 1 ? 's' : ''} atrasado{data.atrasados.length > 1 ? 's' : ''}:</b> {list(data.atrasados.map((a) => `${a.who} (${a.what})`))}.</>);

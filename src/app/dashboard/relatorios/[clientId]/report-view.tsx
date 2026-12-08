@@ -109,6 +109,13 @@ export function ReportView({ client, month, posts, report, prevMetrics, error }:
           : <span className="status pendente">Rascunho</span>}
         <span style={{ flex: 1 }} />
         <a className="btn line sm" target="_blank" rel="noopener noreferrer" href={meetingLink(client.name, label)}><Icon name="calendar" />Marcar reunião</a>
+        {status === 'pronto' && (report?.reuniao_marcada_em
+          ? <span className="status aprovado">Reunião marcada</span>
+          : <button className="btn line sm" disabled={busy} onClick={async () => {
+            const { error: err } = await createClient().from('relatorios').update({ reuniao_marcada_em: new Date().toISOString(), reuniao_marcada_por: me.name })
+              .eq('client_id', client.id).eq('ref_month', month);
+            if (err) toast(`Não foi possível marcar: ${err.message}`, 'err'); else { toast('Reunião marcada'); router.refresh(); }
+          }}><Icon name="check" />Já marquei a reunião</button>)}
         <button className="btn line sm" disabled={busy || !dirty} onClick={() => save()}>{dirty ? 'Salvar' : 'Salvo'}</button>
         {status === 'pronto'
           ? <button className="btn line sm" disabled={busy} onClick={() => save('rascunho')}>Voltar para rascunho</button>

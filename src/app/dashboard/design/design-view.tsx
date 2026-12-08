@@ -65,7 +65,7 @@ function Fila({ rows, today, meId, reviewer, cliente, clientById, late }: {
   return (
     <>
       <p className="muted small" style={{ margin: '-8px 0 14px' }}>
-        {total ? `Você tem ${total} arte${total > 1 ? 's' : ''} na fila. Escolha o cliente.` : 'Nada na fila agora.'}
+        {total ? `Você tem arte${total > 1 ? "s" : ""} na fila. Escolha o cliente.` : 'Nada na fila agora.'}
         {' '}Abra o texto pelo link do Google Doc, cole o link da arte (Canva ou Drive) e entregue para conferência.
       </p>
       <ClientTabs clients={clients} current={current} hrefFor={(id) => `/dashboard/design?aba=fila&cliente=${id}`} />

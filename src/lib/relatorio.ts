@@ -21,6 +21,9 @@ export interface Relatorio {
   /** Google Slides gerado a partir do relatório pronto. */
   slides_url: string;
   slides_at: string | null;
+  /** reunião com o cliente para apresentar o relatório (marcada por quem) */
+  reuniao_marcada_em?: string | null;
+  reuniao_marcada_por?: string | null;
   /** Quem preencheu os números do Instagram (tela Números). */
   metrics_by: string;
   metrics_at: string | null;
