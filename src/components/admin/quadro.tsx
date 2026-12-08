@@ -11,6 +11,7 @@ import { addDays, dayLabel } from '@/lib/alteracoes';
 import { fmtDate } from '@/lib/format';
 import { FEITO_DIAS, type QuadroCard } from '@/lib/quadro';
 import type { CoresClientes } from '@/lib/cliente-cor';
+import { Avatar } from '@/components/admin/foto';
 
 const primeiro = (n: string) => n.trim().split(/\s+/)[0] || n;
 /** chave do cartão ("d:id") → chave da demanda ("design:id") */
@@ -122,7 +123,7 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId }: 
                       <div className="quadro-tags"><ClientePill nome={c.cliente} cores={cores} /><span className="small muted">Alterações</span></div>
                       <div className="quadro-meta">
                         <span className={late ? 'atrasado' : ''} suppressHydrationWarning>{p}</span>
-                        <span className="quadro-av" title={c.quem}>{primeiro(c.quem).charAt(0).toUpperCase()}</span>
+                        <Avatar id={c.quemId} name={c.quem} className="quadro-av" letras={1} />
                       </div>
                       {botao(() => abrirGrupo(g))}
                     </article>
@@ -136,7 +137,7 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId }: 
                   <div className="quadro-tags"><ClientePill nome={c.cliente} cores={cores} /><span className="small muted">{c.tipo}</span></div>
                   <div className="quadro-meta">
                     <span className={c.late ? 'atrasado' : ''} suppressHydrationWarning>{prazo(c, today)}</span>
-                    <span className="quadro-av" title={c.quem}>{primeiro(c.quem).charAt(0).toUpperCase()}</span>
+                    <Avatar id={c.quemId} name={c.quem} className="quadro-av" letras={1} />
                   </div>
                   {botao(() => abrir(c))}
                 </article>

@@ -1507,3 +1507,11 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 .sino-pop li.novo .sino-item span::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--late);margin-right:6px;vertical-align:1px}
 /* Demandas: aviso sem número (não mostra quantas são) */
 .ndot{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--late);color:#fff;font-size:12px;font-weight:700;line-height:1;margin-left:6px}
+/* fotos da equipe */
+.avatar.com-foto,.quadro-av.com-foto{background:none;overflow:hidden;padding:0}
+.avatar img,.quadro-av img,.foto-prev img,.foto-vazia img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.avatar-btn{border:0;background:none;padding:0;cursor:pointer;border-radius:50%;flex:none;display:inline-flex}
+.avatar-btn:focus-visible{outline:2px solid var(--brown);outline-offset:2px}
+.topbar.has-back .who .avatar-btn{display:none}
+.foto-prev{width:132px;height:132px;border-radius:50%;overflow:hidden;background:var(--sand-2);display:grid;place-items:center}
+.foto-vazia{width:132px;height:132px;border-radius:50%;background:var(--sand);display:grid;place-items:center;font-size:40px;font-weight:600;color:var(--ink);overflow:hidden}

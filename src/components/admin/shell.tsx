@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { firstName, fmtAgo, greet, initials, monthName } from '@/lib/format';
+import { firstName, fmtAgo, greet, monthName } from '@/lib/format';
 import { Icon } from '@/components/icon';
 import { useMe } from './me';
 import { SECTIONS } from '@/lib/sections';
 import { DemandasTutorial } from './demandas-tutorial';
 import { Sino } from './novidades';
+import { FotoPerfil, useFotos } from './foto';
 import type { Novidades } from '@/lib/novidades-server';
 import { PontoTutorial } from './ponto-tutorial';
 import { addDays, dayLabel } from '@/lib/alteracoes';
@@ -107,6 +108,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   const allowed = new Set(me.sections ?? []);
   const can = (k: string) => allowed.has(k);
   const home = links0.find((l) => can(l.key))?.href ?? (alt?.doesChanges ? '/dashboard/demandas' : '/dashboard');
+  const fotos = useFotos();
   const badge = (n: number) => (n > 0 ? <span className="nbadge">{n}</span> : null);
   // Demandas: só um sinal vermelho, sem dizer quantas são (o número assusta)
   const alerta = (n: number) => (n > 0 ? <span className="ndot" title="Tem coisa para você" aria-label="Tem demanda para você">!</span> : null);
@@ -199,7 +201,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
             )}
             <Sino data={novidades} profileId={me.viewingAs?.id ?? me.id} viewing={!!me.viewingAs} />
             <span>{me.name}</span>
-            <div className="avatar">{initials(me.name)}</div>
+            <FotoPerfil id={me.id} name={me.name} temFoto={!!fotos[me.id]} viewing={!!me.viewingAs} />
             <button className="icon-btn" onClick={logout} title="Sair" aria-label="Sair"><Icon name="out" /></button>
           </div>
         </div>
