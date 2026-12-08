@@ -118,7 +118,7 @@ export async function fecharRanking(supabase: SupabaseClient) {
   const { error } = await supabase.from('ranking_ganhadoras').insert({ ref_month: mes, profile_id: g?.id ?? null, nome: g?.nome ?? '', pontos: g ? pts(g.total) : 0, podio });
   if (error) return error.message;
   const { data: dono } = await supabase.from('profiles').select('id').eq('owner', true).limit(1).maybeSingle();
-  const lista = linhas.map((l) => `${l.posicao}º ${l.nome}: ${pts(l.total)} pts${l.elegivel ? '' : ' (menos de 5 entregas)'}`).join('\n');
+  const lista = linhas.map((l) => `${l.posicao}º ${l.nome}: ${pts(l.total)} pts${l.elegivel ? '' : ' (menos de 5 entregas concluídas)'}`).join('\n');
   const nomeMes = mesNome(mes);
   if (dono) await teamMail(supabase, (dono as { id: string }).id, {
     tag: 'RANKING', subject: g ? `Ganhadora de ${nomeMes}: ${g.nome} 🏆` : `Ranking de ${nomeMes}: sem ganhadora`,
@@ -127,9 +127,9 @@ export async function fecharRanking(supabase: SupabaseClient) {
   }).catch(() => null);
   if (g) await Promise.all(pessoas.map((p) => teamMail(supabase, p.id, {
     tag: 'RANKING', subject: p.id === g.id ? `Você ganhou o ranking de ${nomeMes}! 🏆` : `Ranking de ${nomeMes}: a ganhadora é a ${g.nome}`,
-    lead: p.id === g.id ? `Parabéns! Você foi a que mais se destacou em ${nomeMes}: entregou no prazo, sem retrabalho e com muita coisa entregue. O presente vem com todo carinho da Kim. 🎁`
+    lead: p.id === g.id ? `Parabéns! Você foi a que mais se destacou em ${nomeMes}: foi quem mais entregou no prazo. O presente vem com todo carinho da Kim. 🎁`
       : `O ranking de ${nomeMes} fechou e a ganhadora é a ${g.nome}. O ranking de ${mesNome(hoje.slice(0, 7))} já começou: bora!`,
-    extra: lista, button: 'Abrir o ranking', path: '/dashboard/ranking', foot: 'Conta no ranking: entregar no prazo, sem precisar refazer, e entregar bastante.', key: `ranking-${mes}-${p.id}`,
+    extra: lista, button: 'Abrir o ranking', path: '/dashboard/ranking', foot: 'No ranking: cada demanda entregue no prazo e concluída vale +1; entregue atrasada, −1.', key: `ranking-${mes}-${p.id}`,
   }).catch(() => null)));
   return `${mes}: ${g?.nome ?? 'sem ganhadora'}`;
 }
