@@ -14,7 +14,7 @@ import { addMember, removeMember } from './actions';
 import { SECTIONS, allowedSections } from '@/lib/sections';
 import { WEEKDAYS } from '@/lib/alteracoes';
 
-export function TeamView({ team, canManage }: { team: Profile[]; canManage: boolean }) {
+export function TeamView({ team, clients = [], canManage }: { team: Profile[]; clients?: { id: string; name: string }[]; canManage: boolean }) {
   const me = useMe();
   const router = useRouter();
   const { toast, confirm } = useUI();
@@ -85,6 +85,7 @@ export function TeamView({ team, canManage }: { team: Profile[]; canManage: bool
                 </div>
               )}
               {isAdmin && <DeliveryRow u={u} />}
+              {isAdmin && u.does_scheduling && <AgendaRow u={u} clients={clients} />}
             </div>
           ))}
         </section>
@@ -220,6 +221,44 @@ function DeliveryRow({ u }: { u: Profile }) {
             onChange={(e) => setJob(e.target.value)} onBlur={() => job !== (u.job ?? '') && save({ job: job.trim() })} />
         </>
       )}
+    </div>
+  );
+}
+
+/** Divisão do agendamento: o que essa pessoa agenda (stories, clientes da lista, o resto). */
+function AgendaRow({ u, clients }: { u: Profile; clients: { id: string; name: string }[] }) {
+  const router = useRouter();
+  const { toast } = useUI();
+  const lista = u.agenda_clientes ?? [];
+  const nome = (u.nickname || u.name).split(/\s+/)[0];
+  async function save(patch: Partial<Profile>, msg: string) {
+    const { error } = await createClient().from('profiles').update(patch).eq('id', u.id);
+    if (error) return toast(/agenda_/.test(error.message) ? 'Falta ativar a divisão do agendamento no banco.' : 'Não foi possível salvar.', 'err');
+    toast(msg);
+    router.refresh();
+  }
+  const nomeDe = (id: string) => clients.find((c) => c.id === id)?.name ?? 'Cliente removido';
+  return (
+    <div className="perm-row deliv-row" role="group" aria-label={`O que ${u.name} agenda`}>
+      <span className="small muted">Agenda:</span>
+      <button className={u.agenda_stories ? 'on' : ''} aria-pressed={!!u.agenda_stories}
+        onClick={() => save({ agenda_stories: !u.agenda_stories }, u.agenda_stories ? `${nome} não recebe mais todos os stories` : `Todos os stories vão para ${nome}`)}>
+        {u.agenda_stories ? 'Todos os stories ✓' : 'Todos os stories'}
+      </button>
+      <button className={u.agenda_resto ? 'on' : ''} aria-pressed={!!u.agenda_resto}
+        onClick={() => save({ agenda_resto: !u.agenda_resto }, u.agenda_resto ? `${nome} não recebe mais o resto` : `O que não tem dona vai para ${nome}`)}>
+        {u.agenda_resto ? 'Todo o resto ✓' : 'Todo o resto'}
+      </button>
+      {lista.map((id) => (
+        <button key={id} className="on" title="Tirar este cliente" onClick={() => save({ agenda_clientes: lista.filter((x) => x !== id) }, `${nomeDe(id)} saiu da lista de ${nome}`)}>
+          {nomeDe(id)} ✕
+        </button>
+      ))}
+      <select className="input sm" aria-label={`Adicionar cliente para ${nome} agendar`} value=""
+        onChange={(e) => e.target.value && save({ agenda_clientes: [...lista, e.target.value] }, `${nomeDe(e.target.value)} vai para ${nome}`)}>
+        <option value="">+ Cliente que {nome} agenda…</option>
+        {clients.filter((c) => !lista.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addMonths, currentMonth, ymdOf } from './format';
 import { addDays } from './alteracoes';
 import { clientsWithContent } from './month-tasks';
+import { quemAgenda, toAgendadores } from './agenda-divisao';
 
 /*
  * Demandas da rotina (não são pedidos de ninguém, saem sozinhas):
@@ -52,15 +53,17 @@ async function loadRelatorios(supabase: SupabaseClient, meId: string): Promise<R
 }
 
 async function loadAgendar(supabase: SupabaseClient, meId: string): Promise<AgendarDemanda[]> {
-  const { data: me } = await supabase.from('profiles').select('*').eq('id', meId).maybeSingle();
-  if (!(me as { does_scheduling?: boolean } | null)?.does_scheduling) return [];
+  // '*': funciona com ou sem as colunas da divisão do agendamento
+  const { data: team } = await supabase.from('profiles').select('*').eq('does_scheduling', true);
+  const ags = toAgendadores((team ?? []) as Parameters<typeof toAgendadores>[0]);
+  if (!ags.some((a) => a.id === meId)) return [];
   const { data, error } = await supabase.from('posts')
     .select('id, client_id, title, format, scheduled_date, publish_at, approved_at, schedule_note, clients(name)')
     .eq('status', 'approved').eq('is_roteiro', false).is('scheduled_at', null)
     .order('scheduled_date', { ascending: true, nullsFirst: false });
   if (error) return [];
   type Row = { id: string; client_id: string; title: string; format: string; scheduled_date: string | null; publish_at: string | null; approved_at: string | null; schedule_note: string | null; clients: { name: string } | { name: string }[] | null };
-  return ((data ?? []) as Row[]).map((p) => {
+  return ((data ?? []) as Row[]).filter((p) => quemAgenda(p, ags).includes(meId)).map((p) => {
     const cli = Array.isArray(p.clients) ? p.clients[0] : p.clients;
     const publish = p.publish_at ? ymdOf(p.publish_at) : p.scheduled_date;
     const aprovado = p.approved_at ? ymdOf(p.approved_at) : null;
