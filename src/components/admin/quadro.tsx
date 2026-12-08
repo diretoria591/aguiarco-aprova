@@ -52,19 +52,21 @@ function fimProximaSemana(today: string) {
 /**
  * Quadro da equipe (só leitura), por prazo: vencido, hoje, amanhã, até a próxima semana e depois; com filtro por pessoa.
  */
-export function Quadro({ cards, rows = [], today, cores, equipe = true }: {
+export function Quadro({ cards, rows = [], today, cores, equipe = true, meId }: {
   cards: QuadroCard[]; today: string; cores?: CoresClientes;
   /** demandas abertas completas: abrem ao clicar no cartão */
   rows?: DemandaRow[];
   /** false: quadro só da pessoa (sem escolher quem) */ equipe?: boolean;
+  /** quem está vendo: a demanda dela abre pronta para trabalhar */ meId?: string;
 }) {
   const router = useRouter();
   const [who, setWho] = useState('');
   const [sel, setSel] = useState<QuadroCard | null>(null);
-  /** "Meu quadro" (quem não revisa): o cartão leva direto para a demanda aberta em "Para eu fazer", pronta para trabalhar */
-  const irPara = (c: QuadroCard) => router.push(`/dashboard/demandas?aba=fazer&prazo=tudo&abrir=${encodeURIComponent(rowKey(c.key))}`);
-  const abrir = (c: QuadroCard) => (c.href ? router.push(c.href) : equipe || c.col === 'feito' ? setSel(c) : irPara(c));
-  const abrirGrupo = (g: QuadroCard[]) => (equipe ? setGrupo(g) : irPara(g[0]));
+  /** demanda minha: abre ela sozinha, pronta para trabalhar (no quadro da equipe, a dos outros abre aqui mesmo para ver) */
+  const minha = (c: QuadroCard) => !equipe || (!!meId && c.quemId === meId);
+  const irPara = (g: QuadroCard[]) => router.push(`/dashboard/demandas?aba=fazer&abrir=${g.map((c) => rowKey(c.key)).join(',')}`);
+  const abrir = (c: QuadroCard) => (c.href ? router.push(c.href) : c.col !== 'feito' && minha(c) ? irPara([c]) : setSel(c));
+  const abrirGrupo = (g: QuadroCard[]) => (minha(g[0]) ? irPara(g) : setGrupo(g));
   /** botão visível "Abrir" dentro do cartão (o cartão inteiro também abre) */
   const botao = (fn: () => void) => (
     <button type="button" className="btn sm quadro-abrir" onClick={(e) => { e.stopPropagation(); fn(); }}><Icon name="eye" />Abrir</button>

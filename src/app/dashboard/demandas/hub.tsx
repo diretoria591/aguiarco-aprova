@@ -21,7 +21,6 @@ import { Quadro } from '@/components/admin/quadro';
 import type { CoresClientes } from '@/lib/cliente-cor';
 import { BuscaDemandas } from '@/components/admin/busca-demandas';
 import { DriveProvider, type DrivesClientes } from '@/components/admin/cliente-drive';
-import { ClienteChips, MesNav, type ClienteOpcao } from '@/components/admin/filtros-demanda';
 import { DemandaCompacta } from '@/components/admin/demanda-compacta';
 import { DesignStatusTag } from '@/components/admin/design-ui';
 import { designTitle } from '@/lib/design';
@@ -33,11 +32,10 @@ import { EdicoesPedidas, PedirEdicao, type Editora } from '@/components/admin/ed
 import type { EdicaoPedido } from '@/lib/edicoes';
 import { TarefaItem, type Tarefa } from '@/components/admin/tarefa-ui';
 
-export type Prazo = 'hoje' | 'semana' | 'tudo';
 export type HubAba = 'fazer' | 'pedi' | 'nova' | 'quadro' | 'conferir' | 'equipe' | 'concluidas';
 
 const ABAS: Record<HubAba, { label: string; icon: IconName; hint: string }> = {
-  fazer: { label: 'Para eu fazer', icon: 'check', hint: 'Tudo o que está com você: textos, artes, alterações, perfil, planejamento, relatórios e agendamentos.' },
+  fazer: { label: 'Demanda', icon: 'check', hint: '' },
   pedi: { label: 'Que eu pedi', icon: 'send', hint: '' },
   nova: { label: 'Nova demanda', icon: 'plus', hint: 'Escolha o que você precisa.' },
   quadro: { label: 'Quadro da equipe', icon: 'layers', hint: 'A equipe toda pelo prazo: vencido, vence hoje, amanhã e até a próxima semana. Clique no cartão para abrir.' },
@@ -60,19 +58,14 @@ const NOVAS: { key: NovaKey; icon: IconName; title: string; sub: string; reviewe
 ];
 const TEXTO_TIPOS: Record<'texto' | 'roteiro' | 'stories', PedidoTipo[]> = { texto: ['copy', 'legenda', 'texto'], roteiro: ['roteiro'], stories: ['stories'] };
 
-export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe, cores, drives, filtros, quadro, quadroRows, concluidas, edicoes }: {
+export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe, cores, drives, achou = true, quadro, quadroRows, concluidas, edicoes }: {
   aba: HubAba; abas: HubAba[]; reviewer: boolean; meId: string; today: string; children?: ReactNode;
   /** cor de cada cliente */
   cores?: CoresClientes;
   /** pasta de fotos e vídeos de cada cliente no Drive */
   drives?: DrivesClientes;
-  /** Para eu fazer: botões de cliente e mês (filtro no servidor, pela URL) */
-  filtros?: {
-    opcoes: ClienteOpcao[]; cliente: string; mes: string; atual: string;
-    /** o que a pessoa escolheu e o que está aparecendo (sem nada hoje, aparece a semana) */
-    prazo: Prazo; mostrando: Prazo; vazioHoje: boolean; fimSemana: string;
-    contagem: { hoje: number; atrasadas: number; semana: number; tudo: number };
-  };
+  /** demanda aberta pelo quadro: achou (false = já saiu das suas demandas) */
+  achou?: boolean;
   fazer?: { artes: DesignPedido[]; planos: Planejamento[]; relatorios?: RelatorioDemanda[]; agendar?: AgendarGrupo[]; tarefas?: Tarefa[] };
   pedi?: { rows: DemandaRow[]; error: string | null };
   nova?: { writers: Writer[]; designers: Designer[]; doers: Doer[]; estrategistas: Estrategista[]; clients: C[]; planClients: { id: string; name: string; strategist_id: string | null }[]; month: string };
@@ -95,60 +88,24 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
       </div>
       <div className="tabs" role="tablist">
         {abas.map((k) => (
-          <Link key={k} href={`/dashboard/demandas?aba=${k}`} className={`tab${k === aba ? ' on' : ''}`} role="tab" aria-selected={k === aba}>
+          <Link key={k} href={`/dashboard/demandas?aba=${k}`} className={`tab${k === aba || (k === 'quadro' && aba === 'fazer') ? ' on' : ''}`} role="tab" aria-selected={k === aba}>
             {k === 'quadro' && !reviewer ? 'Meu quadro' : ABAS[k].label}
           </Link>
         ))}
       </div>
-      {aba !== 'nova' && aba !== 'pedi' && <BuscaDemandas today={today} reviewer={reviewer} cores={cores} />}
+      {aba !== 'nova' && aba !== 'pedi' && aba !== 'fazer' && <BuscaDemandas today={today} reviewer={reviewer} cores={cores} />}
       {ABAS[aba].hint && aba !== 'fazer' && <p className="muted small" style={{ margin: '-8px 0 14px' }}>
         {aba === 'quadro' && !reviewer ? 'Suas demandas pelo prazo: vencido, vence hoje, amanhã e até a próxima semana. Clique no cartão para abrir.' : ABAS[aba].hint}
       </p>}
 
       {aba === 'fazer' && fazer && (
         <>
-          {filtros && (() => {
-            const url = (cliente: string, mes: string, prazo: Prazo = filtros.prazo) =>
-              `/dashboard/demandas?aba=fazer${prazo !== 'hoje' ? `&prazo=${prazo}` : ''}${cliente ? `&cliente=${encodeURIComponent(cliente)}` : ''}${mes && prazo === 'tudo' ? `&mes=${mes}` : ''}`;
-            const c = filtros.contagem;
-            const PRAZOS: { k: Prazo; label: string; n: number; hot?: boolean }[] = [
-              { k: 'hoje', label: 'Entregar hoje', n: c.hoje, hot: c.atrasadas > 0 },
-              { k: 'semana', label: 'Esta semana', n: c.semana },
-              { k: 'tudo', label: 'Tudo', n: c.tudo },
-            ];
-            return (
-              <>
-                <div className="prazo-tabs" role="tablist" aria-label="Prazo">
-                  {PRAZOS.map((p) => (
-                    <Link key={p.k} href={url(filtros.cliente, filtros.mes, p.k)} scroll={false} role="tab" aria-selected={filtros.prazo === p.k}
-                      className={`prazo-tab${filtros.prazo === p.k ? ' on' : ''}${p.hot ? ' hot' : ''}`}>
-                      {p.label} <span>{p.n}</span>
-                    </Link>
-                  ))}
-                </div>
-                {filtros.prazo === 'hoje' && !filtros.vazioHoje && (
-                  <p className="prazo-msg">
-                    {c.atrasadas > 0
-                      ? <><b>Prioridade: {c.atrasadas} atrasada{c.atrasadas > 1 ? 's' : ''}.</b> Comece por elas (estão em vermelho) e depois o que vence hoje.</>
-                      : <><b>Foco de hoje:</b> {c.hoje} demanda{c.hoje > 1 ? 's' : ''} para entregar hoje. O resto da semana está em “Esta semana”.</>}
-                  </p>
-                )}
-                {filtros.vazioHoje && (
-                  <p className="prazo-msg ok">
-                    <b>Nada para entregar hoje.</b>{' '}
-                    {c.semana > 0
-                      ? <>Que tal adiantar? Aqui está o que vence até {dayLabel(filtros.fimSemana, true)}, começando pelo prazo mais perto.</>
-                      : <>E nada até {dayLabel(filtros.fimSemana, true)} também. {c.tudo > 0 ? <>Veja o que vem depois em <Link href={url(filtros.cliente, '', 'tudo')}>Tudo</Link>.</> : 'Tudo em dia!'}</>}
-                  </p>
-                )}
-                {filtros.prazo === 'semana' && (
-                  <p className="prazo-msg">O que vence até {dayLabel(filtros.fimSemana, true)} (e o que está atrasado). Dá para adiantar, começando pelo prazo mais perto.</p>
-                )}
-                {filtros.prazo === 'tudo' && <MesNav valor={filtros.mes} atual={filtros.atual} href={(m) => url(filtros.cliente, m)} dica={filtros.mes ? 'pelo prazo de cada demanda' : undefined} />}
-                <ClienteChips itens={filtros.opcoes} valor={filtros.cliente} cores={cores} href={(cl) => url(cl, filtros.mes)} />
-              </>
-            );
-          })()}
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap', margin: '-4px 0 14px' }}>
+            <Link className="btn sm line" href="/dashboard/demandas?aba=quadro"><Icon name="left" />Voltar para o {reviewer ? 'quadro' : 'meu quadro'}</Link>
+          </div>
+          {!achou && (
+            <div className="card empty"><p style={{ margin: 0 }}>Esta demanda não está mais com você: já foi entregue ou mudou de pessoa. Volte para o quadro para ver o que está aberto.</p></div>
+          )}
           {!!fazer.tarefas?.length && (
             <section className="rp-section">
               <h2>Tarefas · {fazer.tarefas.length}</h2>
@@ -207,7 +164,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
 
       {aba === 'conferir' && conferir && <Conferir c={conferir} today={today} meId={meId} />}
 
-      {aba === 'quadro' && quadro && <Quadro cards={quadro} rows={quadroRows} today={today} cores={cores} equipe={reviewer} />}
+      {aba === 'quadro' && quadro && <Quadro cards={quadro} rows={quadroRows} today={today} cores={cores} equipe={reviewer} meId={meId} />}
 
       {aba === 'concluidas' && concluidas && <Concluidas c={concluidas} reviewer={reviewer} today={today} cores={cores} />}
 
@@ -421,7 +378,7 @@ function AgendarItem({ g, today, cores }: { g: AgendarGrupo; today: string; core
   const hora = (iso: string | null) => (iso ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '');
   const n = g.posts.length;
   return (
-    <DemandaCompacta cliente={g.cliente} tipo="Agendar" cores={cores}
+    <DemandaCompacta alvo={`agendar:${g.client_id}`} cliente={g.cliente} tipo="Agendar" cores={cores}
       titulo={`Agendar ${g.cliente} · ${n} conteúdo${n > 1 ? 's' : ''}`}
       status={prazoTag(g.due, today, 'Sem data de publicação')}>
       <div className="card" style={{ padding: '14px 16px', display: 'grid', gap: 10 }}>
@@ -452,7 +409,7 @@ function AgendarItem({ g, today, cores }: { g: AgendarGrupo; today: string; core
 /** Relatório do mês de um cliente da estrategista (prazo dia 5; some quando o relatório fica pronto). */
 function RelatorioItem({ r, today, cores }: { r: RelatorioDemanda; today: string; cores?: CoresClientes }) {
   return (
-    <DemandaCompacta cliente={r.cliente} tipo="Relatório" cores={cores}
+    <DemandaCompacta alvo={`relatorio:${r.client_id}`} cliente={r.cliente} tipo="Relatório" cores={cores}
       titulo={`Relatório de ${monthName(r.month)}${r.numeros ? ' · números prontos' : ' · aguardando os números'}`}
       status={prazoTag(r.due, today, '')}>
       <div className="card" style={{ padding: '14px 16px', display: 'grid', gap: 8 }}>

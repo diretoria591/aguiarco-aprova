@@ -15,7 +15,7 @@ type Filtro = 'andamento' | 'conferir' | 'concluidas' | 'todas';
 
 /** Onde a demanda é conferida/acompanhada (dentro de Demandas sempre que dá). */
 function hrefFor(r: DemandaRow, reviewer: boolean) {
-  if (!reviewer) return '/dashboard/demandas?aba=fazer';
+  if (!reviewer) return `/dashboard/demandas?aba=fazer&abrir=${r.kind}:${r.id}`;
   if (r.estado === 'conferir' && r.kind !== 'alteracao') return '/dashboard/demandas?aba=conferir';
   if (r.kind === 'alteracao') return '/dashboard/alteracoes';
   if (r.kind === 'planejamento') return '/dashboard/planejamento';

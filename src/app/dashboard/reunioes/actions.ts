@@ -54,7 +54,7 @@ export async function aprovarRascunho(input: { id: string; titulo: string; descr
     const warn = p.id !== u.id ? await teamMail(supabase, p.id, {
       tag: 'TAREFA NOVA', subject: `Tarefa: ${input.titulo.trim().slice(0, 120)}`,
       lead: `${u.name} te passou uma tarefa${reuniao?.titulo ? ` da reunião “${reuniao.titulo}”` : ''}: ${input.titulo.trim()}.${prazo}`,
-      extra: input.descricao.trim().slice(0, 800), button: 'Abrir em Para eu fazer', path: '/dashboard/demandas?aba=fazer&prazo=tudo',
+      extra: input.descricao.trim().slice(0, 800), button: 'Abrir a tarefa', path: `/dashboard/demandas?aba=fazer&abrir=tarefa:${t.id}`,
       foot: 'Quando terminar, marque como Feito na própria tarefa.', key: `tarefa:${t.id}`,
     }).catch(() => null) : null;
     refresh();

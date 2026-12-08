@@ -24,7 +24,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
   useEffect(() => {
     if (!chaves) return;
     const pedida = new URLSearchParams(window.location.search).get('abrir');
-    if (!pedida || !chaves.split('|').includes(pedida)) return;
+    if (!pedida || !pedida.split(',').some((k) => chaves.split('|').includes(k))) return;
     setOpen(true);
     const t = setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
     return () => clearTimeout(t);
