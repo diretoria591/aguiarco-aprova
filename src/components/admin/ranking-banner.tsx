@@ -30,9 +30,9 @@ export function RankingBanner({ data, name, profileId, viewing }: { data: Rankin
 
   let msg: React.ReactNode;
   if (!data.elegivel) {
-    msg = <>No ranking deste mês você ainda não tem as 5 entregas mínimas para concorrer ao presente. Cada demanda entregue no prazo conta!</>;
+    msg = <>No ranking deste mês você ainda não tem as 5 entregas concluídas para concorrer ao presente. Cada demanda entregue antes do prazo vale 15 pontos (no dia, 10)!</>;
   } else if (um) {
-    msg = <>Você está em <b>1º lugar</b> no ranking do mês, com {data.pontos} pontos{data.atras ? <>. {data.atras.diff <= 3 ? <><b>A {data.atras.nome} está colada</b>, só {data.atras.diff} ponto{data.atras.diff === 1 ? '' : 's'} atrás</> : <>A {data.atras.nome} está {data.atras.diff} pontos atrás</>}</> : null}. Continue assim: entregando no prazo, e se der, antes! 💪</>;
+    msg = <>Você está em <b>1º lugar</b> no ranking do mês, com {data.pontos} pontos{data.atras ? <>. {data.atras.diff <= 10 ? <><b>A {data.atras.nome} está colada</b>, só {data.atras.diff} ponto{data.atras.diff === 1 ? '' : 's'} atrás</> : <>A {data.atras.nome} está {data.atras.diff} pontos atrás</>}</> : null}. Continue assim: entregando no prazo, e se der, antes! 💪</>;
   } else {
     const p = data.passar;
     const quando = p?.ultimo ? (p.ultimo === hoje ? 'hoje' : p.ultimo === undefined ? '' : dayLabel(p.ultimo)) : '';

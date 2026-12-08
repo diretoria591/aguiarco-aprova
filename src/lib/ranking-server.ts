@@ -127,9 +127,9 @@ export async function fecharRanking(supabase: SupabaseClient) {
   }).catch(() => null);
   if (g) await Promise.all(pessoas.map((p) => teamMail(supabase, p.id, {
     tag: 'RANKING', subject: p.id === g.id ? `Você ganhou o ranking de ${nomeMes}! 🏆` : `Ranking de ${nomeMes}: a ganhadora é a ${g.nome}`,
-    lead: p.id === g.id ? `Parabéns! Você foi a que mais se destacou em ${nomeMes}: foi quem mais entregou no prazo. O presente vem com todo carinho da Kim. 🎁`
+    lead: p.id === g.id ? `Parabéns! Você foi a que mais se destacou em ${nomeMes}: foi quem mais pontuou: entregou no prazo (e antes!) e sem retrabalho. O presente vem com todo carinho da Kim. 🎁`
       : `O ranking de ${nomeMes} fechou e a ganhadora é a ${g.nome}. O ranking de ${mesNome(hoje.slice(0, 7))} já começou: bora!`,
-    extra: lista, button: 'Abrir o ranking', path: '/dashboard/ranking', foot: 'No ranking: cada demanda entregue no prazo e concluída vale +1; entregue atrasada, −1.', key: `ranking-${mes}-${p.id}`,
+    extra: lista, button: 'Abrir o ranking', path: '/dashboard/ranking', foot: 'No ranking: antes do prazo +15, no dia +10, atrasada −5 e sem retrabalho +5 a mais (só o que foi concluído).', key: `ranking-${mes}-${p.id}`,
   }).catch(() => null)));
   return `${mes}: ${g?.nome ?? 'sem ganhadora'}`;
 }

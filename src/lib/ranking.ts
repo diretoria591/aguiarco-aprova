@@ -1,7 +1,8 @@
 /*
  * Ranking do mês: só pontua o que foi ENTREGUE e CONCLUÍDO (a Kim ou o João conferiram e marcaram como concluída).
- * - Cada demanda concluída que foi entregue até o prazo: +1 ponto.
- * - Cada demanda concluída que foi entregue depois do prazo: perde 1 ponto (−1). O total não fica abaixo de zero.
+ * - Entregue antes do prazo: +15. No dia do prazo: +10. Atrasada: −5.
+ * - Não voltou para ajuste (sem retrabalho): +5 a mais.
+ * O total do mês não fica abaixo de zero.
  * O que está aberto (no prazo ou atrasado) e o que foi entregue mas ainda espera conferir não aparece e não pontua.
  * Conta a demanda no mês do prazo. Agendamento e rotinas não contam. Dia 5 fecha o mês anterior e sai a ganhadora.
  */
@@ -9,6 +10,8 @@
 export const MIN_ENTREGAS = 5;
 /** Depois de "Já vi", o aviso volta depois desses dias (ou na hora, se alguém passar). */
 export const AVISO_DIAS = 3;
+/** Pontos de cada entrega concluída. */
+export const PONTOS = { antes: 15, noDia: 10, atrasada: -5, semRetrabalho: 5 } as const;
 
 export type RankItem = { id: string; profile_id: string; titulo: string; due: string; entregue: string | null; retrabalho: boolean; /** entregue, mas ainda falta conferir e marcar como concluída: não conta */ conferir?: boolean };
 export type RankPessoa = { id: string; nome: string; dias: number[]; foto?: string | null; max?: number | null };
@@ -17,10 +20,13 @@ export type RankLinha = {
   total: number;
   /** concluídas no mês */
   entregas: number;
-  /** concluídas entregues até o prazo (+1 cada) */
+  /** concluídas entregues até o prazo (antes + no dia) */
   noPrazoN: number;
-  /** concluídas entregues depois do prazo (−1 cada) */
+  antes: number; noDia: number;
+  /** concluídas entregues depois do prazo */
   atrasadas: number;
+  /** concluídas que não voltaram para ajuste */
+  semRetrabalho: number;
   posicao: number; elegivel: boolean;
 };
 
@@ -30,9 +36,15 @@ const pontuam = (itens: RankItem[], id: string, mes: string) => itens.filter((i)
 export function calcular(pessoas: RankPessoa[], itens: RankItem[], mes: string, _hoje?: string): RankLinha[] {
   const linhas = pessoas.map((p): RankLinha => {
     const meus = pontuam(itens, p.id, mes);
-    const noPrazoN = meus.filter((i) => i.entregue! <= i.due).length;
-    const atrasadas = meus.length - noPrazoN;
-    return { id: p.id, nome: p.nome, foto: p.foto ?? null, total: Math.max(0, noPrazoN - atrasadas), entregas: meus.length, noPrazoN, atrasadas, posicao: 0, elegivel: meus.length >= MIN_ENTREGAS };
+    const antes = meus.filter((i) => i.entregue! < i.due).length;
+    const noDia = meus.filter((i) => i.entregue === i.due).length;
+    const atrasadas = meus.length - antes - noDia;
+    const semRetrabalho = meus.filter((i) => !i.retrabalho).length;
+    const bruto = antes * PONTOS.antes + noDia * PONTOS.noDia + atrasadas * PONTOS.atrasada + semRetrabalho * PONTOS.semRetrabalho;
+    return {
+      id: p.id, nome: p.nome, foto: p.foto ?? null, total: Math.max(0, bruto), entregas: meus.length,
+      noPrazoN: antes + noDia, antes, noDia, atrasadas, semRetrabalho, posicao: 0, elegivel: meus.length >= MIN_ENTREGAS,
+    };
   });
   // quem ainda não tem o mínimo de entregas fica depois; empate: mais no prazo
   linhas.sort((a, b) => Number(b.elegivel) - Number(a.elegivel) || b.total - a.total || b.noPrazoN - a.noPrazoN || a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -61,12 +73,14 @@ export function paraPassar(pessoas: RankPessoa[], itens: RankItem[], mes: string
   return { alvo, k: 0, itens: [] as RankItem[] };
 }
 
-export type DetalheSit = 'prazo' | 'atrasada';
+export type DetalheSit = 'antes' | 'prazo' | 'atrasada';
+/** Quanto a demanda valeu. */
+export const valor = (d: Detalhe) => (d.sit === 'antes' ? PONTOS.antes : d.sit === 'prazo' ? PONTOS.noDia : PONTOS.atrasada) + (d.retrabalho ? 0 : PONTOS.semRetrabalho);
 export type Detalhe = RankItem & { sit: DetalheSit };
 
 /** Como a pessoa fez os pontos: só as demandas que pontuaram (mais recentes primeiro). */
 export function detalhar(p: RankPessoa, itens: RankItem[], mes: string, _hoje?: string): Detalhe[] {
   return pontuam(itens, p.id, mes)
-    .map((i): Detalhe => ({ ...i, sit: i.entregue! <= i.due ? 'prazo' : 'atrasada' }))
+    .map((i): Detalhe => ({ ...i, sit: i.entregue! < i.due ? 'antes' : i.entregue === i.due ? 'prazo' : 'atrasada' }))
     .sort((a, b) => b.entregue!.localeCompare(a.entregue!));
 }
