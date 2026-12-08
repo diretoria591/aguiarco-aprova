@@ -65,7 +65,7 @@ export function GravacaoView({ token, initial }: { token: string; initial: Grava
                 {r.notes && <div className="muted small" style={{ marginTop: 8 }}>Obs.: <Linkify text={r.notes} /></div>}
                 <div className="rt-links">
                   {r.content_url && <a href={r.content_url} target="_blank" rel="noreferrer"><Icon name="doc" />{r.content_name || 'Roteiro'}</a>}
-                  {r.ref_url && <a href={r.ref_url} target="_blank" rel="noreferrer"><Icon name="ext" />Inspiração</a>}
+                  {r.ref_url && <a href={r.ref_url} target="_blank" rel="noreferrer"><Icon name="link" />Inspiração</a>}
                 </div>
                 <button className="btn block" style={{ marginTop: 12 }} onClick={() => setOpen(r)}><Icon name="upload" />Entregar material</button>
               </div>

@@ -156,7 +156,7 @@ export function ClientArea({ client, team, selfRecord, justSaved, roteiros, init
                 {r.delivered_at && <div className="rt-meta">Entregue por {r.delivered_by || 'equipe'} {fmtDate(r.delivered_at)}{r.delivery_note ? ` · “${r.delivery_note}”` : ''}</div>}
                 <div className="rt-links">
                   {r.content_url && <a href={r.content_url} target="_blank" rel="noreferrer"><Icon name="doc" />{r.content_name || 'Roteiro'}</a>}
-                  {r.ref_url && <a href={r.ref_url} target="_blank" rel="noreferrer"><Icon name="ext" />Inspiração</a>}
+                  {r.ref_url && <a href={r.ref_url} target="_blank" rel="noreferrer"><Icon name="link" />Inspiração</a>}
                   {r.video_url && <a href={r.video_url} target="_blank" rel="noreferrer"><Icon name="video" />Vídeo {type ?? ''}</a>}
                   {r.photos_url && <a href={r.photos_url} target="_blank" rel="noreferrer"><Icon name="image" />Fotos</a>}
                   {r.cover_url && <a href={r.cover_url} target="_blank" rel="noreferrer"><Icon name="image" />Capa</a>}
