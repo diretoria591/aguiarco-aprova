@@ -26,10 +26,10 @@ export function AutomaticasView({ hoje, carga, autos, ciclos, clientes, escritor
   return (
     <>
       <div className="hello">
-        <div><p className="eyebrow">Todo mês, sozinho</p><h1><b>Demandas automáticas</b></h1></div>
+        <div><p className="eyebrow"><a href="/dashboard/demandas?aba=nova">Demandas</a> · sobem sozinhas todo mês</p><h1><b>Demandas do mês</b></h1></div>
       </div>
       <p className="muted" style={{ margin: '0 0 6px', maxWidth: 820 }}>
-          Todo mês o Aprova sobe sozinho os <b>calendários de conteúdo</b> ({nCal} clientes) e os <b>roteiros</b> ({nRot} clientes), com os prazos
+          Configuração (só para você e o João). Para a equipe, as demandas aparecem normalmente em Demandas, com briefing. Todo mês o Aprova sobe sozinho os <b>calendários de conteúdo</b> ({nCal} clientes) e os <b>roteiros</b> ({nRot} clientes), com os prazos
           espalhados pelos dias de entrega de cada pessoa. Quando o calendário é entregue (com o link), vai sozinho para a designer fazer as artes.
       </p>
 

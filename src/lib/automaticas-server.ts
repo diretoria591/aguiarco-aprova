@@ -6,7 +6,7 @@ import { writerName, type DepoisDesign } from './pedidos-roteiro';
 import { teamMail } from './team-mail';
 import { loadCarga } from './carga-server';
 import type { Carga } from './carga';
-import { AUTO_PADRAO_DESDE, cicloPadrao, planejar, type AutoCiclo, type AutoDemanda, type PlanoItem } from './automaticas';
+import { AUTO_PADRAO_DESDE, briefingAuto, cicloPadrao, nomeAuto, planejar, type AutoCiclo, type AutoDemanda, type PlanoItem } from './automaticas';
 
 type Prof = { id: string; name: string; nickname: string | null; delivery_days: number[] | null; owner: boolean | null };
 const dm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
@@ -32,8 +32,10 @@ export async function carregarBase(supabase: SupabaseClient) {
 /** Cria as demandas de um ciclo (uma vez só). Volta quantas criou. */
 export async function criarCiclo(supabase: SupabaseClient, ciclo: AutoCiclo, hoje = todayYMD()) {
   const { autos, pessoas, diasDe } = await carregarBase(supabase);
-  const { data: cl } = await supabase.from('clients').select('id, name');
-  const clientes = new Map(((cl ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
+  const { data: cl } = await supabase.from('clients').select('id, name, meta_obs, meta_posts_min, meta_posts_max');
+  type Cli = { id: string; name: string; meta_obs: string | null; meta_posts_min: number | null; meta_posts_max: number | null };
+  const info = new Map(((cl ?? []) as Cli[]).map((c) => [c.id, c]));
+  const clientes = new Map([...info.values()].map((c) => [c.id, c.name]));
   const nome = new Map(pessoas.map((p) => [p.id, writerName(p)]));
   const dono = pessoas.find((p) => p.owner);
   const meus = autos.filter((a) => clientes.has(a.client_id));
@@ -50,19 +52,20 @@ export async function criarCiclo(supabase: SupabaseClient, ciclo: AutoCiclo, hoj
     const des = cal && a.designer_id && it.arte ? a.designer_id : null;
     const depois: DepoisDesign | null = des ? {
       profile_id: des, designer_name: nome.get(des) ?? 'Design', formatos: ['feed', 'carrossel'], publish_date: ciclo.periodo_ini,
-      due_date: it.arte!, observacoes: `Artes do calendário de conteúdo de ${periodo}.`, design_id: null,
+      due_date: it.arte!, observacoes: `Fazer as artes do calendário de conteúdo de ${clientes.get(a.client_id) ?? 'cliente'} (${periodo}). Siga as copies, os formatos e as datas que estão no documento do calendário (link acima). Quando terminar, cole o link das artes (Canva ou Drive) e entregue para a Kim e o João conferirem.`, design_id: null,
     } : null;
-    const parte = it.partes > 1 ? ` · parte ${it.parte + 1} de ${it.partes}` : '';
+    const ci = info.get(a.client_id);
+    const pessoa = nome.get(a.profile_id!) ?? '';
     return {
-      tipo: cal ? 'texto' : 'roteiro', client_id: a.client_id, profile_id: a.profile_id, assignee_name: nome.get(a.profile_id!) ?? '',
+      tipo: cal ? 'texto' : 'roteiro', client_id: a.client_id, profile_id: a.profile_id, assignee_name: pessoa,
       quantidade: it.quantidade, ref_month: ciclo.ref_month, due_date: it.texto, parte: it.parte,
-      nome: cal ? `Calendário de conteúdo (copies e textos) · ${periodo}` : `${it.quantidade} roteiros · ${rotPeriodo}${parte}`,
-      briefing: [
-        cal && ciclo.recado ? ciclo.recado : '',
-        cal
-          ? `Demanda automática do mês: criar as copies e os textos do calendário de conteúdo de ${cli} (${periodo}). Entregue com o link do Drive/Doc.${depois ? ` Ao entregar, vai sozinho para ${depois.designer_name} fazer as artes (prazo ${dm(depois.due_date)}).` : ''}`
-          : `Demanda automática do mês: ${it.quantidade} roteiros de ${rotPeriodo} de ${a.nome || cli}${parte}.${it.partes > 1 ? ' Pode ser no mesmo documento das outras partes.' : ''}`,
-      ].filter(Boolean).join('\n\n'),
+      nome: nomeAuto({ ...ciclo, tipo: a.tipo, parte: it.parte, partes: it.partes }),
+      briefing: briefingAuto({
+        tipo: a.tipo, pessoa, cliente: cli, ref_month: ciclo.ref_month, periodo_ini: ciclo.periodo_ini, periodo_fim: ciclo.periodo_fim, fracao: Number(ciclo.fracao),
+        metaObs: ci?.meta_obs, metaPosts: ci?.meta_posts_max, metaPostsMin: ci?.meta_posts_min, quantidade: it.quantidade, parte: it.parte, partes: it.partes,
+        grupo: a.nome || undefined, obs: a.obs || undefined, designer: depois?.designer_name, arteDue: depois?.due_date,
+        recado: cal ? ciclo.recado || undefined : undefined,
+      }),
       material: '', peer: false, created_by: dono?.id ?? null, created_by_name: dono?.name ?? 'Demanda automática',
       auto_id: a.id, ciclo_id: ciclo.id, ...(depois ? { depois } : {}),
     };

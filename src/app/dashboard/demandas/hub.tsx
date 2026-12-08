@@ -306,7 +306,7 @@ function Nova({ nova, reviewer, meId, today, novo, editora }: {
       {!cur && <p className="small muted" style={{ margin: 0 }}>Depois de pedir, acompanhe em <Link href="/dashboard/demandas?aba=pedi">Que eu pedi</Link>: prazo, entrega, editar e mensagens.</p>}
       {reviewer && (
         <p className="small muted" style={{ margin: '10px 0 0' }}>
-          Roteiros que saem todo mês pelo contrato: <Link href="/dashboard/roteiros/pedidos?aba=fixos">Demandas fixas</Link>
+          Calendários e roteiros que sobem sozinhos todo mês: <Link href="/dashboard/automaticas">Demandas do mês</Link>
           {' · '}<Link href="/dashboard/roteiros/pedidos?aba=enviados">Textos enviados e recebidos</Link>
         </p>
       )}
