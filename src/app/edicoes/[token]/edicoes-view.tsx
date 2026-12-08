@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { currentMonth, firstName, monthLabel, todayYMD } from '@/lib/format';
 import { EDICAO_STATUS, EDICOES_TOKEN_RE, brl, edicoesSupabase, type EdicoesData, type EdicaoEntrega, type EdicaoPedido } from '@/lib/edicoes';
 import { Icon } from '@/components/icon';
+import { Linkify } from '@/components/linkify';
 import { Wordmark, useUI } from '@/components/ui';
 import { errMsg } from '@/components/admin/client-form';
 
@@ -134,7 +135,7 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
                   </div>
                   <span className={`status ${late ? 'atraso' : st.cls}`}>{late ? 'Atrasado' : st.label}</span>
                 </div>
-                {p.briefing && <p className="small" style={{ margin: '10px 0 0', whiteSpace: 'pre-wrap' }}>{p.briefing}</p>}
+                {p.briefing && <p className="small" style={{ margin: '10px 0 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={p.briefing} /></p>}
                 <div className="row" style={{ marginTop: 12, gap: 8, flexWrap: 'wrap' }}>
                   {p.material_link && <a className="btn sm ghost" href={p.material_link} target="_blank" rel="noreferrer"><Icon name="ext" />Abrir material</a>}
                   {p.status === 'pedido' && <button className="btn sm line" disabled={busy} onClick={() => mudar(p, 'editando')}><Icon name="pen" />Comecei a editar</button>}

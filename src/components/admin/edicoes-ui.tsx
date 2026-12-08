@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/icon';
+import { Linkify } from '@/components/linkify';
 import { copyText, useUI } from '@/components/ui';
 import { firstName, fmtDate } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
@@ -139,7 +140,7 @@ export function EdicoesPedidas({ editora, pedidos, today }: { editora: Editora; 
                   {p.status === 'entregue' && p.entregue_em ? <>Entregue {fmtDate(p.entregue_em)}</> : <>Pedido {fmtDate(p.created_at)}</>}
                   {p.material_link && <> · <a className="rt-link" href={p.material_link} target="_blank" rel="noreferrer">material</a></>}
                 </div>
-                {p.briefing && <div className="small" style={{ marginTop: 4, whiteSpace: 'pre-wrap' }}>{p.briefing}</div>}
+                {p.briefing && <div className="small" style={{ marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={p.briefing} /></div>}
               </div>
               <div className="ed-acoes">
                 <span className={`status ${late ? 'atraso' : st.cls}`}>{late ? 'Atrasada' : st.label}</span>
