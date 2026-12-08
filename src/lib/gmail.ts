@@ -28,7 +28,7 @@ export function authUrl(redirectUri: string, state: string) {
   return `https://accounts.google.com/o/oauth2/v2/auth?${p.toString()}`;
 }
 
-async function tokenRequest(body: Record<string, string>) {
+export async function tokenRequest(body: Record<string, string>) {
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -42,7 +42,7 @@ async function tokenRequest(body: Record<string, string>) {
 export const exchangeCode = (code: string, redirectUri: string) =>
   tokenRequest({ code, redirect_uri: redirectUri, grant_type: 'authorization_code' });
 
-async function gmail<T>(token: string, path: string): Promise<T> {
+export async function gmail<T>(token: string, path: string): Promise<T> {
   const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/${path}`, { headers: { Authorization: `Bearer ${token}` } });
   if (!r.ok) throw new Error(`Gmail respondeu ${r.status}`);
   return r.json() as Promise<T>;

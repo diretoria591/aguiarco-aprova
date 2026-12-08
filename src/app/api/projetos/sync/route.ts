@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
 import { googleConfigured, syncAll } from '@/lib/gmail';
+import { syncReunioes } from '@/lib/reunioes-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,11 +13,12 @@ function authorized(req: NextRequest) {
   return timingSafeEqual(Buffer.from(got), Buffer.from(expected));
 }
 
-/** Chamado pelo Supabase (pg_cron, a cada 10 min): lê os e-mails novos dos projetos no Gmail conectado. */
+/** Chamado pelo Supabase (pg_cron, a cada 10 min): lê os e-mails novos dos projetos e as anotações de reunião do Gemini. */
 export async function POST(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
   if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.' });
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ error: 'SUPABASE_SERVICE_ROLE_KEY não configurada.' }, { status: 500 });
-  return NextResponse.json({ result: await syncAll(admin) });
+  const [result, reunioes] = await Promise.all([syncAll(admin), syncReunioes(admin).catch((e) => String(e))]);
+  return NextResponse.json({ result, reunioes });
 }

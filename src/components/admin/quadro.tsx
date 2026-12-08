@@ -14,7 +14,7 @@ import type { CoresClientes } from '@/lib/cliente-cor';
 
 const primeiro = (n: string) => n.trim().split(/\s+/)[0] || n;
 /** chave do cartão ("d:id") → chave da demanda ("design:id") */
-const KIND: Record<string, DemandaRow['kind']> = { r: 'roteiro', a: 'alteracao', d: 'design', p: 'planejamento', f: 'perfil' };
+const KIND: Record<string, DemandaRow['kind']> = { r: 'roteiro', a: 'alteracao', d: 'design', p: 'planejamento', f: 'perfil', t: 'tarefa' };
 const rowKey = (cardKey: string) => { const [k, id] = cardKey.split(':'); return `${KIND[k]}:${id}`; };
 
 /** Alterações do mesmo cliente e da mesma pessoa viram um cartão só (o resto fica igual). */

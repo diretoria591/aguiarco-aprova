@@ -143,10 +143,10 @@ const comAtual = (l: Pessoa[], cur: Pessoa | null) => (cur && !l.some((p) => p.i
 
 const ABERTO: Record<DemandaKind, string[]> = {
   roteiro: ['fazendo', 'revisao'], alteracao: ['fazendo', 'revisao'], design: ['aguardando', 'fazendo', 'revisao'],
-  planejamento: ['fazendo', 'entregue'], perfil: ['fazendo', 'revisao'],
+  planejamento: ['fazendo', 'entregue'], perfil: ['fazendo', 'revisao'], tarefa: ['fazendo'],
 };
 const TABLE: Record<Exclude<DemandaKind, 'alteracao'>, string> = {
-  roteiro: 'roteiro_pedidos', design: 'design_pedidos', planejamento: 'planejamentos', perfil: 'perfil_pedidos',
+  roteiro: 'roteiro_pedidos', design: 'design_pedidos', planejamento: 'planejamentos', perfil: 'perfil_pedidos', tarefa: 'tarefas',
 };
 
 /** Dados atuais para o formulário de edição. */
@@ -154,6 +154,7 @@ export async function getEditDados(kind: DemandaKind, id: string): Promise<{ ok:
   const u = await me();
   if (!u) return { ok: false, error: 'Faça login de novo.' };
   if (!isKind(kind)) return { ok: false, error: 'Demanda inválida.' };
+  if (kind === 'tarefa') return { ok: false, error: 'Tarefas não têm edição por aqui: converse com a pessoa pela conversa da demanda.' };
   const supabase = await createClient();
   const info = await demandaInfo(supabase, kind, id);
   if (!info) return { ok: false, error: 'Demanda não encontrada.' };

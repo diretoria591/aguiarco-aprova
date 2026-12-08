@@ -12,7 +12,7 @@ type Cli = { name: string } | { name: string }[] | null;
 /** Onde quem faz vê a demanda (link dos e-mails). */
 export const ASSIGNEE_PATH: Record<DemandaKind, string> = {
   roteiro: '/dashboard/demandas', alteracao: '/dashboard/demandas', design: '/dashboard/demandas',
-  planejamento: '/dashboard/demandas', perfil: '/dashboard/demandas',
+  planejamento: '/dashboard/demandas', perfil: '/dashboard/demandas', tarefa: '/dashboard/demandas',
 };
 
 /** Quem pediu, quem faz e o título de uma demanda (para a conversa, a edição e os e-mails). */
@@ -36,6 +36,9 @@ export async function demandaInfo(supabase: SupabaseClient, kind: DemandaKind, i
   } else if (kind === 'planejamento') {
     const { data } = await supabase.from('planejamentos').select('*, clients(name)').eq('id', id).maybeSingle();
     if (data) r = { title: `${one(data.clients as Cli)?.name ?? 'Cliente'} · ${planTitle(data)}`, creatorId: data.created_by, creatorName: data.created_by_name, assigneeIds: data.profile_id ? [data.profile_id] : [], open: ['fazendo', 'entregue'].includes(data.status) };
+  } else if (kind === 'tarefa') {
+    const { data } = await supabase.from('tarefas').select('*, clients(name)').eq('id', id).maybeSingle();
+    if (data) r = { title: [one(data.clients as Cli)?.name, data.titulo].filter(Boolean).join(' · '), creatorId: data.created_by, creatorName: data.created_by_name, assigneeIds: data.profile_id ? [data.profile_id] : [], open: data.status === 'fazendo' };
   } else if (kind === 'perfil') {
     const { data } = await supabase.from('perfil_pedidos').select('*, clients(name)').eq('id', id).maybeSingle();
     if (data) r = { title: perfilTitle({ ...data, clients: one(data.clients as Cli) }), creatorId: data.created_by, creatorName: data.created_by_name, assigneeIds: data.profile_id ? [data.profile_id] : [], open: ['fazendo', 'revisao'].includes(data.status) };
@@ -103,12 +106,13 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
     }
     return x.order('created_at', { ascending: false });
   };
-  const [rot, alt, des, pla, per] = await Promise.all([
+  const [rot, alt, des, pla, per, tar] = await Promise.all([
     q('roteiro_pedidos', '*, clients(name)', ['fazendo', 'revisao']),
     q('alteracoes', ALT, ['fazendo', 'revisao'], 'created_at'),
     q('design_pedidos', '*, clients(name)', ['aguardando', 'fazendo', 'revisao']),
     q('planejamentos', '*, clients(name)', ['fazendo', 'entregue']),
     q('perfil_pedidos', '*, clients(name)', ['fazendo', 'revisao']),
+    q('tarefas', '*, clients(name)', ['fazendo']),
   ]) as unknown as { data: any[] | null; error: { message: string } | null }[]; // eslint-disable-line @typescript-eslint/no-explicit-any
   const rows: DemandaRow[] = [];
   const estado = (open: boolean, conferir: boolean, done: boolean): DemandaEstado => (conferir ? 'conferir' : open ? 'aberta' : done ? 'concluida' : 'cancelada');
@@ -168,15 +172,25 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
       late: p.status === 'fazendo' && isLate(p.due_date, today),
     });
   }
+  for (const t of tar.data ?? []) {
+    rows.push({
+      kind: 'tarefa', id: t.id, paraIds: t.profile_id ? [t.profile_id] : [], pedidoPor: t.created_by_name, tipo: t.origem === 'reuniao' ? 'Tarefa · reunião' : t.origem === 'evento' ? 'Tarefa · evento' : 'Tarefa',
+      title: [one(t.clients as Cli)?.name, t.titulo].filter(Boolean).join(' · '),
+      cliente: one(t.clients as Cli)?.name ?? 'Interno', para: t.assignee_name || 'Equipe', due: t.due_date, entregue: t.delivered_at, criado: t.created_at,
+      estado: estado(t.status === 'fazendo', false, t.status === 'concluido'),
+      status: t.status === 'fazendo' ? `Com ${t.assignee_name || 'a equipe'}` : t.status === 'concluido' ? 'Concluída' : 'Cancelada',
+      late: t.status === 'fazendo' && isLate(t.due_date, today),
+    });
+  }
   rows.sort((x, y) => y.criado.localeCompare(x.criado));
-  return { rows, error: rot.error?.message ?? alt.error?.message ?? des.error?.message ?? pla.error?.message ?? per.error?.message ?? null };
+  return { rows, error: rot.error?.message ?? alt.error?.message ?? des.error?.message ?? pla.error?.message ?? per.error?.message ?? null };  // tarefas: tabela nova, um erro nela não esconde o resto
 }
 
 /** Para o menu: quantas demandas que a pessoa subiu estão abertas (e quantas esperam conferência). */
 export async function loadSubiCounts(supabase: SupabaseClient, me: string) {
   try {
     const head = { count: 'exact' as const, head: true };
-    const [r1, r2, d1, d2, p1, f1, f2, a1, a2] = await Promise.all([
+    const [r1, r2, d1, d2, p1, f1, f2, a1, a2, t1] = await Promise.all([
       supabase.from('roteiro_pedidos').select('id', head).eq('created_by', me).eq('status', 'fazendo'),
       supabase.from('roteiro_pedidos').select('id', head).eq('created_by', me).eq('status', 'revisao'),
       supabase.from('design_pedidos').select('id', head).eq('created_by', me).in('status', ['aguardando', 'fazendo']),
@@ -186,9 +200,10 @@ export async function loadSubiCounts(supabase: SupabaseClient, me: string) {
       supabase.from('perfil_pedidos').select('id', head).eq('created_by', me).eq('status', 'revisao'),
       supabase.from('alteracoes').select('id', head).eq('created_by', me).eq('status', 'fazendo'),
       supabase.from('alteracoes').select('id', head).eq('created_by', me).eq('status', 'revisao'),
+      supabase.from('tarefas').select('id', head).eq('created_by', me).eq('status', 'fazendo'),
     ]);
     const n = (x: { count: number | null }) => x.count ?? 0;
-    return { abertas: n(r1) + n(d1) + n(p1) + n(f1) + n(a1), conferir: n(r2) + n(d2) + n(f2) + n(a2) };
+    return { abertas: n(r1) + n(d1) + n(p1) + n(f1) + n(a1) + n(t1), conferir: n(r2) + n(d2) + n(f2) + n(a2) };
   } catch {
     return { abertas: 0, conferir: 0 };
   }

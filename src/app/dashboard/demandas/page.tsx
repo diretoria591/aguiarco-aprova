@@ -23,6 +23,7 @@ import { agruparAgendar, loadRotina } from '@/lib/rotina-server';
 import type { EdicaoPedido } from '@/lib/edicoes';
 import type { Editora } from '@/components/admin/edicoes-ui';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Tarefa } from '@/components/admin/tarefa-ui';
 
 /** Editora de vídeos (Letícia) e os pedidos de edição: abertos e entregues nos últimos 60 dias. Só Kim e João. */
 async function loadEdicoes(supabase: SupabaseClient, comPedidos: boolean): Promise<{ editora: Editora; pedidos: EdicaoPedido[] } | null> {
@@ -64,7 +65,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
   /* ---------- Para eu fazer ---------- */
   if (aba === 'fazer') {
     await ensureFixos(supabase);
-    const [{ rows, error }, { data: prof }, roteiros, writers, entregues, designers, artes, minhasArtes, meusPlanos, perfilRes, rotina] = await Promise.all([
+    const [{ rows, error }, { data: prof }, roteiros, writers, entregues, designers, artes, minhasArtes, meusPlanos, perfilRes, rotina, tarefasRes] = await Promise.all([
       loadMine(supabase, me),
       supabase.from('profiles').select('delivery_days, delivery_hours').eq('id', me).maybeSingle(),
       loadMyPedidos(supabase, me),
@@ -81,7 +82,11 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
         .or(`profile_id.eq.${me},and(created_by.eq.${me},status.eq.revisao)`).in('status', ['fazendo', 'revisao']).order('due_date', { nullsFirst: false }),
       // rotina: relatórios do mês (estrategista) e posts para agendar (quem agenda)
       loadRotina(supabase, me),
+      // tarefas (das reuniões e dos eventos)
+      supabase.from('tarefas').select('id, titulo, descricao, due_date, status, origem, created_by_name, client_id, clients(name)').eq('profile_id', me).eq('status', 'fazendo').order('due_date', { nullsFirst: false }),
     ]);
+    const tarefas = ((tarefasRes.data ?? []) as unknown as (Tarefa & { client_id: string | null; clients: { name: string } | { name: string }[] | null })[])
+      .map((t) => ({ ...t, clients: Array.isArray(t.clients) ? t.clients[0] ?? null : t.clients }));
     const origens = [...roteiros.rows, ...entregues].map((r) => r.id);
     const [ligadas, artClients, legendasRes] = await Promise.all([
       loadDesignByPedido(supabase, origens).catch(() => []),
@@ -118,9 +123,10 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
     const itRel = (r: (typeof rotina.relatorios)[number]): Item => ({ chave: chave(r.client_id, r.cliente), nome: r.cliente, quando: ym(r.due), late: r.due < today, due: r.due, aberta: true });
     const agendarGrupos = agruparAgendar(rotina.agendar);
     const itAg = (r: (typeof agendarGrupos)[number]): Item => ({ chave: chave(r.client_id, r.cliente), nome: r.cliente, quando: ym(r.due), late: !!r.due && r.due < today, due: r.due, aberta: true });
+    const itTarefa = (t: (typeof tarefas)[number]): Item => ({ chave: chave(t.client_id, t.clients?.name ?? 'Interno'), nome: t.clients?.name ?? 'Interno', quando: ym(t.due_date), late: !!t.due_date && t.due_date < today, due: t.due_date, aberta: true });
     const itAsked = (d: (typeof artes.rows)[number]): Item => ({ chave: chave(d.client_id, d.clients?.name ?? 'Cliente'), nome: d.clients?.name ?? 'Cliente', quando: ym(d.due_date), late: false, due: d.due_date, aberta: false });
     // botões de cliente: contam o que está no mês escolhido
-    const todosItens: Item[] = [...roteiros.rows.map(itRot), ...roteiros.asked.map(itAskedRot), ...entregues.map(itRot), ...artesF.map(itArte), ...planos.map(itPlano), ...perfis.map(itPerfil), ...rows.map(itAlt), ...artes.rows.map(itAsked), ...rotina.relatorios.map(itRel), ...agendarGrupos.map(itAg)];
+    const todosItens: Item[] = [...roteiros.rows.map(itRot), ...roteiros.asked.map(itAskedRot), ...entregues.map(itRot), ...artesF.map(itArte), ...planos.map(itPlano), ...perfis.map(itPerfil), ...rows.map(itAlt), ...artes.rows.map(itAsked), ...rotina.relatorios.map(itRel), ...agendarGrupos.map(itAg), ...tarefas.map(itTarefa)];
     // quantas demandas em cada prazo (o cliente escolhido conta)
     const doCliente = todosItens.filter((x) => !cli || x.chave === cli);
     const contagem = {
@@ -144,7 +150,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
     return (
       <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives}
         filtros={{ opcoes, cliente: cli, mes, atual: month, prazo: pedido, mostrando: prazo, vazioHoje, contagem, fimSemana }}
-        fazer={{ artes: f(artesF, itArte), planos: f(planos, itPlano), relatorios: f(rotina.relatorios, itRel), agendar: f(agendarGrupos, itAg) }}>
+        fazer={{ artes: f(artesF, itArte), planos: f(planos, itPlano), relatorios: f(rotina.relatorios, itRel), agendar: f(agendarGrupos, itAg), tarefas: f(tarefas, itTarefa) }}>
         <DemandasView bare rows={f(rows, itAlt)} error={error} meId={me} name={v.view.name} cliente={null} today={today} cores={cores}
           pedidos={{ rows: f(roteiros.rows, itRot), asked: f(roteiros.asked, itAskedRot), writers, clients, month }}
           design={{ entregues: f(entregues, itRot), designers, artes: f(artes.rows, itAsked), ligadas, clients: artClients, reviewer, legendas: (legendasRes.data ?? []) as PedidoRoteiro[] }}

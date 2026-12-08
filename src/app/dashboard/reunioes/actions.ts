@@ -1,0 +1,101 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { createAdminClient, createClient } from '@/lib/supabase/server';
+import { currentViewer } from '@/lib/auth';
+import { syncReunioes } from '@/lib/reunioes-server';
+import { chaveNome } from '@/lib/reunioes';
+import { teamMail } from '@/lib/team-mail';
+
+type Result = { ok: true; info?: string } | { ok: false; error: string };
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e) });
+
+async function revisor() {
+  const v = await currentViewer();
+  if (!v) return null;
+  return v.real.owner || v.real.sections.includes('alteracoes') ? v.real : null;
+}
+const refresh = () => { revalidatePath('/dashboard/reunioes'); revalidatePath('/dashboard', 'layout'); };
+
+/** Aprova o rascunho: vira uma Tarefa para a pessoa escolhida. "lembrar" guarda o nome do Google → pessoa. */
+export async function aprovarRascunho(input: { id: string; titulo: string; descricao: string; profileId: string; clientId: string; due: string; lembrar: boolean }): Promise<Result> {
+  const u = await revisor();
+  if (!u) return { ok: false, error: 'Só a Kim e o João revisam as reuniões.' };
+  if (!input.titulo.trim()) return { ok: false, error: 'Escreva o título.' };
+  if (!input.profileId) return { ok: false, error: 'Escolha quem faz.' };
+  if (input.due && !YMD.test(input.due)) return { ok: false, error: 'Confira o prazo.' };
+  try {
+    const supabase = await createClient();
+    const { data: r } = await supabase.from('reuniao_rascunhos').select('id, status, nome_google, reuniao_notas(titulo)').eq('id', input.id).maybeSingle();
+    if (!r) return { ok: false, error: 'Rascunho não encontrado.' };
+    if (r.status !== 'pendente') return { ok: false, error: 'Este rascunho já foi revisado.' };
+    const { data: p } = await supabase.from('profiles').select('id, name').eq('id', input.profileId).maybeSingle();
+    if (!p) return { ok: false, error: 'Pessoa não encontrada.' };
+    const reuniao = (Array.isArray(r.reuniao_notas) ? r.reuniao_notas[0] : r.reuniao_notas) as { titulo: string } | null;
+    const { data: t, error } = await supabase.from('tarefas').insert({
+      titulo: input.titulo.trim().slice(0, 200),
+      descricao: [input.descricao.trim().slice(0, 3500), reuniao?.titulo ? `Da reunião “${reuniao.titulo}”.` : ''].filter(Boolean).join('\n\n'),
+      client_id: input.clientId || null, profile_id: p.id, assignee_name: p.name, due_date: input.due || null,
+      origem: 'reuniao', created_by: u.id, created_by_name: u.name,
+    }).select('id').single();
+    if (error) throw error;
+    await supabase.from('reuniao_rascunhos').update({ status: 'aprovado', tarefa_id: t.id, profile_id: p.id, revisado_por: u.name, revisado_em: new Date().toISOString() }).eq('id', input.id);
+    if (input.lembrar && r.nome_google) await supabase.from('reuniao_apelidos').upsert({ nome: chaveNome(r.nome_google), profile_id: p.id });
+    // aviso por e-mail para quem vai fazer
+    const prazo = input.due ? ` Prazo: ${input.due.split('-').reverse().join('/')}.` : '';
+    const warn = p.id !== u.id ? await teamMail(supabase, p.id, {
+      tag: 'TAREFA NOVA', subject: `Tarefa: ${input.titulo.trim().slice(0, 120)}`,
+      lead: `${u.name} te passou uma tarefa${reuniao?.titulo ? ` da reunião “${reuniao.titulo}”` : ''}: ${input.titulo.trim()}.${prazo}`,
+      extra: input.descricao.trim().slice(0, 800), button: 'Abrir em Para eu fazer', path: '/dashboard/demandas?aba=fazer&prazo=tudo',
+      foot: 'Quando terminar, marque como Feito na própria tarefa.', key: `tarefa:${t.id}`,
+    }).catch(() => null) : null;
+    refresh();
+    return { ok: true, info: typeof warn === 'string' ? warn : undefined };
+  } catch (e) { return fail(e); }
+}
+
+export async function descartarRascunho(id: string): Promise<Result> {
+  const u = await revisor();
+  if (!u) return { ok: false, error: 'Só a Kim e o João revisam as reuniões.' };
+  const supabase = await createClient();
+  const { error } = await supabase.from('reuniao_rascunhos').update({ status: 'descartado', revisado_por: u.name, revisado_em: new Date().toISOString() }).eq('id', id).eq('status', 'pendente');
+  if (error) return fail(error);
+  refresh();
+  return { ok: true };
+}
+
+/** Desfaz o descarte (volta para revisar). */
+export async function voltarRascunho(id: string): Promise<Result> {
+  const u = await revisor();
+  if (!u) return { ok: false, error: 'Só a Kim e o João revisam as reuniões.' };
+  const supabase = await createClient();
+  const { error } = await supabase.from('reuniao_rascunhos').update({ status: 'pendente', revisado_por: '', revisado_em: null }).eq('id', id).eq('status', 'descartado');
+  if (error) return fail(error);
+  refresh();
+  return { ok: true };
+}
+
+/** Lê o Gmail da pessoa agora (sem esperar os 10 minutos). */
+export async function lerAgora(): Promise<Result> {
+  const v = await currentViewer();
+  if (!v) return { ok: false, error: 'Faça login de novo.' };
+  const admin = createAdminClient();
+  if (!admin) return { ok: false, error: 'Servidor sem a chave do Supabase.' };
+  const out = await syncReunioes(admin, v.real.id).catch((e) => [{ error: String(e) }]);
+  const r = out[0] as { novas?: number; error?: string } | undefined;
+  refresh();
+  if (!r) return { ok: false, error: 'Conecte o seu Gmail primeiro.' };
+  if (r.error) return { ok: false, error: `Não deu para ler o Gmail: ${r.error}` };
+  return { ok: true, info: r.novas ? `${r.novas} reunião(ões) nova(s).` : 'Nenhuma reunião nova.' };
+}
+
+export async function desconectar(): Promise<Result> {
+  const v = await currentViewer();
+  if (!v) return { ok: false, error: 'Faça login de novo.' };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('reuniao_gmail_desconectar');
+  if (error) return fail(error);
+  refresh();
+  return { ok: true };
+}

@@ -27,13 +27,14 @@ const semCliente = (t: string) => t.split(' · ').slice(1).join(' · ') || t;
 export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer: boolean, today: string): Promise<QuadroCard[]> {
   const since = new Date(Date.now() - FEITO_DIAS * 86400e3).toISOString();
   const late = (d: string | null | undefined) => !!d && d < today;
-  const [rot, alt, des, pla, per] = await Promise.all([
+  const [rot, alt, des, pla, per, tar] = await Promise.all([
     supabase.from('roteiro_pedidos').select('*, clients(name)').or(`status.in.(fazendo,revisao),and(status.in.(enviado,concluido),updated_at.gte.${since})`),
     supabase.from('alteracoes').select('id, nome, status, sent_at, created_by, clients(name), posts(title), alteracao_etapas(ordem, name, profile_id, due_date, status, done_at)')
       .or(`status.in.(fazendo,revisao),and(status.eq.enviada,sent_at.gte.${since})`),
     supabase.from('design_pedidos').select('*, clients(name)').or(`status.in.(aguardando,fazendo,revisao),and(status.eq.entregue,updated_at.gte.${since})`),
     supabase.from('planejamentos').select('*, clients(name)').or(`status.in.(fazendo,entregue),and(status.eq.concluido,updated_at.gte.${since})`),
     supabase.from('perfil_pedidos').select('*, clients(name)').or(`status.in.(fazendo,revisao),and(status.eq.concluido,updated_at.gte.${since})`),
+    supabase.from('tarefas').select('*, clients(name)').or(`status.eq.fazendo,and(status.eq.concluido,updated_at.gte.${since})`),
   ]);
   const cards: QuadroCard[] = [];
 
@@ -88,6 +89,14 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
       cliente: perfilCliente({ ...p, clients: one(p.clients as Cli) }), due: p.due_date, late: p.status === 'fazendo' && late(p.due_date),
       feitoEm: col === 'feito' ? p.done_at : null,
       quem: p.assignee_name || 'Equipe', quemId: p.profile_id, pedidoPorId: p.created_by,
+    });
+  }
+  for (const t of tar.data ?? []) {
+    const col: QuadroCol = t.status === 'fazendo' ? 'afazer' : 'feito';
+    cards.push({
+      key: `t:${t.id}`, col, tipo: 'Tarefa', titulo: t.titulo, cliente: one(t.clients as Cli)?.name ?? 'Interno',
+      due: t.due_date, late: t.status === 'fazendo' && late(t.due_date), feitoEm: col === 'feito' ? t.delivered_at : null,
+      quem: t.assignee_name || 'Equipe', quemId: t.profile_id, pedidoPorId: t.created_by,
     });
   }
   // demandas da rotina (relatório do mês e agendar), as mesmas de "Para eu fazer"
