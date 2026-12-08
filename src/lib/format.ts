@@ -90,3 +90,9 @@ export function todayYMD(): string {
   const p = parts(new Date());
   return `${p.y}-${pad(p.m)}-${pad(p.d)}`;
 }
+
+/** Hora agora no fuso da agência, como "HH:MM". */
+export function nowHM(): string {
+  const p = parts(new Date());
+  return `${pad(p.h % 24)}:${pad(p.min)}`;
+}

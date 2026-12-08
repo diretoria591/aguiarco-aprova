@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/server';
 import { googleConfigured, syncAll } from '@/lib/gmail';
 import { syncReunioes } from '@/lib/reunioes-server';
 import { gerarAutomaticas } from '@/lib/automaticas-server';
+import { gerarRotinas } from '@/lib/rotinas-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,9 @@ export async function POST(req: NextRequest) {
   if (!admin) return NextResponse.json({ error: 'SUPABASE_SERVICE_ROLE_KEY não configurada.' }, { status: 500 });
   // demandas automáticas do mês (calendários e roteiros), no dia em que o ciclo começa
   const automaticas = await gerarAutomaticas(admin).catch((e) => String(e));
-  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas });
+  // rotinas: repost diário, revisão semanal dos perfis e destaques a cada 15 dias
+  const rotinas = await gerarRotinas(admin).catch((e) => String(e));
+  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas });
   const [result, reunioes] = await Promise.all([syncAll(admin), syncReunioes(admin).catch((e) => String(e))]);
-  return NextResponse.json({ result, reunioes, automaticas });
+  return NextResponse.json({ result, reunioes, automaticas, rotinas });
 }
