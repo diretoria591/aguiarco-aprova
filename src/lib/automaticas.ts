@@ -8,6 +8,8 @@ export type AutoDemanda = {
   quantidade: number; ativo: boolean; nome: string;
   /** recado extra no briefing */
   obs?: string;
+  /** texto da quantidade no calendário (no lugar do texto do contrato) */
+  meta_texto?: string;
 };
 export type AutoCiclo = {
   id: string; ref_month: string; periodo_ini: string; periodo_fim: string;
@@ -179,7 +181,6 @@ export function briefingAuto(b: BriefingInfo) {
     linhas.push(`O que fazer: escrever ${b.quantidade} roteiros de vídeo ${b.grupo ? `de ${b.grupo}` : `de ${b.cliente}`} para ${per}.`
       + (b.partes > 1 ? ` Esta é a parte ${b.parte + 1} de ${b.partes}: as outras partes têm outros prazos e podem ficar no mesmo documento.` : ''));
     if (b.obs) linhas.push(b.obs);
-    if (b.metaObs && !b.grupo) linhas.push(`Meta do cliente: ${b.metaObs}.`);
     linhas.push('Em cada roteiro: gancho (os primeiros 3 segundos), desenvolvimento e CTA. Pense no que dá para gravar e siga o planejamento do mês.');
     linhas.push('Como entregar: escreva os roteiros aqui no Aprova ou cole o link do Google Doc e marque como entregue.');
     linhas.push('Depois: a Kim e o João revisam e mandam para a gravação.');
