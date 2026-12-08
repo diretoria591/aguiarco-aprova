@@ -60,7 +60,8 @@ export type ShellExtra = {
   rotina?: number;
 } | null;
 
-export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [] }: {
+export function AdminShell({ lembretes = null, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [] }: {
+  lembretes?: { month: string; items: { title: string; theme: string }[] } | null;
   feedback?: ShellFeedback; design?: ShellDesign; plan?: ShellPlan; extra?: ShellExtra; pontoTutorial?: boolean;
   numerosNovos?: { month: string; by: string; clients: string[]; latest: string } | null;
   feedbacks?: { id: string; client_id: string; cliente: string; author: string; body: string; at: string }[];
@@ -209,6 +210,7 @@ export function AdminShell({ children, queueCount = 0, cobrarCount = 0, tasks = 
         <HelloBanner alt={alt} name={firstName(me.viewingAs?.name ?? me.name)} section={section}
           greeted={!!entregas && section !== 'entregas'} />
         <RoteirosBanner data={alt?.roteiros ?? null} name={firstName(me.viewingAs?.name ?? me.name)} section={section} />
+        {section !== 'lembretes' && <LembretesBanner data={lembretes} name={firstName(me.viewingAs?.name ?? me.name)} />}
         <PautasBanner pautas={pautas} name={firstName(me.viewingAs?.name ?? me.name)} />
         <FeedbackClienteBanner items={feedbacks} viewing={!!me.viewingAs} />
         <NumerosBanner data={numerosNovos} name={firstName(me.viewingAs?.name ?? me.name)} viewerId={me.viewingAs?.id ?? me.id} />
@@ -254,6 +256,35 @@ function TaskBanner({ tasks, numbers, reports, name, section }: { tasks: ShellTa
 }
 
 /** Segunda a sexta: pautas que chegaram no sábado e ainda não foram revisadas. */
+/** Lembretes sazonais do mês que vem (ex.: em dezembro, "prepare os conteúdos de janeiro: verão"). Some por 7 dias ao marcar. */
+function LembretesBanner({ data, name }: { data: { month: string; items: { title: string; theme: string }[] } | null; name: string }) {
+  const key = data ? `lembretes-ok-${data.month}` : '';
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => {
+    if (!key) return;
+    let ok = 0;
+    try { ok = Number(localStorage.getItem(key) || 0); } catch { /* sem storage */ }
+    setHidden(Date.now() - ok < 7 * 86400e3);
+  }, [key]);
+  if (!data || hidden) return null;
+  function ok() {
+    try { localStorage.setItem(key, String(Date.now())); } catch { /* sem storage */ }
+    setHidden(true);
+  }
+  return (
+    <div className="task-banner lembretes-banner">
+      <span>
+        <b>{name}, prepare os conteúdos de {monthName(data.month).toLowerCase()}:</b>{' '}
+        {data.items.map((l) => l.title).join(', ')}.
+      </span>
+      <span className="row" style={{ gap: 6 }}>
+        <Link className="btn sm" href="/dashboard/lembretes">Ver lembretes</Link>
+        <button className="btn sm line" onClick={ok}><Icon name="check" />Já estou preparando</button>
+      </span>
+    </div>
+  );
+}
+
 function PautasBanner({ pautas, name }: { pautas: ShellPauta[]; name: string }) {
   const me = useMe();
   const [busy, setBusy] = useState(false);

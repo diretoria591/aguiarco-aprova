@@ -12,6 +12,8 @@ export type QuadroCard = {
   key: string; col: QuadroCol; titulo: string; tipo: string; cliente: string;
   due: string | null; late: boolean; feitoEm: string | null;
   quem: string; quemId: string | null; pedidoPorId: string | null;
+  /** demandas da rotina (relatório do mês, agendar): abrem direto nesta página */
+  href?: string;
 };
 
 /** "Feito" mostra só os últimos dias. */

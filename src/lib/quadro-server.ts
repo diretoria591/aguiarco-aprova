@@ -4,6 +4,7 @@ import { filledItems, pedidoTitle, tipoOf, TIPOS, type RoteiroItem } from './ped
 import { designTitle, formatosLabel } from './design';
 import { planTitle } from './planejamento';
 import { isAgendamento, perfilCliente, tipoLabel, type PerfilItem } from './perfil';
+import { agruparAgendar, loadRotina } from './rotina-server';
 
 /*
  * Quadro da equipe: as demandas que já existem em 4 colunas (só leitura).
@@ -89,6 +90,29 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
       quem: p.assignee_name || 'Equipe', quemId: p.profile_id, pedidoPorId: p.created_by,
     });
   }
+  // demandas da rotina (relatório do mês e agendar), as mesmas de "Para eu fazer"
+  cards.push(...await rotinaCards(supabase, reviewer ? null : me, today));
   // Kim e João veem a equipe toda; as outras pessoas, só as demandas delas (o que fazem)
   return reviewer ? cards : cards.filter((c) => c.quemId === me);
+}
+
+/** Relatórios do mês e posts para agendar de cada pessoa (só = uma pessoa; null = a equipe toda). */
+async function rotinaCards(supabase: SupabaseClient, so: string | null, today: string): Promise<QuadroCard[]> {
+  const { data } = await supabase.from('profiles').select('*');
+  const people = ((data ?? []) as { id: string; name: string; does_scheduling?: boolean }[]).filter((p) => !so || p.id === so);
+  const out: QuadroCard[] = [];
+  await Promise.all(people.map(async (p) => {
+    const r = await loadRotina(supabase, p.id).catch(() => ({ relatorios: [], agendar: [] }));
+    for (const x of r.relatorios) out.push({
+      key: `rel:${x.client_id}:${p.id}`, col: x.numeros ? 'fazendo' : 'afazer', tipo: 'Relatório do mês', titulo: `Relatório de ${x.month.slice(5)}/${x.month.slice(0, 4)}`,
+      cliente: x.cliente, due: x.due, late: x.due < today, feitoEm: null, quem: p.name, quemId: p.id, pedidoPorId: null,
+      href: `/dashboard/relatorios/${x.client_id}?mes=${x.month}`,
+    });
+    for (const g of agruparAgendar(r.agendar)) out.push({
+      key: `ag:${g.client_id}:${p.id}`, col: 'afazer', tipo: 'Agendar', titulo: `Agendar ${g.posts.length} conteúdo${g.posts.length > 1 ? 's' : ''}`,
+      cliente: g.cliente, due: g.due, late: !!g.due && g.due < today, feitoEm: null, quem: p.name, quemId: p.id, pedidoPorId: null,
+      href: '/dashboard/demandas?aba=fazer&prazo=tudo',
+    });
+  }));
+  return out;
 }

@@ -64,7 +64,7 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true }: {
   const [sel, setSel] = useState<QuadroCard | null>(null);
   /** "Meu quadro" (quem não revisa): o cartão leva direto para a demanda aberta em "Para eu fazer", pronta para trabalhar */
   const irPara = (c: QuadroCard) => router.push(`/dashboard/demandas?aba=fazer&prazo=tudo&abrir=${encodeURIComponent(rowKey(c.key))}`);
-  const abrir = (c: QuadroCard) => (equipe || c.col === 'feito' ? setSel(c) : irPara(c));
+  const abrir = (c: QuadroCard) => (c.href ? router.push(c.href) : equipe || c.col === 'feito' ? setSel(c) : irPara(c));
   const abrirGrupo = (g: QuadroCard[]) => (equipe ? setGrupo(g) : irPara(g[0]));
   /** botão visível "Abrir" dentro do cartão (o cartão inteiro também abre) */
   const botao = (fn: () => void) => (
