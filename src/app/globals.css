@@ -1495,6 +1495,7 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 .alerta-grupo{background:#FFF4D6;border:2px solid var(--wait);color:#5C3A00;border-radius:var(--r-sm);padding:12px 14px;margin:8px 0 12px;font-size:14.5px;line-height:1.5}
 .alerta-grupo b{color:var(--wait);font-size:15px}
 /* sininho de novidades (topo) */
+.rev-lista{margin:6px 0 2px;padding-left:18px;display:grid;gap:3px;list-style:disc}.rev-lista li{display:list-item}.rev-lista a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--sand)}
 .sino{position:relative;display:inline-flex}
 .sino .icon-btn{position:relative}
 .sino-dot{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--late);box-shadow:0 0 0 2px var(--surface)}

@@ -3,14 +3,51 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { firstName, monthName } from './format';
 
 /** Uma novidade do sininho: o que a equipe entregou (vídeo da editora, números, relatório, reunião). */
-export type Novidade = { id: string; quando: string; texto: string; href: string; externo?: boolean };
+export type Novidade = { id: string; quando: string; texto: string; href: string; externo?: boolean; /** entrega esperando a Kim ou o João conferirem */ revisar?: boolean };
 export type Novidades = { items: Novidade[]; visto: string | null };
 
 const DIAS = 10;
 const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
 
-/** Novidades dos últimos dias, da mais nova para a mais antiga (para a dona). */
-export async function loadNovidades(supabase: SupabaseClient, profileId: string, myName: string): Promise<Novidades> {
+const TXT: Record<string, string> = { roteiro: 'os roteiros', texto: 'o calendário', copy: 'a copy', legenda: 'a legenda', stories: 'o direcionamento de stories' };
+const CONFERIR = '/dashboard/demandas?aba=conferir';
+
+/** Entregas da equipe esperando conferir (todas, até alguém conferir). */
+export async function loadParaRevisar(supabase: SupabaseClient): Promise<Novidade[]> {
+  type Cli = { name: string } | { name: string }[] | null;
+  const [rot, des, per, alt, pla] = await Promise.all([
+    supabase.from('roteiro_pedidos').select('id, tipo, nome, assignee_name, delivered_at, created_at, clients(name)').eq('status', 'revisao').limit(100),
+    supabase.from('design_pedidos').select('id, nome, designer_name, delivered_at, created_at, clients(name)').eq('status', 'revisao').limit(100),
+    supabase.from('perfil_pedidos').select('id, client_name, assignee_name, delivered_at, created_at, clients(name)').eq('status', 'revisao').limit(100),
+    supabase.from('alteracoes').select('id, created_at, clients(name), alteracao_etapas(name, done_at)').eq('status', 'revisao').limit(100),
+    supabase.from('planejamentos').select('id, assignee_name, delivered_at, created_at, clients(name)').eq('status', 'entregue').limit(100),
+  ]);
+  const out: Novidade[] = [];
+  const cli = (c: Cli, alt?: string | null) => one(c)?.name ?? (alt || 'cliente');
+  const add = (id: string, quando: string, quem: string | null | undefined, oque: string, fim = 'revise') =>
+    out.push({ id: `rev-${id}`, quando, texto: `${firstName(quem || 'A equipe')} entregou ${oque} · ${fim}`, href: CONFERIR, revisar: true });
+  for (const r of (rot.data ?? []) as { id: string; tipo: string; assignee_name: string | null; delivered_at: string | null; created_at: string; clients: Cli }[])
+    add(`t${r.id}`, r.delivered_at ?? r.created_at, r.assignee_name, `${TXT[r.tipo] ?? 'o texto'} de ${cli(r.clients)}`);
+  for (const r of (des.data ?? []) as { id: string; designer_name: string | null; delivered_at: string | null; created_at: string; clients: Cli }[])
+    add(`a${r.id}`, r.delivered_at ?? r.created_at, r.designer_name, `a arte de ${cli(r.clients)}`);
+  for (const r of (per.data ?? []) as { id: string; client_name: string | null; assignee_name: string | null; delivered_at: string | null; created_at: string; clients: Cli }[])
+    add(`f${r.id}`, r.delivered_at ?? r.created_at, r.assignee_name, `a alteração no perfil de ${cli(r.clients, r.client_name)}`);
+  for (const r of (alt.data ?? []) as { id: string; created_at: string; clients: Cli; alteracao_etapas: { name: string; done_at: string | null }[] | null }[]) {
+    const feitas = (r.alteracao_etapas ?? []).filter((e) => e.done_at).sort((x, y) => x.done_at!.localeCompare(y.done_at!));
+    const ult = feitas[feitas.length - 1];
+    add(`l${r.id}`, ult?.done_at ?? r.created_at, ult?.name, `a alteração de ${cli(r.clients)}`);
+  }
+  for (const r of (pla.data ?? []) as { id: string; assignee_name: string | null; delivered_at: string | null; created_at: string; clients: Cli }[])
+    out.push({ id: `rev-p${r.id}`, quando: r.delivered_at ?? r.created_at, texto: `${firstName(r.assignee_name || 'A estrategista')} entregou o planejamento de ${cli(r.clients)} · falta apresentar`, href: '/dashboard/planejamento', revisar: true });
+  return out.sort((a, b) => b.quando.localeCompare(a.quando));
+}
+
+/** Para a Kim e o João: primeiro o que espera conferir; depois (só a Kim) as novidades dos últimos dias. */
+export async function loadNovidades(supabase: SupabaseClient, profileId: string, myName: string, dona = true): Promise<Novidades> {
+  if (!dona) {
+    const [me, rev] = await Promise.all([supabase.from('profiles').select('novidades_visto_em').eq('id', profileId).maybeSingle(), loadParaRevisar(supabase)]);
+    return { items: rev, visto: (me.data as { novidades_visto_em: string | null } | null)?.novidades_visto_em ?? null };
+  }
   const since = new Date(Date.now() - DIAS * 86400e3).toISOString();
   const [me, eds, nums, rels, reus] = await Promise.all([
     supabase.from('profiles').select('novidades_visto_em').eq('id', profileId).maybeSingle(),
@@ -56,5 +93,6 @@ export async function loadNovidades(supabase: SupabaseClient, profileId: string,
   }
 
   items.sort((a, b) => b.quando.localeCompare(a.quando));
-  return { items: items.slice(0, 40), visto: (me.data as { novidades_visto_em: string | null } | null)?.novidades_visto_em ?? null };
+  const rev = await loadParaRevisar(supabase).catch(() => [] as Novidade[]);
+  return { items: [...rev, ...items.slice(0, 40)], visto: (me.data as { novidades_visto_em: string | null } | null)?.novidades_visto_em ?? null };
 }
