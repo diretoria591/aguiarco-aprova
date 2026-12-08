@@ -11,14 +11,16 @@ import { diaSemana } from './rotinas';
  * Completar posts: toda sexta-feira confere o mês atual de cada cliente (posts no Aprova + outras plataformas
  * + entregas lançadas à mão) contra a meta mínima do contrato. Se faltar, sobe uma demanda para quem faz o
  * calendário do cliente ("faltam N posts, complete"); ao entregar, as artes seguem para a designer do cliente.
- * Não sobe se ainda tem algo daquele mês em produção (calendário sendo escrito, arte sendo feita ou entregue
- * e ainda não subida no Aprova): isso ainda vai virar post.
+ * Não sobe se ainda tem algo daquele mês em produção (calendário sendo escrito, arte com a designer ou em revisão,
+ * ou entregue e ainda não subida no Aprova): isso ainda vai virar post. Na sexta seguinte confere de novo.
  */
 
 /** Dias sem a equipe (recesso e Natal): não sobe nada. */
 const PAUSAS = [{ ini: '2026-12-24', fim: '2026-12-25' }, { ini: '2027-01-01', fim: '2027-01-07' }];
 const HORA = '09:00';
 const dm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
+
+const fimDoMes = (mes: string) => `${mes}-${String(new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`;
 
 type Prof = { id: string; name: string; nickname: string | null; delivery_days: number[] | null; owner: boolean | null };
 
@@ -52,6 +54,15 @@ export async function completarPosts(supabase: SupabaseClient, hoje = todayYMD()
   // Os outros pedidos (ex.: post de recesso) contam como posts a caminho.
   const ocupado = new Set<string>();
   const aCaminho = new Map<string, number>();
+  // artes do mês pedidas direto para a designer (sem pedido de texto antes): enquanto estão sendo feitas,
+  // em revisão ou entregues há pouco sem virar post, o calendário ainda está chegando → espera
+  const ini = `${mes}-01`;
+  const recente = new Date(Date.now() - 7 * 86400e3).toISOString();
+  const { data: artes } = await supabase.from('design_pedidos').select('client_id, status, post_id, updated_at')
+    .gte('publish_date', ini).lte('publish_date', fimDoMes(mes)).neq('status', 'cancelado');
+  for (const d of (artes ?? []) as { client_id: string; status: string; post_id: string | null; updated_at: string }[]) {
+    if (['aguardando', 'fazendo', 'revisao'].includes(d.status) || (d.status === 'entregue' && !d.post_id && d.updated_at > recente)) ocupado.add(d.client_id);
+  }
   for (const p of peds) {
     if (!andando.has(p.id)) continue;
     if (p.auto_id || /completar posts|calend[aá]rio/i.test(p.nome ?? '')) ocupado.add(p.client_id);
@@ -59,7 +70,7 @@ export async function completarPosts(supabase: SupabaseClient, hoje = todayYMD()
   }
 
   const nomeMes = monthName(mes).toLowerCase();
-  const fim = `${mes}-${String(new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`;
+  const fim = fimDoMes(mes);
   const out: string[] = [];
   for (const r of rows) {
     const meta = r.metaMin ?? 0;
