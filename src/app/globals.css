@@ -1560,6 +1560,7 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
   .rk-tab td[data-l="Pessoa"]::before{display:none}
   .rk-tab td[data-l="Pessoa"]{grid-column:1/2}
   .rk-tab td[data-l="Total"]{grid-column:2/3;grid-row:1;text-align:right}
+  .rk-tab tr{grid-template-columns:1fr 1fr}
   .rk-tab tr.eu{background:var(--sand-3);border-radius:10px}
   .rk-tab tr.eu td{background:none}
 }
@@ -1569,4 +1570,5 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 .rk-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .rk-form label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
 .bitrix-aviso{border-left:4px solid var(--late)}
+.rk-mais{color:var(--ok);font-size:15px}.rk-menos{color:var(--late, #B5483B);font-size:15px}
 .rk-zap{background:#FBEDEA;border:1px solid #F0CFC9;color:var(--ink);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5;margin:0 0 14px}

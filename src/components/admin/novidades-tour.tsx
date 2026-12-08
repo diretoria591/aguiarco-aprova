@@ -56,11 +56,10 @@ export function NovidadesTour({ name, profileId, info, save, onClose }: { name: 
         <>
           <p>Todo mês tem <b>Ranking</b> (no menu). Quem fizer mais pontos ganha um <b>presente da Kim no dia 5</b>.</p>
           <ul>
-            <li><b>No prazo</b> (50%): entregar até o prazo. Atraso em dia muito cheio conta só pela metade.</li>
-            <li><b>Quantidade</b> (30%): quanto você entrega no prazo, pelos seus dias de trabalho.</li>
-            <li><b>Sem retrabalho</b> (20%): o que não volta para ajuste. Entregar <b>antes</b> do prazo dá bônus.</li>
+            <li>Entregou <b>no prazo</b> e a Kim ou o João marcaram como <b>concluída</b>: <b>+1 ponto</b>.</li>
+            <li>Entregou <b>atrasada</b> (e foi concluída): <b>perde 1 ponto</b>.</li>
+            <li>O que não foi entregue, ou ainda não foi conferido, <b>não conta</b>.</li>
           </ul>
-          <p><b>Só conta quando a Kim ou o João conferem e marcam a demanda como concluída.</b> Vale a data em que você entregou.</p>
           <p>No topo aparece a sua posição e o que falta para passar quem está na frente. Clique em <b>Já vi, tô ciente</b> e ele volta em 3 dias.</p>
           <div className="rk-zap" style={{ margin: 0 }}>📵 <b>Só conta o que está no sistema.</b> Pediram por WhatsApp? Responda: <b>“sobe no Aprova pra mim, por favor”</b>.</div>
           <p className="small muted">Fez demandas pelo Bitrix em dezembro? Vai aparecer um aviso vermelho para você lançar, uma vez só.</p>
