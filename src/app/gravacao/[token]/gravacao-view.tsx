@@ -7,6 +7,7 @@ import {
 } from '@/lib/roteiros';
 import { GRAVACAO_TOKEN_RE, gravacaoSupabase, type GravacaoData, type GravacaoRoteiro } from '@/lib/roteiros-public';
 import { Icon } from '@/components/icon';
+import { Linkify } from '@/components/linkify';
 import { Modal, Wordmark, useUI } from '@/components/ui';
 import { errMsg } from '@/components/admin/client-form';
 import { Pill } from '@/components/roteiros/parts';
@@ -59,9 +60,9 @@ export function GravacaoView({ token, initial }: { token: string; initial: Grava
                   {L && L !== 'wait' && <Pill tone={L}>{LEVEL_LABEL[L]}</Pill>}
                   {r.status === 'alt' && <Pill tone="high">Ajuste pedido</Pill>}
                 </div>
-                {r.status === 'alt' && r.alt_note && <div className="rt-note"><b>O que ajustar:</b> {r.alt_note}</div>}
-                {r.content && <div className="rt-text">{r.content}</div>}
-                {r.notes && <div className="muted small" style={{ marginTop: 8 }}>Obs.: {r.notes}</div>}
+                {r.status === 'alt' && r.alt_note && <div className="rt-note"><b>O que ajustar:</b> <Linkify text={r.alt_note} /></div>}
+                {r.content && <div className="rt-text" style={{ overflowWrap: 'anywhere' }}><Linkify text={r.content} /></div>}
+                {r.notes && <div className="muted small" style={{ marginTop: 8 }}>Obs.: <Linkify text={r.notes} /></div>}
                 <div className="rt-links">
                   {r.content_url && <a href={r.content_url} target="_blank" rel="noreferrer"><Icon name="doc" />{r.content_name || 'Roteiro'}</a>}
                   {r.ref_url && <a href={r.ref_url} target="_blank" rel="noreferrer"><Icon name="ext" />Inspiração</a>}
