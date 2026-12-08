@@ -53,3 +53,10 @@ update public.auto_demandas set quantidade = 8, nome = 'VN Concept e Viviane Neu
 insert into public.auto_demandas (client_id, tipo, profile_id, quantidade, nome, ativo)
 select id, 'roteiros', '2df7901e-7a02-4647-a661-f4f264f35e42', 7, 'Neu Professional e Mega Hair Invisível (um documento só)', true from public.clients where name = 'Neu Professional'
 on conflict (client_id, tipo) do update set profile_id = excluded.profile_id, quantidade = excluded.quantidade, nome = excluded.nome, ativo = true;
+
+-- recado extra no briefing de cada cliente
+alter table public.auto_demandas add column if not exists obs text not null default '';
+update public.auto_demandas set nome = 'VN Concept e Viviane Neu', obs = 'Os roteiros da Neu Professional e do Mega Hair Invisível agora são com a Duda. Os da VN Concept e da Viviane Neu continuam com você, num documento só.'
+ where tipo = 'roteiros' and client_id = (select id from public.clients where name = 'VIVIANE NEU');
+update public.auto_demandas set nome = 'Neu Professional e Mega Hair Invisível', obs = 'Antes eram com a Renata; agora ficam com você. Os dois clientes vão num documento só.'
+ where tipo = 'roteiros' and client_id = (select id from public.clients where name = 'Neu Professional');

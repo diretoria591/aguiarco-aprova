@@ -9,7 +9,7 @@ import { loadCarga } from '@/lib/carga-server';
 import type { AutoCiclo } from '@/lib/automaticas';
 import { AutomaticasView } from './automaticas-view';
 
-export const metadata: Metadata = { title: 'Demandas automáticas' };
+export const metadata: Metadata = { title: 'Demandas do mês' };
 export const dynamic = 'force-dynamic';
 
 /** Demandas automáticas do mês (Kim e João): calendário de conteúdo e roteiros de cada cliente, com o cronograma. */

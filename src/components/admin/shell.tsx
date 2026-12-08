@@ -81,7 +81,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   const [tutorial, setTutorial] = useState(!!alt?.tutorial);
   const [tutPonto, setTutPonto] = useState(pontoTutorial);
   const section = path.startsWith('/dashboard/reunioes') ? 'reunioes'
-    : path.startsWith('/dashboard/automaticas') ? 'automaticas'
+    : path.startsWith('/dashboard/automaticas') ? 'demandas'
     : path.startsWith('/dashboard/equipe') ? 'equipe'
     : path.startsWith('/dashboard/desempenho') ? 'desempenho'
     : path.startsWith('/dashboard/projetos') ? 'projetos'
@@ -162,7 +162,6 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   const conferirN = reviewer ? (r?.revisar ?? 0) + (extra?.perfilConferir ?? 0) : 0;
   links.unshift({ key: 'demandas', href: '/dashboard/demandas', label: 'Demandas', extra: badge(fazer + (extra?.msgPediu ?? 0) + conferirN), show: true });
   // reuniões do Meet → rascunhos de demanda para Kim e João revisarem
-  links.splice(1, 0, { key: 'automaticas', href: '/dashboard/automaticas', label: 'Automáticas', extra: null, show: reviewer || !!me.owner });
   links.splice(1, 0, { key: 'reunioes', href: '/dashboard/reunioes', label: 'Reuniões', extra: badge(extra?.reunioes ?? 0), show: reunioesNav || reviewer || !!me.owner });
 
   return (

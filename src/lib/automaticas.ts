@@ -6,6 +6,8 @@ export type AutoTipo = 'calendario' | 'roteiros';
 export type AutoDemanda = {
   id: string; client_id: string; tipo: AutoTipo; profile_id: string | null; designer_id: string | null;
   quantidade: number; ativo: boolean; nome: string;
+  /** recado extra no briefing */
+  obs?: string;
 };
 export type AutoCiclo = {
   id: string; ref_month: string; periodo_ini: string; periodo_fim: string;
@@ -114,4 +116,70 @@ export function planejar(ciclo: Pick<AutoCiclo, 'sobe_em' | 'texto_ini' | 'texto
     distribuir(lista, (it) => [it.texto, ciclo.arte_fim], diasDe(did), new Map(Object.entries(jaTem(did))), (it, d) => { it.arte = d; });
   }
   return out;
+}
+
+/* ---------- Briefing das demandas do mês (com direcionamento, não só o título) ---------- */
+
+export type BriefingInfo = {
+  tipo: AutoTipo; pessoa: string; cliente: string; ref_month: string; periodo_ini: string; periodo_fim: string; fracao: number;
+  /** meta do contrato ("4 conteúdos por semana no feed") e máximo de posts no mês */
+  metaObs?: string | null; metaPosts?: number | null; drive?: string | null;
+  quantidade: number; parte: number; partes: number;
+  /** nome do grupo (vários clientes num documento só) */
+  grupo?: string;
+  designer?: string | null; arteDue?: string | null; recado?: string;
+  /** recado do cliente (ex.: quem passou a fazer) */
+  obs?: string;
+};
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const ddmm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
+/** "fevereiro" ou "2ª quinzena de janeiro (16 a 31/01)" */
+export function periodoAuto(c: { ref_month: string; periodo_ini: string; periodo_fim: string; fracao: number }) {
+  const mes = MESES[Number(c.ref_month.slice(5, 7)) - 1];
+  if (Number(c.fracao) >= 1) return mes;
+  const q = Number(c.periodo_ini.slice(8, 10)) > 10 ? '2ª quinzena' : '1ª quinzena';
+  return `${q} de ${mes} (${ddmm(c.periodo_ini)} a ${ddmm(c.periodo_fim)})`;
+}
+/** Nome que aparece na demanda: "Calendário de conteúdo · fevereiro", "Roteiros · fevereiro (parte 1 de 4)". */
+export function nomeAuto(b: Pick<BriefingInfo, 'tipo' | 'ref_month' | 'periodo_ini' | 'periodo_fim' | 'fracao' | 'parte' | 'partes'>) {
+  const p = periodoAuto(b);
+  return b.tipo === 'calendario' ? `Calendário de conteúdo · ${p}` : `Roteiros · ${p}${b.partes > 1 ? ` · parte ${b.parte + 1} de ${b.partes}` : ''}`;
+}
+
+/** O briefing que a pessoa lê: o que fazer, a meta do cliente, como entregar e o que acontece depois. */
+export function briefingAuto(b: BriefingInfo) {
+  const per = (Number(b.fracao) < 1 ? 'a ' : '') + periodoAuto(b);
+  const linhas: string[] = [`Oi, ${b.pessoa}!`];
+  if (b.recado) linhas.push(b.recado);
+  if (b.tipo === 'calendario') {
+    const posts = b.metaPosts ? Math.round(b.metaPosts * (Number(b.fracao) || 1)) : 0;
+    if (b.obs) linhas.push(b.obs);
+    linhas.push(`O que fazer: montar o calendário de conteúdo de ${b.cliente} para ${per}, com as copies e os textos de cada post.`);
+    if (b.metaObs || posts) linhas.push(`Meta do cliente: ${b.metaObs || `${b.metaPosts} posts no mês`}.${posts ? ` Para ${Number(b.fracao) < 1 ? 'esta quinzena' : 'o mês'}, uns ${posts} posts.` : ''}`);
+    linhas.push([
+      'Em cada post, coloque:',
+      '• data de publicação',
+      '• formato (feed, carrossel, reels ou stories)',
+      '• tema e objetivo do post',
+      '• copy da arte (o texto que vai na imagem)',
+      '• legenda com CTA',
+    ].join('\n'));
+    linhas.push(/sem planejamento/i.test(b.metaObs ?? '') ? 'Lembre das datas comemorativas do período.' : 'Siga o planejamento estratégico do cliente e lembre das datas comemorativas do período.');
+    if (b.drive) linhas.push(`Pasta do cliente no Drive: ${b.drive}`);
+    linhas.push('Como entregar: cole o link do Google Doc (ou do Drive) com o calendário e marque como entregue.');
+    linhas.push(b.designer
+      ? `Depois: o calendário vai sozinho para a ${b.designer} fazer as artes${b.arteDue ? ` (prazo dela: ${ddmm(b.arteDue)})` : ''}. Quando ela entregar, a Kim e o João conferem e mandam para o cliente aprovar.`
+      : 'Depois: a Kim e o João conferem e mandam para o cliente aprovar.');
+  } else {
+    linhas.push(`O que fazer: escrever ${b.quantidade} roteiros de vídeo ${b.grupo ? `de ${b.grupo}` : `de ${b.cliente}`} para ${per}.`
+      + (b.partes > 1 ? ` Esta é a parte ${b.parte + 1} de ${b.partes}: as outras partes têm outros prazos e podem ficar no mesmo documento.` : ''));
+    if (b.obs) linhas.push(b.obs);
+    if (b.metaObs && !b.grupo) linhas.push(`Meta do cliente: ${b.metaObs}.`);
+    linhas.push('Em cada roteiro: gancho (os primeiros 3 segundos), desenvolvimento e CTA. Pense no que dá para gravar e siga o planejamento do mês.');
+    if (b.drive) linhas.push(`Pasta do cliente no Drive: ${b.drive}`);
+    linhas.push('Como entregar: escreva os roteiros aqui no Aprova ou cole o link do Google Doc e marque como entregue.');
+    linhas.push('Depois: a Kim e o João revisam e mandam para a gravação.');
+  }
+  return linhas.join('\n\n');
 }
