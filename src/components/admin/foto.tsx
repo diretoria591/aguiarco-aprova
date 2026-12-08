@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { uploadFile } from '@/lib/upload';
@@ -99,7 +100,8 @@ export function FotoPerfil({ id, name, temFoto, viewing }: { id: string; name: s
       <button type="button" className="avatar-btn" onClick={() => !viewing && setOpen(true)} title={viewing ? name : 'Trocar a minha foto'} aria-label={viewing ? name : 'Trocar a minha foto'}>
         <Avatar id={id} name={name} />
       </button>
-      {open && (
+      {/* fora do topo: o desfoque da barra prende a janela lá em cima (no celular só apareciam os botões) */}
+      {open && createPortal(
         <Modal title={temFoto ? 'Trocar a sua foto' : <>Coloque a sua <b>foto</b></>} onClose={fechar}
           foot={<>
             <button className="btn line" onClick={fechar} disabled={busy}>{temFoto ? 'Cancelar' : 'Agora não'}</button>
@@ -115,7 +117,8 @@ export function FotoPerfil({ id, name, temFoto, viewing }: { id: string; name: s
             <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { void escolher(e.target.files?.[0]); e.target.value = ''; }} />
             <button className="btn line sm" onClick={() => input.current?.click()} disabled={busy}><Icon name="upload" />{preview ? 'Escolher outra' : 'Escolher foto'}</button>
           </div>
-        </Modal>
+        </Modal>,
+        document.body,
       )}
     </>
   );
