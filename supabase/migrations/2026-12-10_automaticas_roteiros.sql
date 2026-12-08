@@ -46,3 +46,10 @@ end $$;
 -- ciclo que só sobe depois que a Kim/João revisarem (botão "Subir agora")
 alter table public.auto_ciclos add column if not exists esperar_ok boolean not null default false;
 update public.auto_ciclos set esperar_ok = true where ref_month = '2027-01';
+
+-- Neu Professional e Mega Hair com a Duda; VN Concept e Viviane Neu continuam com a Renata
+update public.auto_demandas set quantidade = 8, nome = 'VN Concept e Viviane Neu (um documento só · Neu Professional e Mega Hair agora são com a Duda)'
+ where tipo = 'roteiros' and client_id = (select id from public.clients where name = 'VIVIANE NEU');
+insert into public.auto_demandas (client_id, tipo, profile_id, quantidade, nome, ativo)
+select id, 'roteiros', '2df7901e-7a02-4647-a661-f4f264f35e42', 7, 'Neu Professional e Mega Hair Invisível (um documento só)', true from public.clients where name = 'Neu Professional'
+on conflict (client_id, tipo) do update set profile_id = excluded.profile_id, quantidade = excluded.quantidade, nome = excluded.nome, ativo = true;

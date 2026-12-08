@@ -56,11 +56,11 @@ export async function criarCiclo(supabase: SupabaseClient, ciclo: AutoCiclo, hoj
     return {
       tipo: cal ? 'texto' : 'roteiro', client_id: a.client_id, profile_id: a.profile_id, assignee_name: nome.get(a.profile_id!) ?? '',
       quantidade: it.quantidade, ref_month: ciclo.ref_month, due_date: it.texto, parte: it.parte,
-      nome: cal ? `Calendário de conteúdo · ${periodo}` : `${it.quantidade} roteiros · ${rotPeriodo}${parte}`,
+      nome: cal ? `Calendário de conteúdo (copies e textos) · ${periodo}` : `${it.quantidade} roteiros · ${rotPeriodo}${parte}`,
       briefing: [
         cal && ciclo.recado ? ciclo.recado : '',
         cal
-          ? `Demanda automática do mês: calendário de conteúdo de ${cli} (${periodo}). Entregue com o link do Drive/Doc.${depois ? ` Ao entregar, vai sozinho para ${depois.designer_name} fazer as artes (prazo ${dm(depois.due_date)}).` : ''}`
+          ? `Demanda automática do mês: criar as copies e os textos do calendário de conteúdo de ${cli} (${periodo}). Entregue com o link do Drive/Doc.${depois ? ` Ao entregar, vai sozinho para ${depois.designer_name} fazer as artes (prazo ${dm(depois.due_date)}).` : ''}`
           : `Demanda automática do mês: ${it.quantidade} roteiros de ${rotPeriodo} de ${a.nome || cli}${parte}.${it.partes > 1 ? ' Pode ser no mesmo documento das outras partes.' : ''}`,
       ].filter(Boolean).join('\n\n'),
       material: '', peer: false, created_by: dono?.id ?? null, created_by_name: dono?.name ?? 'Demanda automática',
