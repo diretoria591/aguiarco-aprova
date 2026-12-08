@@ -32,8 +32,8 @@ export async function carregarBase(supabase: SupabaseClient) {
 /** Cria as demandas de um ciclo (uma vez só). Volta quantas criou. */
 export async function criarCiclo(supabase: SupabaseClient, ciclo: AutoCiclo, hoje = todayYMD()) {
   const { autos, pessoas, diasDe } = await carregarBase(supabase);
-  const { data: cl } = await supabase.from('clients').select('id, name, meta_obs, meta_posts_max, drive_url');
-  type Cli = { id: string; name: string; meta_obs: string | null; meta_posts_max: number | null; drive_url: string | null };
+  const { data: cl } = await supabase.from('clients').select('id, name, meta_obs, meta_posts_min, meta_posts_max');
+  type Cli = { id: string; name: string; meta_obs: string | null; meta_posts_min: number | null; meta_posts_max: number | null };
   const info = new Map(((cl ?? []) as Cli[]).map((c) => [c.id, c]));
   const clientes = new Map([...info.values()].map((c) => [c.id, c.name]));
   const nome = new Map(pessoas.map((p) => [p.id, writerName(p)]));
@@ -62,7 +62,7 @@ export async function criarCiclo(supabase: SupabaseClient, ciclo: AutoCiclo, hoj
       nome: nomeAuto({ ...ciclo, tipo: a.tipo, parte: it.parte, partes: it.partes }),
       briefing: briefingAuto({
         tipo: a.tipo, pessoa, cliente: cli, ref_month: ciclo.ref_month, periodo_ini: ciclo.periodo_ini, periodo_fim: ciclo.periodo_fim, fracao: Number(ciclo.fracao),
-        metaObs: ci?.meta_obs, metaPosts: ci?.meta_posts_max, drive: ci?.drive_url, quantidade: it.quantidade, parte: it.parte, partes: it.partes,
+        metaObs: ci?.meta_obs, metaPosts: ci?.meta_posts_max, metaPostsMin: ci?.meta_posts_min, quantidade: it.quantidade, parte: it.parte, partes: it.partes,
         grupo: a.nome || undefined, obs: a.obs || undefined, designer: depois?.designer_name, arteDue: depois?.due_date,
         recado: cal ? ciclo.recado || undefined : undefined,
       }),

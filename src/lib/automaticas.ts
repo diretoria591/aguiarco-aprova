@@ -123,7 +123,7 @@ export function planejar(ciclo: Pick<AutoCiclo, 'sobe_em' | 'texto_ini' | 'texto
 export type BriefingInfo = {
   tipo: AutoTipo; pessoa: string; cliente: string; ref_month: string; periodo_ini: string; periodo_fim: string; fracao: number;
   /** meta do contrato ("4 conteúdos por semana no feed") e máximo de posts no mês */
-  metaObs?: string | null; metaPosts?: number | null; drive?: string | null;
+  metaObs?: string | null; metaPosts?: number | null; metaPostsMin?: number | null;
   quantidade: number; parte: number; partes: number;
   /** nome do grupo (vários clientes num documento só) */
   grupo?: string;
@@ -153,10 +153,15 @@ export function briefingAuto(b: BriefingInfo) {
   const linhas: string[] = [`Oi, ${b.pessoa}!`];
   if (b.recado) linhas.push(b.recado);
   if (b.tipo === 'calendario') {
-    const posts = b.metaPosts ? Math.round(b.metaPosts * (Number(b.fracao) || 1)) : 0;
+    const meio = Number(b.fracao) < 1;
+    const max = b.metaPosts ?? 0;
+    const min = b.metaPostsMin ?? max;
+    // quantidade do contrato (no mês); meio mês = metade
+    const qtd = !max ? '' : min > 0 && min < max ? `de ${min} a ${max} posts no mês` : min === 0 && max ? `até ${max} posts no mês` : `${max} posts no mês`;
+    const posts = max ? Math.round(max * (Number(b.fracao) || 1)) : 0;
     if (b.obs) linhas.push(b.obs);
     linhas.push(`O que fazer: montar o calendário de conteúdo de ${b.cliente} para ${per}, com as copies e os textos de cada post.`);
-    if (b.metaObs || posts) linhas.push(`Meta do cliente: ${b.metaObs || `${b.metaPosts} posts no mês`}.${posts ? ` Para ${Number(b.fracao) < 1 ? 'esta quinzena' : 'o mês'}, uns ${posts} posts.` : ''}`);
+    if (qtd || b.metaObs) linhas.push(`Quantidade pelo contrato: ${qtd || b.metaObs}${qtd && b.metaObs ? ` · ${b.metaObs}` : ''}.${meio && posts ? ` Para esta quinzena, uns ${posts} posts.` : ''}`);
     linhas.push([
       'Em cada post, coloque:',
       '• data de publicação',
@@ -166,7 +171,6 @@ export function briefingAuto(b: BriefingInfo) {
       '• legenda com CTA',
     ].join('\n'));
     linhas.push(/sem planejamento/i.test(b.metaObs ?? '') ? 'Lembre das datas comemorativas do período.' : 'Siga o planejamento estratégico do cliente e lembre das datas comemorativas do período.');
-    if (b.drive) linhas.push(`Pasta do cliente no Drive: ${b.drive}`);
     linhas.push('Como entregar: cole o link do Google Doc (ou do Drive) com o calendário e marque como entregue.');
     linhas.push(b.designer
       ? `Depois: o calendário vai sozinho para a ${b.designer} fazer as artes${b.arteDue ? ` (prazo dela: ${ddmm(b.arteDue)})` : ''}. Quando ela entregar, a Kim e o João conferem e mandam para o cliente aprovar.`
@@ -177,7 +181,6 @@ export function briefingAuto(b: BriefingInfo) {
     if (b.obs) linhas.push(b.obs);
     if (b.metaObs && !b.grupo) linhas.push(`Meta do cliente: ${b.metaObs}.`);
     linhas.push('Em cada roteiro: gancho (os primeiros 3 segundos), desenvolvimento e CTA. Pense no que dá para gravar e siga o planejamento do mês.');
-    if (b.drive) linhas.push(`Pasta do cliente no Drive: ${b.drive}`);
     linhas.push('Como entregar: escreva os roteiros aqui no Aprova ou cole o link do Google Doc e marque como entregue.');
     linhas.push('Depois: a Kim e o João revisam e mandam para a gravação.');
   }
