@@ -1,0 +1,180 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUI } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { dayLabel } from '@/lib/alteracoes';
+import { monthName } from '@/lib/format';
+import { planejar, type AutoCiclo, type AutoDemanda, type AutoTipo } from '@/lib/automaticas';
+import { salvarAuto, salvarCiclo, subirAgora } from './actions';
+
+type Pessoa = { id: string; name: string; days: number[] };
+type C = { id: string; name: string };
+const dm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
+
+export function AutomaticasView({ hoje, autos, ciclos, clientes, escritoras, designers }: {
+  hoje: string; autos: AutoDemanda[]; ciclos: AutoCiclo[]; clientes: C[]; escritoras: Pessoa[]; designers: Pessoa[];
+}) {
+  const todos = [...escritoras, ...designers];
+  const diasDe = (id: string) => todos.find((p) => p.id === id)?.days ?? [1, 2, 3, 4, 5];
+  const nome = (id: string | null) => todos.find((p) => p.id === id)?.name ?? '—';
+  const ativos = autos.filter((a) => a.ativo && clientes.some((c) => c.id === a.client_id));
+  const nCal = ativos.filter((a) => a.tipo === 'calendario').length;
+  const nRot = ativos.filter((a) => a.tipo === 'roteiros').length;
+
+  return (
+    <>
+      <div className="hello">
+        <div><p className="eyebrow">Todo mês, sozinho</p><h1><b>Demandas automáticas</b></h1></div>
+      </div>
+      <p className="muted" style={{ margin: '0 0 6px', maxWidth: 820 }}>
+          Todo mês o Aprova sobe sozinho os <b>calendários de conteúdo</b> ({nCal} clientes) e os <b>roteiros</b> ({nRot} clientes), com os prazos
+          espalhados pelos dias de entrega de cada pessoa. Quando o calendário é entregue (com o link), vai sozinho para a designer fazer as artes.
+      </p>
+
+      <h2 style={{ fontSize: 16, margin: '18px 0 8px' }}>Cronograma</h2>
+      <div className="rt-stack">
+        {ciclos.map((c) => <CicloCard key={c.id} c={c} hoje={hoje} autos={ativos} diasDe={diasDe} nome={nome} clientes={clientes} />)}
+      </div>
+
+      <h2 style={{ fontSize: 16, margin: '22px 0 8px' }}>Clientes</h2>
+      <section className="card rt-pad">
+        <p className="small muted" style={{ margin: '0 0 10px' }}>Ligue ou desligue e escolha quem faz. Vale a partir do próximo ciclo que ainda não subiu.</p>
+        <div style={{ display: 'grid', gap: 10 }}>
+          {clientes.map((c) => (
+            <div key={c.id} className="auto-cli">
+              <b className="auto-nome">{c.name}</b>
+              <AutoLinha tipo="calendario" cliente={c} auto={autos.find((a) => a.client_id === c.id && a.tipo === 'calendario')} escritoras={escritoras} designers={designers} />
+              <AutoLinha tipo="roteiros" cliente={c} auto={autos.find((a) => a.client_id === c.id && a.tipo === 'roteiros')} escritoras={escritoras} designers={designers} />
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function CicloCard({ c, hoje, autos, diasDe, nome, clientes }: {
+  c: AutoCiclo; hoje: string; autos: AutoDemanda[]; diasDe: (id: string) => number[]; nome: (id: string | null) => string; clientes: C[];
+}) {
+  const router = useRouter();
+  const { toast, confirm } = useUI();
+  const [ini, setIni] = useState(c.texto_ini);
+  const [fim, setFim] = useState(c.texto_fim);
+  const [arte, setArte] = useState(c.arte_fim);
+  const [ver, setVer] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const subiu = !!c.criado_em;
+  const mudou = ini !== c.texto_ini || fim !== c.texto_fim || arte !== c.arte_fim;
+  const titulo = `${monthName(c.ref_month)}${Number(c.fracao) < 1 ? ` (${dm(c.periodo_ini)} a ${dm(c.periodo_fim)})` : ''}`;
+  const plano = useMemo(() => (subiu ? [] : planejar({ texto_ini: ini, texto_fim: fim, arte_fim: arte }, autos, diasDe)), [subiu, ini, fim, arte, autos, diasDe]);
+  const cli = (id: string) => clientes.find((x) => x.id === id)?.name ?? 'Cliente';
+
+  async function salvar() {
+    setBusy(true);
+    const r = await salvarCiclo({ id: c.id, textoIni: ini, textoFim: fim, arteFim: arte });
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast('Datas salvas.');
+    router.refresh();
+  }
+  async function subir() {
+    const ok = await confirm({ title: <>Subir agora as demandas de <b>{titulo}</b>?</>, text: `${plano.length} demandas vão para a equipe agora, sem esperar ${dayLabel(c.texto_ini)}.`, okLabel: 'Subir agora' });
+    if (!ok) return;
+    setBusy(true);
+    const r = await subirAgora(c.id);
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast(r.info ?? 'Demandas criadas.');
+    router.refresh();
+  }
+
+  return (
+    <section className="card rt-pad">
+      <div className="rp-head" style={{ marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
+        <h3 style={{ margin: 0 }}>{titulo}</h3>
+        <span className={`status ${subiu ? 'aprovado' : 'pendente'}`} suppressHydrationWarning>
+          {subiu ? `Subiu · ${c.criado_n} demandas` : c.texto_ini <= hoje ? 'Sobe em instantes' : `Sobe ${dayLabel(c.texto_ini)}`}
+        </span>
+      </div>
+      <div className="row3">
+        <div className="field"><label>Sobe no dia</label>
+          <input className="input" type="date" value={ini} disabled={subiu} onChange={(e) => setIni(e.target.value)} />
+        </div>
+        <div className="field"><label>Textos prontos até</label>
+          <input className="input" type="date" value={fim} disabled={subiu} min={ini} onChange={(e) => setFim(e.target.value)} />
+        </div>
+        <div className="field"><label>Artes prontas até</label>
+          <input className="input" type="date" value={arte} disabled={subiu} min={fim} onChange={(e) => setArte(e.target.value)} />
+        </div>
+      </div>
+      {!subiu && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          {mudou && <button className="btn sm" disabled={busy} onClick={salvar}><Icon name="check" />Salvar datas</button>}
+          <button className="btn sm line" onClick={() => setVer(!ver)}><Icon name="eye" />{ver ? 'Esconder o plano' : 'Ver o plano'}</button>
+          {!mudou && hoje < c.texto_fim && <button className="btn sm line" disabled={busy || !plano.length} onClick={subir}><Icon name="send" />Subir agora</button>}
+        </div>
+      )}
+      {ver && !subiu && (
+        <div className="small" style={{ marginTop: 10, display: 'grid', gap: 4 }}>
+          {!plano.length && <span className="muted">Nenhum cliente ligado.</span>}
+          {[...plano].sort((a, b) => a.texto.localeCompare(b.texto)).map((it) => (
+            <div key={it.auto.id}>
+              <b>{dm(it.texto)}</b> · {cli(it.auto.client_id)} · {it.auto.tipo === 'calendario' ? 'calendário' : `roteiros (${Math.max(1, Math.round(it.auto.quantidade * Number(c.fracao || 1)))})`} com {nome(it.auto.profile_id)}
+              {it.arte && <> → artes com {nome(it.auto.designer_id)} até <b>{dm(it.arte)}</b></>}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AutoLinha({ tipo, cliente, auto, escritoras, designers }: {
+  tipo: AutoTipo; cliente: C; auto: AutoDemanda | undefined; escritoras: Pessoa[]; designers: Pessoa[];
+}) {
+  const router = useRouter();
+  const { toast } = useUI();
+  const [busy, setBusy] = useState(false);
+  const ativo = !!auto?.ativo;
+  const cal = tipo === 'calendario';
+
+  async function salvar(p: Partial<{ ativo: boolean; profileId: string | null; designerId: string | null; quantidade: number }>) {
+    setBusy(true);
+    const r = await salvarAuto({
+      clientId: cliente.id, tipo,
+      ativo: p.ativo ?? ativo,
+      profileId: p.profileId !== undefined ? p.profileId : auto?.profile_id ?? escritoras[0]?.id ?? null,
+      designerId: p.designerId !== undefined ? p.designerId : auto?.designer_id ?? designers[0]?.id ?? null,
+      quantidade: p.quantidade ?? auto?.quantidade ?? (cal ? 1 : 4),
+    });
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    router.refresh();
+  }
+
+  return (
+    <div className="auto-linha">
+      <button type="button" disabled={busy} aria-pressed={ativo} className={`chip-opt${ativo ? ' on' : ''}`} onClick={() => salvar({ ativo: !ativo })}>
+        {ativo && <Icon name="check" />}{cal ? 'Calendário' : 'Roteiros'}
+      </button>
+      {ativo && (
+        <>
+          <select className="input" disabled={busy} aria-label="Quem escreve" value={auto?.profile_id ?? ''} onChange={(e) => salvar({ profileId: e.target.value || null })}>
+            {escritoras.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          {cal ? (
+            <select className="input" disabled={busy} aria-label="Quem faz as artes" value={auto?.designer_id ?? ''} onChange={(e) => salvar({ designerId: e.target.value || null })}>
+              <option value="">Sem arte</option>
+              {designers.map((p) => <option key={p.id} value={p.id}>→ {p.name}</option>)}
+            </select>
+          ) : (
+            <input className="input" type="number" min={1} max={60} disabled={busy} aria-label="Quantos roteiros por mês" defaultValue={auto?.quantidade ?? 4}
+              onBlur={(e) => { const q = Number(e.target.value); if (q && q !== auto?.quantidade) void salvar({ quantidade: q }); }} />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
