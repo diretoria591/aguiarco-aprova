@@ -20,6 +20,22 @@ import { perfilCliente } from '@/lib/perfil';
 import type { ClienteOpcao } from '@/components/admin/filtros-demanda';
 import { DemandasHub, type HubAba, type Prazo } from './hub';
 import { agruparAgendar, loadRotina } from '@/lib/rotina-server';
+import type { EdicaoPedido } from '@/lib/edicoes';
+import type { Editora } from '@/components/admin/edicoes-ui';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+/** Editora de vídeos (Letícia) e os pedidos de edição: abertos e entregues nos últimos 60 dias. Só Kim e João. */
+async function loadEdicoes(supabase: SupabaseClient, comPedidos: boolean): Promise<{ editora: Editora; pedidos: EdicaoPedido[] } | null> {
+  const { data: ed, error } = await supabase.from('editoras').select('id, nome, token').order('created_at').limit(1).maybeSingle();
+  if (error || !ed) return null;
+  if (!comPedidos) return { editora: ed as Editora, pedidos: [] };
+  const desde = new Date(Date.now() - 60 * 86400e3).toISOString();
+  const { data } = await supabase.from('editora_pedidos')
+    .select('id, cliente, titulo, briefing, material_link, prazo, status, entrega_link, criado_por_nome, created_at, entregue_em')
+    .eq('editora_id', ed.id).or(`status.neq.entregue,entregue_em.gt.${desde}`)
+    .order('prazo', { nullsFirst: false }).order('created_at');
+  return { editora: ed as Editora, pedidos: (data ?? []) as EdicaoPedido[] };
+}
 
 export const metadata: Metadata = { title: 'Demandas' };
 export const dynamic = 'force-dynamic';
@@ -140,17 +156,18 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
 
   /* ---------- Que eu pedi ---------- */
   if (aba === 'pedi') {
-    const subi = await loadSubi(supabase, me, today);
-    return <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives} pedi={subi} />;
+    const [subi, edicoes] = await Promise.all([loadSubi(supabase, me, today), reviewer ? loadEdicoes(supabase, true) : Promise.resolve(null)]);
+    return <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives} pedi={subi} edicoes={edicoes} />;
   }
 
   /* ---------- Nova demanda ---------- */
   if (aba === 'nova') {
-    const [writers, designers, doers, estrategistas] = await Promise.all([
+    const [writers, designers, doers, estrategistas, edicoes] = await Promise.all([
       loadWriters(supabase), loadDesigners(supabase), loadDoers(supabase), reviewer ? loadEstrategistas(supabase) : Promise.resolve([]),
+      reviewer ? loadEdicoes(supabase, false) : Promise.resolve(null),
     ]);
     return (
-      <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives} novo={sp.novo ?? null}
+      <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives} novo={sp.novo ?? null} edicoes={edicoes}
         nova={{
           writers, designers, doers, estrategistas, clients, month,
           planClients: allClients.filter((c) => c.client_type !== 'pontual').map((c) => ({ id: c.id, name: c.name, strategist_id: c.strategist_id })),

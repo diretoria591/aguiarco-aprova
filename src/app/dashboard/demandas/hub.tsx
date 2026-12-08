@@ -29,6 +29,8 @@ import { colunaOf, dataApresentacao, planTitle } from '@/lib/planejamento';
 import { dayLabel } from '@/lib/alteracoes';
 import type { AgendarGrupo, RelatorioDemanda } from '@/lib/rotina-server';
 import { fmtDate, monthName, ymdOf } from '@/lib/format';
+import { EdicoesPedidas, PedirEdicao, type Editora } from '@/components/admin/edicoes-ui';
+import type { EdicaoPedido } from '@/lib/edicoes';
 
 export type Prazo = 'hoje' | 'semana' | 'tudo';
 export type HubAba = 'fazer' | 'pedi' | 'nova' | 'quadro' | 'conferir' | 'equipe' | 'concluidas';
@@ -44,19 +46,20 @@ const ABAS: Record<HubAba, { label: string; icon: IconName; hint: string }> = {
 };
 
 type C = { id: string; name: string };
-type NovaKey = 'texto' | 'roteiro' | 'stories' | 'design' | 'perfil' | 'agendamento' | 'planejamento';
-const NOVAS: { key: NovaKey; icon: IconName; title: string; sub: string; reviewer?: boolean }[] = [
+type NovaKey = 'texto' | 'roteiro' | 'stories' | 'design' | 'edicao' | 'perfil' | 'agendamento' | 'planejamento';
+const NOVAS: { key: NovaKey; icon: IconName; title: string; sub: string; reviewer?: boolean; editora?: boolean }[] = [
   { key: 'texto', icon: 'text', title: 'Pedido de texto', sub: 'copy, legenda ou texto' },
   { key: 'roteiro', icon: 'video', title: 'Roteiro de vídeo', sub: 'roteiros do mês ou avulsos' },
   { key: 'stories', icon: 'layers', title: 'Direcionamento de stories', sub: 'sequência com objetivo e período' },
   { key: 'design', icon: 'image', title: 'Pedido de design', sub: 'arte de feed, carrossel, capa ou story' },
+  { key: 'edicao', icon: 'play', title: 'Pedir vídeo para a Letícia', sub: 'edição de vídeo (Reels, TikTok)', reviewer: true, editora: true },
   { key: 'perfil', icon: 'users', title: 'Alteração no perfil', sub: 'foto, bio, link, fixar post' },
   { key: 'agendamento', icon: 'calendar', title: 'Pedido de agendamento', sub: 'agendar ou repostar conteúdos (ex.: no TikTok)' },
   { key: 'planejamento', icon: 'doc', title: 'Planejamento estratégico', sub: 'para a estrategista do cliente', reviewer: true },
 ];
 const TEXTO_TIPOS: Record<'texto' | 'roteiro' | 'stories', PedidoTipo[]> = { texto: ['copy', 'legenda', 'texto'], roteiro: ['roteiro'], stories: ['stories'] };
 
-export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe, cores, drives, filtros, quadro, quadroRows, concluidas }: {
+export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe, cores, drives, filtros, quadro, quadroRows, concluidas, edicoes }: {
   aba: HubAba; abas: HubAba[]; reviewer: boolean; meId: string; today: string; children?: ReactNode;
   /** cor de cada cliente */
   cores?: CoresClientes;
@@ -80,6 +83,8 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
   quadroRows?: DemandaRow[];
   /** entregues nos últimos `dias` dias */
   concluidas?: { rows: DemandaRow[]; dias: number; team: { id: string; name: string }[]; error: string | null };
+  /** editora de vídeos (Letícia) e os pedidos de edição (só Kim e João) */
+  edicoes?: { editora: Editora; pedidos: EdicaoPedido[] } | null;
 }) {
   return (
     <DriveProvider value={drives}>
@@ -188,9 +193,10 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
         </>
       )}
 
+      {aba === 'pedi' && edicoes && <EdicoesPedidas editora={edicoes.editora} pedidos={edicoes.pedidos} today={today} />}
       {aba === 'pedi' && pedi && <SubiView bare rows={pedi.rows} error={pedi.error} today={today} reviewer={reviewer} cores={cores} />}
 
-      {aba === 'nova' && nova && <Nova nova={nova} reviewer={reviewer} meId={meId} today={today} novo={novo ?? null} />}
+      {aba === 'nova' && nova && <Nova nova={nova} reviewer={reviewer} meId={meId} today={today} novo={novo ?? null} editora={edicoes?.editora ?? null} />}
 
       {aba === 'conferir' && conferir && <Conferir c={conferir} today={today} meId={meId} />}
 
@@ -259,10 +265,11 @@ function Concluidas({ c, reviewer, today, cores }: { c: NonNullable<Parameters<t
   );
 }
 
-function Nova({ nova, reviewer, meId, today, novo }: {
-  nova: NonNullable<Parameters<typeof DemandasHub>[0]['nova']>; reviewer: boolean; meId: string; today: string; novo: string | null;
+function Nova({ nova, reviewer, meId, today, novo, editora }: {
+  nova: NonNullable<Parameters<typeof DemandasHub>[0]['nova']>; reviewer: boolean; meId: string; today: string; novo: string | null; editora: Editora | null;
 }) {
-  const list = NOVAS.filter((n) => !n.reviewer || reviewer);
+  const list = NOVAS.filter((n) => (!n.reviewer || reviewer) && (!n.editora || !!editora))
+    .map((n) => (n.key === 'edicao' && editora ? { ...n, title: `Pedir vídeo para a ${editora.nome.split(' ')[0]}` } : n));
   const [sel, setSel] = useState<NovaKey | null>(list.some((n) => n.key === novo) ? (novo as NovaKey) : null);
   const cur = list.find((n) => n.key === sel) ?? null;
   const done = () => setSel(null);
@@ -283,6 +290,7 @@ function Nova({ nova, reviewer, meId, today, novo }: {
             <PedirTexto key={cur.key} tipos={TEXTO_TIPOS[cur.key]} writers={nova.writers} clients={nova.clients} today={today} month={nova.month} meId={meId} peer={!reviewer} onDone={done} />
           )}
           {cur.key === 'design' && <EnviarDesign clients={nova.clients} designers={nova.designers} today={today} onDone={done} />}
+          {cur.key === 'edicao' && editora && <PedirEdicao editora={editora} clients={nova.clients} today={today} onDone={done} />}
           {cur.key === 'perfil' && <PedirPerfil doers={nova.doers} clients={nova.clients} today={today} onDone={done} />}
           {cur.key === 'agendamento' && <PedirAgendamento doers={nova.doers.some((d) => d.agenda) ? nova.doers.filter((d) => d.agenda) : nova.doers} clients={nova.clients} today={today} onDone={done} />}
           {cur.key === 'planejamento' && <NovoPlan estrategistas={nova.estrategistas} clients={nova.planClients} today={today} month={nova.month} onDone={done} />}
