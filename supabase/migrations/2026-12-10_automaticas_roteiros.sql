@@ -60,3 +60,8 @@ update public.auto_demandas set nome = 'VN Concept e Viviane Neu', obs = 'Os rot
  where tipo = 'roteiros' and client_id = (select id from public.clients where name = 'VIVIANE NEU');
 update public.auto_demandas set nome = 'Neu Professional e Mega Hair Invisível', obs = 'Antes eram com a Renata; agora ficam com você. Os dois clientes vão num documento só.'
  where tipo = 'roteiros' and client_id = (select id from public.clients where name = 'Neu Professional');
+
+-- Valéria: 8 roteiros por mês com a Renata
+insert into public.auto_demandas (client_id, tipo, profile_id, quantidade, ativo)
+select id, 'roteiros', '2d347bd6-9ae2-44c3-ba02-d1126c7750d1', 8, true from public.clients where name = 'Valéria bichara'
+on conflict (client_id, tipo) do update set profile_id = excluded.profile_id, quantidade = 8, ativo = true;
