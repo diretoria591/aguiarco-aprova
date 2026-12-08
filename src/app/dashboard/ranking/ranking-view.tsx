@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { MIN_ENTREGAS, pts, type Detalhe, type DetalheSit, type RankLinha } from '@/lib/ranking';
+import { MIN_ENTREGAS, PONTOS, pts, valor, type Detalhe, type DetalheSit, type RankLinha } from '@/lib/ranking';
 import { dayLabel } from '@/lib/alteracoes';
 import { RankingLive } from './ranking-live';
 import { Avatar } from '@/components/admin/foto';
@@ -51,13 +51,15 @@ export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, a
             {aberto && <ComoFez l={linhas.find((x) => x.id === aberto)!} itens={detalhes[aberto] ?? []} meId={meId} onClose={() => setAberto(null)} />}
             <div style={{ overflowX: 'auto' }}>
               <table className="rk-tab">
-                <thead><tr><th>Pessoa</th><th>Entregues no prazo</th><th>Entregues atrasadas</th><th>Total</th></tr></thead>
+                <thead><tr><th>Pessoa</th><th>Antes do prazo</th><th>No dia</th><th>Atrasadas</th><th>Sem retrabalho</th><th>Total</th></tr></thead>
                 <tbody>
                   {linhas.map((l) => (
                     <tr key={l.id} className={l.id === meId ? 'eu' : undefined}>
                       <td data-l="Pessoa"><button type="button" className="linklike" onClick={() => setAberto(l.id)}><b>{l.nome}</b></button><div className="small muted">{l.entregas} concluída{l.entregas === 1 ? '' : 's'}</div></td>
-                      <td data-l="No prazo"><b className="rk-mais">+{l.noPrazoN}</b></td>
-                      <td data-l="Atrasadas"><b className={l.atrasadas ? 'rk-menos' : 'muted'}>{l.atrasadas ? `−${l.atrasadas}` : '0'}</b></td>
+                      <td data-l="Antes do prazo"><b className={l.antes ? 'rk-mais' : 'muted'}>{l.antes}</b><div className="small muted">+{l.antes * PONTOS.antes}</div></td>
+                      <td data-l="No dia"><b className={l.noDia ? 'rk-mais' : 'muted'}>{l.noDia}</b><div className="small muted">+{l.noDia * PONTOS.noDia}</div></td>
+                      <td data-l="Atrasadas"><b className={l.atrasadas ? 'rk-menos' : 'muted'}>{l.atrasadas}</b><div className="small muted">{l.atrasadas ? `−${l.atrasadas * -PONTOS.atrasada}` : '0'}</div></td>
+                      <td data-l="Sem retrabalho"><b className={l.semRetrabalho ? 'rk-mais' : 'muted'}>{l.semRetrabalho}</b><div className="small muted">+{l.semRetrabalho * PONTOS.semRetrabalho}</div></td>
                       <td data-l="Total"><b style={{ fontSize: 16 }}>{pts(l.total)}</b></td>
                     </tr>
                   ))}
@@ -69,9 +71,9 @@ export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, a
         <details className="rk-como-funciona">
           <summary>Como funciona a pontuação?</summary>
         <div className="rk-regras">
-          <div><b>✅ Entregou no prazo: +1</b>Cada demanda entregue até o prazo e <i>marcada como concluída</i> pela Kim ou pelo João vale 1 ponto.</div>
-          <div><b>⏰ Entregou atrasada: −1</b>Cada demanda concluída que foi entregue depois do prazo tira 1 ponto. O total nunca fica abaixo de zero.</div>
-          <div><b>🚫 Não conta</b>O que ainda não foi entregue, e o que foi entregue mas ainda não foi conferido e concluído.</div>
+          <div><b>⚡ Antes do prazo: +{PONTOS.antes}</b>Entregou antes do dia do prazo. <b>✅ No dia do prazo: +{PONTOS.noDia}</b>Entregou no dia.</div>
+          <div><b>⏰ Atrasada: {PONTOS.atrasada}</b>Entregou depois do prazo. <b>✨ Sem retrabalho: +{PONTOS.semRetrabalho} a mais</b>Não voltou para ajuste. O total do mês nunca fica abaixo de zero.</div>
+          <div><b>🚫 Não conta</b>Só pontua o que foi entregue e <i>marcado como concluído</i> pela Kim ou pelo João. O que ainda não foi entregue, ou ainda não foi conferido, não conta.</div>
         </div>
         <p className="small muted" style={{ margin: '10px 0 0' }}>Contam textos, artes, alterações, perfil, planejamento, relatórios e tarefas, pelo mês do prazo. Agendamento e rotinas não contam. Para concorrer ao prêmio, são pelo menos {MIN_ENTREGAS} entregas concluídas no mês.</p>
         </details>
@@ -114,8 +116,9 @@ function GanhadoraLinha({ g, dona }: { g: Ganhadora; dona: boolean }) {
 }
 
 const SIT: Record<DetalheSit, { label: string; cls: string }> = {
-  prazo: { label: 'No prazo · +1', cls: 'aprovado' },
-  atrasada: { label: 'Atrasada · −1', cls: 'atraso' },
+  antes: { label: 'Antes do prazo ⚡', cls: 'aprovado' },
+  prazo: { label: 'No dia', cls: 'aprovado' },
+  atrasada: { label: 'Atrasada', cls: 'atraso' },
 };
 
 /** Como a pessoa fez os pontos: as notas e cada demanda do mês. */
@@ -128,17 +131,19 @@ function ComoFez({ l, itens, meId, onClose }: { l: RankLinha; itens: Detalhe[]; 
         <button type="button" className="btn line sm" onClick={onClose}>Fechar</button>
       </div>
       <div className="rk-contas">
-        <div><span className="small muted">Entregues no prazo</span><b>{l.noPrazoN} × (+1) = +{l.noPrazoN}</b></div>
-        <div><span className="small muted">Entregues atrasadas</span><b>{l.atrasadas} × (−1) = {l.atrasadas ? `−${l.atrasadas}` : '0'}</b></div>
-        <div><span className="small muted">Total</span><b>{pts(l.total)} ponto{l.total === 1 ? '' : 's'}</b>{l.noPrazoN < l.atrasadas && <span className="small muted">o total não fica abaixo de zero</span>}</div>
+        <div><span className="small muted">Antes do prazo</span><b>{l.antes} × {PONTOS.antes} = +{l.antes * PONTOS.antes}</b></div>
+        <div><span className="small muted">No dia do prazo</span><b>{l.noDia} × {PONTOS.noDia} = +{l.noDia * PONTOS.noDia}</b></div>
+        <div><span className="small muted">Atrasadas</span><b>{l.atrasadas} × ({PONTOS.atrasada}) = {l.atrasadas ? `−${l.atrasadas * -PONTOS.atrasada}` : '0'}</b></div>
+        <div><span className="small muted">Sem retrabalho</span><b>{l.semRetrabalho} × {PONTOS.semRetrabalho} = +{l.semRetrabalho * PONTOS.semRetrabalho}</b></div>
+        <div><span className="small muted">Total</span><b>{pts(l.total)} ponto{l.total === 1 ? '' : 's'}</b>{l.antes * PONTOS.antes + l.noDia * PONTOS.noDia + l.semRetrabalho * PONTOS.semRetrabalho < l.atrasadas * -PONTOS.atrasada && <span className="small muted">o total não fica abaixo de zero</span>}</div>
       </div>
       {!itens.length ? <p className="small muted" style={{ margin: 0 }}>Nenhuma demanda entregue e concluída ainda neste mês.</p> : (
         <ul className="rk-itens">
           {itens.map((i) => (
             <li key={i.id}>
-              <span className="rk-it-t">{i.titulo}</span>
+              <span className="rk-it-t">{i.titulo}{i.retrabalho ? <span className="small muted"> · voltou para ajuste</span> : <span className="small muted"> · sem retrabalho</span>}</span>
               <span className="small muted" suppressHydrationWarning>prazo {dayLabel(i.due)}{i.entregue ? ` · entregue ${dayLabel(i.entregue)}` : ''}</span>
-              <span className={`status ${SIT[i.sit].cls}`}>{SIT[i.sit].label}</span>
+              <span className={`status ${SIT[i.sit].cls}`}>{SIT[i.sit].label} · {valor(i) > 0 ? '+' : ''}{valor(i)}</span>
             </li>
           ))}
         </ul>

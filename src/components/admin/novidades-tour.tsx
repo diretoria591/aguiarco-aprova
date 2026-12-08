@@ -56,9 +56,9 @@ export function NovidadesTour({ name, profileId, info, save, onClose }: { name: 
         <>
           <p>Todo mês tem <b>Ranking</b> (no menu). Quem fizer mais pontos ganha um <b>presente da Kim no dia 5</b>.</p>
           <ul>
-            <li>Entregou <b>no prazo</b> e a Kim ou o João marcaram como <b>concluída</b>: <b>+1 ponto</b>.</li>
-            <li>Entregou <b>atrasada</b> (e foi concluída): <b>perde 1 ponto</b>.</li>
-            <li>O que não foi entregue, ou ainda não foi conferido, <b>não conta</b>.</li>
+            <li>Entregou <b>antes do prazo</b>: <b>+15</b>. No <b>dia do prazo</b>: <b>+10</b>. <b>Atrasada</b>: <b>−5</b>.</li>
+            <li>Não voltou para ajuste (<b>sem retrabalho</b>): <b>+5 a mais</b>.</li>
+            <li>Só pontua quando a Kim ou o João marcam como <b>concluída</b>. O que não foi entregue não conta.</li>
           </ul>
           <p>No topo aparece a sua posição e o que falta para passar quem está na frente. Clique em <b>Já vi, tô ciente</b> e ele volta em 3 dias.</p>
           <div className="rk-zap" style={{ margin: 0 }}>📵 <b>Só conta o que está no sistema.</b> Pediram por WhatsApp? Responda: <b>“sobe no Aprova pra mim, por favor”</b>.</div>
