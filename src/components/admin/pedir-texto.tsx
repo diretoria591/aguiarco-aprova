@@ -10,6 +10,7 @@ import { createPedido } from '@/app/dashboard/roteiros/pedidos/actions';
 import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
 import { diaCheio, type Carga } from '@/lib/carga';
 import { Icon } from '@/components/icon';
+import { FORMATOS, FORMATO_KEYS, defaultDesigner, designerName, suggestDesignDue, type DesignFormato, type Designer } from '@/lib/design';
 
 export type PedirClient = { id: string; name: string };
 
@@ -17,7 +18,9 @@ export type PedirClient = { id: string; name: string };
  * Pedir roteiro, copy, legenda ou texto para alguém da equipe, com prazo para receber.
  * Kim/João: passa pela revisão deles. As meninas: volta para quem pediu.
  */
-export function PedirTexto({ writers, clients, today, month, meId, peer, onDone, tipos = TIPO_KEYS }: {
+export function PedirTexto({ writers, clients, today, month, meId, peer, onDone, tipos = TIPO_KEYS, designers = [] }: {
+  /** esteira: com designers, aparece "Alguém mais entrega depois?" (copy e texto vão para a arte) */
+  designers?: Designer[];
   writers: Writer[]; clients: PedirClient[]; today: string; month: string; meId: string; peer: boolean; onDone?: () => void;
   /** tipos que aparecem para escolher (o primeiro vem marcado); um só = sem a escolha */
   tipos?: PedidoTipo[];
@@ -49,6 +52,25 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone,
   const carga = useCarga(people.map((x) => x.id));
   const [urgente, setUrgente] = useState(false);
   const cheio = !!w && diaCheio(carga, w.id, due);
+  // esteira: depois do texto, a arte (vai sozinha para a designer quando o texto for entregue)
+  const esteiraOk = designers.length > 0 && (tipo === 'copy' || tipo === 'texto');
+  const [depois, setDepois] = useState(false);
+  const [desId, setDesId] = useState<string | null>(defaultDesigner(designers)?.id ?? null);
+  const [formatos, setFormatos] = useState<DesignFormato[]>(['feed']);
+  const [publish, setPublish] = useState('');
+  const [desDue, setDesDue] = useState('');
+  const [desObs, setDesObs] = useState('');
+  const [desUrg, setDesUrg] = useState(false);
+  const des = designers.find((d) => d.id === desId) ?? null;
+  const cargaDes = useCarga(designers.map((d) => d.id));
+  const desCheio = !!des && diaCheio(cargaDes, des.id, desDue);
+  const comEsteira = esteiraOk && depois;
+  /** prazo sugerido da arte: depois do prazo do texto, com folga antes da publicação */
+  function sugerirArte(d: Designer | null, pub: string, textoDue: string) {
+    setDesUrg(false);
+    if (!d || !textoDue) return;
+    setDesDue(suggestDesignDue(d.days, textoDue, pub || null, (x) => diaCheio(cargaDes, d.id, x)).due);
+  }
 
   function pick(id: string) {
     setWho(id);
@@ -71,18 +93,29 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone,
     if (!due) return toast('Escolha o prazo para receber.', 'err');
     if (stories && w && !worksOn(w.days, due)) return toast(`${writerName(w)} não entrega nesse dia. Escolha outro prazo.`, 'err');
     if (cheio && !urgente) return toast(`${w ? writerName(w) : 'A pessoa'} já está com o dia cheio. Escolha outro dia ou marque “Muito urgente”.`, 'err');
+    if (comEsteira) {
+      if (!clientId) return toast('Para seguir para design, escolha o cliente.', 'err');
+      if (!des) return toast('Escolha a designer que entrega depois.', 'err');
+      if (!publish) return toast('Escolha a data de publicação da arte.', 'err');
+      if (!desDue) return toast('Escolha o prazo da arte.', 'err');
+      if (desDue <= due) return toast(`O prazo da arte precisa ser depois do prazo do texto (${dayLabel(due)}).`, 'err');
+      if (desDue > publish) return toast('O prazo da arte fica depois da publicação.', 'err');
+      if (desCheio && !desUrg) return toast(`${designerName(des)} já está com o dia cheio. Escolha outro dia ou marque “Muito urgente”.`, 'err');
+    }
     setBusy(true);
     const r = await createPedido({ nome: nomeDemanda,
       tipo, clientId: clientId || null, profileId: who, quantidade: stories ? 1 : q, refMonth: doMes ? ref : null, due, briefing, material,
       ...(stories ? { objetivo, periodoInicio: ini, periodoFim: fim, links } : {}),
       urgente,
+      depois: comEsteira && des ? { profileId: des.id, formatos, publishDate: publish, due: desDue, observacoes: desObs, urgente: desUrg } : null,
     });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
-    toast(`Pedido enviado para ${w ? writerName(w) : 'a pessoa'} · prazo ${dayLabel(due)}`);
+    toast(`Pedido enviado para ${w ? writerName(w) : 'a pessoa'} · prazo ${dayLabel(due)}${comEsteira && des ? ` · depois vai para ${designerName(des)}` : ''}`);
     if (r.warning) toast(r.warning, 'err');
     setClientId(''); setWho(null); setQ(1); setDue(''); setBriefing(''); setMaterial('');
     setObjetivo(''); setIni(''); setFim(''); setLinks(''); setUrgente(false);
+    setDepois(false); setPublish(''); setDesDue(''); setDesObs(''); setDesUrg(false);
     router.refresh();
     onDone?.();
   }
@@ -157,7 +190,7 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone,
           </div>
         )}
         <div className="field"><label>Prazo para você receber</label>
-          <input className="input" type="date" value={due} min={today} onChange={(e) => { setDue(e.target.value); setUrgente(false); }} />
+          <input className="input" type="date" value={due} min={today} onChange={(e) => { setDue(e.target.value); setUrgente(false); if (comEsteira) sugerirArte(des, publish, e.target.value); }} />
           {w && due && !worksOn(w.days, due) && <span className="hint" style={{ color: 'var(--late)' }}>{writerName(w)} não entrega nesse dia.</span>}
           {w && <CargaAviso who={writerName(w)} id={w.id} due={due} carga={carga} urgente={urgente} setUrgente={setUrgente}
             livre={due ? nextFreeDay(carga, w.id, w.days, due) : undefined} onLivre={() => setDue(nextFreeDay(carga, w.id, w.days, due))} />}
@@ -170,7 +203,52 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone,
           : stories ? 'Ex.: 5 dias de sequência, abrir com bastidores, cupom no último dia. Tom leve.'
           : 'Ex.: legenda do carrossel de Natal, tom acolhedor, CTA para agendar pelo WhatsApp.'} />
       </div>
-      <button className="btn" disabled={busy || (cheio && !urgente)} onClick={submit}>{busy ? 'Enviando…' : `Pedir ${stories ? 'direcionamento de stories' : qtdTipo(q, tipo)}`}</button>
+      {esteiraOk && (
+        <div className="field"><label>Alguém mais entrega depois?</label>
+          <div className="chips" role="group" aria-label="Alguém mais entrega depois">
+            <button type="button" className={`chip-opt${!depois ? ' on' : ''}`} onClick={() => setDepois(false)}>Não, só o texto</button>
+            <button type="button" className={`chip-opt${depois ? ' on' : ''}`} onClick={() => { setDepois(true); sugerirArte(des, publish, due); }}><Icon name="image" />Sim, depois vai para design</button>
+          </div>
+          {depois && (
+            <div className="alt-ask" style={{ marginTop: 10, display: 'grid', gap: 10 }}>
+              <span className="small">Quando {w ? writerName(w) : 'a pessoa'} entregar o texto com o link do Google Doc, a arte vai <b>sozinha</b> para a designer, com o link. Quando ela entregar, volta para {peer ? 'você' : 'vocês'} conferir e mandar ao cliente.</span>
+              <div className="alt-people">
+                {designers.map((x) => (
+                  <button key={x.id} type="button" className={`person${desId === x.id ? ' on' : ''}`} onClick={() => { setDesId(x.id); sugerirArte(x, publish, due); }}>
+                    <b>{designerName(x)}</b><span>{x.hours || 'entrega nos dias marcados'}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="chips" role="group" aria-label="Formato da arte">
+                {FORMATO_KEYS.map((k) => {
+                  const on = formatos.includes(k);
+                  return (
+                    <button key={k} type="button" aria-pressed={on} className={`chip-opt${on ? ' on' : ''}`}
+                      onClick={() => setFormatos(on ? (formatos.length > 1 ? formatos.filter((x) => x !== k) : formatos) : FORMATO_KEYS.filter((x) => x === k || formatos.includes(x)))}>
+                      {on && <Icon name="check" />}{FORMATOS[k].label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="row2">
+                <div className="field" style={{ margin: 0 }}><label>Data de publicação</label>
+                  <input className="input" type="date" value={publish} min={due || today} onChange={(e) => { setPublish(e.target.value); sugerirArte(des, e.target.value, due); }} />
+                </div>
+                <div className="field" style={{ margin: 0 }}><label>Prazo da arte</label>
+                  <input className="input" type="date" value={desDue} min={due || today} max={publish || undefined} onChange={(e) => { setDesDue(e.target.value); setDesUrg(false); }} />
+                  {!due && <span className="hint">Escolha antes o prazo do texto.</span>}
+                  {due && desDue && desDue <= due && <span className="hint" style={{ color: 'var(--late)' }}>Precisa ser depois do prazo do texto ({dayLabel(due)}).</span>}
+                  {des && desDue && !worksOn(des.days, desDue) && <span className="hint" style={{ color: 'var(--late)' }}>{designerName(des)} não entrega nesse dia.</span>}
+                  {des && <CargaAviso who={designerName(des)} id={des.id} due={desDue} carga={cargaDes} urgente={desUrg} setUrgente={setDesUrg}
+                    livre={desDue ? nextFreeDay(cargaDes, des.id, des.days, desDue) : undefined} onLivre={() => setDesDue(nextFreeDay(cargaDes, des.id, des.days, desDue))} />}
+                </div>
+              </div>
+              <textarea className="textarea" rows={2} value={desObs} maxLength={4000} onChange={(e) => setDesObs(e.target.value)} placeholder="Recado para a designer (opcional): referências, cores, o que destacar." aria-label="Recado para a designer" />
+            </div>
+          )}
+        </div>
+      )}
+      <button className="btn" disabled={busy || (cheio && !urgente) || (comEsteira && desCheio && !desUrg)} onClick={submit}>{busy ? 'Enviando…' : `Pedir ${stories ? 'direcionamento de stories' : qtdTipo(q, tipo)}`}</button>
       <p className="small muted" style={{ margin: '8px 0 0' }}>
         {peer ? 'Quando ficar pronto, volta para você em Minhas demandas e chega no seu e-mail.' : 'Quando ficar pronto, aparece em “Para revisar” e você recebe um e-mail.'}
       </p>

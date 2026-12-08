@@ -121,10 +121,10 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
     const t = tipoOf(p.tipo);
     rows.push({
       kind: 'roteiro', id: p.id, paraIds: p.profile_id ? [p.profile_id] : [], pedidoPor: p.created_by_name, tipo: TIPOS[t].label, title: pedidoTitle({ ...p, tipo: t, clients: one(p.clients as Cli) }),
-      cliente: one(p.clients as Cli)?.name ?? 'Interno', para: p.assignee_name || 'Equipe', due: p.due_date,
+      cliente: one(p.clients as Cli)?.name ?? 'Interno', para: (p.assignee_name || 'Equipe') + (p.depois?.designer_name ? ` → ${p.depois.designer_name}` : ''), due: p.due_date,
       entregue: p.delivered_at, criado: p.created_at,
       estado: estado(p.status === 'fazendo', p.status === 'revisao', ['enviado', 'concluido'].includes(p.status)),
-      status: p.status === 'fazendo' ? `Com ${p.assignee_name || 'a equipe'}` : p.status === 'revisao' ? 'Entregue · falta conferir' : p.status === 'enviado' ? 'Enviado ao cliente' : p.status === 'concluido' ? 'Concluído' : 'Cancelado',
+      status: p.status === 'fazendo' ? `Com ${p.assignee_name || 'a equipe'}${p.depois?.designer_name ? ` · depois arte com ${p.depois.designer_name}` : ''}` : p.status === 'revisao' ? 'Entregue · falta conferir' : p.status === 'enviado' ? 'Enviado ao cliente' : p.status === 'concluido' ? 'Concluído' : 'Cancelado',
       late: p.status === 'fazendo' && isLate(p.due_date, today),
     });
   }

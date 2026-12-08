@@ -11,17 +11,24 @@ type Result = { ok: true; info?: string } | { ok: false; error: string };
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e) });
 
-async function revisor() {
+/** Kim e João revisam tudo; quem teve a reunião lida no próprio Gmail revisa as sugestões dela. */
+async function revisor(rascunhoId: string) {
   const v = await currentViewer();
   if (!v) return null;
-  return v.real.owner || v.real.sections.includes('alteracoes') ? v.real : null;
+  if (v.real.owner || v.real.sections.includes('alteracoes')) return v.real;
+  const supabase = await createClient();
+  const { data } = await supabase.from('reuniao_rascunhos').select('reuniao_notas(lido_por)').eq('id', rascunhoId).maybeSingle();
+  const n = data?.reuniao_notas as { lido_por: string | null } | { lido_por: string | null }[] | null | undefined;
+  const nota = Array.isArray(n) ? n[0] : n;
+  return nota?.lido_por === v.real.id ? v.real : null;
 }
+const NAO = 'Só a Kim, o João ou quem teve a reunião revisam estas sugestões.';
 const refresh = () => { revalidatePath('/dashboard/reunioes'); revalidatePath('/dashboard', 'layout'); };
 
 /** Aprova o rascunho: vira uma Tarefa para a pessoa escolhida. "lembrar" guarda o nome do Google → pessoa. */
 export async function aprovarRascunho(input: { id: string; titulo: string; descricao: string; profileId: string; clientId: string; due: string; lembrar: boolean }): Promise<Result> {
-  const u = await revisor();
-  if (!u) return { ok: false, error: 'Só a Kim e o João revisam as reuniões.' };
+  const u = await revisor(input.id);
+  if (!u) return { ok: false, error: NAO };
   if (!input.titulo.trim()) return { ok: false, error: 'Escreva o título.' };
   if (!input.profileId) return { ok: false, error: 'Escolha quem faz.' };
   if (input.due && !YMD.test(input.due)) return { ok: false, error: 'Confira o prazo.' };
@@ -56,8 +63,8 @@ export async function aprovarRascunho(input: { id: string; titulo: string; descr
 }
 
 export async function descartarRascunho(id: string): Promise<Result> {
-  const u = await revisor();
-  if (!u) return { ok: false, error: 'Só a Kim e o João revisam as reuniões.' };
+  const u = await revisor(id);
+  if (!u) return { ok: false, error: NAO };
   const supabase = await createClient();
   const { error } = await supabase.from('reuniao_rascunhos').update({ status: 'descartado', revisado_por: u.name, revisado_em: new Date().toISOString() }).eq('id', id).eq('status', 'pendente');
   if (error) return fail(error);
@@ -67,8 +74,8 @@ export async function descartarRascunho(id: string): Promise<Result> {
 
 /** Desfaz o descarte (volta para revisar). */
 export async function voltarRascunho(id: string): Promise<Result> {
-  const u = await revisor();
-  if (!u) return { ok: false, error: 'Só a Kim e o João revisam as reuniões.' };
+  const u = await revisor(id);
+  if (!u) return { ok: false, error: NAO };
   const supabase = await createClient();
   const { error } = await supabase.from('reuniao_rascunhos').update({ status: 'pendente', revisado_por: '', revisado_em: null }).eq('id', id).eq('status', 'descartado');
   if (error) return fail(error);

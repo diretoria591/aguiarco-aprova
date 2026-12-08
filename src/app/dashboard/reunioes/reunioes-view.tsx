@@ -84,7 +84,7 @@ export function ReunioesView({ meId, revisor, aviso, configurado, minha, conexoe
           <>
             <p className="small" style={{ margin: '0 0 10px' }}>
               Conecte o Gmail em que chegam as <b>Anotações do Gemini</b> das suas reuniões no Google Meet. O Aprova lê só esses e-mails, a cada 10 minutos,
-              e transforma as <b>próximas etapas</b> em rascunhos de demanda para a Kim e o João revisarem. É só leitura: nada é apagado nem enviado.
+              e transforma as <b>próximas etapas</b> em sugestões de demanda: aparece um aviso no topo do Aprova e chega um e-mail para você (e para a Kim e o João) revisar. É só leitura: nada é apagado nem enviado.
             </p>
             {configurado
               ? <a className="btn" href="/api/reunioes/gmail/connect"><Icon name="mail" />Conectar meu Gmail</a>

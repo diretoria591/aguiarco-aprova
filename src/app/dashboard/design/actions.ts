@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { currentViewer } from '@/lib/auth';
 import { teamMail } from '@/lib/team-mail';
+import { notifyDesigner } from '@/lib/design-mail';
 import { dayLabel } from '@/lib/alteracoes';
 import { firstName } from '@/lib/format';
 import { writerName, type PedidoRoteiro } from '@/lib/pedidos-roteiro';
@@ -38,25 +39,6 @@ const fail = (e: unknown): Result => ({ ok: false, error: e instanceof Error ? e
 async function loadDesign(supabase: Supa, id: string) {
   const { data } = await supabase.from('design_pedidos').select(DESIGN_SELECT).eq('id', id).maybeSingle();
   return data ? normDesign(data as Record<string, unknown>) : null;
-}
-
-/** Para a designer: pedido novo ou ajuste pedido. */
-function notifyDesigner(supabase: Supa, d: DesignPedido, kind: 'nova' | 'volta', by: string) {
-  const what = designTitle(d);
-  const prazo = d.due_date ? ` Prazo: ${dayLabel(d.due_date, true)}.` : '';
-  return teamMail(supabase, d.profile_id, {
-    tag: kind === 'volta' ? 'AJUSTE NA ARTE' : 'ARTE PARA CRIAR',
-    subject: kind === 'volta' ? `Ajuste na arte: ${what}` : `Arte para criar: ${what}${d.due_date ? ` · prazo ${dayLabel(d.due_date)}` : ''}`,
-    lead: kind === 'volta' ? `${firstName(by)} conferiu a arte de ${what} e pediu um ajuste.${prazo}` : `${firstName(by)} pediu uma arte para você: ${what}.${prazo}`,
-    extra: kind === 'volta' ? (d.back_note ? `Recado: ${d.back_note}` : '') : [
-      d.doc_url ? `Texto (Google Doc): ${d.doc_url}` : '',
-      d.referencias ? `Referências: ${d.referencias}` : '',
-      d.observacoes ? `Observações: ${d.observacoes}` : '',
-    ].filter(Boolean).join('\n'),
-    button: 'Abrir Demandas', path: '/dashboard/demandas',
-    foot: 'Quando terminar, cole o link da arte (Canva/Drive) no Aprova e entregue para conferência.',
-    key: `design-${d.id}-${kind}`,
-  });
 }
 
 /**
