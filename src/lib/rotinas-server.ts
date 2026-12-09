@@ -4,10 +4,10 @@ import { nowHM, todayYMD } from './format';
 import { writerName } from './pedidos-roteiro';
 import { teamMail } from './team-mail';
 import { conferirPasta, textoNovos } from './drive-novos';
-import { MSG_DESTAQUES, ehDia, prazoRotina, textoRotina, type Rotina } from './rotinas';
+import { MSG_DESTAQUES, ehDia, msgMaterial, prazoRotina, textoRotina, type Rotina } from './rotinas';
 
 type Prof = { id: string; name: string; nickname: string | null; owner: boolean | null; does_scheduling: boolean | null; agenda_resto: boolean | null; agenda_clientes: string[] | null };
-type Cli = { id: string; name: string; drive_url?: string | null };
+type Cli = { id: string; name: string; drive_url?: string | null; contact_name?: string | null };
 
 /** Os clientes que cada pessoa agenda (quem pega "o resto" fica com os que ninguém pegou). */
 function clientesQueAgenda(p: Prof, todos: Prof[], ativos: Cli[]): Cli[] {
@@ -33,7 +33,7 @@ export async function gerarRotinas(supabase: SupabaseClient) {
 
   const [{ data: ps }, { data: cs }] = await Promise.all([
     supabase.from('profiles').select('id, name, nickname, owner, does_scheduling, agenda_resto, agenda_clientes'),
-    supabase.from('clients').select('id, name, drive_url').eq('client_type', 'recorrente').eq('situacao', 'ativo').order('name'),
+    supabase.from('clients').select('id, name, drive_url, contact_name').eq('client_type', 'recorrente').eq('situacao', 'ativo').order('name'),
   ]);
   const pessoas = (ps ?? []) as Prof[];
   const ativos = (cs ?? []) as Cli[];
@@ -50,7 +50,7 @@ export async function gerarRotinas(supabase: SupabaseClient) {
       created_by: dono?.id ?? null, created_by_name: dono?.name ?? 'Rotina do Aprova' };
     type Row = typeof base & { titulo: string; descricao: string; client_id: string | null; msg_cliente: string };
     const rows: Row[] = r.por_cliente
-      ? clientes.map((c) => ({ ...base, ...textoRotina(r, { pessoa, clientes: [c.name], cliente: c.name }), client_id: c.id, msg_cliente: r.tipo === 'destaques' ? MSG_DESTAQUES : '' }))
+      ? clientes.map((c) => ({ ...base, ...textoRotina(r, { pessoa, clientes: [c.name], cliente: c.name }), client_id: c.id, msg_cliente: r.tipo === 'destaques' ? MSG_DESTAQUES : r.tipo === 'material' ? msgMaterial(c.contact_name) : '' }))
       : [{ ...base, ...textoRotina(r, { pessoa, clientes: clientes.map((c) => c.name), pastas: clientes.map((c) => ({ nome: c.name, url: c.drive_url ?? '' })) }), client_id: null, msg_cliente: '' }];
     // sazonais: o Aprova confere as pastas antes (uma por cliente). Sem vídeo novo em nenhuma, a demanda já nasce concluída ("Sem vídeos novos").
     let semNovos = false;
@@ -84,7 +84,7 @@ export async function gerarRotinas(supabase: SupabaseClient) {
     if (semNovos) { out.push(`${r.tipo} ${p.name}: sem vídeos novos`); continue; }
     // o repost (e a conferida do Drive) que ficou aberto sai: o de hoje vale no lugar
     // (os sazonais não: cada um tem a sua lista de vídeos novos)
-    if (r.tipo === 'repost' || r.tipo === 'drive') {
+    if (r.tipo === 'repost' || r.tipo === 'drive' || r.tipo === 'material') {
       await supabase.from('tarefas').update({ status: 'cancelado', updated_at: new Date().toISOString() })
         .eq('rotina_id', r.id).eq('status', 'fazendo').lt('rotina_data', hoje);
     }
@@ -93,10 +93,11 @@ export async function gerarRotinas(supabase: SupabaseClient) {
     if (r.tipo === 'repost') continue;
     const lead = r.tipo === 'sazonais' ? `Hora de mapear os conteúdos sazonais no Drive (${clientes.map((c) => c.name).join(' e ')}) que ainda não foram publicados e escrever as legendas. Prazo: hoje, até as 15h. Ao clicar em Feito, vai para a Renata direcionar a edição.`
       : r.tipo === 'drive' ? `Hora de conferir os vídeos novos que o Felipe subiu no Drive (${clientes.map((c) => c.name).join(' e ')}) e separar os que são prioridade.`
+      : r.tipo === 'material' ? `Segunda-feira: hora de perguntar aos clientes (${clientes.map((c) => c.name).join(', ')}) como foi o fim de semana e se têm material novo. A mensagem pronta está em cada demanda.`
       : r.tipo === 'overview' ? `Segunda-feira: hora de revisar se está tudo certo nos perfis (${clientes.map((c) => c.name).join(', ')}).`
       : `Hora de atualizar os destaques de ${clientes.map((c) => c.name).join(', ')}. Prazo: ${due.split('-').reverse().slice(0, 2).join('/')}.`;
     await teamMail(supabase, p.id, {
-      tag: r.tipo === 'sazonais' ? 'CONTEÚDOS SAZONAIS' : r.tipo === 'drive' ? 'VÍDEOS NO DRIVE' : r.tipo === 'overview' ? 'REVISÃO DOS PERFIS' : 'DESTAQUES', subject: rows.length === 1 ? rows[0].titulo : `Atualizar os destaques · ${rows.length} clientes`,
+      tag: r.tipo === 'sazonais' ? 'CONTEÚDOS SAZONAIS' : r.tipo === 'drive' ? 'VÍDEOS NO DRIVE' : r.tipo === 'overview' ? 'REVISÃO DOS PERFIS' : r.tipo === 'material' ? 'MATERIAL DA SEMANA' : 'DESTAQUES', subject: rows.length === 1 ? rows[0].titulo : r.tipo === 'material' ? `Perguntar o material novo da semana · ${rows.length} clientes` : `Atualizar os destaques · ${rows.length} clientes`,
       lead, button: 'Abrir o meu quadro', path: '/dashboard/demandas', foot: r.tipo === 'sazonais' ? 'O passo a passo está na própria demanda. Sem vídeos novos? Clique em "Sem vídeos novos" e ela já fica concluída.' : 'O passo a passo está na própria demanda. Quando terminar, clique em Feito.', key: `rotina-${r.id}-${hoje}`,
     }).catch(() => null);
   }

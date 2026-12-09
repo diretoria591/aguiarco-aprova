@@ -42,6 +42,8 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
   const [avisar, setAvisar] = useState(false);
   const [msg, setMsg] = useState(t.msg_cliente ?? '');
   const sazonais = t.rotinas?.tipo === 'sazonais';
+  /** material da semana: a mensagem vem antes (manda e depois clica em Feito) */
+  const material = t.rotinas?.tipo === 'material' && !!t.msg_cliente;
   /** sazonais: ao clicar em Feito, pede o link do documento (opcional) */
   const [entrega, setEntrega] = useState<string | null>(null);
   const [pedir, setPedir] = useState<'leticia' | 'brenda' | null>(null);
@@ -57,7 +59,7 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
     toast(nota ? `Concluída: ${nota.toLowerCase()}.` : 'Tarefa concluída.');
     if (nota) return router.refresh();
     // destaques: na hora, a mensagem pronta para o cliente
-    if (t.msg_cliente) return setAvisar(true);
+    if (t.msg_cliente && !material) return setAvisar(true);
     router.refresh();
   }
   const fone = (t.clients?.whatsapp ?? '').replace(/\D/g, '');
@@ -69,6 +71,17 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
         <b>{t.titulo}</b>
         {t.descricao && <p className="small" style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={t.descricao} /></p>}
         <span className="small muted">Pedido por {t.created_by_name || 'Kim/João'}{t.due_date ? ` · prazo ${dayLabel(t.due_date, true)}` : ''}</span>
+        {material && (
+          <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
+            <span className="small"><b>Mensagem para {t.clients?.name ?? 'o cliente'}</b> (dá para mudar antes):</span>
+            <textarea className="textarea" rows={6} value={msg} onChange={(e) => setMsg(e.target.value)} />
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn sm" onClick={() => { window.open(`https://wa.me/${fone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener'); }}><Icon name="send" />Enviar no WhatsApp</button>
+              <button className="btn sm line" onClick={async () => { await navigator.clipboard.writeText(msg).catch(() => null); toast('Mensagem copiada.'); }}><Icon name="copy" />Copiar</button>
+            </div>
+            {!fone && <span className="small muted">O WhatsApp abre para você escolher o grupo ou a conversa do cliente.</span>}
+          </div>
+        )}
         {t.acao === 'direcionar_edicao' && (
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             {ctx?.editora && <button className="btn sm" onClick={() => setPedir('leticia')}><Icon name="play" />Pedir vídeo para a {ctx.editora.nome.split(' ')[0]}</button>}
