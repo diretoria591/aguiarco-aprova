@@ -6,6 +6,8 @@ import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { fmtDate } from '@/lib/format';
 import type { Rascunho } from '@/lib/reunioes';
+import { CargaAviso, useCarga } from '@/components/admin/carga';
+import { diaCheio } from '@/lib/carga';
 import { aprovarRascunho, descartarRascunho, desconectar, lerAgora, voltarRascunho } from './actions';
 
 export type Conexao = { profile_id: string; account_email: string; connected_at: string; last_sync_at: string | null; last_error: string };
@@ -138,10 +140,14 @@ function RascunhoCard({ r, meId, equipe, clientes }: { r: Rascunho; meId: string
   const [lembrar, setLembrar] = useState(!r.profile_id);
   const [busy, setBusy] = useState(false);
   const pendente = r.status === 'pendente';
+  // limite de demandas por dia de quem vai fazer
+  const carga = useCarga(equipe.map((p) => p.id));
+  const [urgente, setUrgente] = useState(false);
+  const cheio = !!quem && !!due && diaCheio(carga, quem, due);
 
   async function aprovar() {
     setBusy(true);
-    const res = await aprovarRascunho({ id: r.id, titulo, descricao, profileId: quem, clientId: cliente, due, lembrar: lembrar && !!quem });
+    const res = await aprovarRascunho({ id: r.id, titulo, descricao, profileId: quem, clientId: cliente, due, lembrar: lembrar && !!quem, urgente });
     setBusy(false);
     if (!res.ok) return toast(res.error, 'err');
     toast(`Tarefa criada para ${equipe.find((p) => p.id === quem)?.name.split(' ')[0] ?? 'a pessoa'}.`);
@@ -191,7 +197,8 @@ function RascunhoCard({ r, meId, equipe, clientes }: { r: Rascunho; meId: string
           )}
         </div>
         <div className="field"><label htmlFor={`p-${r.id}`}>Prazo <span className="muted small">(opcional)</span></label>
-          <input id={`p-${r.id}`} className="input" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+          <input id={`p-${r.id}`} className="input" type="date" value={due} onChange={(e) => { setDue(e.target.value); setUrgente(false); }} />
+          {quem && <CargaAviso who={equipe.find((p) => p.id === quem)?.name ?? 'A pessoa'} id={quem} due={due} carga={carga} urgente={urgente} setUrgente={setUrgente} />}
         </div>
       </div>
       <div className="field"><label htmlFor={`c-${r.id}`}>Cliente <span className="muted small">(opcional)</span></label>
@@ -201,7 +208,7 @@ function RascunhoCard({ r, meId, equipe, clientes }: { r: Rascunho; meId: string
         </select>
       </div>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <button className="btn sm" disabled={busy} onClick={aprovar}><Icon name="check" />Aprovar e criar tarefa</button>
+        <button className="btn sm" disabled={busy || (cheio && !urgente)} onClick={aprovar}><Icon name="check" />Aprovar e criar tarefa</button>
         <button className="btn sm ghost" disabled={busy} onClick={descartar}><Icon name="x" />Descartar</button>
       </div>
     </div>
