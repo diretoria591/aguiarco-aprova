@@ -5,6 +5,7 @@ export type PostFormat = 'foto' | 'video' | 'reels' | 'carrossel' | 'arte' | 'st
 
 export interface Client {
   id: string;
+  aviso_legal?: string | null;
   name: string;
   logo_url: string | null;
   logo_path: string | null;
@@ -72,6 +73,7 @@ export interface Comment {
 
 export interface Post {
   id: string;
+  aviso?: boolean | null;
   client_id: string;
   title: string;
   caption: string;
