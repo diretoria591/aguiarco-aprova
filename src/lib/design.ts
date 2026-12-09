@@ -6,13 +6,15 @@ import { addDays, isoWeekday, nextWorkday, worksOn } from './alteracoes';
 import type { PostFormat } from './types';
 
 export type DesignStatus = 'aguardando' | 'fazendo' | 'revisao' | 'entregue' | 'cancelado';
-export type DesignFormato = 'feed' | 'carrossel' | 'capa_reels' | 'story';
+export type DesignFormato = 'feed' | 'carrossel' | 'capa_reels' | 'story' | 'video';
 
 export const FORMATOS: Record<DesignFormato, { label: string; post: PostFormat }> = {
   feed: { label: 'Feed', post: 'arte' },
   carrossel: { label: 'Carrossel', post: 'carrossel' },
   capa_reels: { label: 'Capa de reels', post: 'arte' },
   story: { label: 'Story', post: 'stories' },
+  /** edição de vídeo pela designer (ex.: Brenda), pelo mesmo fluxo das artes */
+  video: { label: 'Edição de vídeo', post: 'reels' },
 };
 export const FORMATO_KEYS = Object.keys(FORMATOS) as DesignFormato[];
 export const formatoOf = (f: string | null | undefined): DesignFormato => (f && f in FORMATOS ? (f as DesignFormato) : 'feed');

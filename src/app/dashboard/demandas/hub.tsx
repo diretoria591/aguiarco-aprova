@@ -30,7 +30,8 @@ import type { AgendarGrupo, RelatorioDemanda } from '@/lib/rotina-server';
 import { fmtDate, monthName, ymdOf } from '@/lib/format';
 import { EdicoesPedidas, PedirEdicao, type Editora } from '@/components/admin/edicoes-ui';
 import type { EdicaoPedido } from '@/lib/edicoes';
-import { TarefaItem, type Tarefa } from '@/components/admin/tarefa-ui';
+import type { Client } from '@/lib/types';
+import { TarefaItem, type Tarefa, type TarefaCtx } from '@/components/admin/tarefa-ui';
 
 export type HubAba = 'fazer' | 'pedi' | 'nova' | 'quadro' | 'conferir' | 'equipe' | 'concluidas';
 
@@ -66,11 +67,11 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
   drives?: DrivesClientes;
   /** demanda aberta pelo quadro: achou (false = já saiu das suas demandas) */
   achou?: boolean;
-  fazer?: { artes: DesignPedido[]; planos: Planejamento[]; relatorios?: RelatorioDemanda[]; agendar?: AgendarGrupo[]; tarefas?: Tarefa[] };
+  fazer?: { artes: DesignPedido[]; planos: Planejamento[]; relatorios?: RelatorioDemanda[]; agendar?: AgendarGrupo[]; tarefas?: Tarefa[]; tarefaCtx?: TarefaCtx | null };
   pedi?: { rows: DemandaRow[]; error: string | null };
   nova?: { writers: Writer[]; designers: Designer[]; doers: Doer[]; estrategistas: Estrategista[]; clients: C[]; planClients: { id: string; name: string; strategist_id: string | null }[]; month: string };
   novo?: string | null;
-  conferir?: { textos: PedidoRoteiro[]; artes: DesignPedido[]; perfis: PerfilPedido[]; alteracoes: number };
+  conferir?: { textos: PedidoRoteiro[]; artes: DesignPedido[]; perfis: PerfilPedido[]; alteracoes: number; clients?: Client[] };
   equipe?: { rows: DemandaRow[]; team: { id: string; name: string; nickname: string | null; max_por_dia: number | null }[] };
   quadro?: QuadroCard[];
   /** demandas abertas completas do quadro (abrem ao clicar) */
@@ -109,7 +110,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
           {!!fazer.tarefas?.length && (
             <section className="rp-section">
               <h2>Tarefas</h2>
-              <div className="alt-list">{fazer.tarefas.map((t) => <TarefaItem key={t.id} t={t} today={today} cores={cores} />)}</div>
+              <div className="alt-list">{fazer.tarefas.map((t) => <TarefaItem key={t.id} t={t} today={today} cores={cores} ctx={fazer.tarefaCtx} />)}</div>
             </section>
           )}
           {!!fazer.agendar?.length && (
@@ -288,7 +289,7 @@ function Conferir({ c, today, meId }: { c: NonNullable<Parameters<typeof Demanda
       )}
       {c.artes.length > 0 && (
         <section className="rp-section"><h2>Artes · {c.artes.length}</h2>
-          <div className="alt-list">{c.artes.map((d) => <DesignCard key={d.id} d={d} today={today} meId={meId} reviewer showDesigner />)}</div>
+          <div className="alt-list">{c.artes.map((d) => <DesignCard key={d.id} d={d} today={today} meId={meId} reviewer showDesigner client={d.client_id ? c.clients?.find((x) => x.id === d.client_id) ?? null : null} />)}</div>
         </section>
       )}
       {c.perfis.length > 0 && (

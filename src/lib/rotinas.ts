@@ -61,9 +61,9 @@ export function textoRotina(r: Pick<Rotina, 'tipo' | 'hora' | 'aviso'>, o: { pes
       descricao: [
         `Oi, ${o.pessoa}! Dia sim, dia não (segunda, quarta e sexta), faça o levantamento dos conteúdos sazonais que estão no Drive e ainda não foram publicados no Instagram. Prazo: hoje, até as 15h.`,
         pastas.length ? `Pasta:\n${pastas.map((p) => `• ${p.nome}: ${p.url}`).join('\n')}` : 'Pasta: a pasta do Drive do cliente.',
-        'O que fazer:\n1. Abra a pasta e mapeie só os conteúdos sazonais: eventos, datas comemorativas e o que é bom postar logo.\n2. Confira no Instagram quais deles ainda não foram postados.\n3. Veja se cada um ainda faz sentido publicar (a data já passou? o assunto perdeu o timing?).\n4. Organize num documento (Google Docs), com o link de cada conteúdo.\n5. Escreva uma legenda para cada um, respeitando o posicionamento e a comunicação da marca.\n6. Mande o documento para a Ellen aprovar antes de seguirmos com as publicações, e cole o link do documento na conversa desta demanda.',
+        'O que fazer:\n1. Abra a pasta e mapeie só os conteúdos sazonais: eventos, datas comemorativas e o que é bom postar logo.\n2. Confira no Instagram quais deles ainda não foram postados.\n3. Veja se cada um ainda faz sentido publicar (a data já passou? o assunto perdeu o timing?).\n4. Organize num documento (Google Docs), com o link de cada conteúdo.\n5. Escreva uma legenda para cada um, respeitando o posicionamento e a comunicação da marca.',
+        'Quando terminar, clique em Feito e cole o link do documento: a demanda vai sozinha para a Renata direcionar a edição (Letícia ou Brenda). Depois de editado, volta para a Renata enviar para o cliente aprovar pelo Aprova.',
         'Não tem vídeo novo hoje? Clique em "Sem vídeos novos": a demanda já fica concluída.',
-        'Quando terminar, clique em Feito.',
       ].join('\n\n'),
     };
   }

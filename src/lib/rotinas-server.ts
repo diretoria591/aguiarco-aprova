@@ -61,7 +61,7 @@ export async function gerarRotinas(supabase: SupabaseClient) {
     out.push(`${r.tipo} ${p.name}: ${rows.length}`);
     // repost é fixo todo dia: o e-mail vai só no lembrete (se não estiver feito); os outros avisam ao criar
     if (r.tipo === 'repost') continue;
-    const lead = r.tipo === 'sazonais' ? `Hora de mapear os conteúdos sazonais no Drive (${clientes.map((c) => c.name).join(' e ')}) que ainda não foram publicados e escrever as legendas. Prazo: hoje, até as 15h.`
+    const lead = r.tipo === 'sazonais' ? `Hora de mapear os conteúdos sazonais no Drive (${clientes.map((c) => c.name).join(' e ')}) que ainda não foram publicados e escrever as legendas. Prazo: hoje, até as 15h. Ao clicar em Feito, vai para a Renata direcionar a edição.`
       : r.tipo === 'drive' ? `Hora de conferir os vídeos novos que o Felipe subiu no Drive (${clientes.map((c) => c.name).join(' e ')}) e separar os que são prioridade.`
       : r.tipo === 'overview' ? `Segunda-feira: hora de revisar se está tudo certo nos perfis (${clientes.map((c) => c.name).join(', ')}).`
       : `Hora de atualizar os destaques de ${clientes.map((c) => c.name).join(', ')}. Prazo: ${due.split('-').reverse().slice(0, 2).join('/')}.`;

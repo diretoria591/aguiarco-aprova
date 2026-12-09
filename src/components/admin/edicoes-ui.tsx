@@ -29,15 +29,19 @@ export function CopiarLinkEditora({ editora }: { editora: Editora }) {
 }
 
 /** Nova demanda → Pedir edição de vídeo. */
-export function PedirEdicao({ editora, clients, today, onDone }: { editora: Editora; clients: { id: string; name: string }[]; today: string; onDone?: () => void }) {
+export function PedirEdicao({ editora, clients, today, onDone, preset }: {
+  editora: Editora; clients: { id: string; name: string }[]; today: string; onDone?: () => void;
+  /** já vem preenchido (ex.: da demanda de direcionar os sazonais) */
+  preset?: { cliente: string; material: string; briefing?: string } | null;
+}) {
   const router = useRouter();
   const { toast } = useUI();
   const OUTRO = '__outro__';
-  const [cliente, setCliente] = useState('');
+  const [cliente, setCliente] = useState(preset?.cliente ?? '');
   const [outro, setOutro] = useState('');
   const [titulo, setTitulo] = useState('');
-  const [briefing, setBriefing] = useState('');
-  const [material, setMaterial] = useState('');
+  const [briefing, setBriefing] = useState(preset?.briefing ?? '');
+  const [material, setMaterial] = useState(preset?.material ?? '');
   const [prazo, setPrazo] = useState('');
   const [busy, setBusy] = useState(false);
   const nome = firstName(editora.nome);
@@ -48,7 +52,7 @@ export function PedirEdicao({ editora, clients, today, onDone }: { editora: Edit
     if (!titulo.trim()) return toast('Dê um nome para o vídeo.', 'err');
     if (!prazo) return toast('Escolha o prazo de entrega.', 'err');
     setBusy(true);
-    const r = await pedirEdicao({ editoraId: editora.id, cliente: cli, titulo, briefing, material, prazo });
+    const r = await pedirEdicao({ editoraId: editora.id, cliente: cli, clientId: clients.find((c) => c.name === cli)?.id ?? null, titulo, briefing, material, prazo });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast(`Pedido enviado para a ${nome} · entrega até ${dayLabel(prazo)}`);

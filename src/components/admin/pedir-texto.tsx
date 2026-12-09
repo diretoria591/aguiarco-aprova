@@ -220,7 +220,7 @@ export function PedirTexto({ writers, clients, today, month, meId, peer, onDone,
                 ))}
               </div>
               <div className="chips" role="group" aria-label="Formato da arte">
-                {FORMATO_KEYS.map((k) => {
+                {FORMATO_KEYS.filter((k) => k !== 'video').map((k) => {
                   const on = formatos.includes(k);
                   return (
                     <button key={k} type="button" aria-pressed={on} className={`chip-opt${on ? ' on' : ''}`}
