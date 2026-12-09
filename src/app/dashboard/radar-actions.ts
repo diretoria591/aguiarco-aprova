@@ -1,0 +1,49 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { createClient } from '@/lib/supabase/server';
+import { currentViewer } from '@/lib/auth';
+import { todayYMD } from '@/lib/format';
+import { diasUteis } from '@/lib/rotinas';
+
+/** "Tô ciente, estou vendo": some e volta depois de alguns dias úteis. "Resolvido": fecha de vez. */
+export async function radarMarcar(id: string, resolvido: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!(await currentViewer())) return { ok: false, error: 'Entre de novo no Aprova.' };
+  const supabase = await createClient();
+  const { data: r } = await supabase.from('radar').select('id, voltar_uteis, ciente_n').eq('id', String(id)).maybeSingle();
+  if (!r) return { ok: false, error: 'Aviso não encontrado.' };
+  const now = new Date().toISOString();
+  const { error } = await supabase.from('radar').update(resolvido
+    ? { status: 'resolvido', resolvido_em: now }
+    : { mostrar_em: diasUteis(todayYMD(), r.voltar_uteis || 4), ciente_em: now, ciente_n: (r.ciente_n ?? 0) + 1 }).eq('id', r.id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath('/dashboard', 'layout');
+  return { ok: true };
+}
+
+/** A Kim cria um aviso no radar de alguém (sem pedir para o Claude). */
+export async function radarCriar(f: { profileId: string; titulo: string; detalhe: string; mostrarEm: string; voltarUteis: number; feitoLabel: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const v = await currentViewer();
+  if (!v?.real.owner) return { ok: false, error: 'Só a Kim cria avisos no radar.' };
+  const titulo = String(f.titulo ?? '').trim().slice(0, 300);
+  if (!titulo) return { ok: false, error: 'Escreva o aviso.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.mostrarEm)) return { ok: false, error: 'Escolha a data.' };
+  const supabase = await createClient();
+  const { error } = await supabase.from('radar').insert({
+    profile_id: String(f.profileId), titulo, detalhe: String(f.detalhe ?? '').trim().slice(0, 3000), mostrar_em: f.mostrarEm,
+    voltar_uteis: Math.min(30, Math.max(1, Math.round(Number(f.voltarUteis)) || 4)),
+    feito_label: String(f.feitoLabel ?? '').trim().slice(0, 60) || 'Resolvido', created_by_name: v.real.name,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath('/dashboard', 'layout');
+  return { ok: true };
+}
+
+export async function radarApagar(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const v = await currentViewer();
+  if (!v?.real.owner) return { ok: false, error: 'Só a Kim apaga avisos do radar.' };
+  const { error } = await (await createClient()).from('radar').delete().eq('id', String(id));
+  if (error) return { ok: false, error: error.message };
+  revalidatePath('/dashboard', 'layout');
+  return { ok: true };
+}

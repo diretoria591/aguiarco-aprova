@@ -148,6 +148,10 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   // ranking: quem participa (o link no menu) e o aviso da pessoa no "Bom dia"
   const rankingIds = await supabase.from('profiles').select('id').eq('ranking', true)
     .then((r) => ((r.data ?? []) as { id: string }[]).map((p) => p.id), () => [] as string[]);
+  // radar: avisos fixos (não são demanda) até a pessoa marcar como resolvido
+  const radar = await supabase.from('radar').select('id, titulo, detalhe, ciente_n, created_by_name, feito_label').eq('profile_id', view.id).eq('status', 'aberto')
+    .lte('mostrar_em', todayYMD()).order('created_at')
+    .then((r) => (r.data ?? []) as { id: string; titulo: string; detalhe: string; ciente_n: number; created_by_name: string; feito_label: string }[], () => []);
   const rankingAviso = rankingIds.includes(view.id) ? await loadRankingAviso(supabase, view.id).catch(() => null) : null;
   // Kim e quem revisa (João) acompanham o ranking; as participantes veem o delas
   const rankingNav = !!view.owner || view.sections.includes('alteracoes') || rankingIds.includes(view.id);
@@ -193,7 +197,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           tutorial: !!doer.does_changes && !doer.tutorial_demandas_at && view.id === real.id,
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
-        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} rankingAviso={rankingAviso} rankingNav={rankingNav} bitrixAviso={bitrixAviso} tour={tour}
+        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} rankingAviso={rankingAviso} radar={radar} rankingNav={rankingNav} bitrixAviso={bitrixAviso} tour={tour}
         extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length + tarefasN, reunioes: rascunhosN }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
       </FotosProvider>
