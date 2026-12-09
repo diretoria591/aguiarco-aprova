@@ -64,6 +64,7 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
       whatsapp: (f.whatsapp || '').trim(),
       email: (f.email || '').trim(),
       instagram: normalizeIg(f.instagram || ''),
+      collab_ig: f.collab_ig?.trim() ? normalizeIg(f.collab_ig) : null,
       segment,
       revision_limit: Math.min(20, Math.max(0, Math.round(Number(f.revision_limit)) || 0)),
       ...(clientType ? { client_type: clientType } : {}),
@@ -295,6 +296,11 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
           <label htmlFor="cf-ig">Instagram do cliente</label>
           <input className="input" id="cf-ig" name="instagram" defaultValue={client?.instagram ?? ''} placeholder="@perfil" autoComplete="off" />
           <span className="hint">Usado para lembrar a marcação na hora de agendar.</span>
+        </div>
+        <div className="field">
+          <label htmlFor="cf-collab">Pedir collab com <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
+          <input className="input" id="cf-collab" name="collab_ig" defaultValue={client?.collab_ig ?? ''} placeholder="@marca" autoComplete="off" />
+          <span className="hint">Todo post deste cliente vai com convite de collab para esse perfil. O cliente vê o aviso no link e quem agenda recebe o lembrete.</span>
         </div>
         <div className="field">
           <label htmlFor="cf-rev">Rodadas de revisão por conteúdo</label>

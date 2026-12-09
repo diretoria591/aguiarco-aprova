@@ -141,6 +141,9 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
             <div className="bar"><i style={{ width: `${(cAll.aprovado / toPublish) * 100}%` }} /></div>
           </section>
         )}
+        {data.client.collab_ig && (
+          <div className="precado"><Icon name="at" /><span><b>Collab com a sua marca:</b> todos os conteúdos serão publicados com convite de colaboração para <b>{data.client.collab_ig}</b>. No Instagram, você escolhe quais convites aceitar.</span></div>
+        )}
         {newCount > 0 && (
           <div className="pnew"><Icon name="bell" /><span>Chegaram <b>{newCount} novo{newCount > 1 ? 's' : ''} conteúdo{newCount > 1 ? 's' : ''}</b> para você aprovar.</span></div>
         )}

@@ -6,6 +6,7 @@ export type PostFormat = 'foto' | 'video' | 'reels' | 'carrossel' | 'arte' | 'st
 export interface Client {
   id: string;
   aviso_legal?: string | null;
+  collab_ig?: string | null;
   name: string;
   logo_url: string | null;
   logo_path: string | null;
