@@ -18,7 +18,7 @@ import { diaCheio } from '@/lib/carga';
 import { Conversa } from '@/components/admin/conversa';
 import { EditarBtn } from '@/components/admin/editar-demanda';
 import { legendaDaArte } from '@/app/dashboard/design/actions';
-import { approveDesign, cancelDesign, createDesign, deliverDesign, linkDesignPost, sendBackDesign, startDesign } from '@/app/dashboard/design/actions';
+import { approveDesign, cancelDesign, createDesign, deliverDesign, designersParaPassar, linkDesignPost, passarDesign, sendBackDesign, startDesign } from '@/app/dashboard/design/actions';
 
 type Res = { ok: true; warning?: string } | { ok: false; error: string };
 
@@ -161,7 +161,7 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
 /** Selo de status/prazo da arte. */
 export function DesignStatusTag({ d, today }: { d: DesignPedido; today: string }) {
   if (d.status === 'revisao') return <span className="status alt-rev">Revisão · entregue {fmtDate(d.delivered_at)}</span>;
-  if (d.status === 'entregue') return <span className="status aprovado">{d.post_id ? 'Com o cliente' : 'Entregue'}</span>;
+  if (d.status === 'entregue') return <span className="status aprovado">{d.post_id ? 'Com o cliente' : d.passado_para ? 'Passada adiante' : 'Entregue'}</span>;
   if (d.status === 'cancelado') return <span className="status">Cancelado</span>;
   const late = !!d.due_date && d.due_date < today;
   const label = `${DESIGN_STATUS[d.status]} · ${late ? `atrasado, era ${dayLabel(d.due_date)}` : d.due_date === today ? 'prazo hoje' : d.due_date ? `prazo ${dayLabel(d.due_date)}` : 'sem prazo'}`;
@@ -183,6 +183,12 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
   const [arte, setArte] = useState(d.arte_url ?? '');
   const [note, setNote] = useState(d.entrega_note ?? '');
   const [back, setBack] = useState<string | null>(null);
+  const [passar, setPassar] = useState<{ profileId: string; due: string; note: string } | null>(null);
+  const [equipe, setEquipe] = useState<{ id: string; nome: string }[] | null>(null);
+  async function abrirPassar() {
+    setPassar({ profileId: '', due: '', note: '' });
+    if (!equipe) setEquipe((await designersParaPassar()).filter((w) => w.id !== d.profile_id));
+  }
   /** envio ao cliente aberto, com a legenda que já veio pronta (se tiver) */
   const [upload, setUpload] = useState<{ caption: string } | null>(null);
   async function abrirEnvio() {
@@ -255,11 +261,38 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
         )}
 
         {/* quem pediu (Renata), Kim ou João: conferir */}
-        {confer && d.status === 'revisao' && back === null && (
+        {confer && d.status === 'revisao' && back === null && !passar && (
           <div className="row">
             <button className="btn" disabled={busy} onClick={() => run(() => approveDesign(d.id), 'Arte entregue ✓')}><Icon name="check" />Arte ok, marcar como entregue</button>
             <button className="btn line" disabled={busy} onClick={() => setBack('')}>Pedir ajuste</button>
+            <button className="btn line" disabled={busy} onClick={abrirPassar}><Icon name="users" />Passar para outra pessoa</button>
           </div>
+        )}
+        {passar && (
+          <>
+            <div className="alt-ask" style={{ display: 'grid', gap: 10 }}>
+              <b>Passar para outra pessoa continuar</b>
+              <span className="small muted">A entrega de {d.designer_name || 'quem fez'} fica concluída e a outra pessoa recebe a arte para continuar editando.</span>
+              <div className="field" style={{ margin: 0 }}><label>Quem continua</label>
+                <select className="input" value={passar.profileId} onChange={(e) => setPassar({ ...passar, profileId: e.target.value })}>
+                  <option value="">{equipe ? (equipe.length ? 'Escolha' : 'Não tem outra designer') : 'Carregando…'}</option>
+                  {(equipe ?? []).map((w) => <option key={w.id} value={w.id}>{w.nome}</option>)}
+                </select>
+              </div>
+              <div className="field" style={{ margin: 0 }}><label>Prazo</label>
+                <input className="input" type="date" value={passar.due} max={d.publish_date ?? undefined} onChange={(e) => setPassar({ ...passar, due: e.target.value })} />
+              </div>
+              <div className="field" style={{ margin: 0 }}><label>O que ela precisa fazer?</label>
+                <textarea className="textarea" value={passar.note} onChange={(e) => setPassar({ ...passar, note: e.target.value })} placeholder="Ex.: trocar a foto e ajustar as cores" />
+              </div>
+            </div>
+            <div className="row">
+              <button className="btn" disabled={busy || !passar.profileId || !passar.due || !passar.note.trim()}
+                onClick={async () => { if (await run(() => passarDesign({ id: d.id, ...passar }), `Foi para ${equipe?.find((w) => w.id === passar.profileId)?.nome ?? 'a pessoa'} continuar`)) setPassar(null); }}>
+                <Icon name="send" />Passar para {equipe?.find((w) => w.id === passar.profileId)?.nome ?? 'a pessoa'}</button>
+              <button className="btn ghost" onClick={() => setPassar(null)}>Voltar</button>
+            </div>
+          </>
         )}
         {back !== null && (
           <>
@@ -274,13 +307,13 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
         )}
 
         {/* arte entregue: segue para o cliente aprovar pelo fluxo atual de materiais */}
-        {confer && d.status === 'entregue' && !d.post_id && client && (
+        {confer && d.status === 'entregue' && !d.post_id && !d.passado_para && client && (
           <div className="row">
             <button className="btn" disabled={busy} onClick={abrirEnvio}><Icon name="upload" />Enviar para o cliente aprovar</button>
           </div>
         )}
 
-        {confer && (open || d.status === 'revisao') && back === null && (
+        {confer && (open || d.status === 'revisao') && back === null && !passar && (
           <div className="row">
             <EditarBtn kind="design" id={d.id} />
             <button className="btn sm ghost" onClick={cancel}><Icon name="trash" />Cancelar arte</button>

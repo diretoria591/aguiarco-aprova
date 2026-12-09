@@ -56,6 +56,8 @@ export interface DesignPedido {
   entrega_note: string;
   back_note: string;
   post_id: string | null;
+  /** passada para outra designer continuar: a demanda nova */
+  passado_para?: string | null;
   created_by: string | null;
   created_by_name: string;
   created_at: string;
