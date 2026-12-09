@@ -63,7 +63,7 @@ export function textoRotina(r: Pick<Rotina, 'tipo' | 'hora' | 'aviso'>, o: { pes
         pastas.length ? `Pasta:\n${pastas.map((p) => `• ${p.nome}: ${p.url}`).join('\n')}` : 'Pasta: a pasta do Drive do cliente.',
         'O que fazer:\n1. Abra a pasta e mapeie só os conteúdos sazonais: eventos, datas comemorativas e o que é bom postar logo.\n2. Confira no Instagram quais deles ainda não foram postados.\n3. Veja se cada um ainda faz sentido publicar (a data já passou? o assunto perdeu o timing?).\n4. Organize num documento (Google Docs), com o link de cada conteúdo.\n5. Escreva uma legenda para cada um, respeitando o posicionamento e a comunicação da marca.',
         'Quando terminar, clique em Feito e cole o link do documento: a demanda vai sozinha para a Renata direcionar a edição (Letícia ou Brenda). Depois de editado, volta para a Renata enviar para o cliente aprovar pelo Aprova.',
-        'Não tem vídeo novo hoje? Clique em "Sem vídeos novos": a demanda já fica concluída.',
+        'O Aprova confere a pasta antes de criar esta demanda: os vídeos que chegaram desde a última vez vêm listados no fim. Nos dias sem vídeo novo, a demanda já vem concluída. Se mesmo assim não tiver nada para postar, clique em "Sem vídeos novos".',
       ].join('\n\n'),
     };
   }

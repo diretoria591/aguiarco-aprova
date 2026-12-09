@@ -10,6 +10,8 @@ import { completarPosts } from '@/lib/completar-posts';
 import { fecharRanking } from '@/lib/ranking-server';
 
 export const dynamic = 'force-dynamic';
+// os sazonais leem a pasta do Drive inteira (algumas centenas de subpastas)
+export const maxDuration = 300;
 
 function authorized(req: NextRequest) {
   const expected = process.env.NOTIFY_WEBHOOK_SECRET ?? '';
