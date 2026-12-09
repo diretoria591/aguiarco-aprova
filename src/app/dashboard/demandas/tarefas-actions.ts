@@ -41,20 +41,23 @@ export async function concluirTarefa(id: string, feita = true, nota = '', link =
 /** Sazonais entregues pela Duda → demanda para quem confere os vídeos do cliente no Drive (Renata) direcionar a edição. */
 async function paraRenata(supabase: Supa, o: { de: { id: string; name: string }; clientIds: string[]; link: string }) {
   if (!o.clientIds.length) return;
-  const { data: rs } = await supabase.from('rotinas').select('profile_id, client_ids').eq('tipo', 'drive').eq('ativo', true);
+  // quem direciona a edição desses clientes: a pessoa da rotina de vídeos do Drive (Renata), mesmo com a rotina dela desligada
+  const { data: rs } = await supabase.from('rotinas').select('profile_id, client_ids').eq('tipo', 'drive');
   const drive = ((rs ?? []) as { profile_id: string; client_ids: string[] | null }[]).find((r) => (r.client_ids ?? []).some((c) => o.clientIds.includes(c)));
   if (!drive) return;
   const [{ data: p }, { data: c }] = await Promise.all([
     supabase.from('profiles').select('name, nickname').eq('id', drive.profile_id).maybeSingle(),
-    supabase.from('clients').select('id, name').eq('id', o.clientIds[0]).maybeSingle(),
+    supabase.from('clients').select('id, name').in('id', o.clientIds).order('name'),
   ]);
   const pessoa = (p as { name: string; nickname: string | null } | null);
-  const cliente = (c as { id: string; name: string } | null);
+  const cs = (c ?? []) as { id: string; name: string }[];
+  // um só cliente: a demanda fica dele; mais de um (Hi Beleza e Hi Saúde): os nomes juntos
+  const cliente = cs.length ? { id: cs.length === 1 ? cs[0].id : (null as unknown as string), name: cs.map((x) => x.name).join(' e ') } : null;
   const hoje = todayYMD();
   const due = diasUteis(hoje, 1);
   const titulo = `Direcionar a edição dos sazonais · ${cliente?.name ?? 'cliente'}`;
   const { data: nova, error } = await supabase.from('tarefas').insert({
-    profile_id: drive.profile_id, assignee_name: pessoa?.name ?? '', client_id: cliente?.id ?? null, due_date: due, status: 'fazendo', origem: 'manual',
+    profile_id: drive.profile_id, assignee_name: pessoa?.name ?? '', client_id: cliente?.id || null, due_date: due, status: 'fazendo', origem: 'manual',
     titulo, acao: 'direcionar_edicao', link: o.link,
     created_by: o.de.id, created_by_name: o.de.name,
     descricao: [
