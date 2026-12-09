@@ -223,7 +223,7 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
       setAprovada(true);
     }
     if (envio.modo === 'scanner') {
-      router.push(`/dashboard/clientes/${envio.clientId}/scanner?doc=${encodeURIComponent(envio.link)}`);
+      router.push(`/dashboard/clientes/${envio.clientId}/scanner?origem=arte&doc=${encodeURIComponent(envio.link)}`);
       return;
     }
     const cli = await clienteCompleto(envio.clientId);
@@ -367,9 +367,9 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
           <div className="field"><label>Como enviar?</label>
             <div className="chips">
               <button type="button" aria-pressed={envio.modo === 'scanner'} className={`chip-opt${envio.modo === 'scanner' ? ' on' : ''}`} onClick={() => setEnvio({ ...envio, modo: 'scanner', link: envio.link || (ehDoc ? d.doc_url : '') })}>
-                {envio.modo === 'scanner' && <Icon name="check" />}Pelo scanner (calendário com várias artes)</button>
+                Pelo scanner (calendário com várias artes)</button>
               <button type="button" aria-pressed={envio.modo === 'post'} className={`chip-opt${envio.modo === 'post' ? ' on' : ''}`} onClick={() => setEnvio({ ...envio, modo: 'post' })}>
-                {envio.modo === 'post' && <Icon name="check" />}Um post só</button>
+                Um post só</button>
             </div>
           </div>
           {envio.modo === 'scanner' && (

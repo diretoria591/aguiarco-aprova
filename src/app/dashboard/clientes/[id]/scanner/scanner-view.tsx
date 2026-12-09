@@ -43,7 +43,7 @@ type Range = 'mes' | 'ate';
 const rangeKey = (clientId: string) => `aprova:scanner-ate:${clientId}`;
 const locked = (it: Item) => it.state === 'gone' || it.state === 'dup';
 
-export function ScannerView({ client, initialUrl = '' }: { client: Pick<Client, 'id' | 'name' | 'segment'>; initialUrl?: string }) {
+export function ScannerView({ client, initialUrl = '', deArte = false }: { client: Pick<Client, 'id' | 'name' | 'segment'>; initialUrl?: string; deArte?: boolean }) {
   const me = useMe();
   const { toast } = useUI();
   const [step, setStep] = useState<Step>('link');
@@ -91,7 +91,7 @@ export function ScannerView({ client, initialUrl = '' }: { client: Pick<Client, 
     if (range === 'ate' && !ate) { setError('Escolha até que data escanear.'); return; }
     setStep('reading');
     try {
-      const res = await fetch('/api/scanner/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: client.id, url, ate: range === 'ate' ? ate : '' }) });
+      const res = await fetch('/api/scanner/ler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: client.id, url, ate: range === 'ate' ? ate : '', origem: deArte ? 'arte' : '' }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Não consegui ler o calendário.');
       setDocTitle(data.title || 'Calendário');

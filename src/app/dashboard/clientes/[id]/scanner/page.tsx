@@ -9,14 +9,15 @@ export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Cadastrar posts pelo scanner: lê o calendário do Google Docs do cliente. */
-export default async function ScannerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ doc?: string }> }) {
+export default async function ScannerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ doc?: string; origem?: string }> }) {
   await requireSection('clientes');
   const { id } = await params;
   // ?doc=: vem da arte conferida ("Arte ok e enviar para o cliente"), com o link do calendário já preenchido
-  const doc = String((await searchParams).doc ?? '');
+  const sp = await searchParams;
+  const doc = String(sp.doc ?? '');
   if (!UUID.test(id)) notFound();
   const supabase = await createClient();
   const { data } = await supabase.from('clients').select('id, name, segment').eq('id', id).maybeSingle();
   if (!data) notFound();
-  return <ScannerView client={data as Pick<Client, 'id' | 'name' | 'segment'>} initialUrl={/^https:\/\/docs\.google\.com\/document\//.test(doc) ? doc.slice(0, 500) : ''} />;
+  return <ScannerView client={data as Pick<Client, 'id' | 'name' | 'segment'>} initialUrl={/^https:\/\/docs\.google\.com\/document\//.test(doc) ? doc.slice(0, 500) : ''} deArte={sp.origem === 'arte'} />;
 }
