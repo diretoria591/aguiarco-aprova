@@ -94,7 +94,7 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
   for (const t of tar.data ?? []) {
     const col: QuadroCol = t.status === 'fazendo' ? 'afazer' : 'feito';
     cards.push({
-      key: `t:${t.id}`, col, tipo: 'Tarefa', titulo: t.titulo, cliente: one(t.clients as Cli)?.name ?? 'Interno',
+      key: `t:${t.id}`, col, tipo: 'Tarefa', titulo: t.status === 'concluido' && t.nota ? `${t.titulo} · ${String(t.nota).toLowerCase()}` : t.titulo, cliente: one(t.clients as Cli)?.name ?? 'Interno',
       due: t.due_date, late: t.status === 'fazendo' && late(t.due_date), feitoEm: col === 'feito' ? t.delivered_at : null,
       quem: t.assignee_name || 'Equipe', quemId: t.profile_id, pedidoPorId: t.created_by,
     });

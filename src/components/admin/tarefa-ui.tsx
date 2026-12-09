@@ -16,7 +16,10 @@ export type Tarefa = {
   created_by_name: string; clients?: { name: string; whatsapp?: string | null } | null;
   /** mensagem para avisar o cliente quando terminar (ex.: destaques atualizados) */
   msg_cliente?: string | null;
+  /** rotina que criou a tarefa (sazonais: botão "Sem vídeos novos") */
+  rotinas?: { tipo: string } | null;
 };
+const SEM_NOVOS = 'Sem vídeos novos';
 
 /** Tarefa aberta pelo quadro: o que fazer, prazo, quem pediu, conversa e o botão Feito. */
 export function TarefaItem({ t, today, cores }: { t: Tarefa; today: string; cores?: CoresClientes }) {
@@ -26,12 +29,13 @@ export function TarefaItem({ t, today, cores }: { t: Tarefa; today: string; core
   const late = !!t.due_date && t.due_date < today;
   const [avisar, setAvisar] = useState(false);
   const [msg, setMsg] = useState(t.msg_cliente ?? '');
-  async function feito() {
+  async function feito(nota = '') {
     setBusy(true);
-    const r = await concluirTarefa(t.id);
+    const r = await concluirTarefa(t.id, true, nota);
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
-    toast('Tarefa concluída.');
+    toast(nota ? `Concluída: ${nota.toLowerCase()}.` : 'Tarefa concluída.');
+    if (nota) return router.refresh();
     // destaques: na hora, a mensagem pronta para o cliente
     if (t.msg_cliente) return setAvisar(true);
     router.refresh();
@@ -45,7 +49,10 @@ export function TarefaItem({ t, today, cores }: { t: Tarefa; today: string; core
         <b>{t.titulo}</b>
         {t.descricao && <p className="small" style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={t.descricao} /></p>}
         <span className="small muted">Pedido por {t.created_by_name || 'Kim/João'}{t.due_date ? ` · prazo ${dayLabel(t.due_date, true)}` : ''}</span>
-        <div><button className="btn sm" disabled={busy} onClick={feito}><Icon name="check" />{busy ? 'Salvando…' : 'Feito'}</button></div>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn sm" disabled={busy} onClick={() => feito()}><Icon name="check" />{busy ? 'Salvando…' : 'Feito'}</button>
+          {t.rotinas?.tipo === 'sazonais' && <button className="btn sm line" disabled={busy} onClick={() => feito(SEM_NOVOS)}>{SEM_NOVOS}</button>}
+        </div>
         <Conversa kind="tarefa" id={t.id} />
       </div>
       {avisar && (

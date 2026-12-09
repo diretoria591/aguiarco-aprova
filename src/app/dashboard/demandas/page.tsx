@@ -82,10 +82,10 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
       // rotina: relatórios do mês (estrategista) e posts para agendar (quem agenda)
       loadRotina(supabase, me),
       // tarefas (das reuniões e dos eventos)
-      supabase.from('tarefas').select('id, titulo, descricao, due_date, status, origem, created_by_name, client_id, msg_cliente, clients(name, whatsapp)').eq('profile_id', me).eq('status', 'fazendo').order('due_date', { nullsFirst: false }),
+      supabase.from('tarefas').select('id, titulo, descricao, due_date, status, origem, created_by_name, client_id, msg_cliente, clients(name, whatsapp), rotinas(tipo)').eq('profile_id', me).eq('status', 'fazendo').order('due_date', { nullsFirst: false }),
     ]);
-    const tarefas = ((tarefasRes.data ?? []) as unknown as (Tarefa & { client_id: string | null; clients: { name: string } | { name: string }[] | null })[])
-      .map((t) => ({ ...t, clients: Array.isArray(t.clients) ? t.clients[0] ?? null : t.clients }));
+    const tarefas = ((tarefasRes.data ?? []) as unknown as (Tarefa & { client_id: string | null; clients: { name: string } | { name: string }[] | null; rotinas: { tipo: string } | { tipo: string }[] | null })[])
+      .map((t) => ({ ...t, clients: Array.isArray(t.clients) ? t.clients[0] ?? null : t.clients, rotinas: Array.isArray(t.rotinas) ? t.rotinas[0] ?? null : t.rotinas }));
     const origens = [...roteiros.rows, ...entregues].map((r) => r.id);
     const [ligadas, artClients, legendasRes] = await Promise.all([
       loadDesignByPedido(supabase, origens).catch(() => []),
