@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { addMonths, currentMonth, firstName, monthName } from './format';
+import { addMonths, currentMonth, firstName, monthName, todayYMD } from './format';
 
 /** Uma novidade do sininho: o que a equipe entregou (vídeo da editora, números, relatório, reunião). */
 export type Novidade = { id: string; quando: string; texto: string; href: string; externo?: boolean; /** entrega esperando a Kim ou o João conferirem */ revisar?: boolean; /** para a própria estrategista: números chegaram / apresentação pronta */ minha?: boolean };
@@ -67,15 +67,38 @@ export async function loadParaEstrategista(supabase: SupabaseClient, profileId: 
   return out.sort((a, b) => b.quando.localeCompare(a.quando));
 }
 
+/**
+ * Para quem faz: as tarefas abertas de hoje (e as atrasadas) aparecem no sininho, em "Para você".
+ * A de hoje conta como novidade a partir da meia-noite do dia (ou de quando foi criada, se for depois),
+ * então o ponto vermelho acende de novo a cada dia que tem tarefa.
+ */
+export async function loadTarefasDoDia(supabase: SupabaseClient, profileId: string): Promise<Novidade[]> {
+  const hoje = todayYMD();
+  const { data } = await supabase.from('tarefas').select('id, titulo, due_date, created_at')
+    .eq('profile_id', profileId).eq('status', 'fazendo').lte('due_date', hoje).order('due_date').limit(30);
+  const inicioHoje = new Date(`${hoje}T00:00:00-03:00`).toISOString();
+  return ((data ?? []) as { id: string; titulo: string; due_date: string; created_at: string }[]).map((t) => {
+    const atrasada = t.due_date < hoje;
+    const desde = new Date(`${t.due_date}T00:00:00-03:00`).toISOString();
+    return {
+      id: `tar-${t.id}`, minha: true,
+      quando: atrasada ? (t.created_at > desde ? t.created_at : desde) : (t.created_at > inicioHoje ? t.created_at : inicioHoje),
+      texto: `${atrasada ? 'Atrasada' : 'Hoje'}: ${t.titulo}`,
+      href: `/dashboard/demandas?aba=fazer&abrir=tarefa:${t.id}`,
+    };
+  });
+}
+
 /** Kim: o que espera conferir e as novidades dos últimos dias. João: o que espera conferir. Estrategista: o que chegou para ela. */
 export async function loadNovidades(supabase: SupabaseClient, profileId: string, myName: string, dona = true, revisa = true, estrategista = false): Promise<Novidades> {
   if (!dona) {
-    const [me, rev, minhas] = await Promise.all([
+    const [me, rev, minhas, tarefas] = await Promise.all([
       supabase.from('profiles').select('novidades_visto_em').eq('id', profileId).maybeSingle(),
       revisa ? loadParaRevisar(supabase) : Promise.resolve([] as Novidade[]),
       estrategista ? loadParaEstrategista(supabase, profileId, myName).catch(() => [] as Novidade[]) : Promise.resolve([] as Novidade[]),
+      loadTarefasDoDia(supabase, profileId).catch(() => [] as Novidade[]),
     ]);
-    return { items: [...rev, ...minhas], visto: (me.data as { novidades_visto_em: string | null } | null)?.novidades_visto_em ?? null };
+    return { items: [...rev, ...tarefas, ...minhas], visto: (me.data as { novidades_visto_em: string | null } | null)?.novidades_visto_em ?? null };
   }
   const since = new Date(Date.now() - DIAS * 86400e3).toISOString();
   const [me, eds, nums, rels, reus] = await Promise.all([
@@ -122,6 +145,9 @@ export async function loadNovidades(supabase: SupabaseClient, profileId: string,
   }
 
   items.sort((a, b) => b.quando.localeCompare(a.quando));
-  const rev = await loadParaRevisar(supabase).catch(() => [] as Novidade[]);
-  return { items: [...rev, ...items.slice(0, 40)], visto: (me.data as { novidades_visto_em: string | null } | null)?.novidades_visto_em ?? null };
+  const [rev, tarefas] = await Promise.all([
+    loadParaRevisar(supabase).catch(() => [] as Novidade[]),
+    loadTarefasDoDia(supabase, profileId).catch(() => [] as Novidade[]),
+  ]);
+  return { items: [...rev, ...tarefas, ...items.slice(0, 40)], visto: (me.data as { novidades_visto_em: string | null } | null)?.novidades_visto_em ?? null };
 }

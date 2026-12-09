@@ -142,7 +142,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   // estrategista (quem faz relatórios): números chegaram e apresentação pronta, como no e-mail, até resolver
   const revisa = view.sections.includes('alteracoes');
   const estrategista = !view.owner && view.sections.includes('relatorios');
-  const novidades = view.owner || revisa || estrategista ? await loadNovidades(supabase, view.id, view.name, !!view.owner, revisa, estrategista).catch(() => null) : null;
+  // todo mundo tem o sininho: as tarefas de hoje (e atrasadas) aparecem em "Para você"
+  const novidades = await loadNovidades(supabase, view.id, view.name, !!view.owner, revisa, estrategista).catch(() => null);
 
   // ranking: quem participa (o link no menu) e o aviso da pessoa no "Bom dia"
   const rankingIds = await supabase.from('profiles').select('id').eq('ranking', true)
