@@ -249,6 +249,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
         {section !== 'lembretes' && <LembretesBanner data={lembretes} name={firstName(me.viewingAs?.name ?? me.name)} />}
         <PautasBanner pautas={pautas} name={firstName(me.viewingAs?.name ?? me.name)} />
         <FeedbackClienteBanner items={feedbacks} viewing={!!me.viewingAs} />
+        <ApresentacaoBanner items={novidades?.items.filter((i) => i.minha && i.id.startsWith('sld-')) ?? []} name={firstName(me.viewingAs?.name ?? me.name)} />
         <NumerosBanner data={numerosNovos} name={firstName(me.viewingAs?.name ?? me.name)} viewerId={me.viewingAs?.id ?? me.id} />
         <TaskBanner tasks={tasks} numbers={can('numeros') && (me.role === 'scheduler' || !can('relatorios'))} reports={can('relatorios')} name={firstName(me.viewingAs?.name ?? me.name)} section={section} />
         <main>{children}</main>
@@ -427,6 +428,24 @@ function RevisarBanner({ items, name }: { items: Novidades['items']; name: strin
       </span>
       <div className="hello-actions">
         <Link className="btn sm" href="/dashboard/demandas?aba=conferir">Conferir agora</Link>
+      </div>
+    </div>
+  );
+}
+
+/** Estrategista: apresentação do relatório pronta no Google Slides. Some quando a reunião é marcada no Aprova. */
+function ApresentacaoBanner({ items, name }: { items: Novidades['items']; name: string }) {
+  if (!items.length) return null;
+  return (
+    <div className="task-banner hello-banner rev-banner">
+      <span suppressHydrationWarning>
+        <b>{name}, {items.length === 1 ? 'tem 1 apresentação pronta' : `tem ${items.length} apresentações prontas`} no Google Slides.</b> Edite à vontade e marque a reunião com a cliente:
+        <ul className="rev-lista">
+          {items.map((i) => <li key={i.id}><a href={i.href} target="_blank" rel="noreferrer">{i.texto.replace(' · edite e marque a reunião', '')}</a> <small className="muted">{fmtAgo(i.quando)}</small></li>)}
+        </ul>
+      </span>
+      <div className="hello-actions">
+        <Link className="btn sm" href="/dashboard/relatorios">Ver relatórios</Link>
       </div>
     </div>
   );

@@ -26,7 +26,8 @@ export function Sino({ data, profileId, viewing }: { data: Novidades | null; pro
   const tem = data.items.some((i) => nova(i.quando));
 
   const rev = data.items.filter((i) => i.revisar);
-  const outras = data.items.filter((i) => !i.revisar);
+  const minhas = data.items.filter((i) => i.minha);
+  const outras = data.items.filter((i) => !i.revisar && !i.minha);
   const item = (i: Novidades['items'][number]) => {
     const conteudo = <><span>{i.texto}</span><small className="muted" suppressHydrationWarning>{fmtAgo(i.quando)}</small></>;
     const cls = !data.visto || i.quando > data.visto ? 'novo' : undefined;
@@ -59,7 +60,9 @@ export function Sino({ data, profileId, viewing }: { data: Novidades | null; pro
         <div className="sino-pop" role="dialog" aria-label="Novidades">
           {rev.length > 0 && <b className="sino-tit">Para revisar ({rev.length})</b>}
           {rev.length > 0 && <ul>{rev.map(item)}</ul>}
-          {(outras.length > 0 || !rev.length) && <b className="sino-tit">Novidades da equipe</b>}
+          {minhas.length > 0 && <b className="sino-tit">Para você ({minhas.length})</b>}
+          {minhas.length > 0 && <ul>{minhas.map(item)}</ul>}
+          {(outras.length > 0 || !data.items.length) && <b className="sino-tit">Novidades da equipe</b>}
           {!data.items.length && <p className="small muted" style={{ margin: 0 }}>Nada de novo nos últimos dias.</p>}
           {outras.length > 0 && <ul>{outras.map(item)}</ul>}
         </div>
