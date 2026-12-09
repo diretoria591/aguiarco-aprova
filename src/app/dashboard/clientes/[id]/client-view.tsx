@@ -451,6 +451,26 @@ function PostDetail({ m, limit, onClose, onNewVersion }: { m: Post; limit: numbe
     router.refresh();
   }
 
+  // mudar a data de publicação enquanto o cliente ainda não aprovou
+  const canDate = m.status === 'interno' || m.status === 'pending' || m.status === 'adjustment_requested';
+  const [dateOpen, setDateOpen] = useState(false);
+  const [newDate, setNewDate] = useState(m.scheduled_date ?? '');
+  const [dateBusy, setDateBusy] = useState(false);
+  async function saveDate() {
+    if (!newDate || newDate === m.scheduled_date) { setDateOpen(false); return; }
+    setDateBusy(true);
+    // o título começa com a data ("Carrossel 11/12 · …"): troca junto
+    const dmOf = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
+    const old = m.scheduled_date ? dmOf(m.scheduled_date) : '';
+    const title = old && m.title.includes(old) ? m.title.replace(old, dmOf(newDate)) : m.title;
+    const { error } = await createClient().from('posts').update({ scheduled_date: newDate, title }).eq('id', m.id);
+    setDateBusy(false);
+    if (error) return toast(errMsg(error), 'err');
+    toast(`Data mudada para ${fmtDay(newDate)}`);
+    setDateOpen(false);
+    router.refresh();
+  }
+
   // cliente combinou pelo WhatsApp (sem usar o link): aprova e manda para a fila com observação em vermelho
   const [waOpen, setWaOpen] = useState(false);
   const [waNote, setWaNote] = useState('');
@@ -535,7 +555,25 @@ function PostDetail({ m, limit, onClose, onNewVersion }: { m: Post; limit: numbe
                   ) : '—'}
                 </div>
               </div>
-              <div className="fact"><div className="k">Publicação</div><div className="v">{m.scheduled_date ? fmtDay(m.scheduled_date) : '—'}</div></div>
+              <div className="fact">
+                <div className="k">Publicação</div>
+                {dateOpen ? (
+                  <div style={{ display: 'grid', gap: 6, marginTop: 4 }}>
+                    <input className="input" type="date" aria-label="Nova data de publicação" value={newDate} onChange={(e) => setNewDate(e.target.value)} autoFocus />
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button className="btn sm" onClick={saveDate} disabled={dateBusy || !newDate}>Salvar</button>
+                      <button className="btn ghost sm" onClick={() => { setDateOpen(false); setNewDate(m.scheduled_date ?? ''); }}>Cancelar</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="v">
+                    {m.scheduled_date ? fmtDay(m.scheduled_date) : '—'}
+                    {canDate && me.role !== 'scheduler' && (
+                      <> <button className="btn ghost sm" style={{ padding: '2px 8px' }} onClick={() => setDateOpen(true)}><Icon name="edit" />Alterar</button></>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
             {m.caption && items.length > 0 && (
               <div><p className="eyebrow" style={{ margin: '0 0 8px' }}>Legenda / texto</p><div className="caption">{m.caption}</div></div>
