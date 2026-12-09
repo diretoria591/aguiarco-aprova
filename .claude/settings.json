@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Supabase__execute_sql",
+      "mcp__Supabase__list_tables",
+      "mcp__Google_Drive__create_file",
+      "mcp__Google_Drive__share_file",
+      "mcp__Gmail__send_message"
+    ]
+  }
+}
