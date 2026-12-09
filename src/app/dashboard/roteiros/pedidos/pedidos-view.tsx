@@ -14,7 +14,7 @@ import { useMe } from '@/components/admin/me';
 import { PedirTexto } from '@/components/admin/pedir-texto';
 import { Conversa } from '@/components/admin/conversa';
 import { EditarBtn } from '@/components/admin/editar-demanda';
-import { cancelPedido, concluirPedido, deleteFixo, saveFixo, sendBackPedido, sendPedidoToClient } from './actions';
+import { cancelPedido, concluirPedido, deleteFixo, equipeParaPassar, passarPedido, saveFixo, sendBackPedido, sendPedidoToClient } from './actions';
 
 export type PedidosAba = 'pedir' | 'revisar' | 'equipe' | 'enviados' | 'fixos';
 type C = { id: string; name: string; videos: number | null; pontual: boolean };
@@ -97,6 +97,8 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
   const { toast, confirm } = useUI();
   const [itens, setItens] = useState<RoteiroItem[]>(filledItems(p.itens));
   const [back, setBack] = useState<string | null>(null);
+  const [passar, setPassar] = useState<{ profileId: string; due: string; note: string } | null>(null);
+  const [equipe, setEquipe] = useState<{ id: string; nome: string }[] | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (i: number, patch: Partial<RoteiroItem>) => setItens((all) => all.map((x, k) => (k === i ? { ...x, ...patch } : x)));
   const total = filledItems(itens).length || (p.doc_url ? 1 : 0);
@@ -130,6 +132,23 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
     router.refresh();
   }
 
+  async function abrirPassar() {
+    setPassar({ profileId: '', due: '', note: '' });
+    if (!equipe) setEquipe((await equipeParaPassar()).filter((w) => w.id !== p.profile_id));
+  }
+  async function enviarPassar() {
+    if (!passar) return;
+    setBusy(true);
+    const r = await passarPedido({ id: p.id, ...passar, itens });
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    const nome = equipe?.find((w) => w.id === passar.profileId)?.nome ?? 'a pessoa';
+    toast(`Foi para ${nome} continuar`);
+    if (r.warning) toast(r.warning, 'err');
+    setPassar(null);
+    router.refresh();
+  }
+
   return (
     <section className="card alt-card">
       <div className="alt-body">
@@ -150,12 +169,36 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
             <textarea className="textarea" value={back} onChange={(e) => setBack(e.target.value)} autoFocus />
           </div>
         )}
+        {passar && (
+          <div className="alt-ask" style={{ display: 'grid', gap: 10 }}>
+            <b>Passar para outra pessoa continuar</b>
+            <span className="small muted">A entrega de {p.assignee_name || 'quem fez'} fica concluída e a outra pessoa recebe o texto e o Doc para continuar editando.</span>
+            <div className="field" style={{ margin: 0 }}><label>Quem continua</label>
+              <select className="input" value={passar.profileId} onChange={(e) => setPassar({ ...passar, profileId: e.target.value })}>
+                <option value="">{equipe ? 'Escolha' : 'Carregando…'}</option>
+                {(equipe ?? []).map((w) => <option key={w.id} value={w.id}>{w.nome}</option>)}
+              </select>
+            </div>
+            <div className="field" style={{ margin: 0 }}><label>Prazo</label>
+              <input className="input" type="date" value={passar.due} onChange={(e) => setPassar({ ...passar, due: e.target.value })} />
+            </div>
+            <div className="field" style={{ margin: 0 }}><label>O que ela precisa fazer?</label>
+              <textarea className="textarea" value={passar.note} onChange={(e) => setPassar({ ...passar, note: e.target.value })} placeholder="Ex.: deixar a legenda mais curta e ajustar o tom" />
+            </div>
+          </div>
+        )}
         <div className="row">
-          {back === null ? (
+          {passar ? (
+            <>
+              <button className="btn" disabled={busy || !passar.profileId || !passar.due || !passar.note.trim()} onClick={enviarPassar}><Icon name="send" />Passar para {equipe?.find((w) => w.id === passar.profileId)?.nome ?? 'a pessoa'}</button>
+              <button className="btn ghost" onClick={() => setPassar(null)}>Voltar</button>
+            </>
+          ) : back === null ? (
             <>
               {p.client_id && <button className="btn" disabled={busy || !total} onClick={send}><Icon name="send" />Enviar {qtdTipo(total, p.tipo)} para o cliente</button>}
               <button className={`btn${p.client_id ? ' line' : ''}`} disabled={busy} onClick={done}><Icon name="check" />Recebido{p.client_id ? ', não enviar' : ''}</button>
               <button className="btn line" disabled={busy} onClick={() => setBack('')}>Pedir ajuste</button>
+              <button className="btn line" disabled={busy} onClick={abrirPassar}><Icon name="users" />Passar para outra pessoa</button>
               <CancelBtn id={p.id} />
             </>
           ) : (

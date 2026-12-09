@@ -15,6 +15,7 @@ import {
 import { limparFormatos, type DesignFormato } from '@/lib/design';
 import { DESIGN_SELECT, normDesign } from '@/lib/design-server';
 import { notifyDesigner } from '@/lib/design-mail';
+import { loadWriters } from '@/lib/pedidos-roteiro-server';
 
 type Result = { ok: true; warning?: string } | { ok: false; error: string };
 type Supa = Awaited<ReturnType<typeof createClient>>;
@@ -283,6 +284,62 @@ export async function sendBackPedido(id: string, note: string): Promise<Result> 
       .update({ status: 'fazendo', back_note: back, updated_at: new Date().toISOString() }).eq('id', id);
     if (error) throw error;
     const warning = await notifyWriter(supabase, { ...cur, back_note: back }, 'volta', u.name);
+    refresh();
+    return { ok: true, warning };
+  } catch (e) { return fail(e); }
+}
+
+/** Quem pode receber o texto para continuar (lista aberta só quando a pessoa clica em "Passar para outra pessoa"). */
+export async function equipeParaPassar(): Promise<{ id: string; nome: string }[]> {
+  const u = await me();
+  if (!u) return [];
+  const supabase = await createClient();
+  return (await loadWriters(supabase)).map((w) => ({ id: w.id, nome: writerName(w) }));
+}
+
+/**
+ * Passar para outra pessoa continuar: a entrega de quem fez fica concluída (conta para ela)
+ * e abre um pedido novo para a outra pessoa, já com o texto e o Doc, para continuar editando.
+ * Se a arte ainda estava esperando o texto (esteira), ela passa a esperar a nova entrega.
+ */
+export async function passarPedido(input: { id: string; profileId: string; due: string; note: string; itens?: RoteiroItem[] }): Promise<Result> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  if (!input.profileId) return { ok: false, error: 'Escolha quem continua.' };
+  if (!YMD.test(input.due ?? '')) return { ok: false, error: 'Escolha o prazo.' };
+  if (!(input.note ?? '').trim()) return { ok: false, error: 'Explique o que a pessoa precisa fazer.' };
+  try {
+    const supabase = await createClient();
+    const cur = await loadPedido(supabase, input.id);
+    if (!cur || cur.status !== 'revisao') return { ok: false, error: 'Este pedido não está mais esperando conferência.' };
+    if (!canReview(u, cur)) return { ok: false, error: 'Só quem pediu confere este pedido.' };
+    if (input.profileId === cur.profile_id) return { ok: false, error: `Para a mesma pessoa, use “Pedir ajuste”.` };
+    const { data: prof } = await supabase.from('profiles').select('name, nickname').eq('id', input.profileId).maybeSingle();
+    if (!prof) return { ok: false, error: 'Pessoa não encontrada.' };
+    const nome = writerName(prof as { name: string; nickname: string | null });
+    const cheio = await checkCarga(supabase, [{ profileId: input.profileId, due: input.due, name: nome }], false);
+    if (cheio) return { ok: false, error: cheio };
+    const itens = filledItems(input.itens?.length ? input.itens : cur.itens ?? []);
+    // a arte que ainda espera o texto vai junto com o pedido novo
+    const depois = cur.depois && !cur.depois.design_id ? cur.depois : null;
+    const now = new Date().toISOString();
+    const quem = cur.assignee_name || 'a equipe';
+    const { data, error } = await supabase.from('roteiro_pedidos').insert({
+      nome: cur.nome ?? '', tipo: cur.tipo, client_id: cur.client_id, profile_id: input.profileId, assignee_name: nome,
+      quantidade: cur.quantidade, ref_month: cur.ref_month, due_date: input.due, material: cur.material ?? '',
+      briefing: [`Continuar o que ${quem} entregou: ${input.note.trim()}`, cur.briefing ? `Briefing original: ${cur.briefing}` : ''].filter(Boolean).join('\n\n').slice(0, 4000),
+      objetivo: cur.objetivo ?? '', periodo_inicio: cur.periodo_inicio ?? null, periodo_fim: cur.periodo_fim ?? null, links: cur.links ?? '',
+      itens, doc_url: cur.doc_url ?? '', peer: cur.peer, created_by: cur.created_by, created_by_name: cur.created_by_name,
+      ...(depois ? { depois } : {}),
+    }).select(SELECT).single();
+    if (error) throw error;
+    const { error: e2 } = await supabase.from('roteiro_pedidos').update({
+      status: 'concluido', done_at: now, updated_at: now, sent_by: u.name, itens,
+      entrega_note: [cur.entrega_note, `Passado para ${nome} continuar.`].filter(Boolean).join(' · ').slice(0, 2000),
+      ...(depois ? { depois: null } : {}),
+    }).eq('id', cur.id);
+    if (e2) { await supabase.from('roteiro_pedidos').delete().eq('id', (data as PedidoRoteiro).id); throw e2; }
+    const warning = await notifyWriter(supabase, data as PedidoRoteiro, 'nova', u.name);
     refresh();
     return { ok: true, warning };
   } catch (e) { return fail(e); }
