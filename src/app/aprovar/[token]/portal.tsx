@@ -360,6 +360,9 @@ function PostCard({
             : <span className="status pendente">Aguardando você</span>}
         </div>
       </div>
+      {m.recado_cliente && (m.status === 'pending' || m.status === 'adjustment_requested') && (
+        <div className="precado"><Icon name="alert" /><span><b>Recado da equipe:</b> {m.recado_cliente}</span></div>
+      )}
       {ladoALado ? (
         <div className="vw-stack">
           <div className="ver-hint"><span><b>Este conteúdo foi alterado.</b> À esquerda, como era antes; à direita, a versão nova após as suas alterações. Toque na imagem para ampliar.</span></div>
