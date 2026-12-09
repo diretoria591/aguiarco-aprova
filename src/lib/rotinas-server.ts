@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { nowHM, todayYMD } from './format';
 import { writerName } from './pedidos-roteiro';
 import { teamMail } from './team-mail';
+import { conferirPasta, textoNovos } from './drive-novos';
 import { MSG_DESTAQUES, ehDia, prazoRotina, textoRotina, type Rotina } from './rotinas';
 
 type Prof = { id: string; name: string; nickname: string | null; owner: boolean | null; does_scheduling: boolean | null; agenda_resto: boolean | null; agenda_clientes: string[] | null };
@@ -51,10 +52,31 @@ export async function gerarRotinas(supabase: SupabaseClient) {
     const rows: Row[] = r.por_cliente
       ? clientes.map((c) => ({ ...base, ...textoRotina(r, { pessoa, clientes: [c.name], cliente: c.name }), client_id: c.id, msg_cliente: r.tipo === 'destaques' ? MSG_DESTAQUES : '' }))
       : [{ ...base, ...textoRotina(r, { pessoa, clientes: clientes.map((c) => c.name), pastas: clientes.map((c) => ({ nome: c.name, url: c.drive_url ?? '' })) }), client_id: null, msg_cliente: '' }];
+    // sazonais: o Aprova confere a pasta antes. Sem vídeo novo, a demanda já nasce concluída ("Sem vídeos novos").
+    let semNovos = false;
+    if (r.tipo === 'sazonais' && rows.length === 1) {
+      const pasta = clientes.find((c) => c.drive_url)?.drive_url ?? '';
+      const c = pasta ? await conferirPasta(supabase, r.id, pasta).catch(() => ({ ok: false as const })) : { ok: false as const };
+      const row = rows[0] as Row & { status: string; nota?: string; delivered_at?: string };
+      if (!c.ok) {
+        row.descricao += '\n\nAtenção: hoje o Aprova não conseguiu ler a pasta do Drive. Confira os vídeos novos manualmente.';
+      } else if (c.primeira) {
+        row.descricao += `\n\nPrimeira conferida: o Aprova começou a acompanhar a pasta (${c.total} vídeos hoje). Desta vez, mapeie a pasta toda. Das próximas vezes, a demanda já chega com a lista só dos vídeos novos, e nos dias sem vídeo novo ela já vem concluída.`;
+      } else if (!c.novos.length) {
+        semNovos = true;
+        Object.assign(row, { status: 'concluido', nota: 'Sem vídeos novos', delivered_at: new Date().toISOString(),
+          descricao: `O Aprova conferiu a pasta do Drive às ${hm.replace(':', 'h')} e não tem vídeo novo desde a última conferida. Nada para fazer hoje.` });
+      } else {
+        row.titulo = `${row.titulo} · ${c.novos.length} vídeo${c.novos.length > 1 ? 's' : ''} novo${c.novos.length > 1 ? 's' : ''}`;
+        row.descricao += `\n\nO que chegou na pasta desde a última conferida:\n\n${textoNovos(c.novos)}`;
+      }
+    }
     const { error } = await supabase.from('tarefas').insert(rows);
     if (error) { out.push(`${r.tipo} ${p.name}: ${error.message}`); continue; }
+    if (semNovos) { out.push(`${r.tipo} ${p.name}: sem vídeos novos`); continue; }
     // o repost (e a conferida do Drive) que ficou aberto sai: o de hoje vale no lugar
-    if (r.tipo === 'repost' || r.tipo === 'drive' || r.tipo === 'sazonais') {
+    // (os sazonais não: cada um tem a sua lista de vídeos novos)
+    if (r.tipo === 'repost' || r.tipo === 'drive') {
       await supabase.from('tarefas').update({ status: 'cancelado', updated_at: new Date().toISOString() })
         .eq('rotina_id', r.id).eq('status', 'fazendo').lt('rotina_data', hoje);
     }
