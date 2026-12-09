@@ -139,7 +139,10 @@ export default async function DashboardLayout({ children }: { children: ReactNod
 
   // sininho da dona: vídeo da editora, números, relatório e reunião entregues
   // sininho: a Kim vê as novidades e o que espera conferir; o João (revisa) vê o que espera conferir
-  const novidades = view.owner || view.sections.includes('alteracoes') ? await loadNovidades(supabase, view.id, view.name, !!view.owner).catch(() => null) : null;
+  // estrategista (quem faz relatórios): números chegaram e apresentação pronta, como no e-mail, até resolver
+  const revisa = view.sections.includes('alteracoes');
+  const estrategista = !view.owner && view.sections.includes('relatorios');
+  const novidades = view.owner || revisa || estrategista ? await loadNovidades(supabase, view.id, view.name, !!view.owner, revisa, estrategista).catch(() => null) : null;
 
   // ranking: quem participa (o link no menu) e o aviso da pessoa no "Bom dia"
   const rankingIds = await supabase.from('profiles').select('id').eq('ranking', true)

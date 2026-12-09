@@ -1,9 +1,9 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { firstName, monthName } from './format';
+import { addMonths, currentMonth, firstName, monthName } from './format';
 
 /** Uma novidade do sininho: o que a equipe entregou (vídeo da editora, números, relatório, reunião). */
-export type Novidade = { id: string; quando: string; texto: string; href: string; externo?: boolean; /** entrega esperando a Kim ou o João conferirem */ revisar?: boolean };
+export type Novidade = { id: string; quando: string; texto: string; href: string; externo?: boolean; /** entrega esperando a Kim ou o João conferirem */ revisar?: boolean; /** para a própria estrategista: números chegaram / apresentação pronta */ minha?: boolean };
 export type Novidades = { items: Novidade[]; visto: string | null };
 
 const DIAS = 10;
@@ -42,11 +42,40 @@ export async function loadParaRevisar(supabase: SupabaseClient): Promise<Novidad
   return out.sort((a, b) => b.quando.localeCompare(a.quando));
 }
 
-/** Para a Kim e o João: primeiro o que espera conferir; depois (só a Kim) as novidades dos últimos dias. */
-export async function loadNovidades(supabase: SupabaseClient, profileId: string, myName: string, dona = true): Promise<Novidades> {
+/**
+ * Para a estrategista: o mesmo que chega no e-mail dela, até ela resolver.
+ * Números preenchidos (some quando o relatório fica pronto) e apresentação pronta no Google Slides (some quando a reunião é marcada).
+ */
+export async function loadParaEstrategista(supabase: SupabaseClient, profileId: string, myName: string): Promise<Novidade[]> {
+  const { data: cls } = await supabase.from('clients').select('id, name').eq('strategist_id', profileId);
+  if (!cls?.length) return [];
+  const nomes = new Map((cls as { id: string; name: string }[]).map((c) => [c.id, c.name]));
+  const { data } = await supabase.from('relatorios')
+    .select('id, client_id, ref_month, status, metrics_by, metrics_at, slides_url, slides_at, reuniao_marcada_em')
+    .in('client_id', [...nomes.keys()]).gte('ref_month', addMonths(currentMonth(), -2));
+  const out: Novidade[] = [];
+  for (const r of (data ?? []) as { id: string; client_id: string; ref_month: string; status: string; metrics_by: string | null; metrics_at: string | null; slides_url: string | null; slides_at: string | null; reuniao_marcada_em: string | null }[]) {
+    const cli = nomes.get(r.client_id) ?? 'Cliente';
+    const mes = monthName(r.ref_month).toLowerCase();
+    if (r.metrics_at && r.status !== 'pronto' && (r.metrics_by ?? '') !== myName)
+      out.push({ id: `num-${r.id}`, quando: r.metrics_at, minha: true, href: `/dashboard/relatorios/${r.client_id}?mes=${r.ref_month}`,
+        texto: `Os números de ${mes} de ${cli} chegaram · faça a leitura estratégica` });
+    if (r.slides_url && !r.reuniao_marcada_em)
+      out.push({ id: `sld-${r.id}`, quando: r.slides_at ?? r.metrics_at ?? new Date().toISOString(), minha: true, href: r.slides_url, externo: true,
+        texto: `A apresentação de ${mes} de ${cli} está pronta · edite e marque a reunião` });
+  }
+  return out.sort((a, b) => b.quando.localeCompare(a.quando));
+}
+
+/** Kim: o que espera conferir e as novidades dos últimos dias. João: o que espera conferir. Estrategista: o que chegou para ela. */
+export async function loadNovidades(supabase: SupabaseClient, profileId: string, myName: string, dona = true, revisa = true, estrategista = false): Promise<Novidades> {
   if (!dona) {
-    const [me, rev] = await Promise.all([supabase.from('profiles').select('novidades_visto_em').eq('id', profileId).maybeSingle(), loadParaRevisar(supabase)]);
-    return { items: rev, visto: (me.data as { novidades_visto_em: string | null } | null)?.novidades_visto_em ?? null };
+    const [me, rev, minhas] = await Promise.all([
+      supabase.from('profiles').select('novidades_visto_em').eq('id', profileId).maybeSingle(),
+      revisa ? loadParaRevisar(supabase) : Promise.resolve([] as Novidade[]),
+      estrategista ? loadParaEstrategista(supabase, profileId, myName).catch(() => [] as Novidade[]) : Promise.resolve([] as Novidade[]),
+    ]);
+    return { items: [...rev, ...minhas], visto: (me.data as { novidades_visto_em: string | null } | null)?.novidades_visto_em ?? null };
   }
   const since = new Date(Date.now() - DIAS * 86400e3).toISOString();
   const [me, eds, nums, rels, reus] = await Promise.all([
