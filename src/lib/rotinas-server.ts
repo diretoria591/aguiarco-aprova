@@ -52,23 +52,31 @@ export async function gerarRotinas(supabase: SupabaseClient) {
     const rows: Row[] = r.por_cliente
       ? clientes.map((c) => ({ ...base, ...textoRotina(r, { pessoa, clientes: [c.name], cliente: c.name }), client_id: c.id, msg_cliente: r.tipo === 'destaques' ? MSG_DESTAQUES : '' }))
       : [{ ...base, ...textoRotina(r, { pessoa, clientes: clientes.map((c) => c.name), pastas: clientes.map((c) => ({ nome: c.name, url: c.drive_url ?? '' })) }), client_id: null, msg_cliente: '' }];
-    // sazonais: o Aprova confere a pasta antes. Sem vídeo novo, a demanda já nasce concluída ("Sem vídeos novos").
+    // sazonais: o Aprova confere as pastas antes (uma por cliente). Sem vídeo novo em nenhuma, a demanda já nasce concluída ("Sem vídeos novos").
     let semNovos = false;
     if (r.tipo === 'sazonais' && rows.length === 1) {
-      const pasta = clientes.find((c) => c.drive_url)?.drive_url ?? '';
-      const c = pasta ? await conferirPasta(supabase, r.id, pasta).catch(() => ({ ok: false as const })) : { ok: false as const };
       const row = rows[0] as Row & { status: string; nota?: string; delivered_at?: string };
-      if (!c.ok) {
-        row.descricao += '\n\nAtenção: hoje o Aprova não conseguiu ler a pasta do Drive. Confira os vídeos novos manualmente.';
-      } else if (c.primeira) {
-        row.descricao += `\n\nPrimeira conferida: o Aprova começou a acompanhar a pasta (${c.total} vídeos hoje). Desta vez, mapeie a pasta toda. Das próximas vezes, a demanda já chega com a lista só dos vídeos novos, e nos dias sem vídeo novo ela já vem concluída.`;
-      } else if (!c.novos.length) {
+      const comPasta = clientes.filter((c) => c.drive_url);
+      const cs = await Promise.all(comPasta.map(async (c) => ({ c, res: await conferirPasta(supabase, r.id, c.drive_url!, c.id).catch(() => ({ ok: false as const })) })));
+      const partes: string[] = [];
+      let novosN = 0;
+      let algumaNova = false;
+      for (const { c, res } of cs) {
+        if (!res.ok) partes.push(`${c.name}: hoje o Aprova não conseguiu ler a pasta do Drive. Confira manualmente: ${c.drive_url}`);
+        else if (res.primeira) { algumaNova = true; partes.push(`${c.name}: primeira conferida (${res.total} vídeos hoje). Desta vez, mapeie a pasta toda. Das próximas vezes, vem só a lista dos vídeos novos.`); }
+        else if (res.novos.length) { novosN += res.novos.length; partes.push(`${c.name}, o que chegou desde a última conferida:\n\n${textoNovos(res.novos)}`); }
+        else partes.push(`${c.name}: sem vídeo novo.`);
+      }
+      const leu = cs.length > 0 && cs.every((x) => x.res.ok);
+      if (!comPasta.length) {
+        row.descricao += '\n\nAtenção: o cliente não tem a pasta do Drive cadastrada. Confira manualmente.';
+      } else if (leu && !novosN && !algumaNova) {
         semNovos = true;
         Object.assign(row, { status: 'concluido', nota: 'Sem vídeos novos', delivered_at: new Date().toISOString(),
-          descricao: `O Aprova conferiu a pasta do Drive às ${hm.replace(':', 'h')} e não tem vídeo novo desde a última conferida. Nada para fazer hoje.` });
+          descricao: `O Aprova conferiu as pastas do Drive às ${hm.replace(':', 'h')} (${comPasta.map((c) => c.name).join(' e ')}) e não tem vídeo novo desde a última conferida. Nada para fazer hoje.` });
       } else {
-        row.titulo = `${row.titulo} · ${c.novos.length} vídeo${c.novos.length > 1 ? 's' : ''} novo${c.novos.length > 1 ? 's' : ''}`;
-        row.descricao += `\n\nO que chegou na pasta desde a última conferida:\n\n${textoNovos(c.novos)}`;
+        if (novosN) row.titulo = `${row.titulo} · ${novosN} vídeo${novosN > 1 ? 's' : ''} novo${novosN > 1 ? 's' : ''}`;
+        row.descricao += `\n\n${partes.join('\n\n')}`;
       }
     }
     const { error } = await supabase.from('tarefas').insert(rows);

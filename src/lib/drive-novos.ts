@@ -40,21 +40,21 @@ export async function videosDaPasta(folderId: string): Promise<VideoDrive[] | nu
   return out;
 }
 
-/** Confere a pasta: devolve os vídeos que não estavam lá na última vez e já marca como vistos. */
-export async function conferirPasta(supabase: SupabaseClient, rotinaId: string, driveUrl: string): Promise<Conferida> {
+/** Confere a pasta: devolve os vídeos que não estavam lá na última vez e já marca como vistos. `pasta`: de qual cliente (cada um começa do zero). */
+export async function conferirPasta(supabase: SupabaseClient, rotinaId: string, driveUrl: string, pasta = ''): Promise<Conferida> {
   const ref = driveRef(driveUrl);
   if (!ref?.folder) return { ok: false };
   const videos = await videosDaPasta(ref.id).catch(() => null);
   if (!videos) return { ok: false };
-  const { data, error } = await supabase.from('drive_vistos').select('file_id').eq('rotina_id', rotinaId);
+  const { data, error } = await supabase.from('drive_vistos').select('file_id').eq('rotina_id', rotinaId).eq('pasta', pasta);
   if (error) return { ok: false };
   const vistos = new Set((data ?? []).map((r) => r.file_id as string));
   const primeira = vistos.size === 0;
   const novos = videos.filter((v) => !vistos.has(v.id));
   for (let i = 0; i < novos.length; i += 500) {
     await supabase.from('drive_vistos').upsert(
-      novos.slice(i, i + 500).map((v) => ({ rotina_id: rotinaId, file_id: v.id, nome: v.nome.slice(0, 300), caminho: v.caminho.slice(0, 500) })),
-      { onConflict: 'rotina_id,file_id', ignoreDuplicates: true },
+      novos.slice(i, i + 500).map((v) => ({ rotina_id: rotinaId, pasta, file_id: v.id, nome: v.nome.slice(0, 300), caminho: v.caminho.slice(0, 500) })),
+      { onConflict: 'rotina_id,pasta,file_id', ignoreDuplicates: true },
     );
   }
   return { ok: true, primeira, novos: primeira ? [] : novos, total: videos.length };
