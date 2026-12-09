@@ -20,7 +20,7 @@ import type { Doer } from '@/lib/alteracoes';
 type Item = Omit<ScanPost, 'media' | 'cover'> & {
   media: Media[]; cover: Media | null; sel: boolean; keepLate: boolean; edited: boolean; pro: string;
   /** pedir alteração para a equipe antes de ir para o cliente */
-  team: boolean; teamAsk: string;
+  team: boolean; teamAsk: string; aviso: boolean;
 };
 type Step = 'link' | 'reading' | 'review' | 'importing' | 'done';
 type Prog = { state: 'wait' | 'run' | 'ok' | 'err'; text: string };
@@ -43,7 +43,7 @@ type Range = 'mes' | 'ate';
 const rangeKey = (clientId: string) => `aprova:scanner-ate:${clientId}`;
 const locked = (it: Item) => it.state === 'gone' || it.state === 'dup';
 
-export function ScannerView({ client, initialUrl = '', deArte = false }: { client: Pick<Client, 'id' | 'name' | 'segment'>; initialUrl?: string; deArte?: boolean }) {
+export function ScannerView({ client, initialUrl = '', deArte = false }: { client: Pick<Client, 'id' | 'name' | 'segment' | 'aviso_legal'>; initialUrl?: string; deArte?: boolean }) {
   const me = useMe();
   const { toast } = useUI();
   const [step, setStep] = useState<Step>('link');
@@ -99,7 +99,7 @@ export function ScannerView({ client, initialUrl = '', deArte = false }: { clien
       setFiles(data.files ?? []);
       setItems((data.posts as ScanPost[]).map((p) => ({
         ...p, media: p.media.map(fromScan), cover: p.cover ? fromScan(p.cover) : null,
-        sel: p.state === 'ok', keepLate: false, edited: false, pro: '', team: false, teamAsk: '',
+        sel: p.state === 'ok', keepLate: false, edited: false, pro: '', team: false, teamAsk: '', aviso: p.format !== 'destaque',
       })));
       setFilter('all'); setOpen(null); setSwap(null); setChecked(false);
       setStep('review');
@@ -118,6 +118,7 @@ export function ScannerView({ client, initialUrl = '', deArte = false }: { clien
     const { data: post, error } = await supabase.from('posts')
       .insert({
         client_id: client.id, title: it.title.trim() || `${TYPES[it.format].label} ${dm(it.date)}`, format: it.format, caption: it.caption, scheduled_date: it.date, created_by: me.id, ...(pro ? { featured_professional: pro } : {}),
+        ...(client.aviso_legal ? { aviso: it.aviso } : {}),
         ...(it.team ? { status: 'interno', internal_request: it.teamAsk.trim().slice(0, 3000), internal_request_by: me.name } : {}),
       })
       .select('id').single();
@@ -339,6 +340,12 @@ export function ScannerView({ client, initialUrl = '', deArte = false }: { clien
             <input className="input" id={`p-${it.key}`} value={it.pro} placeholder="@ da profissional" onChange={(e) => update(it.key, (x) => ({ ...x, pro: e.target.value }))} />
           </div>
         )}
+        {client.aviso_legal && (
+          <label className="sc-conf" style={{ alignItems: 'flex-start' }}>
+            <input type="checkbox" checked={it.aviso} onChange={(e) => update(it.key, (x) => ({ ...x, aviso: e.target.checked }))} />
+            <span>Procedimento ou antes e depois: incluir o aviso obrigatório na legenda <span className="muted">(desmarque se for só comercial)</span></span>
+          </label>
+        )}
         <div className="field">
           <label>Antes de ir para o cliente</label>
           <div className="chips" role="radiogroup">
@@ -437,6 +444,7 @@ export function ScannerView({ client, initialUrl = '', deArte = false }: { clien
                       {it.media.length > 1 && <span className="sc-fmt">{it.media.length} arquivos</span>}
                       {it.edited && <span className="sc-edited">Alterado</span>}
                       {it.team && <span className="sc-team">Vai para a equipe alterar</span>}
+                      {client.aviso_legal && !lk && <span className="sc-fmt">{it.aviso ? 'Com aviso obrigatório' : 'Sem aviso (comercial)'}</span>}
                       <span className={`sc-st ${it.state}`}>{LABEL[it.state]}</span>
                     </div>
                     {it.caption && <div className="sc-cap">{it.caption.replace(/\s+/g, ' ')}</div>}

@@ -309,6 +309,7 @@ export function UploadForm({
           .from('posts')
           .insert({
             client_id: client.id, title, format: type, caption, scheduled_date: scheduled, created_by: me.id, ...(pro ? { featured_professional: pro } : {}),
+            ...(client.aviso_legal ? { aviso: fd.get('aviso') === 'on' } : {}),
             ...(toTeam ? { status: 'interno', internal_request: teamAsk.trim().slice(0, 3000), internal_request_by: me.name } : {}),
           })
           .select('id')
@@ -645,6 +646,13 @@ export function UploadForm({
           <label>Legenda / texto para aprovação</label>
           <textarea className="textarea" name="caption" placeholder="Cole aqui a legenda, o roteiro ou o texto." defaultValue={material?.caption ?? preset?.caption ?? ''} />
         </div>
+
+        {!isVersion && client.aviso_legal && (
+          <label className="sc-conf" style={{ alignItems: 'flex-start' }}>
+            <input type="checkbox" name="aviso" defaultChecked={type !== 'destaque'} />
+            <span>Procedimento ou antes e depois: incluir o aviso obrigatório na legenda <span className="muted">(desmarque se for só comercial)</span></span>
+          </label>
+        )}
 
         {isVersion ? (
           <div className="field">

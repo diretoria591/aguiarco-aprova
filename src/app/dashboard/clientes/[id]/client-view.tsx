@@ -307,6 +307,7 @@ export function ClientView({ client, posts, events, others = [] }: { client: Cli
         <PostDetail
           m={detail}
           limit={client.revision_limit ?? DEFAULT_REVISION_LIMIT}
+          avisoLegal={!!client.aviso_legal}
           onClose={() => setDetailId(null)}
           onNewVersion={() => { setDetailId(null); setUpload({ material: detail }); }}
         />
@@ -386,7 +387,7 @@ function MaterialCard({ m, onOpen, picked }: { m: Post; onOpen: () => void; pick
   );
 }
 
-function PostDetail({ m, limit, onClose, onNewVersion }: { m: Post; limit: number; onClose: () => void; onNewVersion: () => void }) {
+function PostDetail({ m, limit, avisoLegal = false, onClose, onNewVersion }: { m: Post; limit: number; avisoLegal?: boolean; onClose: () => void; onNewVersion: () => void }) {
   const router = useRouter();
   const me = useMe();
   const { toast, confirm } = useUI();
@@ -448,6 +449,17 @@ function PostDetail({ m, limit, onClose, onNewVersion }: { m: Post; limit: numbe
     if (error) return toast(errMsg(error), 'err');
     toast('Observação atualizada');
     setNoteOpen(false);
+    router.refresh();
+  }
+
+  // aviso obrigatório na legenda (ex.: Hi Saúde): o banco põe ou tira o texto
+  const [avisoBusy, setAvisoBusy] = useState(false);
+  async function setAviso(on: boolean) {
+    setAvisoBusy(true);
+    const { error } = await createClient().from('posts').update({ aviso: on }).eq('id', m.id);
+    setAvisoBusy(false);
+    if (error) return toast(errMsg(error), 'err');
+    toast(on ? 'Aviso obrigatório incluído na legenda' : 'Aviso tirado da legenda');
     router.refresh();
   }
 
@@ -575,6 +587,12 @@ function PostDetail({ m, limit, onClose, onNewVersion }: { m: Post; limit: numbe
                 )}
               </div>
             </div>
+            {avisoLegal && me.role !== 'scheduler' && m.format !== 'destaque' && (
+              <div className="small" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                {m.aviso ? <><Icon name="check" />A legenda tem o aviso obrigatório de procedimento.</> : <span className="muted">Sem o aviso obrigatório (post comercial).</span>}
+                <button className="btn ghost sm" disabled={avisoBusy} onClick={() => setAviso(!m.aviso)}>{m.aviso ? 'Tirar (é só comercial)' : 'Incluir aviso obrigatório'}</button>
+              </div>
+            )}
             {m.caption && items.length > 0 && (
               <div><p className="eyebrow" style={{ margin: '0 0 8px' }}>Legenda / texto</p><div className="caption">{m.caption}</div></div>
             )}
