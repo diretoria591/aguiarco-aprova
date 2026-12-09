@@ -148,7 +148,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const rankingIds = await supabase.from('profiles').select('id').eq('ranking', true)
     .then((r) => ((r.data ?? []) as { id: string }[]).map((p) => p.id), () => [] as string[]);
   const rankingAviso = rankingIds.includes(view.id) ? await loadRankingAviso(supabase, view.id).catch(() => null) : null;
-  const rankingNav = !!view.owner || rankingIds.includes(view.id);
+  // Kim e quem revisa (João) acompanham o ranking; as participantes veem o delas
+  const rankingNav = !!view.owner || view.sections.includes('alteracoes') || rankingIds.includes(view.id);
   // uma vez só, em dezembro: lançar o que foi entregue pelo Bitrix
   const bitrixAviso = rankingIds.includes(view.id) && currentMonth() === '2026-12'
     && await supabase.from('profiles').select('bitrix_ok_em').eq('id', view.id).maybeSingle()

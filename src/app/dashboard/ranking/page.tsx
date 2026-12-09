@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-/** Ranking do mês: as participantes e a Kim veem tudo. */
+/** Ranking do mês: as participantes, a Kim e o João (quem revisa) veem tudo. */
 export default async function RankingPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const v = await currentViewer();
   if (!v) redirect('/login');
@@ -24,7 +24,8 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
     loadRanking(supabase, mes),
     supabase.from('ranking_ganhadoras').select('ref_month, profile_id, nome, pontos, premio').order('ref_month', { ascending: false }).limit(12),
   ]);
-  const pode = v.real.owner || pessoas.some((p) => p.id === v.view.id);
+  // a Kim, quem revisa (João) e as participantes
+  const pode = v.real.owner || v.view.sections.includes('alteracoes') || pessoas.some((p) => p.id === v.view.id);
   if (!pode) redirect('/dashboard/demandas');
   // mês fechado: conta como estava no dia 5 (o que ficou aberto conta como atrasado)
   const hoje = mes < atual ? `${addMonths(mes, 1)}-05` : todayYMD();
