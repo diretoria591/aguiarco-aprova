@@ -26,24 +26,26 @@ type Res = { ok: true; warning?: string } | { ok: false; error: string };
  * Enviar para design: a partir de uma demanda de texto entregue (com o link do Google Doc).
  * O cliente e o link do Doc vão junto, sozinhos.
  */
-export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', clients = [], designers, today: hoje, onDone, depoisDe = null }: {
+export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', clients = [], designers, today: hoje, onDone, depoisDe = null, video = null }: {
   /** sem pedidoId: pedido de arte direto (escolhe o cliente; link do texto opcional) */
   pedidoId?: string | null; clientName?: string; docUrl?: string; clients?: { id: string; name: string }[];
   designers: Designer[]; today: string; onDone?: () => void;
   /** prazo da legenda desse texto: a arte fica para depois */
   depoisDe?: string | null;
+  /** edição de vídeo (ex.: Brenda): formato fixo "Edição de vídeo", com o cliente e o link do material já preenchidos */
+  video?: { clientId: string | null; material: string; designerId?: string | null } | null;
 }) {
   // a sugestão de prazo começa depois da legenda (se já tem legenda pedida)
   const today = depoisDe && depoisDe > hoje ? depoisDe : hoje;
   const direto = !pedidoId;
-  const [clientId, setClientId] = useState('');
+  const [clientId, setClientId] = useState(video?.clientId ?? '');
   const [nomeDemanda, setNomeDemanda] = useState('');
-  const [doc, setDoc] = useState('');
+  const [doc, setDoc] = useState(video?.material ?? '');
   const router = useRouter();
   const { toast } = useUI();
-  const first = defaultDesigner(designers);
+  const first = (video?.designerId ? designers.find((d) => d.id === video.designerId) : null) ?? defaultDesigner(designers);
   const [who, setWho] = useState<string | null>(first?.id ?? null);
-  const [formatos, setFormatos] = useState<DesignFormato[]>(['feed']);
+  const [formatos, setFormatos] = useState<DesignFormato[]>([video ? 'video' : 'feed']);
   const [publish, setPublish] = useState('');
   const [due, setDue] = useState(() => (first ? suggestDesignDue(first.days, today, null).due : ''));
   /** a pessoa mexeu no prazo: não sugere de novo por cima */
@@ -100,8 +102,8 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
               {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
-          <div className="field"><label>Link do texto (opcional)</label>
-            <input className="input" type="url" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="https://docs.google.com/…" />
+          <div className="field"><label>{video ? 'Link do vídeo bruto ou do documento' : 'Link do texto (opcional)'}</label>
+            <input className="input" type="url" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder={video ? 'https://drive.google.com/…' : 'https://docs.google.com/…'} />
           </div>
         </div>
       ) : (
@@ -119,9 +121,9 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
           ))}
         </div>
       </div>
-      <div className="field"><label>Formato da arte <span className="muted small">(pode marcar mais de um)</span></label>
+      {!video && <div className="field"><label>Formato da arte <span className="muted small">(pode marcar mais de um)</span></label>
         <div className="chips">
-          {FORMATO_KEYS.map((k) => {
+          {FORMATO_KEYS.filter((k) => k !== 'video').map((k) => {
             const on = formatos.includes(k);
             return (
               <button key={k} type="button" aria-pressed={on} className={`chip-opt${on ? ' on' : ''}`}
@@ -131,12 +133,12 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
             );
           })}
         </div>
-      </div>
+      </div>}
       <div className="row2">
         <div className="field"><label>Data de publicação</label>
           <input className="input" type="date" value={publish} min={today} onChange={(e) => { setPublish(e.target.value); suggest(w, e.target.value); }} />
         </div>
-        <div className="field"><label>Prazo da arte</label>
+        <div className="field"><label>{video ? 'Prazo da edição' : 'Prazo da arte'}</label>
           <input className="input" type="date" value={due} min={today} max={publish || undefined} onChange={(e) => { setDue(e.target.value); setTouched(true); setUrgente(false); }} />
           {depoisDe && due && due <= depoisDe && <span className="hint" style={{ color: 'var(--late)' }}>Precisa ser depois do prazo da legenda ({dayLabel(depoisDe)}).</span>}
           {w && <CargaAviso who={designerName(w)} id={w.id} due={due} carga={carga} urgente={urgente} setUrgente={setUrgente}
@@ -153,7 +155,7 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
         <textarea className="textarea" rows={2} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: usar as fotos novas da pasta de dezembro." />
       </div>
       <button className="btn" disabled={busy || (cheio && !urgente) || (!!depoisDe && !!due && due <= depoisDe)} onClick={submit}><Icon name="send" />{busy ? 'Enviando…' : `Enviar para ${w ? designerName(w) : 'design'}`}</button>
-      <p className="small muted" style={{ margin: '8px 0 0' }}>Quando a arte ficar pronta, volta para você conferir e chega no seu e-mail.</p>
+      <p className="small muted" style={{ margin: '8px 0 0' }}>{video ? 'Quando o vídeo ficar pronto, volta para você conferir e enviar para o cliente aprovar.' : 'Quando a arte ficar pronta, volta para você conferir e chega no seu e-mail.'}</p>
     </div>
   );
 }
@@ -202,6 +204,17 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
     setUpload({ caption: leg.caption });
   }
   const [busy, setBusy] = useState(false);
+  /** conferiu e já envia: aprova sem recarregar (o card sairia da tela) e abre o envio para o cliente */
+  const [aprovada, setAprovada] = useState(false);
+  async function okEnviar() {
+    setBusy(true);
+    const r = await approveDesign(d.id);
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    setAprovada(true);
+    toast('Arte entregue ✓ Agora é só enviar para o cliente.');
+    await abrirEnvio();
+  }
 
   async function run(fn: () => Promise<Res>, msg: string) {
     setBusy(true);
@@ -261,9 +274,10 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
         )}
 
         {/* quem pediu (Renata), Kim ou João: conferir */}
-        {confer && d.status === 'revisao' && back === null && !passar && (
+        {confer && d.status === 'revisao' && !aprovada && back === null && !passar && (
           <div className="row">
-            <button className="btn" disabled={busy} onClick={() => run(() => approveDesign(d.id), 'Arte entregue ✓')}><Icon name="check" />Arte ok, marcar como entregue</button>
+            {client && <button className="btn" disabled={busy} onClick={okEnviar}><Icon name="upload" />Arte ok e enviar para o cliente</button>}
+            <button className={client ? 'btn line' : 'btn'} disabled={busy} onClick={() => run(() => approveDesign(d.id), 'Arte entregue ✓')}><Icon name="check" />Arte ok, marcar como entregue</button>
             <button className="btn line" disabled={busy} onClick={() => setBack('')}>Pedir ajuste</button>
             <button className="btn line" disabled={busy} onClick={abrirPassar}><Icon name="users" />Passar para outra pessoa</button>
           </div>
@@ -307,7 +321,7 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
         )}
 
         {/* arte entregue: segue para o cliente aprovar pelo fluxo atual de materiais */}
-        {confer && d.status === 'entregue' && !d.post_id && !d.passado_para && client && (
+        {confer && (d.status === 'entregue' || aprovada) && !d.post_id && !d.passado_para && client && (
           <div className="row">
             <button className="btn" disabled={busy} onClick={abrirEnvio}><Icon name="upload" />Enviar para o cliente aprovar</button>
           </div>
@@ -325,7 +339,7 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
       {upload && client && (
         <UploadForm
           client={client}
-          onClose={() => setUpload(null)}
+          onClose={() => { setUpload(null); if (aprovada) router.refresh(); }}
           onDone={() => router.refresh()}
           preset={{
             title: `${formatosLabel(d)}${d.origem ? ` · ${d.origem.split(' · ').slice(1).join(' · ')}` : ''}`.slice(0, 200),

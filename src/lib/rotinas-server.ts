@@ -54,19 +54,20 @@ export async function gerarRotinas(supabase: SupabaseClient) {
     const { error } = await supabase.from('tarefas').insert(rows);
     if (error) { out.push(`${r.tipo} ${p.name}: ${error.message}`); continue; }
     // o repost (e a conferida do Drive) que ficou aberto sai: o de hoje vale no lugar
-    if (r.tipo === 'repost' || r.tipo === 'drive') {
+    if (r.tipo === 'repost' || r.tipo === 'drive' || r.tipo === 'sazonais') {
       await supabase.from('tarefas').update({ status: 'cancelado', updated_at: new Date().toISOString() })
         .eq('rotina_id', r.id).eq('status', 'fazendo').lt('rotina_data', hoje);
     }
     out.push(`${r.tipo} ${p.name}: ${rows.length}`);
     // repost é fixo todo dia: o e-mail vai só no lembrete (se não estiver feito); os outros avisam ao criar
     if (r.tipo === 'repost') continue;
-    const lead = r.tipo === 'drive' ? `Hora de conferir os vídeos novos que o Felipe subiu no Drive (${clientes.map((c) => c.name).join(' e ')}) e separar os que são prioridade.`
+    const lead = r.tipo === 'sazonais' ? `Hora de mapear os conteúdos sazonais no Drive (${clientes.map((c) => c.name).join(' e ')}) que ainda não foram publicados e escrever as legendas. Prazo: hoje, até as 15h. Ao clicar em Feito, vai para a Renata direcionar a edição.`
+      : r.tipo === 'drive' ? `Hora de conferir os vídeos novos que o Felipe subiu no Drive (${clientes.map((c) => c.name).join(' e ')}) e separar os que são prioridade.`
       : r.tipo === 'overview' ? `Segunda-feira: hora de revisar se está tudo certo nos perfis (${clientes.map((c) => c.name).join(', ')}).`
       : `Hora de atualizar os destaques de ${clientes.map((c) => c.name).join(', ')}. Prazo: ${due.split('-').reverse().slice(0, 2).join('/')}.`;
     await teamMail(supabase, p.id, {
-      tag: r.tipo === 'drive' ? 'VÍDEOS NO DRIVE' : r.tipo === 'overview' ? 'REVISÃO DOS PERFIS' : 'DESTAQUES', subject: rows.length === 1 ? rows[0].titulo : `Atualizar os destaques · ${rows.length} clientes`,
-      lead, button: 'Abrir o meu quadro', path: '/dashboard/demandas', foot: 'O passo a passo está na própria demanda. Quando terminar, clique em Feito.', key: `rotina-${r.id}-${hoje}`,
+      tag: r.tipo === 'sazonais' ? 'CONTEÚDOS SAZONAIS' : r.tipo === 'drive' ? 'VÍDEOS NO DRIVE' : r.tipo === 'overview' ? 'REVISÃO DOS PERFIS' : 'DESTAQUES', subject: rows.length === 1 ? rows[0].titulo : `Atualizar os destaques · ${rows.length} clientes`,
+      lead, button: 'Abrir o meu quadro', path: '/dashboard/demandas', foot: r.tipo === 'sazonais' ? 'O passo a passo está na própria demanda. Sem vídeos novos? Clique em "Sem vídeos novos" e ela já fica concluída.' : 'O passo a passo está na própria demanda. Quando terminar, clique em Feito.', key: `rotina-${r.id}-${hoje}`,
     }).catch(() => null);
   }
   return out;

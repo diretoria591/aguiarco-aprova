@@ -20,6 +20,7 @@ const ROTINA_TXT: Record<string, string> = {
   overview: 'Revisão dos perfis, toda segunda: conferir se está tudo certo nos perfis dos clientes.',
   destaques: 'Destaques, a cada 15 dias: atualizar os destaques. Ao clicar em Feito, abre a mensagem pronta para avisar o cliente no WhatsApp.',
   drive: 'Vídeos do Felipe no Drive (segunda, quarta e sexta): ver os vídeos novos e separar os que são prioridade.',
+  sazonais: 'Conteúdos sazonais do Espaço HI (segunda, quarta e sexta, até as 15h): mapear o que não foi publicado e escrever as legendas. Ao clicar em Feito, vai sozinha para a Renata direcionar a edição. Sem vídeos novos? Um clique conclui.',
 };
 
 /** Mini tutorial do que é novo no Aprova, uma vez para cada pessoa, só com o que é da área dela. */

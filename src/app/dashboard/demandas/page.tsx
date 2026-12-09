@@ -24,15 +24,17 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Tarefa } from '@/components/admin/tarefa-ui';
 
 /** Editora de vídeos (Letícia) e os pedidos de edição: abertos e entregues nos últimos 60 dias. Só Kim e João. */
-async function loadEdicoes(supabase: SupabaseClient, comPedidos: boolean): Promise<{ editora: Editora; pedidos: EdicaoPedido[] } | null> {
+async function loadEdicoes(supabase: SupabaseClient, comPedidos: boolean, soDe?: string): Promise<{ editora: Editora; pedidos: EdicaoPedido[] } | null> {
   const { data: ed, error } = await supabase.from('editoras').select('id, nome, token').order('created_at').limit(1).maybeSingle();
   if (error || !ed) return null;
   if (!comPedidos) return { editora: ed as Editora, pedidos: [] };
   const desde = new Date(Date.now() - 60 * 86400e3).toISOString();
-  const { data } = await supabase.from('editora_pedidos')
+  let q = supabase.from('editora_pedidos')
     .select('id, cliente, titulo, briefing, material_link, prazo, status, entrega_link, criado_por_nome, created_at, entregue_em')
-    .eq('editora_id', ed.id).or(`status.neq.entregue,entregue_em.gt.${desde}`)
-    .order('prazo', { nullsFirst: false }).order('created_at');
+    .eq('editora_id', ed.id).or(`status.neq.entregue,entregue_em.gt.${desde}`);
+  // quem não é Kim/João (ex.: Renata, nos sazonais) vê só o que ela pediu
+  if (soDe) q = q.eq('criado_por', soDe);
+  const { data } = await q.order('prazo', { nullsFirst: false }).order('created_at');
   return { editora: ed as Editora, pedidos: (data ?? []) as EdicaoPedido[] };
 }
 
@@ -82,11 +84,20 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
       // rotina: relatórios do mês (estrategista) e posts para agendar (quem agenda)
       loadRotina(supabase, me),
       // tarefas (das reuniões e dos eventos)
-      supabase.from('tarefas').select('id, titulo, descricao, due_date, status, origem, created_by_name, client_id, msg_cliente, clients(name, whatsapp)').eq('profile_id', me).eq('status', 'fazendo').order('due_date', { nullsFirst: false }),
+      supabase.from('tarefas').select('id, titulo, descricao, due_date, status, origem, created_by_name, client_id, msg_cliente, acao, link, clients(name, whatsapp), rotinas(tipo)').eq('profile_id', me).eq('status', 'fazendo').order('due_date', { nullsFirst: false }),
     ]);
-    const tarefas = ((tarefasRes.data ?? []) as unknown as (Tarefa & { client_id: string | null; clients: { name: string } | { name: string }[] | null })[])
-      .map((t) => ({ ...t, clients: Array.isArray(t.clients) ? t.clients[0] ?? null : t.clients }));
+    const tarefas = ((tarefasRes.data ?? []) as unknown as (Tarefa & { client_id: string | null; clients: { name: string } | { name: string }[] | null; rotinas: { tipo: string } | { tipo: string }[] | null })[])
+      .map((t) => ({ ...t, clients: Array.isArray(t.clients) ? t.clients[0] ?? null : t.clients, rotinas: Array.isArray(t.rotinas) ? t.rotinas[0] ?? null : t.rotinas }));
     const origens = [...roteiros.rows, ...entregues].map((r) => r.id);
+    // tarefas com ação (direcionar a edição, enviar ao cliente): editora e clientes completos
+    const comAcao = tarefas.filter((t) => t.acao);
+    const [edTarefa, tarefaClients] = comAcao.length
+      ? await Promise.all([
+        comAcao.some((t) => t.acao === 'direcionar_edicao') ? loadEdicoes(supabase, false) : Promise.resolve(null),
+        loadClientsFull(supabase, comAcao.filter((t) => t.acao === 'enviar_cliente').map((t) => t.client_id)),
+      ])
+      : [null, []];
+    const tarefaCtx = comAcao.length ? { editora: edTarefa?.editora ?? null, clients, designers, clientsFull: tarefaClients } : null;
     const [ligadas, artClients, legendasRes] = await Promise.all([
       loadDesignByPedido(supabase, origens).catch(() => []),
       loadClientsFull(supabase, artes.rows.filter((d) => d.status === 'entregue' && !d.post_id).map((d) => d.client_id)),
@@ -119,7 +130,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
 
     return (
       <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives} achou={achou}
-        fazer={fazer}>
+        fazer={{ ...fazer, tarefaCtx }}>
         <DemandasView bare foco rows={alts} error={error} meId={me} name={v.view.name} cliente={null} today={today} cores={cores}
           pedidos={{ rows: rots, asked: pedRot, writers, clients, month }}
           design={{ entregues: ents, designers, artes: pedArte, ligadas, clients: artClients, reviewer, legendas: (legendasRes.data ?? []) as PedidoRoteiro[] }}
@@ -131,7 +142,8 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
 
   /* ---------- Que eu pedi ---------- */
   if (aba === 'pedi') {
-    const [subi, edicoes] = await Promise.all([loadSubi(supabase, me, today), reviewer ? loadEdicoes(supabase, true) : Promise.resolve(null)]);
+    const [subi, edAll] = await Promise.all([loadSubi(supabase, me, today), loadEdicoes(supabase, true, reviewer ? undefined : me)]);
+    const edicoes = reviewer || edAll?.pedidos.length ? edAll : null;
     return <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives} pedi={subi} edicoes={edicoes} />;
   }
 
@@ -179,12 +191,17 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
       supabase.from('design_pedidos').select(DESIGN_SELECT).eq('status', 'revisao').order('delivered_at'),
       supabase.from('perfil_pedidos').select('*, clients(id, name, logo_url)').eq('status', 'revisao').order('delivered_at'),
     ]);
-    const { count: altRevisar } = await supabase.from('alteracoes').select('id', { count: 'exact', head: true }).eq('status', 'revisao');
+    const artesRev = (artes.data ?? []).map((r) => normDesign(r as Record<string, unknown>));
+    const [{ count: altRevisar }, artClientsRev] = await Promise.all([
+      supabase.from('alteracoes').select('id', { count: 'exact', head: true }).eq('status', 'revisao'),
+      // "Arte ok e enviar para o cliente": o envio precisa do cliente completo
+      loadClientsFull(supabase, artesRev.map((d) => d.client_id)),
+    ]);
     return (
       <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives}
         conferir={{
-          textos: board.revisao, artes: (artes.data ?? []).map((r) => normDesign(r as Record<string, unknown>)),
-          perfis: (perfis.data ?? []) as PerfilPedido[], alteracoes: altRevisar ?? 0,
+          textos: board.revisao, artes: artesRev,
+          perfis: (perfis.data ?? []) as PerfilPedido[], alteracoes: altRevisar ?? 0, clients: artClientsRev,
         }} />
     );
   }

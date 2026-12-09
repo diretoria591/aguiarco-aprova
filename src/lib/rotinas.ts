@@ -1,7 +1,7 @@
-/* Rotinas: tarefas que o Aprova cria sozinho (repost diário, overview semanal, destaques a cada 15 dias). Sem banco. */
+/* Rotinas: tarefas que o Aprova cria sozinho (repost diário, overview semanal, destaques a cada 15 dias, Drive e sazonais dia sim, dia não). Sem banco. */
 import { addDays } from './alteracoes';
 
-export type RotinaTipo = 'repost' | 'overview' | 'destaques' | 'drive';
+export type RotinaTipo = 'repost' | 'overview' | 'destaques' | 'drive' | 'sazonais';
 export type RotinaFreq = 'diaria' | 'semanal' | 'quinzenal';
 export type Rotina = {
   id: string; tipo: RotinaTipo; profile_id: string; freq: RotinaFreq;
@@ -54,6 +54,19 @@ export const MSG_DESTAQUES = 'Oi, tudo bem? 😊 Passando para avisar que hoje a
 
 /** Título e briefing de cada rotina. */
 export function textoRotina(r: Pick<Rotina, 'tipo' | 'hora' | 'aviso'>, o: { pessoa: string; clientes: string[]; cliente?: string; pastas?: { nome: string; url: string }[] }) {
+  if (r.tipo === 'sazonais') {
+    const pastas = (o.pastas ?? []).filter((p) => p.url);
+    return {
+      titulo: `Conteúdos sazonais não publicados · ${o.clientes.join(' e ')}`,
+      descricao: [
+        `Oi, ${o.pessoa}! Dia sim, dia não (segunda, quarta e sexta), faça o levantamento dos conteúdos sazonais que estão no Drive e ainda não foram publicados no Instagram. Prazo: hoje, até as 15h.`,
+        pastas.length ? `Pasta:\n${pastas.map((p) => `• ${p.nome}: ${p.url}`).join('\n')}` : 'Pasta: a pasta do Drive do cliente.',
+        'O que fazer:\n1. Abra a pasta e mapeie só os conteúdos sazonais: eventos, datas comemorativas e o que é bom postar logo.\n2. Confira no Instagram quais deles ainda não foram postados.\n3. Veja se cada um ainda faz sentido publicar (a data já passou? o assunto perdeu o timing?).\n4. Organize num documento (Google Docs), com o link de cada conteúdo.\n5. Escreva uma legenda para cada um, respeitando o posicionamento e a comunicação da marca.',
+        'Quando terminar, clique em Feito e cole o link do documento: a demanda vai sozinha para a Renata direcionar a edição (Letícia ou Brenda). Depois de editado, volta para a Renata enviar para o cliente aprovar pelo Aprova.',
+        'Não tem vídeo novo hoje? Clique em "Sem vídeos novos": a demanda já fica concluída.',
+      ].join('\n\n'),
+    };
+  }
   if (r.tipo === 'drive') {
     const pastas = (o.pastas ?? []).filter((p) => p.url);
     return {
