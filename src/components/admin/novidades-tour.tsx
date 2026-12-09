@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Icon } from '@/components/icon';
 import { Modal } from '@/components/ui';
@@ -25,7 +25,31 @@ const ROTINA_TXT: Record<string, string> = {
 /** Mini tutorial do que é novo no Aprova, uma vez para cada pessoa, só com o que é da área dela. */
 export function NovidadesTour({ name, profileId, info, save, onClose }: { name: string; profileId: string; info: TourInfo; save: boolean; onClose: () => void }) {
   const [i, setI] = useState(0);
+  // só abre depois de confirmar no banco que a pessoa ainda não viu: uma aba antiga
+  // (ou o app no celular voltando de segundo plano) pode ainda ter o tutorial guardado
+  const [pronto, setPronto] = useState(false);
+  const chave = `aprova_tour_${TOUR_VERSAO}_${profileId}`;
+  useEffect(() => {
+    let vivo = true;
+    async function conferir() {
+      let visto = false;
+      try { visto = localStorage.getItem(chave) === '1'; } catch { /* sem armazenamento */ }
+      if (!visto) {
+        const { data } = await createClient().from('profiles').select('tour_visto').eq('id', profileId).maybeSingle();
+        visto = (data as { tour_visto: string | null } | null)?.tour_visto === TOUR_VERSAO;
+      }
+      if (!vivo) return;
+      if (visto) onClose(); else setPronto(true);
+    }
+    void conferir();
+    const voltou = () => { if (document.visibilityState === 'visible') void conferir(); };
+    window.addEventListener('pageshow', voltou);
+    document.addEventListener('visibilitychange', voltou);
+    return () => { vivo = false; window.removeEventListener('pageshow', voltou); document.removeEventListener('visibilitychange', voltou); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave, profileId]);
   async function done() {
+    try { localStorage.setItem(chave, '1'); } catch { /* noop */ }
     if (save) await createClient().from('profiles').update({ tour_visto: TOUR_VERSAO }).eq('id', profileId);
     onClose();
   }
@@ -126,6 +150,7 @@ export function NovidadesTour({ name, profileId, info, save, onClose }: { name: 
   ];
   const last = i === steps.length - 1;
   const s = steps[i];
+  if (!pronto) return null;
   return (
     <Modal title={<>{s.title}</>} onClose={done}
       foot={
