@@ -19,6 +19,7 @@ const ROTINA_TXT: Record<string, string> = {
   repost: 'Repost nos stories, todo dia: a demanda fica o dia todo e chega um lembrete 30 min antes do fim do seu expediente, se ainda não estiver feita.',
   overview: 'Revisão dos perfis, toda segunda: conferir se está tudo certo nos perfis dos clientes.',
   destaques: 'Destaques, a cada 15 dias: atualizar os destaques. Ao clicar em Feito, abre a mensagem pronta para avisar o cliente no WhatsApp.',
+  material: 'Material da semana, toda segunda: perguntar a cada cliente como foi o fim de semana e se tem vídeo ou foto nova. A mensagem pronta já vem na demanda, com o botão do WhatsApp.',
   drive: 'Vídeos do Felipe no Drive (segunda, quarta e sexta): ver os vídeos novos e separar os que são prioridade.',
   sazonais: 'Conteúdos sazonais do Espaço HI (segunda, quarta e sexta, até as 15h): mapear o que não foi publicado e escrever as legendas. Ao clicar em Feito, vai sozinha para a Renata direcionar a edição. Sem vídeos novos? Um clique conclui.',
 };
