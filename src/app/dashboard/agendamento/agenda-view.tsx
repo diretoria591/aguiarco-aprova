@@ -16,7 +16,7 @@ import { MockupModal } from './mockup';
 import { isWhatsappNote } from '@/lib/whatsapp-note';
 
 export type AgendaPost = Post & {
-  client: Pick<Client, 'id' | 'name' | 'logo_url' | 'instagram' | 'segment'>;
+  client: Pick<Client, 'id' | 'name' | 'logo_url' | 'instagram' | 'segment' | 'collab_ig'>;
   scheduled_by_name: string | null;
   client_notified_by_name: string | null;
 };
@@ -290,6 +290,16 @@ function Row({ p, busy, selected, onToggle, onSchedule, onNotified, onView, who 
 
         {note && st !== 'done' && (
           <div className={`note${wa ? ' red' : ''}`}><span className="h"><Icon name="alert" />{wa ? 'Atenção: combinado pelo WhatsApp. Agende exatamente assim' : 'Antes de agendar, leia'}</span>{noteEdited && <small style={{ fontWeight: 600 }} suppressHydrationWarning>Atualizada{p.schedule_note_updated_by ? ` por ${p.schedule_note_updated_by}` : ''} · {fmtAgo(p.schedule_note_updated_at)}</small>}<Linkified text={note} /></div>
+        )}
+
+        {p.client.collab_ig && st !== 'done' && (
+          <div className="tagnote">
+            <span className="h"><Icon name="at" />Ao publicar, peça collab</span>
+            <div className="tagline">
+              <b>Convide {p.client.collab_ig} como colaborador (collab) neste post.</b>
+              <span className="tags"><span className="tagchip">{p.client.collab_ig}</span><span className="small">a cliente decide se aceita</span></span>
+            </div>
+          </div>
         )}
 
         {beauty && st !== 'done' && (
