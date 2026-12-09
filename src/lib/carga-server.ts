@@ -6,7 +6,8 @@ import type { Carga } from './carga';
 
 /**
  * Entregas abertas de cada pessoa por dia (a partir de hoje): etapas de alteração aguardando ou fazendo
- * (de alterações em andamento), pedidos de texto fazendo, artes aguardando ou fazendo, planejamentos e alterações no perfil fazendo.
+ * (de alterações em andamento), pedidos de texto fazendo, artes aguardando ou fazendo, planejamentos, alterações no perfil
+ * e tarefas (menos as rotinas) fazendo. A mesma conta está no banco (public.carga_dia), para quem grava direto lá.
  * Nunca derruba a tela: tabela que ainda não existe conta zero.
  */
 export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promise<Carga> {
@@ -14,7 +15,7 @@ export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promis
   if (!list.length) return { max: {}, dias: {} };
   const today = todayYMD();
   type R = { profile_id: string; due_date: string | null };
-  const [profs, alts, peds, arts, plans, perfis, esteira] = await Promise.all([
+  const [profs, alts, peds, arts, plans, perfis, esteira, tars] = await Promise.all([
     supabase.from('profiles').select('id, max_por_dia, delivery_days, backup_id').in('id', list),
     supabase.from('alteracao_etapas').select('profile_id, due_date, alteracoes!inner(status)')
       .in('profile_id', list).in('status', ['aguardando', 'fazendo']).eq('alteracoes.status', 'fazendo').gte('due_date', today),
@@ -24,6 +25,8 @@ export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promis
     supabase.from('perfil_pedidos').select('profile_id, due_date').in('profile_id', list).eq('status', 'fazendo').gte('due_date', today),
     // artes a caminho: o texto ainda não foi entregue, mas a arte já tem pessoa e prazo (esteira)
     supabase.from('roteiro_pedidos').select('depois').in('status', ['fazendo', 'revisao']).not('depois', 'is', null),
+    // tarefas (reuniões, sazonais, enviar ao cliente…); as rotinas fixas do dia (repost, revisão) não contam
+    supabase.from('tarefas').select('profile_id, due_date').in('profile_id', list).eq('status', 'fazendo').neq('origem', 'rotina').gte('due_date', today),
   ]);
   const max: Carga['max'] = {};
   const trab: NonNullable<Carga['trab']> = {};
@@ -42,7 +45,7 @@ export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promis
   const aCaminho = ((esteira.data ?? []) as { depois: { profile_id?: string; due_date?: string; design_id?: string | null } | null }[])
     .map((x) => x.depois).filter((d) => !!d && !d.design_id && !!d.profile_id && list.includes(d.profile_id) && !!d.due_date && d.due_date >= today)
     .map((d) => ({ profile_id: d!.profile_id!, due_date: d!.due_date! }));
-  for (const r of [...(alts.data ?? []), ...(peds.data ?? []), ...(arts.data ?? []), ...(plans.data ?? []), ...(perfis.data ?? []), ...aCaminho] as R[]) {
+  for (const r of [...(alts.data ?? []), ...(peds.data ?? []), ...(arts.data ?? []), ...(plans.data ?? []), ...(perfis.data ?? []), ...(tars.data ?? []), ...aCaminho] as R[]) {
     if (!r.due_date) continue;
     const d = (dias[r.profile_id] ??= {});
     d[r.due_date] = (d[r.due_date] ?? 0) + 1;

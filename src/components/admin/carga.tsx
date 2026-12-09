@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { dayLabel, nextWorkday } from '@/lib/alteracoes';
-import { CARGA_VAZIA, diaCheio, semanaCheia, textoCheio, type Carga } from '@/lib/carga';
+import { CARGA_VAZIA, diaCheio, naDia, semanaCheia, textoCheio, type Carga } from '@/lib/carga';
 import { cargaEquipe } from '@/app/dashboard/carga-actions';
 
 /** Carga do dia de cada pessoa da lista (carrega uma vez ao abrir a tela). */
@@ -39,11 +39,16 @@ export function CargaAviso({ who, id, due, carga, urgente, setUrgente, livre, on
   const nome = who.split(' ')[0];
   const delegar = sem && <>A semana de <b>{nome}</b> ({sem.periodo}) está <b>extremamente cheia</b>: {sem.total} entregas.{sem.backup ? <> Se possível, delegue para a <b>{sem.backup}</b>.</> : ' Se possível, escolha outra pessoa ou outra semana.'}</>;
   if (!id || !due || !diaCheio(carga, id, due)) {
-    if (!delegar) return null;
+    // ainda cabe: mostra quantas a pessoa já tem no dia, para quem está passando não perder a mão
+    const n = id && due ? naDia(carga, id, due) : 0;
+    const max = id ? carga.max[id] : null;
+    const info = n > 0 && <span className="hint" style={{ display: 'block', marginTop: 6 }}>{nome} já tem <b>{n} demanda{n > 1 ? 's' : ''}</b> para {dayLabel(due!, true)}{max ? ` (limite ${max})` : ''}.</span>;
+    if (!delegar) return info || null;
     return (
       <div className="alt-warn" role="alert" style={{ marginTop: 8 }}>
         <b className="t"><Icon name="alert" /> Semana cheia</b>
         <p style={{ margin: '6px 0 0' }}>{delegar}</p>
+        {info}
       </div>
     );
   }

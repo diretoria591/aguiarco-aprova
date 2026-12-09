@@ -6,6 +6,7 @@ import { currentViewer } from '@/lib/auth';
 import { syncReunioes } from '@/lib/reunioes-server';
 import { chaveNome } from '@/lib/reunioes';
 import { teamMail } from '@/lib/team-mail';
+import { checkCarga } from '@/lib/carga-server';
 
 type Result = { ok: true; info?: string } | { ok: false; error: string };
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
@@ -26,7 +27,7 @@ const NAO = 'Só a Kim, o João ou quem teve a reunião revisam estas sugestões
 const refresh = () => { revalidatePath('/dashboard/reunioes'); revalidatePath('/dashboard', 'layout'); };
 
 /** Aprova o rascunho: vira uma Tarefa para a pessoa escolhida. "lembrar" guarda o nome do Google → pessoa. */
-export async function aprovarRascunho(input: { id: string; titulo: string; descricao: string; profileId: string; clientId: string; due: string; lembrar: boolean }): Promise<Result> {
+export async function aprovarRascunho(input: { id: string; titulo: string; descricao: string; profileId: string; clientId: string; due: string; lembrar: boolean; urgente?: boolean }): Promise<Result> {
   const u = await revisor(input.id);
   if (!u) return { ok: false, error: NAO };
   if (!input.titulo.trim()) return { ok: false, error: 'Escreva o título.' };
@@ -39,6 +40,10 @@ export async function aprovarRascunho(input: { id: string; titulo: string; descr
     if (r.status !== 'pendente') return { ok: false, error: 'Este rascunho já foi revisado.' };
     const { data: p } = await supabase.from('profiles').select('id, name').eq('id', input.profileId).maybeSingle();
     if (!p) return { ok: false, error: 'Pessoa não encontrada.' };
+    if (input.due) {
+      const cheio = await checkCarga(supabase, [{ profileId: p.id, due: input.due, name: p.name.split(' ')[0] }], !!input.urgente);
+      if (cheio) return { ok: false, error: cheio };
+    }
     const reuniao = (Array.isArray(r.reuniao_notas) ? r.reuniao_notas[0] : r.reuniao_notas) as { titulo: string } | null;
     const { data: t, error } = await supabase.from('tarefas').insert({
       titulo: input.titulo.trim().slice(0, 200),

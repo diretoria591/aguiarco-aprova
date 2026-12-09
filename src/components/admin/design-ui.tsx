@@ -17,7 +17,8 @@ import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
 import { diaCheio } from '@/lib/carga';
 import { Conversa } from '@/components/admin/conversa';
 import { EditarBtn } from '@/components/admin/editar-demanda';
-import { legendaDaArte } from '@/app/dashboard/design/actions';
+import { clienteCompleto, clientesParaEnvio, legendaDaArte } from '@/app/dashboard/design/actions';
+import { Modal } from '@/components/ui';
 import { approveDesign, cancelDesign, createDesign, deliverDesign, designersParaPassar, linkDesignPost, passarDesign, sendBackDesign, startDesign } from '@/app/dashboard/design/actions';
 
 type Res = { ok: true; warning?: string } | { ok: false; error: string };
@@ -191,9 +192,17 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
     setPassar({ profileId: '', due: '', note: '' });
     if (!equipe) setEquipe((await designersParaPassar()).filter((w) => w.id !== d.profile_id));
   }
-  /** envio ao cliente aberto, com a legenda que já veio pronta (se tiver) */
-  const [upload, setUpload] = useState<{ caption: string } | null>(null);
-  async function abrirEnvio() {
+  /** envio ao cliente aberto (um post), com o cliente escolhido e a legenda que já veio pronta (se tiver) */
+  const [upload, setUpload] = useState<{ caption: string; client: Client } | null>(null);
+  /** antes de enviar: para qual cliente e como (scanner do calendário ou um post só) */
+  const ehDoc = /docs\.google\.com\/document\//.test(d.doc_url ?? '');
+  const [envio, setEnvio] = useState<{ clientId: string; modo: 'scanner' | 'post'; link: string } | null>(null);
+  const [clientes, setClientes] = useState<{ id: string; name: string }[] | null>(null);
+  async function abrirEscolha() {
+    setEnvio({ clientId: d.client_id ?? client?.id ?? '', modo: ehDoc ? 'scanner' : 'post', link: ehDoc ? d.doc_url : '' });
+    if (!clientes) setClientes(await clientesParaEnvio());
+  }
+  async function abrirEnvio(cli: Client) {
     setBusy(true);
     const leg = await legendaDaArte(d.id);
     setBusy(false);
@@ -201,20 +210,31 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
       const ok = await confirm({ title: 'A legenda ainda não chegou', text: `${leg.pendente} ainda está escrevendo a legenda desta arte. Enviar para o cliente sem a legenda?`, okLabel: 'Enviar sem legenda' });
       if (!ok) return;
     }
-    setUpload({ caption: leg.caption });
+    setUpload({ caption: leg.caption, client: cli });
+  }
+  /** confirma a escolha: arte ok (se ainda estava em revisão) e segue para o scanner ou para o envio de um post */
+  async function seguirEnvio() {
+    if (!envio?.clientId) return toast('Escolha o cliente.', 'err');
+    if (envio.modo === 'scanner' && !/docs\.google\.com\/document\//.test(envio.link)) return toast('Cole o link do calendário no Google Docs (docs.google.com/document/…).', 'err');
+    setBusy(true);
+    if (d.status === 'revisao' && !aprovada) {
+      const r = await approveDesign(d.id);
+      if (!r.ok) { setBusy(false); return toast(r.error, 'err'); }
+      setAprovada(true);
+    }
+    if (envio.modo === 'scanner') {
+      router.push(`/dashboard/clientes/${envio.clientId}/scanner?doc=${encodeURIComponent(envio.link)}`);
+      return;
+    }
+    const cli = await clienteCompleto(envio.clientId);
+    setBusy(false);
+    if (!cli) return toast('Cliente não encontrado.', 'err');
+    setEnvio(null);
+    await abrirEnvio(cli);
   }
   const [busy, setBusy] = useState(false);
   /** conferiu e já envia: aprova sem recarregar (o card sairia da tela) e abre o envio para o cliente */
   const [aprovada, setAprovada] = useState(false);
-  async function okEnviar() {
-    setBusy(true);
-    const r = await approveDesign(d.id);
-    setBusy(false);
-    if (!r.ok) return toast(r.error, 'err');
-    setAprovada(true);
-    toast('Arte entregue ✓ Agora é só enviar para o cliente.');
-    await abrirEnvio();
-  }
 
   async function run(fn: () => Promise<Res>, msg: string) {
     setBusy(true);
@@ -276,8 +296,8 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
         {/* quem pediu (Renata), Kim ou João: conferir */}
         {confer && d.status === 'revisao' && !aprovada && back === null && !passar && (
           <div className="row">
-            {client && <button className="btn" disabled={busy} onClick={okEnviar}><Icon name="upload" />Arte ok e enviar para o cliente</button>}
-            <button className={client ? 'btn line' : 'btn'} disabled={busy} onClick={() => run(() => approveDesign(d.id), 'Arte entregue ✓')}><Icon name="check" />Arte ok, marcar como entregue</button>
+            <button className="btn" disabled={busy} onClick={abrirEscolha}><Icon name="upload" />Arte ok e enviar para o cliente</button>
+            <button className="btn line" disabled={busy} onClick={() => run(() => approveDesign(d.id), 'Arte entregue ✓')}><Icon name="check" />Arte ok, marcar como entregue</button>
             <button className="btn line" disabled={busy} onClick={() => setBack('')}>Pedir ajuste</button>
             <button className="btn line" disabled={busy} onClick={abrirPassar}><Icon name="users" />Passar para outra pessoa</button>
           </div>
@@ -321,9 +341,9 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
         )}
 
         {/* arte entregue: segue para o cliente aprovar pelo fluxo atual de materiais */}
-        {confer && (d.status === 'entregue' || aprovada) && !d.post_id && !d.passado_para && client && (
+        {confer && (d.status === 'entregue' || aprovada) && !d.post_id && !d.passado_para && (
           <div className="row">
-            <button className="btn" disabled={busy} onClick={abrirEnvio}><Icon name="upload" />Enviar para o cliente aprovar</button>
+            <button className="btn" disabled={busy} onClick={abrirEscolha}><Icon name="upload" />Enviar para o cliente aprovar</button>
           </div>
         )}
 
@@ -336,9 +356,38 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
         {/* conversa entre quem pediu e a designer */}
         <Conversa kind="design" id={d.id} label={mine ? `Falar com ${(d.created_by_name || 'quem pediu').split(' ')[0]}` : `Falar com ${(d.designer_name || 'a designer').split(' ')[0]}`} />
       </div>
-      {upload && client && (
+      {envio && (
+        <Modal title={<>Enviar para o cliente aprovar</>} onClose={() => { setEnvio(null); if (aprovada) router.refresh(); }}>
+          <div className="field"><label htmlFor={`env-c-${d.id}`}>Qual cliente?</label>
+            <select id={`env-c-${d.id}`} className="input" value={envio.clientId} onChange={(e) => setEnvio({ ...envio, clientId: e.target.value })}>
+              <option value="">{clientes ? 'Escolha…' : 'Carregando…'}</option>
+              {(clientes ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+          <div className="field"><label>Como enviar?</label>
+            <div className="chips">
+              <button type="button" aria-pressed={envio.modo === 'scanner'} className={`chip-opt${envio.modo === 'scanner' ? ' on' : ''}`} onClick={() => setEnvio({ ...envio, modo: 'scanner', link: envio.link || (ehDoc ? d.doc_url : '') })}>
+                {envio.modo === 'scanner' && <Icon name="check" />}Pelo scanner (calendário com várias artes)</button>
+              <button type="button" aria-pressed={envio.modo === 'post'} className={`chip-opt${envio.modo === 'post' ? ' on' : ''}`} onClick={() => setEnvio({ ...envio, modo: 'post' })}>
+                {envio.modo === 'post' && <Icon name="check" />}Um post só</button>
+            </div>
+          </div>
+          {envio.modo === 'scanner' && (
+            <div className="field"><label htmlFor={`env-l-${d.id}`}>Link do calendário (Google Docs)</label>
+              <input id={`env-l-${d.id}`} className="input" type="url" value={envio.link} onChange={(e) => setEnvio({ ...envio, link: e.target.value })} placeholder="https://docs.google.com/document/…" />
+              <span className="hint">O scanner lê o calendário, puxa as artes do Drive e cria os posts com data e legenda para o cliente aprovar.</span>
+            </div>
+          )}
+          {envio.modo === 'post' && <p className="small muted" style={{ marginTop: 0 }}>Abre o envio de um material: você coloca os arquivos, a data de publicação e a legenda (se tiver).</p>}
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn" disabled={busy || !envio.clientId} onClick={seguirEnvio}><Icon name="send" />{busy ? 'Abrindo…' : d.status === 'revisao' && !aprovada ? 'Arte ok e continuar' : 'Continuar'}</button>
+            <button className="btn ghost" onClick={() => { setEnvio(null); if (aprovada) router.refresh(); }}>Cancelar</button>
+          </div>
+        </Modal>
+      )}
+      {upload && (
         <UploadForm
-          client={client}
+          client={upload.client}
           onClose={() => { setUpload(null); if (aprovada) router.refresh(); }}
           onDone={() => router.refresh()}
           preset={{

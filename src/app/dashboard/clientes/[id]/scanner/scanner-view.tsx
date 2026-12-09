@@ -43,11 +43,11 @@ type Range = 'mes' | 'ate';
 const rangeKey = (clientId: string) => `aprova:scanner-ate:${clientId}`;
 const locked = (it: Item) => it.state === 'gone' || it.state === 'dup';
 
-export function ScannerView({ client }: { client: Pick<Client, 'id' | 'name' | 'segment'> }) {
+export function ScannerView({ client, initialUrl = '' }: { client: Pick<Client, 'id' | 'name' | 'segment'>; initialUrl?: string }) {
   const me = useMe();
   const { toast } = useUI();
   const [step, setStep] = useState<Step>('link');
-  const [url, setUrl] = useState('');
+  const [url, setUrl] = useState(initialUrl);
   const [error, setError] = useState('');
   const [docTitle, setDocTitle] = useState('');
   const [items, setItems] = useState<Item[]>([]);
