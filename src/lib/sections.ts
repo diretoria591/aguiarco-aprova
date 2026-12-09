@@ -15,6 +15,7 @@ export const SECTIONS = [
   { key: 'relatorios', label: 'Relatórios', href: '/dashboard/relatorios' },
   { key: 'ideias', label: 'Banco de ideias', href: '/dashboard/ideias' },
   { key: 'lembretes', label: 'Lembretes', href: '/dashboard/lembretes' },
+  { key: 'radar', label: 'Radar', href: '/dashboard/radar' },
   { key: 'rodadas', label: 'Rodadas extras', href: '/dashboard/rodadas' },
   { key: 'projetos', label: 'Projetos', href: '/dashboard/projetos' },
   { key: 'desempenho', label: 'Desempenho', href: '/dashboard/desempenho' },

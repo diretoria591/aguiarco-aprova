@@ -20,6 +20,7 @@ import { PontoTutorial } from './ponto-tutorial';
 import { addDays, dayLabel } from '@/lib/alteracoes';
 import { todayYMD } from '@/lib/format';
 import { markFeedbackSeen } from '@/app/dashboard/desempenho/actions';
+import { radarMarcar } from '@/app/dashboard/radar-actions';
 
 /** Tarefas do começo do mês (vêm de lib/month-tasks, no servidor). */
 export type ShellTasks = { day: number; month: string; numbersMissing: number; reportsTotal: number; reportsReady: number } | null;
@@ -69,7 +70,7 @@ export type ShellExtra = {
   reunioes?: number;
 } | null;
 
-export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, rankingNav = false, bitrixAviso = false, tour = null }: {
+export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], rankingNav = false, bitrixAviso = false, tour = null }: {
   lembretes?: { month: string; items: { title: string; theme: string }[] } | null;
   /** reuniões com sugestões de demanda esperando revisão */
   reunioes?: { id: string; titulo: string; n: number }[];
@@ -81,6 +82,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   novidades?: Novidades | null;
   /** ranking do mês: o aviso da pessoa e se o link aparece no menu */
   rankingAviso?: RankingAviso | null; rankingNav?: boolean;
+  /** radar: avisos fixos até a pessoa marcar como resolvido */
+  radar?: RadarItem[];
   /** aviso único: lançar as demandas entregues pelo Bitrix */
   bitrixAviso?: boolean;
   /** mini tutorial das novidades (uma vez) */
@@ -238,6 +241,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
           </div>
         )}
         <FeedbackBanner data={feedback} viewing={!!me.viewingAs} />
+        <RadarBanner items={radar} name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
         {bitrixAviso && <BitrixAviso profileId={me.viewingAs?.id ?? me.id} name={firstName(me.viewingAs?.name ?? me.name)} mes="2026-12" viewing={!!me.viewingAs} />}
         {section !== 'ranking' && <RankingBanner data={rankingAviso} name={firstName(me.viewingAs?.name ?? me.name)} profileId={me.viewingAs?.id ?? me.id} viewing={!!me.viewingAs} />}
         {section !== 'entregas' && <EntregasBanner data={entregas} name={firstName(me.viewingAs?.name ?? me.name)} />}
@@ -617,6 +621,44 @@ function FeedbackClienteBanner({ items, viewing }: { items: { id: string; client
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+type RadarItem = { id: string; titulo: string; detalhe: string; ciente_n: number; created_by_name: string; feito_label: string };
+
+/** Radar: não é demanda. "Tô ciente" esconde por uns dias úteis; volta até marcar como resolvido. */
+function RadarBanner({ items, name, viewing }: { items: RadarItem[]; name: string; viewing: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [erro, setErro] = useState('');
+  if (!items.length) return null;
+  async function marcar(id: string, resolvido: boolean) {
+    setBusy(id); setErro('');
+    const r = await radarMarcar(id, resolvido);
+    setBusy(null);
+    if (!r.ok) return setErro(r.error);
+    router.refresh();
+  }
+  return (
+    <div className="task-banner hello-banner rev-banner">
+      <span>
+        <b>{name}, no seu radar{items.length > 1 ? ` (${items.length})` : ''}:</b> não é demanda, é só para não esquecer.
+        <ul className="rev-lista" style={{ display: 'grid', gap: 10 }}>
+          {items.map((i) => (
+            <li key={i.id}>
+              <b>{i.titulo}</b>{i.ciente_n > 0 ? <small className="muted"> · voltou para o radar</small> : null}
+              {i.detalhe && <div className="small" style={{ whiteSpace: 'pre-wrap' }}>{i.detalhe}</div>}
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                <button className="btn sm line" disabled={viewing || busy === i.id} onClick={() => marcar(i.id, false)}><Icon name="eye" />Tô ciente, estou vendo</button>
+                <button className="btn sm" disabled={viewing || busy === i.id} onClick={() => marcar(i.id, true)}><Icon name="check" />{i.feito_label || 'Resolvido'}</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {viewing && <small className="muted">Você está vendo como outra pessoa: só ela marca.</small>}
+        {erro && <small style={{ color: 'var(--late)' }}>{erro}</small>}
+      </span>
     </div>
   );
 }
