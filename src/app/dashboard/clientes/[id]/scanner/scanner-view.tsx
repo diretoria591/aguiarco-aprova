@@ -454,6 +454,9 @@ export function ScannerView({ client, initialUrl = '', deArte = false }: { clien
                       </div>
                     )}
                     {late && it.keepLate && <div className="sc-late kept">Data mantida em {dm(it.date)}, mesmo já tendo passado.</div>}
+                    {it.state === 'gone' && (
+                      <div><button className="btn line sm" onClick={() => update(it.key, (x) => ({ ...x, state: 'ok', sel: true, why: 'Liberado por você: o doc dizia que já tinha ido' }), false)}>Enviar mesmo assim</button></div>
+                    )}
                     {!lk && <div><button className="btn line sm" onClick={() => startEdit(it)}><Icon name="edit" />{open === it.key ? 'Fechar edição' : 'Editar'}</button></div>}
                     {open === it.key && editor(it)}
                   </div>
