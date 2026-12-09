@@ -153,6 +153,126 @@ Esta parte não é para comparar a marca com outras nem para copiar estratégias
   },
 ];
 
+/** Briefing para quem tem várias marcas e um evento (ex.: marca pessoal + formações + congresso).
+ *  Mais curto, para responder antes da primeira reunião. */
+export const BRIEFING_MARCAS_EVENTO: BriefingSection[] = [
+  {
+    title: 'Você e as suas marcas',
+    questions: [
+      { id: 'nome_completo', label: 'Nome completo', kind: 'short', required: true, prefill: 'contact_name' },
+      { id: 'email', label: 'E-mail', kind: 'short', prefill: 'email' },
+      { id: 'marcas', label: 'Quais marcas e perfis vamos cuidar? Coloque o nome e o @ de cada um', kind: 'long', required: true,
+        hint: 'Ex.: sua marca pessoal, a marca das formações, o perfil do evento, uma marca de produtos que ainda vai nascer.' },
+      { id: 'objetivo_marcas', label: 'Qual é o objetivo principal de cada marca em 2027?', kind: 'long', required: true,
+        hint: 'Ex.: marca pessoal = autoridade e convites para palestras; formações = vender turmas; evento = vender ingressos.' },
+      { id: 'conexao', label: 'Como as marcas se conectam? O que cada uma fala e o que não deve falar, para o público não confundir?', kind: 'long' },
+      { id: 'site', label: 'Sites ou páginas que já existem (de cada marca)', kind: 'long' },
+      { id: 'equipe', label: 'Quem faz parte da sua equipe hoje e quem faz o quê?', kind: 'long',
+        hint: 'Inclua parceiros como programador, designer, assessoria ou outra agência.' },
+    ],
+  },
+  {
+    title: 'Público e posicionamento',
+    questions: [
+      { id: 'cliente_ideal', label: 'Quem é o público de cada marca? Idade, profissão, principal dor e principal desejo.', kind: 'long', required: true,
+        hint: 'Se uma marca fala com dois públicos (por exemplo, pacientes e profissionais), descreva os dois.' },
+      { id: 'percebida_desejo', label: 'Como cada marca deseja ser percebida?', hint: 'Ex.: premium, acolhedora, técnica, médica, moderna', kind: 'long' },
+      { id: 'referencias', label: 'Marcas ou perfis que você usa como referência (mesmo fora do nicho) e o que admira em cada um', kind: 'long' },
+      { id: 'concorrentes', label: 'Principais concorrentes (com @) e o que eles fazem bem', kind: 'long' },
+      { id: 'nao_abordar', label: 'Existe algum assunto que as marcas não devem abordar? Se sim, qual?', kind: 'long' },
+    ],
+  },
+  {
+    title: 'O evento',
+    intro: 'Estas respostas são a base do planejamento de lançamento e de vendas do evento. Se ainda não tiver alguma definição, escreva o que já sabe ou "a definir".',
+    questions: [
+      { id: 'evento_nome', label: 'Nome oficial do evento', kind: 'short', required: true },
+      { id: 'evento_quando', label: 'Data, cidade e local', kind: 'short', required: true },
+      { id: 'evento_formato', label: 'Formato', kind: 'single', options: ['Presencial', 'Online', 'Híbrido'] },
+      { id: 'evento_edicao', label: 'É a primeira edição? Se não, como foram as anteriores?', kind: 'long' },
+      { id: 'evento_publico', label: 'Para quem é o evento?', kind: 'multi', other: true, options: ['Pacientes / público final', 'Profissionais'] },
+      { id: 'evento_publico_qtd', label: 'Quantas pessoas você espera?', kind: 'short' },
+      { id: 'evento_ingressos', label: 'Ingressos: lotes, preços, quando abre a venda e por onde se compra', kind: 'long', required: true },
+      { id: 'evento_meta', label: 'Qual é a meta do evento? (ingressos vendidos, faturamento, outra)', kind: 'long' },
+      { id: 'evento_palestrantes', label: 'Palestrantes e convidados já confirmados', kind: 'long' },
+      { id: 'evento_patrocinio', label: 'Vai ter patrocinadores ou expositores? Já existem ou precisamos buscar?', kind: 'long' },
+      { id: 'evento_lancamento', label: 'Quando o evento deve ser anunciado e quais são as datas importantes até lá?', kind: 'long', required: true },
+      { id: 'evento_pagina', label: 'Já existe site ou página de vendas do evento? O que já está pronto e quem fez?', kind: 'long' },
+    ],
+  },
+  {
+    title: 'Formações, produtos e serviços',
+    questions: [
+      { id: 'portfolio', label: 'Liste as formações, cursos, serviços e produtos de cada marca (nome, formato e preço)', kind: 'long', required: true },
+      { id: 'turmas', label: 'Datas das turmas previstas para 2027 e número de vagas', kind: 'long' },
+      { id: 'diferencial', label: 'Qual é o diferencial do seu método ou dos seus produtos?', kind: 'long' },
+      { id: 'prioridade', label: 'O que é prioridade de venda agora?', kind: 'long', required: true },
+      { id: 'produtos_futuros', label: 'Produtos que ainda vão ser lançados: o que são, quando chegam e em qual marca entram', kind: 'long' },
+    ],
+  },
+  {
+    title: 'Agenda e canais',
+    questions: [
+      { id: 'agenda', label: 'Agenda de palestras, viagens e eventos de 2027 que já está definida', kind: 'long',
+        hint: 'Se preferir, compartilhe a sua agenda do Google com a gente e escreva aqui só o que for mais importante.' },
+      { id: 'palestras', label: 'Temas das suas palestras e quem você quer que te contrate', kind: 'long' },
+      { id: 'paises', label: 'Quer crescer em outros países? Quais e em que idiomas?', kind: 'long' },
+      { id: 'canais', label: 'Em quais canais as marcas estão ou devem estar?', kind: 'multi', other: true,
+        options: ['Instagram', 'TikTok', 'TikTok Shop', 'YouTube', 'LinkedIn', 'Site / Google'] },
+      { id: 'trafego', label: 'Existe verba para anúncios (tráfego pago)? Quanto por mês e para qual marca?', kind: 'long' },
+    ],
+  },
+  {
+    title: 'Identidade visual e materiais',
+    questions: [
+      { id: 'cores', label: 'Cores de cada marca e cores que devem ser evitadas', kind: 'long' },
+      { id: 'estilo', label: 'Estilo visual desejado', kind: 'multi', options: ['Minimalista', 'Sofisticado', 'Clean', 'Criativo', 'Editorial', 'Comercial'] },
+      { id: 'identidade_link', label: 'Links da identidade visual, logo, manual ou media kit de cada marca', kind: 'long' },
+      { id: 'materiais', label: 'Fotos, vídeos e materiais que já existem (coloque o link)', kind: 'long' },
+    ],
+  },
+  {
+    title: 'Aprovação e decisões',
+    questions: [
+      { id: 'responsavel', label: 'Quem aprova os conteúdos e as campanhas de cada marca?', hint: 'Insira o nome e o número.', kind: 'long', required: true },
+      { id: 'decisores', label: 'Mais alguém participa das decisões (sócios, parceiros, investidores)? Quem e em quê?', kind: 'long' },
+      { id: 'acessos', label: 'Quem tem acesso às contas hoje (Instagram, TikTok, Meta, site)?', kind: 'long' },
+      { id: 'faltou', label: 'Tem algo importante que não foi perguntado?', kind: 'long' },
+    ],
+  },
+];
+
+export type BriefingModelo = 'padrao' | 'marcas_evento';
+
+export const BRIEFING_MODELOS: Record<BriefingModelo, {
+  label: string; hint: string; sections: BriefingSection[]; welcome: { title: string; body: string };
+}> = {
+  padrao: {
+    label: 'Padrão',
+    hint: 'Briefing Estratégico de sempre: uma marca, foco no Instagram.',
+    sections: BRIEFING,
+    welcome: BRIEFING_WELCOME,
+  },
+  marcas_evento: {
+    label: 'Várias marcas + evento',
+    hint: 'Para quem tem mais de uma marca e um evento para lançar. Mais curto, para responder antes da primeira reunião.',
+    sections: BRIEFING_MARCAS_EVENTO,
+    welcome: {
+      title: '✨ {nome}, boas-vindas ao seu Briefing Estratégico ✨',
+      body: `Antes da nossa reunião, queremos entender as suas marcas, o evento e o que é prioridade agora 💬
+
+Com estas respostas, entramos na conversa já sabendo datas, metas, preços e quem decide o quê, e usamos o tempo juntas para pensar a estratégia ✨
+
+👉 Não precisa ter tudo definido. Se algo ainda estiver em aberto, escreva o que já sabe ou "a definir". O que você digitar fica salvo neste aparelho até enviar.`,
+    },
+  },
+};
+
+/** Modelo do briefing do cliente (padrão quando não houver). */
+export function briefingDe(modelo?: string | null) {
+  return BRIEFING_MODELOS[modelo && Object.hasOwn(BRIEFING_MODELOS, modelo) ? (modelo as BriefingModelo) : 'padrao'];
+}
+
 export const BRIEFING_QUESTIONS = BRIEFING.flatMap((s) => s.questions);
 export type BriefingAnswers = Record<string, string | string[]>;
 

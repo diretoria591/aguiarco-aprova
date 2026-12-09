@@ -9,6 +9,7 @@ import type { Client, ClientSegment } from '@/lib/types';
 import { Icon } from '@/components/icon';
 import { Modal, Mono, copyText, useUI } from '@/components/ui';
 import { SEGMENTS } from '@/lib/segments';
+import { BRIEFING_MODELOS, type BriefingModelo } from '@/lib/briefing';
 import { useMe } from './me';
 
 function randomToken() {
@@ -34,6 +35,9 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
   // novo cliente: escolha obrigatória; quem já existe é recorrente até alguém mudar
   const [clientType, setClientType] = useState<'' | 'recorrente' | 'pontual'>(client ? (client.client_type ?? 'recorrente') : '');
   const [strategist, setStrategist] = useState<string>(client?.strategist_id ?? '');
+  const [modelo, setModelo] = useState<BriefingModelo>(client?.briefing_modelo ?? 'padrao');
+  // depois de respondido, o modelo não muda (as respostas são daquele modelo)
+  const modeloFixo = !!client?.briefing_answered_at;
   // lista de clientes: situação (ativo/pausado) e serviço
   const [situacao, setSituacao] = useState<'ativo' | 'pausado'>(client?.situacao ?? 'ativo');
   const [servico, setServico] = useState<'' | 'consultoria' | 'gestao'>(client?.servico ?? '');
@@ -66,6 +70,7 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
       strategist_id: clientType === 'recorrente' ? (strategist || null) : (client?.strategist_id ?? null),
       situacao,
       servico: servico || null,
+      ...(modeloFixo ? {} : { briefing_modelo: modelo }),
     };
     if (!fields.name) return toast('Dê um nome para o cliente.', 'err');
     if (!clientType) return toast('Escolha se o cliente é recorrente ou pontual.', 'err');
@@ -242,6 +247,17 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
               {team.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
             <span className="hint">Ela recebe as pautas, os relatórios e os lembretes deste cliente.</span>
+          </div>
+        )}
+        {clientType === 'recorrente' && !modeloFixo && (
+          <div className="field">
+            <label>Modelo do briefing</label>
+            <div className="chips">
+              {(Object.keys(BRIEFING_MODELOS) as BriefingModelo[]).map((k) => (
+                <button type="button" key={k} className={`chip-opt ${modelo === k ? 'on' : ''}`} onClick={() => setModelo(k)}>{BRIEFING_MODELOS[k].label}</button>
+              ))}
+            </div>
+            <span className="hint">{BRIEFING_MODELOS[modelo].hint}</span>
           </div>
         )}
         <div className="row2">

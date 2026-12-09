@@ -37,6 +37,8 @@ export interface Client {
   drive_url?: string;
   welcome_sent_at?: string | null;
   briefing?: Record<string, string | string[]>;
+  /** Modelo do briefing: padrao ou marcas_evento (src/lib/briefing.ts). */
+  briefing_modelo?: 'padrao' | 'marcas_evento';
   briefing_answered_at?: string | null;
   briefing_doc_url?: string;
   briefing_shared_at?: string | null;

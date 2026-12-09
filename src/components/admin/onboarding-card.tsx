@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { fmtDate, firstName } from '@/lib/format';
-import { BRIEFING, answerFor, type BriefingAnswers } from '@/lib/briefing';
+import { answerFor, briefingDe, type BriefingAnswers } from '@/lib/briefing';
 import type { Client } from '@/lib/types';
 import { Icon } from '@/components/icon';
 import { copyText, useUI } from '@/components/ui';
@@ -59,7 +59,7 @@ export function OnboardingCard({ client }: { client: Client }) {
   return (
     <div className="card onb">
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <b style={{ flex: 1 }}>Onboarding</b>
+        <b style={{ flex: 1 }}>Onboarding{client.briefing_modelo === 'marcas_evento' && <span className="small muted" style={{ fontWeight: 400 }}> · briefing {briefingDe('marcas_evento').label.toLowerCase()}</span>}</b>
         {client.drive_url && <a className="btn line sm" href={client.drive_url} target="_blank" rel="noopener noreferrer"><Icon name="ext" />Pasta no Drive</a>}
         {client.briefing_doc_url && <a className="btn line sm" href={client.briefing_doc_url} target="_blank" rel="noopener noreferrer"><Icon name="doc" />Briefing (Doc)</a>}
         <button className="btn line sm" onClick={copy}><Icon name="copy" />Link do briefing</button>
@@ -82,7 +82,7 @@ export function OnboardingCard({ client }: { client: Client }) {
           {open && (
             <dl>
               <dd className="small muted" style={{ margin: 0 }} suppressHydrationWarning>Respondido {fmtDate(client.briefing_answered_at)}</dd>
-              {BRIEFING.map((sec) => {
+              {briefingDe(client.briefing_modelo).sections.map((sec) => {
                 const qs = sec.questions.filter((q) => answerFor(answers, q));
                 if (!qs.length) return null;
                 return (
