@@ -11,6 +11,7 @@ import { writerName, type PedidoRoteiro } from '@/lib/pedidos-roteiro';
 import { designTitle, limparFormatos, type DesignFormato, type DesignPedido } from '@/lib/design';
 import { DESIGN_SELECT, normDesign } from '@/lib/design-server';
 import { checkCarga } from '@/lib/carga-server';
+import type { Client } from '@/lib/types';
 import { equipeToda } from '@/lib/equipe-server';
 
 type Result = { ok: true; warning?: string } | { ok: false; error: string };
@@ -286,8 +287,9 @@ export async function linkDesignPost(id: string, postId: string): Promise<Result
     if (!cur || cur.status !== 'entregue') return { ok: false, error: 'Esta arte ainda não foi conferida.' };
     if (!canConfer(u, cur)) return { ok: false, error: 'Só a Renata, a Kim ou o João enviam para o cliente.' };
     const { data: post } = await supabase.from('posts').select('id, client_id').eq('id', postId).maybeSingle();
-    if (!post || post.client_id !== cur.client_id) return { ok: false, error: 'Material não encontrado.' };
-    const { error } = await supabase.from('design_pedidos').update({ post_id: postId, updated_at: new Date().toISOString() }).eq('id', id);
+    if (!post) return { ok: false, error: 'Material não encontrado.' };
+    // o cliente é escolhido no envio: a arte passa a ser do cliente do material
+    const { error } = await supabase.from('design_pedidos').update({ post_id: postId, client_id: post.client_id ?? cur.client_id, updated_at: new Date().toISOString() }).eq('id', id);
     if (error) throw error;
     refresh();
     if (cur.client_id) revalidatePath(`/dashboard/clientes/${cur.client_id}`);
@@ -316,4 +318,20 @@ export async function legendaDaArte(id: string): Promise<{ caption: string; pend
   } catch {
     return { caption: '', pendente: null };
   }
+}
+
+/** Clientes para escolher no envio da arte ao cliente (Renata, Kim, João). */
+export async function clientesParaEnvio(): Promise<{ id: string; name: string }[]> {
+  const u = await me();
+  if (!u) return [];
+  const { data } = await (await createClient()).from('clients').select('id, name').eq('situacao', 'ativo').order('name');
+  return (data ?? []) as { id: string; name: string }[];
+}
+
+/** Cliente completo para o formulário de envio de material. */
+export async function clienteCompleto(id: string): Promise<Client | null> {
+  const u = await me();
+  if (!u) return null;
+  const { data } = await (await createClient()).from('clients').select('*').eq('id', id).maybeSingle();
+  return (data as Client | null) ?? null;
 }
