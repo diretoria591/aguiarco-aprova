@@ -182,6 +182,65 @@ export async function approveDesign(id: string): Promise<Result> {
   } catch (e) { return fail(e); }
 }
 
+/** Designers que podem continuar a arte (lista aberta só quando clica em "Passar para outra pessoa"). */
+export async function designersParaPassar(): Promise<{ id: string; nome: string }[]> {
+  const u = await me();
+  if (!u) return [];
+  const { data } = await (await createClient()).from('profiles').select('id, name, nickname').eq('does_design', true).order('name');
+  return ((data ?? []) as { id: string; name: string; nickname: string | null }[]).map((p) => ({ id: p.id, nome: writerName(p) }));
+}
+
+/**
+ * Passar a arte para outra designer continuar: a entrega de quem fez fica concluída (conta para ela)
+ * e abre uma demanda nova para a outra, com o link da arte para continuar editando.
+ */
+export async function passarDesign(input: { id: string; profileId: string; due: string; note: string }): Promise<Result> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  if (!input.profileId) return { ok: false, error: 'Escolha quem continua.' };
+  if (!YMD.test(input.due ?? '')) return { ok: false, error: 'Escolha o prazo.' };
+  if (!(input.note ?? '').trim()) return { ok: false, error: 'Explique o que ela precisa fazer.' };
+  try {
+    const supabase = await createClient();
+    const cur = await loadDesign(supabase, input.id);
+    if (!cur || cur.status !== 'revisao') return { ok: false, error: 'Esta arte não está esperando conferência.' };
+    if (!canConfer(u, cur)) return { ok: false, error: 'Só quem pediu a arte (ou a Kim e o João) confere.' };
+    if (input.profileId === cur.profile_id) return { ok: false, error: 'Para a mesma pessoa, use “Pedir ajuste”.' };
+    if (cur.publish_date && input.due > cur.publish_date) return { ok: false, error: `O prazo fica depois da publicação (${dayLabel(cur.publish_date, true)}).` };
+    const { data: prof } = await supabase.from('profiles').select('name, nickname, does_design').eq('id', input.profileId).maybeSingle();
+    if (!prof || !(prof as { does_design?: boolean }).does_design) return { ok: false, error: 'Escolha uma designer da lista.' };
+    const nome = writerName(prof as { name: string; nickname: string | null });
+    const cheio = await checkCarga(supabase, [{ profileId: input.profileId, due: input.due, name: nome }], false);
+    if (cheio) return { ok: false, error: cheio };
+    const quem = cur.designer_name || 'a designer';
+    const { data, error } = await supabase.from('design_pedidos').insert({
+      pedido_id: cur.pedido_id, client_id: cur.client_id, doc_url: cur.doc_url, arte_url: cur.arte_url,
+      profile_id: input.profileId, designer_name: nome, nome: cur.nome ?? '',
+      formato: cur.formato, formatos: cur.formatos?.length ? cur.formatos : [cur.formato], publish_date: cur.publish_date, due_date: input.due,
+      referencias: cur.referencias,
+      observacoes: [`Continuar a arte que ${quem} entregou: ${input.note.trim()}`, cur.arte_url ? `Arte: ${cur.arte_url}` : '', cur.observacoes].filter(Boolean).join('\n\n').slice(0, 4000),
+      created_by: cur.created_by, created_by_name: cur.created_by_name,
+    }).select(DESIGN_SELECT).single();
+    if (error) throw error;
+    const nova = normDesign(data as Record<string, unknown>);
+    const now = new Date().toISOString();
+    const { error: e2 } = await supabase.from('design_pedidos').update({
+      status: 'entregue', done_at: now, updated_at: now, passado_para: nova.id,
+      entrega_note: [cur.entrega_note, `Passada para ${nome} continuar.`].filter(Boolean).join(' · ').slice(0, 2000),
+    }).eq('id', cur.id).eq('status', 'revisao');
+    if (e2) { await supabase.from('design_pedidos').delete().eq('id', nova.id); throw e2; }
+    // a esteira do texto passa a apontar para a arte nova
+    if (cur.pedido_id) {
+      const { data: ped } = await supabase.from('roteiro_pedidos').select('depois').eq('id', cur.pedido_id).maybeSingle();
+      const dep = (ped as { depois: { design_id?: string | null } | null } | null)?.depois;
+      if (dep?.design_id === cur.id) await supabase.from('roteiro_pedidos').update({ depois: { ...dep, design_id: nova.id } }).eq('id', cur.pedido_id);
+    }
+    const warning = await notifyDesigner(supabase, nova, 'nova', u.name);
+    refresh();
+    return { ok: true, warning };
+  } catch (e) { return fail(e); }
+}
+
 /** Devolve a arte para a designer, com recado. */
 export async function sendBackDesign(id: string, note: string): Promise<Result> {
   const u = await me();
