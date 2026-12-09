@@ -1573,3 +1573,8 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 .bitrix-aviso{border-left:4px solid var(--late)}
 .rk-mais{color:var(--ok);font-size:15px}.rk-menos{color:var(--late, #B5483B);font-size:15px}
 .rk-zap{background:#FBEDEA;border:1px solid #F0CFC9;color:var(--ink);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5;margin:0 0 14px}
+
+/* recado da equipe em destaque no card do post (link do cliente) */
+.precado{display:flex;gap:10px;align-items:flex-start;margin:0 16px 12px;padding:12px 14px;border-radius:12px;background:#fff6e0;border:1px solid #f0d58a;color:#5c4300;font-size:14px;line-height:1.45}
+.precado b{font-weight:600}
+.precado svg{flex:none;width:18px;height:18px;margin-top:1px}

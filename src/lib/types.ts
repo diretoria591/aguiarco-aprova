@@ -74,6 +74,7 @@ export interface Comment {
 export interface Post {
   id: string;
   aviso?: boolean | null;
+  recado_cliente?: string | null;
   client_id: string;
   title: string;
   caption: string;
