@@ -100,6 +100,9 @@ function blocks(md: string): { title: string; blocks: Block[] } {
   for (const ln of lines) {
     if (ln.hr) { field = null; continue; }
     if (!ln.text && !ln.links.length) { if (field) field.lines.push(ln); continue; }
+    // status antes da data: "(APROVADO) 04/12" vira "04/12 (APROVADO)" (o status segue valendo)
+    const pre = ln.text.match(/^\s*\(([^()]{1,80})\)\s*(\d{1,2}\s*\/\s*\d{1,2}(?![\d/]).*)$/);
+    if (pre) ln.text = `${pre[2].replace(/^(\d{1,2}\s*\/\s*\d{1,2})/, `$1 (${pre[1].trim()})`)}`;
     const d = ln.text.match(DATE_RE);
     const rest = d?.[3] ?? '';
     const looksHead = d && +d[1] >= 1 && +d[1] <= 31 && +d[2] >= 1 && +d[2] <= 12 && ln.text.length <= 260
@@ -164,19 +167,23 @@ const fileOf = (l: Link): ScanFile | null => {
 const filesIn = (ls: Line[]) => ls.flatMap((l) => l.links.map(fileOf).filter((x): x is ScanFile => !!x));
 const textOf = (ls: Line[]) => ls.map((l) => l.text).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
-function classifyStatus(s: string): { state: ScanState | null; why: string } {
+function classifyStatus(s: string, aprovadoEhTexto = false): { state: ScanState | null; why: string } {
   const f = fold(s);
   if (/declin|descartad|cancelad|nao vai (mais )?(sair|postar)/.test(f)) return { state: 'gone', why: 'O doc diz que esse post foi descartado' };
   if (/postad|postamos|postei|publicad/.test(f)) return { state: 'gone', why: 'O doc diz que já foi postado' };
   if (/agendad|programad/.test(f)) return { state: 'gone', why: 'O doc diz que já foi agendado' };
   if (/reprovad/.test(f)) return { state: 'fix', why: 'O doc diz que foi reprovado' };
   if (/em altera|alterar|alteracao|ajust/.test(f)) return { state: 'fix', why: 'O doc diz que está em alteração' };
-  if (/\baprovad/.test(f)) return { state: 'gone', why: 'O doc diz que já foi aprovado' };
+  if (!aprovadoEhTexto && /\baprovad/.test(f)) return { state: 'gone', why: 'O doc diz que já foi aprovado' };
   return { state: null, why: '' };
 }
 
 /** Lê o Markdown do calendário. `today` só serve para descobrir o ano. */
-export function parseCalendar(md: string, today = new Date()): ScanResult {
+/**
+ * `aprovadoEhTexto`: o calendário vem da arte que a designer entregou. Ali "(APROVADO)" quer dizer que o cliente
+ * aprovou o texto, e a arte ainda vai para ele aprovar: o post não fica de fora.
+ */
+export function parseCalendar(md: string, today = new Date(), aprovadoEhTexto = false): ScanResult {
   const { title, blocks: bs } = blocks(md);
   const month = detectMonth(title, md, today);
   const [by, bm] = month.split('-').map(Number);
@@ -240,7 +247,7 @@ export function parseCalendar(md: string, today = new Date()): ScanResult {
     if (media.some((m) => /\.(cr2|cr3|nef|arw|raw|dng)$/i.test(m.name))) flags.push('Foto em formato RAW de câmera: troque por JPG ou PNG');
 
     // estado: já foi / em alteração / bruto / pronto
-    const st = classifyStatus(docStatus);
+    const st = classifyStatus(docStatus, aprovadoEhTexto);
     let state: ScanState = 'ok';
     let why = finalFiles.length ? 'Tem o link da arte final' : 'Sem instrução de edição no doc';
     const allText = fold([docStatus, fmtLine, textOf(get('material')), textOf(get('copy'))].join(' '));

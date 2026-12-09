@@ -34,7 +34,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: msg }, { status: 422 });
   }
 
-  const result = parseCalendar(md, new Date());
+  // veio da arte entregue ("Arte ok e enviar para o cliente"): "aprovado" no doc é o texto aprovado
+  const result = parseCalendar(md, new Date(), body.origem === 'arte');
 
   // envio semanal: o que vem depois da data escolhida fica para o próximo scanner
   let later = 0;
