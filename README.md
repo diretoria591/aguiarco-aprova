@@ -156,6 +156,8 @@ Rode [`supabase/migrations/2026-11-25_onboarding.sql`](supabase/migrations/2026-
 
 Clientes cadastrados antes do onboarding ficam como "antigo": não recebem nada, mas dá para mandar o briefing pelo botão na página deles.
 
+**Modelo do briefing** (no cadastro de cliente recorrente, `clients.briefing_modelo`): *Padrão* (uma marca, foco em Instagram) ou *Várias marcas + evento* (marca pessoal + formações + evento: público de cada marca, datas, ingressos, metas, patrocínio, agenda, canais e quem decide). Mais curto, para responder antes da primeira reunião. Depois de respondido o modelo não muda. As perguntas dos dois estão em [`src/lib/briefing.ts`](src/lib/briefing.ts) (`BRIEFING_MODELOS`). Migration: [`2026-12-23_briefing_modelo.sql`](supabase/migrations/2026-12-23_briefing_modelo.sql).
+
 ## Estrategista responsável
 
 No cadastro de cliente recorrente escolhe-se a **estrategista responsável** (`clients.strategist_id`). Pautas, relatórios, lembretes e avisos de números prontos desse cliente vão para ela; em Relatórios cada estrategista vê só os próprios clientes (a dona da conta vê todos). Migration: [`2026-11-25_estrategista.sql`](supabase/migrations/2026-11-25_estrategista.sql).

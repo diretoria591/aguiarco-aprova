@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { firstName } from '@/lib/format';
 import { portalSupabase } from '@/lib/portal';
 import {
-  BRIEFING, BRIEFING_THANKS, BRIEFING_WELCOME, answerFor, personalize, type BriefingAnswers, type BriefingQuestion,
+  BRIEFING_THANKS, answerFor, briefingDe, personalize, type BriefingAnswers, type BriefingQuestion,
 } from '@/lib/briefing';
 import { Icon } from '@/components/icon';
 import { Mono, Wordmark, useUI } from '@/components/ui';
@@ -12,15 +12,20 @@ import { Mono, Wordmark, useUI } from '@/components/ui';
 export type BriefingData = {
   name: string; contact_name: string; logo_url: string | null;
   email?: string; whatsapp?: string; instagram?: string;
+  /** padrao ou marcas_evento (ver BRIEFING_MODELOS). */
+  modelo?: string;
   answers: BriefingAnswers; answered_at: string | null;
 };
 
 const draftKey = (t: string) => `briefing-rascunho-${t.slice(0, 12)}`;
 
-/** Briefing Estratégico em etapas: boas-vindas → 7 etapas → agradecimento. */
+/** Briefing Estratégico em etapas: boas-vindas → etapas do modelo do cliente → agradecimento. */
 export function BriefingForm({ token, initial }: { token: string; initial: BriefingData }) {
   const { toast } = useUI();
   const nome = firstName(initial.contact_name) || initial.name;
+  const modelo = briefingDe(initial.modelo);
+  const BRIEFING = modelo.sections;
+  const BRIEFING_WELCOME = modelo.welcome;
   const [a, setA] = useState<BriefingAnswers>(() => {
     const base: BriefingAnswers = { ...(initial.answers ?? {}) };
     const pre: Record<string, string | undefined> = {
