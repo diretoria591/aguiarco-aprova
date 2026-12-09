@@ -11,6 +11,7 @@ import { writerName, type PedidoRoteiro } from '@/lib/pedidos-roteiro';
 import { designTitle, limparFormatos, type DesignFormato, type DesignPedido } from '@/lib/design';
 import { DESIGN_SELECT, normDesign } from '@/lib/design-server';
 import { checkCarga } from '@/lib/carga-server';
+import { equipeToda } from '@/lib/equipe-server';
 
 type Result = { ok: true; warning?: string } | { ok: false; error: string };
 type Supa = Awaited<ReturnType<typeof createClient>>;
@@ -182,12 +183,11 @@ export async function approveDesign(id: string): Promise<Result> {
   } catch (e) { return fail(e); }
 }
 
-/** Designers que podem continuar a arte (lista aberta só quando clica em "Passar para outra pessoa"). */
+/** Quem pode continuar a arte: toda a equipe, menos a Letícia (lista aberta só quando clica em "Passar para outra pessoa"). */
 export async function designersParaPassar(): Promise<{ id: string; nome: string }[]> {
   const u = await me();
   if (!u) return [];
-  const { data } = await (await createClient()).from('profiles').select('id, name, nickname').eq('does_design', true).order('name');
-  return ((data ?? []) as { id: string; name: string; nickname: string | null }[]).map((p) => ({ id: p.id, nome: writerName(p) }));
+  return equipeToda(await createClient());
 }
 
 /**
@@ -207,9 +207,9 @@ export async function passarDesign(input: { id: string; profileId: string; due: 
     if (!canConfer(u, cur)) return { ok: false, error: 'Só quem pediu a arte (ou a Kim e o João) confere.' };
     if (input.profileId === cur.profile_id) return { ok: false, error: 'Para a mesma pessoa, use “Pedir ajuste”.' };
     if (cur.publish_date && input.due > cur.publish_date) return { ok: false, error: `O prazo fica depois da publicação (${dayLabel(cur.publish_date, true)}).` };
-    const { data: prof } = await supabase.from('profiles').select('name, nickname, does_design').eq('id', input.profileId).maybeSingle();
-    if (!prof || !(prof as { does_design?: boolean }).does_design) return { ok: false, error: 'Escolha uma designer da lista.' };
-    const nome = writerName(prof as { name: string; nickname: string | null });
+    const pessoa = (await equipeToda(supabase)).find((w) => w.id === input.profileId);
+    if (!pessoa) return { ok: false, error: 'Escolha alguém da lista.' };
+    const nome = pessoa.nome;
     const cheio = await checkCarga(supabase, [{ profileId: input.profileId, due: input.due, name: nome }], false);
     if (cheio) return { ok: false, error: cheio };
     const quem = cur.designer_name || 'a designer';

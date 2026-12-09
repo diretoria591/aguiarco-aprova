@@ -275,7 +275,7 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
               <span className="small muted">A entrega de {d.designer_name || 'quem fez'} fica concluída e a outra pessoa recebe a arte para continuar editando.</span>
               <div className="field" style={{ margin: 0 }}><label>Quem continua</label>
                 <select className="input" value={passar.profileId} onChange={(e) => setPassar({ ...passar, profileId: e.target.value })}>
-                  <option value="">{equipe ? (equipe.length ? 'Escolha' : 'Não tem outra designer') : 'Carregando…'}</option>
+                  <option value="">{equipe ? (equipe.length ? 'Escolha' : 'Ninguém disponível') : 'Carregando…'}</option>
                   {(equipe ?? []).map((w) => <option key={w.id} value={w.id}>{w.nome}</option>)}
                 </select>
               </div>

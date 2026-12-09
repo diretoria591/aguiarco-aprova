@@ -15,7 +15,7 @@ import {
 import { limparFormatos, type DesignFormato } from '@/lib/design';
 import { DESIGN_SELECT, normDesign } from '@/lib/design-server';
 import { notifyDesigner } from '@/lib/design-mail';
-import { loadWriters } from '@/lib/pedidos-roteiro-server';
+import { equipeToda } from '@/lib/equipe-server';
 
 type Result = { ok: true; warning?: string } | { ok: false; error: string };
 type Supa = Awaited<ReturnType<typeof createClient>>;
@@ -289,12 +289,11 @@ export async function sendBackPedido(id: string, note: string): Promise<Result> 
   } catch (e) { return fail(e); }
 }
 
-/** Quem pode receber o texto para continuar (lista aberta só quando a pessoa clica em "Passar para outra pessoa"). */
+/** Quem pode receber o texto para continuar: toda a equipe, menos a Letícia (lista aberta só quando a pessoa clica em "Passar para outra pessoa"). */
 export async function equipeParaPassar(): Promise<{ id: string; nome: string }[]> {
   const u = await me();
   if (!u) return [];
-  const supabase = await createClient();
-  return (await loadWriters(supabase)).map((w) => ({ id: w.id, nome: writerName(w) }));
+  return equipeToda(await createClient());
 }
 
 /**
@@ -314,9 +313,9 @@ export async function passarPedido(input: { id: string; profileId: string; due: 
     if (!cur || cur.status !== 'revisao') return { ok: false, error: 'Este pedido não está mais esperando conferência.' };
     if (!canReview(u, cur)) return { ok: false, error: 'Só quem pediu confere este pedido.' };
     if (input.profileId === cur.profile_id) return { ok: false, error: `Para a mesma pessoa, use “Pedir ajuste”.` };
-    const { data: prof } = await supabase.from('profiles').select('name, nickname').eq('id', input.profileId).maybeSingle();
-    if (!prof) return { ok: false, error: 'Pessoa não encontrada.' };
-    const nome = writerName(prof as { name: string; nickname: string | null });
+    const pessoa = (await equipeToda(supabase)).find((w) => w.id === input.profileId);
+    if (!pessoa) return { ok: false, error: 'Escolha alguém da lista.' };
+    const nome = pessoa.nome;
     const cheio = await checkCarga(supabase, [{ profileId: input.profileId, due: input.due, name: nome }], false);
     if (cheio) return { ok: false, error: cheio };
     const itens = filledItems(input.itens?.length ? input.itens : cur.itens ?? []);
