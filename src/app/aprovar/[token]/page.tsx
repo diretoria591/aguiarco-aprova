@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Wordmark } from '@/components/ui';
 import { ConfigWarning } from '@/components/config-warning';
 import { TOKEN_RE, fetchPortal, portalSupabase, type PortalData } from '@/lib/portal';
-import { Portal } from './portal';
+import { Portal, PortalUnico } from './portal';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
@@ -24,9 +24,9 @@ function Invalid({ message }: { message: string }) {
 
 export default async function ApprovalPage({
   params, searchParams,
-}: { params: Promise<{ token: string }>; searchParams: Promise<{ preview?: string }> }) {
+}: { params: Promise<{ token: string }>; searchParams: Promise<{ preview?: string; post?: string }> }) {
   const { token } = await params;
-  const { preview } = await searchParams;
+  const { preview, post } = await searchParams;
   if (!TOKEN_RE.test(token)) return <Invalid message="Link inválido ou expirado." />;
 
   let supabase;
@@ -46,5 +46,7 @@ export default async function ApprovalPage({
   }
   if (!data) return <Invalid message="Link inválido ou expirado." />;
 
+  // link avulso (?post=id): só aquele conteúdo, com o aviso de quantos outros faltam
+  if (post && data.posts.some((p) => p.id === post)) return <PortalUnico token={token} initial={data} postId={post} preview={preview === '1'} />;
   return <Portal token={token} initial={data} />;
 }

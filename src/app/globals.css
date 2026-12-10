@@ -1611,3 +1611,10 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 .ed-perg{padding:10px 12px;border-radius:10px;background:#FFF4D6;border:1px solid #E9C46A;color:#6B4E00;font-size:13.5px;line-height:1.45}
 .ed-perg.ok{background:#E6F4EA;border-color:#9CCFA9;color:#1E5631}
 .ed-perg .rt-link{color:inherit;text-decoration:underline}
+
+/* link avulso de um conteúdo: aviso de quantos outros faltam aprovar */
+.punico-mais{margin-top:16px;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.punico-mais p{margin:0;display:flex;gap:8px;align-items:center;font-size:15px}
+.punico-mais p svg{width:18px;height:18px;flex:none;color:var(--muted)}
+.punico-mais.tem{background:var(--sand-3);border-color:var(--sand)}
+.punico-mais.tem p svg{color:var(--late)}

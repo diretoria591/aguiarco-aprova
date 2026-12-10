@@ -215,6 +215,77 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
   );
 }
 
+/**
+ * Link avulso de um conteúdo (?post=id): o cliente vê e aprova só ele. Embaixo, quantos outros esperam
+ * aprovação, com o botão para abrir a área completa.
+ */
+export function PortalUnico({ token, initial, postId, preview = false }: { token: string; initial: PortalData; postId: string; /** prévia da equipe: não marca como visto */ preview?: boolean }) {
+  const supabase = useMemo(() => portalSupabase(token), [token]);
+  const { toast } = useUI();
+  const [data, setData] = useState(initial);
+  const [askingName, setAskingName] = useState<((v: string | null) => void) | null>(null);
+  const myName = useRef('');
+  const seen = useRef(false);
+  useEffect(() => { myName.current = store.get('ac_name_' + token) || ''; }, [token]);
+  const load = useCallback(async () => {
+    try { const d = await fetchPortal(supabase); if (d) setData(d); } catch (e) { toast(rpcError(e), 'err'); }
+  }, [supabase, toast]);
+  const askName = useCallback((): Promise<string | null> => {
+    if (myName.current) return Promise.resolve(myName.current);
+    return new Promise((resolve) => setAskingName(() => resolve));
+  }, []);
+  const m = data.posts.find((x) => x.id === postId) ?? null;
+  // abriu o link: conta como visto
+  useEffect(() => {
+    if (preview || !m || m.first_viewed_at || seen.current) return;
+    seen.current = true;
+    supabase.rpc('portal_mark_viewed', { p_token: token, p_post_id: m.id, p_name: myName.current || null }).then(() => {}, () => {});
+  }, [m, supabase, token, preview]);
+  const name = data.client.contact_name ? data.client.contact_name.split(/\s+/)[0] : data.client.name;
+  const outros = monthPosts(data.posts).filter((x) => x.id !== postId && x.status === 'pending').length;
+  return (
+    <>
+      <header className="ptop">
+        <div className="in">
+          <span className="brand"><Wordmark /></span>
+          <div className="client">Área de aprovação<b>{data.client.name}</b></div>
+        </div>
+      </header>
+      <main className="pmain">
+        <section className="phero">
+          <p className="eyebrow">Conteúdo para você</p>
+          <h1>Olá, <b>{name}</b></h1>
+        </section>
+        <div className="feed">
+          {m ? (
+            <PostCard key={`${m.id}-${m.version}-${m.status}`} m={m} isNew={m.status === 'pending' && !m.first_viewed_at}
+              token={token} supabase={supabase} askName={askName} reload={load} limit={data.client.revision_limit} />
+          ) : <div className="card empty"><p style={{ margin: 0 }}>Este conteúdo não está mais disponível.</p></div>}
+        </div>
+        <section className={`card punico-mais${outros ? ' tem' : ''}`}>
+          {outros > 0
+            ? <p><Icon name="bell" /><span>Você tem mais <b>{outros} conteúdo{outros > 1 ? 's' : ''}</b> para aprovar.</span></p>
+            : <p><Icon name="check" /><span>Não tem mais nenhum conteúdo esperando você.</span></p>}
+          <a className={`btn${outros ? '' : ' line'}`} href={`/aprovar/${token}${preview ? '?preview=1' : ''}`}>{outros ? 'Aprovar agora' : 'Ver todos os meus conteúdos'}</a>
+        </section>
+        <footer className="pfoot">
+          <Wordmark />
+          <div>Inovação através da criatividade.</div>
+        </footer>
+      </main>
+      {askingName && (
+        <NameModal
+          onDone={(v) => {
+            if (v) { myName.current = v; store.set('ac_name_' + token, v); }
+            askingName(v);
+            setAskingName(null);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 function NameModal({ onDone }: { onDone: (v: string | null) => void }) {
   const [v, setV] = useState('');
   const input = useRef<HTMLInputElement>(null);

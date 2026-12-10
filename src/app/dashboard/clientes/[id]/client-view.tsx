@@ -313,6 +313,7 @@ export function ClientView({ client, posts, events, others = [] }: { client: Cli
           m={detail}
           limit={client.revision_limit ?? DEFAULT_REVISION_LIMIT}
           avisoLegal={!!client.aviso_legal}
+          link={link}
           onClose={() => setDetailId(null)}
           onNewVersion={() => { setDetailId(null); setUpload({ material: detail }); }}
         />
@@ -392,7 +393,7 @@ function MaterialCard({ m, onOpen, picked }: { m: Post; onOpen: () => void; pick
   );
 }
 
-function PostDetail({ m, limit, avisoLegal = false, onClose, onNewVersion }: { m: Post; limit: number; avisoLegal?: boolean; onClose: () => void; onNewVersion: () => void }) {
+function PostDetail({ m, limit, avisoLegal = false, link, onClose, onNewVersion }: { m: Post; limit: number; avisoLegal?: boolean; link: string; onClose: () => void; onNewVersion: () => void }) {
   const router = useRouter();
   const me = useMe();
   const { toast, confirm } = useUI();
@@ -594,7 +595,7 @@ function PostDetail({ m, limit, avisoLegal = false, onClose, onNewVersion }: { m
             </div>
             {avisoLegal && me.role !== 'scheduler' && m.format !== 'destaque' && (
               <div className="small" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                {m.aviso ? <><Icon name="check" />A legenda tem o aviso obrigatório de procedimento.</> : <span className="muted">Sem o aviso obrigatório (post comercial).</span>}
+                {m.aviso ? <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><Icon name="check" style={{ width: 15, height: 15, flex: 'none', color: 'var(--ok)' }} />A legenda tem o aviso obrigatório de procedimento.</span> : <span className="muted">Sem o aviso obrigatório (post comercial).</span>}
                 <button className="btn ghost sm" disabled={avisoBusy} onClick={() => setAviso(!m.aviso)}>{m.aviso ? 'Tirar (é só comercial)' : 'Incluir aviso obrigatório'}</button>
               </div>
             )}
@@ -621,6 +622,13 @@ function PostDetail({ m, limit, avisoLegal = false, onClose, onNewVersion }: { m
               {(m.status === 'pending' || m.status === 'adjustment_requested') && (
                 <button className="btn ok" onClick={() => setWaOpen(true)} title="O cliente combinou pelo WhatsApp e não usou o link">
                   <Icon name="chat" />Cliente aprovou no WhatsApp
+                </button>
+              )}
+              {/* link avulso: o cliente abre só este conteúdo (e vê embaixo quantos outros faltam aprovar) */}
+              {(m.status === 'pending' || m.status === 'adjustment_requested') && (
+                <button className="btn line" onClick={async () => toast(await copyText(`${link}?post=${m.id}`) ? 'Link deste conteúdo copiado. Mande para o cliente.' : 'Não foi possível copiar.')}
+                  title="Link só deste conteúdo, para mandar avulso ao cliente">
+                  <Icon name="link" />Copiar link deste post
                 </button>
               )}
               {m.status === 'approved' && (
