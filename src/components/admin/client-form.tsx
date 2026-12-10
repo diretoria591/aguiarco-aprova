@@ -41,6 +41,8 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
   // lista de clientes: situação (ativo/pausado) e serviço
   const [situacao, setSituacao] = useState<'ativo' | 'pausado'>(client?.situacao ?? 'ativo');
   const [servico, setServico] = useState<'' | 'consultoria' | 'gestao'>(client?.servico ?? '');
+  // cadastro de quem já é cliente: sem boas-vindas nem pedido de briefing (pasta e briefing já existem)
+  const [jaCliente, setJaCliente] = useState(false);
   const [team, setTeam] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
     createClient().from('profiles').select('id,name').order('name')
@@ -58,6 +60,17 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
 
   async function save() {
     const f = Object.fromEntries(new FormData(formRef.current!)) as Record<string, string>;
+    const num = (v: string | undefined) => {
+      const t = (v ?? '').trim();
+      if (!t) return null;
+      const n = Math.round(Number(t));
+      return Number.isFinite(n) && n >= 0 ? Math.min(n, 999) : null;
+    };
+    const link = (v: string | undefined) => (v ?? '').trim();
+    const recorrente = clientType === 'recorrente';
+    const postsMin = num(f.meta_posts_min);
+    const postsMax = num(f.meta_posts_max);
+    const videos = num(f.meta_videos_min);
     const fields = {
       name: (f.name || '').trim(),
       contact_name: (f.contact_name || '').trim(),
@@ -72,7 +85,20 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
       situacao,
       servico: servico || null,
       ...(modeloFixo ? {} : { briefing_modelo: modelo }),
+      ...(recorrente ? {
+        drive_url: link(f.drive_url),
+        briefing_doc_url: link(f.briefing_doc_url),
+        // contrato só de vídeos: o total de entregas do mês é o número de vídeos
+        meta_posts_min: postsMin ?? (postsMax == null ? videos : null),
+        meta_posts_max: postsMax != null && postsMin != null && postsMax < postsMin ? postsMin : postsMax ?? (postsMin == null ? videos : null),
+        meta_videos_min: videos,
+        meta_obs: (f.meta_obs || '').trim(),
+      } : {}),
+      // já é cliente: não entra na rotina de onboarding (sem boas-vindas, pasta nova nem briefing)
+      ...(!editing && recorrente && jaCliente ? { onboarding_status: 'antigo' as const } : {}),
     };
+    const badLink = [fields.drive_url, fields.briefing_doc_url].some((u) => u && !/^https:\/\//i.test(u));
+    if (badLink) return toast('Cole os links completos da pasta e do briefing (começando com https://).', 'err');
     if (!fields.name) return toast('Dê um nome para o cliente.', 'err');
     if (!clientType) return toast('Escolha se o cliente é recorrente ou pontual.', 'err');
     if (clientType === 'recorrente' && !strategist) return toast('Escolha a estrategista responsável pelo cliente.', 'err');
@@ -250,7 +276,33 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
             <span className="hint">Ela recebe as pautas, os relatórios e os lembretes deste cliente.</span>
           </div>
         )}
-        {clientType === 'recorrente' && !modeloFixo && (
+        {clientType === 'recorrente' && !editing && (
+          <div className="field">
+            <label>Já é cliente da Aguiar&amp;Co?</label>
+            <div className="chips">
+              <button type="button" className={`chip-opt ${!jaCliente ? 'on' : ''}`} onClick={() => setJaCliente(false)}>Cliente novo</button>
+              <button type="button" className={`chip-opt ${jaCliente ? 'on' : ''}`} onClick={() => setJaCliente(true)}>Já é cliente</button>
+            </div>
+            <span className="hint">
+              {jaCliente
+                ? 'Já é cliente: não manda boas-vindas, não pede briefing e não cria pasta nova. Cole abaixo a pasta e o briefing que já existem.'
+                : 'Cliente novo: em até 1 hora recebe boas-vindas com o briefing e ganha pasta no Drive.'}
+            </span>
+          </div>
+        )}
+        {clientType === 'recorrente' && (editing || jaCliente) && (
+          <div className="row2">
+            <div className="field">
+              <label htmlFor="cf-drive">Pasta no Drive {!editing && <span className="muted" style={{ fontWeight: 400 }}>(já existente)</span>}</label>
+              <input className="input" id="cf-drive" name="drive_url" type="url" defaultValue={client?.drive_url ?? ''} placeholder="https://drive.google.com/…" autoComplete="off" />
+            </div>
+            <div className="field">
+              <label htmlFor="cf-brief">Briefing (Doc) <span className="muted" style={{ fontWeight: 400 }}>(se tiver)</span></label>
+              <input className="input" id="cf-brief" name="briefing_doc_url" type="url" defaultValue={client?.briefing_doc_url ?? ''} placeholder="https://docs.google.com/…" autoComplete="off" />
+            </div>
+          </div>
+        )}
+        {clientType === 'recorrente' && !modeloFixo && !jaCliente && (
           <div className="field">
             <label>Modelo do briefing</label>
             <div className="chips">
@@ -259,6 +311,27 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
               ))}
             </div>
             <span className="hint">{BRIEFING_MODELOS[modelo].hint}</span>
+          </div>
+        )}
+        {clientType === 'recorrente' && (
+          <div className="field">
+            <label>Escopo do contrato (por mês)</label>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <div style={{ display: 'grid', gap: 4 }}>
+                <span className="small muted">Vídeos / Reels</span>
+                <input className="input" name="meta_videos_min" type="number" min={0} max={999} inputMode="numeric" defaultValue={client?.meta_videos_min ?? ''} placeholder="Ex.: 12" style={{ maxWidth: 110 }} />
+              </div>
+              <div style={{ display: 'grid', gap: 4 }}>
+                <span className="small muted">Posts no total (de)</span>
+                <input className="input" name="meta_posts_min" type="number" min={0} max={999} inputMode="numeric" defaultValue={client?.meta_posts_min ?? ''} placeholder="mín." style={{ maxWidth: 110 }} />
+              </div>
+              <div style={{ display: 'grid', gap: 4 }}>
+                <span className="small muted">até</span>
+                <input className="input" name="meta_posts_max" type="number" min={0} max={999} inputMode="numeric" defaultValue={client?.meta_posts_max ?? ''} placeholder="máx." style={{ maxWidth: 110 }} />
+              </div>
+            </div>
+            <input className="input" name="meta_obs" defaultValue={client?.meta_obs ?? ''} placeholder="Observação do escopo (ex.: só vídeos, sem feed estático)" style={{ marginTop: 8 }} />
+            <span className="hint">Usado no termômetro de entregas e nos pedidos de roteiro. Se o contrato é só de vídeos, preencha só os vídeos: o total do mês fica igual.</span>
           </div>
         )}
         <div className="row2">
