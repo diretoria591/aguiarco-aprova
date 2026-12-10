@@ -30,7 +30,7 @@ async function loadEdicoes(supabase: SupabaseClient, comPedidos: boolean, soDe?:
   if (!comPedidos) return { editora: ed as Editora, pedidos: [] };
   const desde = new Date(Date.now() - 60 * 86400e3).toISOString();
   let q = supabase.from('editora_pedidos')
-    .select('id, cliente, titulo, briefing, material_link, prazo, status, entrega_link, criado_por_nome, created_at, entregue_em, alteracao_pedido, alteracao_em, alteracao_n, alteracao_por')
+    .select('id, cliente, titulo, briefing, material_link, prazo, status, entrega_link, criado_por_nome, created_at, entregue_em, alteracao_pedido, alteracao_em, alteracao_n, alteracao_por, pergunta, pergunta_mes, resposta, respondido_em')
     .eq('editora_id', ed.id).or(`status.neq.entregue,entregue_em.gt.${desde}`);
   // quem não é Kim/João (ex.: Renata, nos sazonais) vê só o que ela pediu
   if (soDe) q = q.eq('criado_por', soDe);

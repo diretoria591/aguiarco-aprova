@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/icon';
 import { Linkify } from '@/components/linkify';
 import { copyText, useUI } from '@/components/ui';
-import { firstName, fmtDate } from '@/lib/format';
+import { firstName, fmtDate, monthLabel } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
 import { EDICAO_STATUS, type EdicaoPedido } from '@/lib/edicoes';
 import { apagarPedidoEdicao, pedirAlteracaoEdicao, pedirEdicao } from '@/app/dashboard/demandas/edicoes-actions';
@@ -163,6 +163,14 @@ export function EdicoesPedidas({ editora, pedidos, today }: { editora: Editora; 
                 {p.status !== 'entregue' && p.alteracao_em && (
                   <div className="ed-alt"><b>Foi pedida alteração{(p.alteracao_n ?? 0) > 1 ? ` (${p.alteracao_n}ª vez)` : ''}:</b> <Linkify text={p.alteracao_pedido ?? ''} />
                     {p.entrega_link && <> · <a className="rt-link" href={p.entrega_link} target="_blank" rel="noreferrer">versão anterior</a></>}</div>
+                )}
+                {p.pergunta && (
+                  <div className={`ed-perg${p.resposta ? ' ok' : ''}`} style={{ marginTop: 8 }}>
+                    <b>{p.pergunta}</b>{' '}
+                    {p.resposta
+                      ? <>· {nome} respondeu: <b>{p.pergunta_mes && /^\d{4}-\d{2}$/.test(p.resposta) ? monthLabel(p.resposta) : p.resposta}</b></>
+                      : <>· aguardando a resposta da {nome}</>}
+                  </div>
                 )}
                 {p.briefing && <div className="small" style={{ marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={p.briefing} /></div>}
                 {alt === p.id && (
