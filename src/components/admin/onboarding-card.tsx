@@ -35,6 +35,21 @@ export function OnboardingCard({ client }: { client: Client }) {
   // pontual (avulso): sem onboarding
   if (client.client_type === 'pontual' || status === 'pontual') return null;
 
+  // já era cliente e tem pasta/briefing próprios: só os atalhos, sem pedir briefing
+  if (status === 'antigo' && !answered && (client.drive_url || client.briefing_doc_url)) {
+    return (
+      <div className="card onb" style={{ gridTemplateColumns: '1fr auto', alignItems: 'center' }}>
+        <span className="small muted">Já é cliente: sem boas-vindas nem pedido de briefing.</span>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {client.drive_url && <a className="btn line sm" href={client.drive_url} target="_blank" rel="noopener noreferrer"><Icon name="ext" />Pasta no Drive</a>}
+          {client.briefing_doc_url
+            ? <a className="btn line sm" href={client.briefing_doc_url} target="_blank" rel="noopener noreferrer"><Icon name="doc" />Briefing (Doc)</a>
+            : <button className="btn line sm" onClick={copy}><Icon name="copy" />Link do briefing</button>}
+        </div>
+      </div>
+    );
+  }
+
   // cliente antigo sem briefing: só oferece o link, sem ocupar espaço
   if (status === 'antigo' && !answered) {
     return (
