@@ -15,6 +15,9 @@
 import type { ScanFile } from './scanner';
 
 export type DriveEntry = { id: string; name: string; folder: boolean };
+/** O que o scanner monta: destaques (com capa) ou sequências de stories (com data, sem capa). */
+export type ScanKind = 'destaque' | 'stories';
+export const KIND_LABEL: Record<ScanKind, string> = { destaque: 'Destaque', stories: 'Stories' };
 export type HighlightState = 'ok' | 'raw' | 'dup';
 export type ScanHighlight = {
   key: string;
@@ -32,7 +35,51 @@ export type ScanHighlight = {
   flags: string[];
   /** scanner por Docs: o roteiro escrito no doc para esse destaque */
   docText?: string;
+  /** stories: data de postagem (AAAA-MM-DD) lida do nome da pasta ou do título no doc */
+  date?: string | null;
 };
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Data no nome ("04/12 Bastidores", "Stories 04-12", "04.12.2026 – Lançamento").
+ * O ano, quando não vem, é o mais perto de hoje. Devolve o resto do nome sem a data.
+ */
+export function dateIn(name: string, today = new Date()): { date: string | null; rest: string } {
+  const m = name.match(/(?:^|[^\d])(\d{1,2})\s*[/.\-]\s*(\d{1,2})(?:\s*[/.\-]\s*(\d{4}|\d{2}))?(?!\d)/);
+  if (!m) return { date: null, rest: name.trim() };
+  const d = +m[1], mo = +m[2];
+  if (d < 1 || d > 31 || mo < 1 || mo > 12) return { date: null, rest: name.trim() };
+  let y = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : today.getFullYear();
+  if (!m[3]) {
+    const cm = today.getMonth() + 1;
+    if (mo - cm > 6) y -= 1;
+    if (cm - mo > 6) y += 1;
+  }
+  const rest = name.replace(m[0].replace(/^[^\d]/, ''), ' ')
+    .replace(/^\s*(?:stories|story)\b/i, ' ')
+    .replace(/^[\s\-–—_.:|·]+|[\s\-–—_.:|·]+$/g, '')
+    .replace(/\s{2,}/g, ' ').trim();
+  return { date: `${y}-${pad2(mo)}-${pad2(d)}`, rest };
+}
+
+/** "2026-12-04" → "04/12" */
+export const shortDate = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
+
+/** Título no Aprova: "Destaque · Bastidores" / "Stories 04/12 · Bastidores". */
+export function scanTitle(kind: ScanKind, name: string, date?: string | null): string {
+  if (kind === 'destaque') return `Destaque · ${name}`;
+  if (!date) return `Stories · ${name}`;
+  const n = name && name !== shortDate(date) ? ` · ${name}` : '';
+  return `Stories ${shortDate(date)}${n}`;
+}
+
+/** Nome e data de uma sequência de stories a partir do nome da pasta ou do título no doc. */
+export function storiesName(raw: string, today = new Date()): { name: string; date: string | null } {
+  const { date, rest } = dateIn(raw, today);
+  const name = cleanName(rest.replace(/^\s*(?:stories|story)\b\s*[-–—:·]?\s*/i, '')) || (date ? shortDate(date) : cleanName(raw));
+  return { name, date };
+}
 
 const VIDEO_EXT = /\.(mp4|mov|m4v|avi|webm|mkv)$/i;
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -56,8 +103,10 @@ export function cleanName(name: string): string {
 
 const natural = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });
 
-export function buildHighlight(folder: { id: string; name: string }, entries: DriveEntry[]): ScanHighlight {
-  const name = cleanName(folder.name);
+export function buildHighlight(folder: { id: string; name: string }, entries: DriveEntry[], kind: ScanKind = 'destaque'): ScanHighlight {
+  const isStories = kind === 'stories';
+  const sn = isStories ? storiesName(folder.name) : null;
+  const name = sn ? sn.name : cleanName(folder.name);
   const files = entries.filter((e) => !e.folder).map(({ id, name: n }) => ({ id, name: n.trim() }));
   const subfolders = entries.filter((e) => e.folder);
   const flags: string[] = [];
@@ -72,7 +121,8 @@ export function buildHighlight(folder: { id: string; name: string }, entries: Dr
     const n = fold(stripExt(f.name));
     return /\bcapa\b|cover|icone|icon/.test(n) || n === fold(name) || n === fold(folder.name);
   };
-  let cover = loose.find((f) => isImage(f) && looksCover(f)) ?? null;
+  // stories não têm capa
+  let cover = isStories ? null : loose.find((f) => isImage(f) && looksCover(f)) ?? null;
   let stories = numbered;
   let rest = loose.filter((f) => f !== cover);
 
@@ -81,12 +131,13 @@ export function buildHighlight(folder: { id: string; name: string }, entries: Dr
     stories = rest;
     rest = [];
     flags.push('Os stories não têm número: usei a ordem do nome dos arquivos. Confira a sequência.');
-  } else if (!cover && rest.length) {
+  } else if (!isStories && !cover && rest.length) {
     const imgs = rest.filter(isImage);
     if (imgs.length === 1) { cover = imgs[0]; rest = rest.filter((f) => f !== cover); }
   }
   if (rest.length) flags.push(`Arquivo sem número ficou de fora: ${rest.map((f) => f.name).join(', ')}`);
-  if (!cover) flags.push('Não achei a capa. Escolha a capa antes de enviar.');
+  if (!cover && !isStories) flags.push('Não achei a capa. Escolha a capa antes de enviar.');
+  if (isStories && !sn?.date) flags.push('Não achei a data no nome da pasta (ex.: “04/12 Bastidores”). Escolha a data na edição, se quiser.');
 
   // números repetidos ou pulados
   const nums = numbered.map((f) => storyNumber(f.name)!);
@@ -107,13 +158,14 @@ export function buildHighlight(folder: { id: string; name: string }, entries: Dr
     key: folder.id,
     folderId: folder.id,
     name,
-    title: `Destaque · ${name}`,
+    title: scanTitle(kind, name, sn?.date),
     stories,
     cover,
-    coverOptions: rest.filter(isImage),
+    coverOptions: isStories ? [] : rest.filter(isImage),
     state: empty ? 'raw' : 'ok',
     why: empty ? 'Pasta sem stories' : `${stories.length} ${stories.length === 1 ? 'story' : 'stories'}${cover ? ' + capa' : ''}`,
     flags,
+    ...(isStories ? { date: sn?.date ?? null } : {}),
   };
 }
 
@@ -138,7 +190,7 @@ const DIVIDER = /^\s*([—–\-_*=]\s*){3,}\s*$/;
  * ou título, seguida (na mesma linha ou logo abaixo) do link da pasta do Drive com os stories.
  * O que vem depois, até o próximo destaque, é o roteiro (stories, CTA, direção da capa).
  */
-export function parseDestaquesDoc(md: string): { title: string; highlights: DocHighlight[] } {
+export function parseDestaquesDoc(md: string, kind: ScanKind = 'destaque'): { title: string; highlights: DocHighlight[] } {
   const lines = md.replace(/\r/g, '').split('\n');
   let docTitle = '';
   const out: DocHighlight[] = [];
@@ -152,7 +204,10 @@ export function parseDestaquesDoc(md: string): { title: string; highlights: DocH
     const txt = plain(raw);
     if (DIVIDER.test(raw) || (!txt && !FOLDER_RE.test(raw))) { if (cur && txt === '' && !DIVIDER.test(raw)) cur.body.push(''); continue; }
     const heading = /^\s*#{1,6}\s/.test(raw);
-    const numbered = /^\s*(?:\*\*|__)?\s*\d{1,2}\s*[.)\-–]\s+\S/.test(raw.replace(/^\s*#{1,6}\s*/, ''));
+    const lead = raw.replace(/^\s*#{1,6}\s*/, '');
+    // "1. HORÁRIOS" ou, nos stories, "04/12 – Bastidores" / "STORIES 04/12"
+    const numbered = /^\s*(?:\*\*|__)?\s*\d{1,2}\s*[.)\-–]\s+\S/.test(lead)
+      || (kind === 'stories' && /^\s*(?:\*\*|__)?\s*(?:(?:stories|story|dia)\s*[-–:]?\s*)?\d{1,2}\s*\/\s*\d{1,2}(?![\d])/i.test(lead));
     const link = raw.match(FOLDER_RE);
     const linkText = raw.match(/\[([^\]]*)\]\([^)]*drive\.google\.com[^)]*\)/)?.[1]?.trim() ?? '';
     // título do doc (primeiro cabeçalho sem número e sem link)

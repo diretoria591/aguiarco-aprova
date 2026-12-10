@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { currentMonth, firstName, monthLabel, todayYMD } from '@/lib/format';
+import { addMonths, currentMonth, firstName, monthLabel, todayYMD } from '@/lib/format';
 import { EDICAO_STATUS, EDICOES_TOKEN_RE, brl, edicoesSupabase, type EdicoesData, type EdicaoEntrega, type EdicaoPedido } from '@/lib/edicoes';
 import { Icon } from '@/components/icon';
 import { Linkify } from '@/components/linkify';
@@ -76,6 +76,21 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
     await reload();
   }
 
+  // pergunta da equipe no pedido: ela responde aqui (no "de que mês foi", a entrega vai para o mês escolhido)
+  const [mudarResp, setMudarResp] = useState<string | null>(null);
+  const [respTexto, setRespTexto] = useState('');
+  async function responder(p: EdicaoPedido, r: string) {
+    if (!r.trim()) return toast(p.pergunta_mes ? 'Escolha o mês.' : 'Escreva a resposta.', 'err');
+    setBusy(true);
+    const { error } = await edicoesSupabase().rpc('editora_pedido_responder', { p_token: token, p_id: p.id, p_resposta: r.trim() });
+    setBusy(false);
+    if (error) return toast(errMsg(error), 'err');
+    setMudarResp(null); setRespTexto('');
+    toast(p.pergunta_mes ? `Pronto! A edição ficou em ${monthLabel(r).split(' ')[0].toLowerCase()}.` : 'Resposta enviada. Obrigada!');
+    await reload();
+  }
+  const respostaLabel = (p: EdicaoPedido) => (p.pergunta_mes && /^\d{4}-\d{2}$/.test(p.resposta ?? '') ? monthLabel(p.resposta!) : p.resposta ?? '');
+
   async function desfazer(p: EdicaoPedido) {
     const ok = await confirm({ title: <>Desfazer <b>esta entrega</b>?</>, text: `${p.cliente} · ${p.titulo}. Ela sai das suas entregas do mês.`, okLabel: 'Desfazer' });
     if (ok) await mudar(p, 'editando');
@@ -141,6 +156,32 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
                     <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', marginTop: 4 }}><Linkify text={p.alteracao_pedido ?? ''} /></div>
                     {p.entrega_link && <a className="rt-link" href={p.entrega_link} target="_blank" rel="noreferrer">Ver a versão que você entregou</a>}
                     <div className="small" style={{ marginTop: 4 }}>Ao reentregar, cole o link do vídeo novo. A alteração não conta como edição nova.</div>
+                  </div>
+                )}
+                {p.pergunta && (
+                  <div className={`ed-perg${p.resposta && mudarResp !== p.id ? ' ok' : ''}`} style={{ marginTop: 10 }}>
+                    <b>❓ {p.pergunta}</b>
+                    {p.resposta && mudarResp !== p.id ? (
+                      <div style={{ marginTop: 4 }}>
+                        Sua resposta: <b>{respostaLabel(p)}</b>{' '}
+                        <button type="button" className="rt-link" style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }}
+                          onClick={() => { setMudarResp(p.id); setRespTexto(p.pergunta_mes ? '' : p.resposta ?? ''); }}>mudar</button>
+                      </div>
+                    ) : p.pergunta_mes ? (
+                      <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                        {[addMonths(agora, -1), agora].map((m) => (
+                          <button key={m} type="button" className="btn sm line" disabled={busy} onClick={() => responder(p, m)}>{monthLabel(m).split(' ')[0]}</button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                        <input className="input" value={respTexto} maxLength={2000} onChange={(e) => setRespTexto(e.target.value)} placeholder="Sua resposta" style={{ flex: 1, minWidth: 180 }} />
+                        <button type="button" className="btn sm" disabled={busy} onClick={() => responder(p, respTexto)}>Responder</button>
+                      </div>
+                    )}
+                    {p.pergunta_mes && (!p.resposta || mudarResp === p.id) && (
+                      <div className="small" style={{ marginTop: 6 }}>Se foi do mês passado (já recebido), ela sai da conta deste mês.</div>
+                    )}
                   </div>
                 )}
                 {p.briefing && <p className="small" style={{ margin: '10px 0 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={p.briefing} /></p>}

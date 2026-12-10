@@ -1608,3 +1608,6 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 .c72-item:hover{background:var(--sand-3)}
 .c72-quando{color:var(--muted);font-size:12px;text-transform:capitalize}
 @media (max-width:640px){.c72-item{grid-template-columns:1fr}.c72-item .status{justify-self:start}}
+.ed-perg{padding:10px 12px;border-radius:10px;background:#FFF4D6;border:1px solid #E9C46A;color:#6B4E00;font-size:13.5px;line-height:1.45}
+.ed-perg.ok{background:#E6F4EA;border-color:#9CCFA9;color:#1E5631}
+.ed-perg .rt-link{color:inherit;text-decoration:underline}

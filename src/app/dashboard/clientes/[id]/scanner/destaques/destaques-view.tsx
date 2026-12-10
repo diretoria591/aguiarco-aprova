@@ -7,7 +7,7 @@ import { removeFiles } from '@/lib/upload';
 import { MAX_UPLOAD_MB } from '@/lib/constants';
 import { COVER_PREFIX } from '@/lib/media';
 import { driveRef, isVideoName, type ScanFile } from '@/lib/scanner';
-import type { HighlightState, ScanHighlight } from '@/lib/destaques';
+import { scanTitle, shortDate, type HighlightState, type ScanHighlight, type ScanKind } from '@/lib/destaques';
 import type { Client } from '@/lib/types';
 import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
@@ -22,7 +22,15 @@ type Swap = { key: string; target: 'story' | 'add' | 'cover'; idx?: number };
 
 const LABEL: Record<HighlightState, string> = { ok: 'Pronto', raw: 'Sem stories', dup: 'Já está no Aprova' };
 
-export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> }) {
+/** Textos que mudam entre o scanner de destaques e o de stories. */
+const TXT = {
+  destaque: { h1: 'Destaques', one: 'destaque', many: 'destaques', all: 'Destaques', read: 'Ler destaques', mark: 'destaque marcado', marks: 'destaques marcados', sent: 'destaque enviado', sents: 'destaques enviados' },
+  stories: { h1: 'Stories', one: 'sequência', many: 'sequências', all: 'Stories', read: 'Ler stories', mark: 'sequência marcada', marks: 'sequências marcadas', sent: 'sequência enviada', sents: 'sequências enviadas' },
+} as const;
+
+export function DestaquesView({ client, kind = 'destaque' }: { client: Pick<Client, 'id' | 'name'>; kind?: ScanKind }) {
+  const st = kind === 'stories';
+  const T = TXT[kind];
   const me = useMe();
   const { toast } = useUI();
   const [step, setStep] = useState<Step>('link');
@@ -54,10 +62,10 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
     }
     setStep('reading');
     try {
-      const res = await fetch('/api/scanner/destaques', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: client.id, url }) });
+      const res = await fetch('/api/scanner/destaques', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: client.id, url, kind }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || (via === 'docs' ? 'Não consegui ler o doc.' : 'Não consegui ler a pasta.'));
-      setFolderTitle(data.title || 'Destaques');
+      setFolderTitle(data.title || T.all);
       setNotes(data.notes ?? []);
       setFiles(data.files ?? []);
       setItems((data.highlights as ScanHighlight[]).map((h) => ({
@@ -75,10 +83,10 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
   async function importOne(it: Item) {
     const supabase = createClient();
     const set = (state: Prog['state'], text: string) => setProg((p) => ({ ...p, [it.key]: { state, text } }));
-    set('run', 'Criando o destaque…');
-    const title = it.title.trim() || `Destaque · ${it.name}`;
+    set('run', st ? 'Criando os stories…' : 'Criando o destaque…');
+    const title = it.title.trim() || scanTitle(kind, it.name, it.date);
     const { data: post, error } = await supabase.from('posts')
-      .insert({ client_id: client.id, title, format: 'destaque', caption: '', scheduled_date: null, created_by: me.id })
+      .insert({ client_id: client.id, title, format: kind, caption: '', scheduled_date: st ? it.date ?? null : null, created_by: me.id })
       .select('id').single();
     if (error) throw error;
     const rows: { post_id: string; file_url: string; storage_path: string | null; file_type: string; file_name: string; order_index: number }[] = [];
@@ -88,7 +96,7 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
         const r = await storeMedia(post.id, it.stories[i], i);
         rows.push({ post_id: post.id, file_url: r.url, storage_path: r.path, file_type: r.type, file_name: r.name, order_index: i });
       }
-      if (it.cover) {
+      if (it.cover && !st) {
         set('run', 'Baixando a capa…');
         const r = await storeMedia(post.id, it.cover, 999);
         if (!r.type.startsWith('image/')) throw new Error(`A capa “${r.name}” não é uma imagem.`);
@@ -102,7 +110,7 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
       throw e;
     }
     await supabase.from('activity_logs').insert({
-      client_id: client.id, post_id: post.id, type: 'enviado', actor: me.name, action_text: `${me.name} enviou ${title} (scanner de destaques)`,
+      client_id: client.id, post_id: post.id, type: 'enviado', actor: me.name, action_text: `${me.name} enviou ${title} (scanner de ${st ? 'stories' : 'destaques'})`,
     });
     set('ok', 'Enviado para aprovação');
   }
@@ -157,9 +165,9 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
 
   const selected = items.filter((it) => it.sel);
   const emptyN = selected.filter((it) => !it.stories.length).length;
-  const noCoverN = selected.filter((it) => !it.cover).length;
+  const noCoverN = st ? 0 : selected.filter((it) => !it.cover).length;
   const canSend = selected.length > 0 && !emptyN && checked;
-  const sendLabel = !selected.length ? 'Marque pelo menos um destaque' : emptyN ? 'Tem destaque sem stories' : !checked ? 'Confirme que conferiu' : `Enviar ${selected.length} para aprovação`;
+  const sendLabel = !selected.length ? `Marque pelo menos ${st ? 'uma sequência' : 'um destaque'}` : emptyN ? `Tem ${T.one} sem stories` : !checked ? 'Confirme que conferiu' : `Enviar ${selected.length} para aprovação`;
 
   function swapPanel() {
     if (!swap) return null;
@@ -200,7 +208,21 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
           <input className="input" id={`t-${it.key}`} value={it.title} onChange={(e) => update(it.key, (x) => ({ ...x, title: e.target.value }))} />
         </div>
 
-        <div className="sc-block">
+        {st && (
+          <div className="field">
+            <label htmlFor={`d-${it.key}`}>Data de postagem</label>
+            <input className="input" type="date" id={`d-${it.key}`} value={it.date ?? ''}
+              onChange={(e) => update(it.key, (x) => {
+                const date = e.target.value || null;
+                // o título acompanha a data, se ainda for o automático
+                const auto = x.title === scanTitle(kind, x.name, x.date);
+                return { ...x, date, title: auto ? scanTitle(kind, x.name, date) : x.title };
+              })} />
+            <span className="hint">Opcional. Sem data, os stories entram sem dia marcado.</span>
+          </div>
+        )}
+
+        {!st && <div className="sc-block">
           <div className="sc-bhead"><b>Capa</b></div>
           <div className="sc-mitem">
             <Thumb m={it.cover} className="sc-mini hl-round" />
@@ -217,7 +239,7 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
             </div>
           )}
           {swap?.key === it.key && swap.target === 'cover' && swapPanel()}
-        </div>
+        </div>}
 
         <div className="sc-block">
           <div className="sc-bhead">
@@ -260,7 +282,7 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
   return (
     <div className="sc">
       <Link className="back" href={`/dashboard/clientes/${client.id}`}><Icon name="left" />{client.name}</Link>
-      <h1 className="sc-h1">Destaques <b>pelo scanner</b></h1>
+      <h1 className="sc-h1">{T.h1} <b>pelo scanner</b></h1>
       <ol className="sc-steps">
         {['Colar o link', via === 'docs' ? 'Ler o doc' : 'Ler a pasta', 'Revisar', 'Importar', 'Pronto'].map((l, i) => (
           <li key={l} className={i + 1 === stepIdx ? 'on' : i + 1 < stepIdx ? 'done' : ''}><i>{i + 1 < stepIdx ? '✓' : i + 1}</i>{l}</li>
@@ -273,7 +295,23 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
             <button type="button" role="tab" aria-selected={via === 'drive'} className={`chip-opt${via === 'drive' ? ' on' : ''}`} onClick={() => { setVia('drive'); setError(''); }}>Escanear pelo Drive</button>
             <button type="button" role="tab" aria-selected={via === 'docs'} className={`chip-opt${via === 'docs' ? ' on' : ''}`} onClick={() => { setVia('docs'); setError(''); }}>Escanear pelo Docs</button>
           </div>
-          {via === 'drive' ? <>
+          {st ? (via === 'drive' ? <>
+            <div className="sc-warn"><b>Como organizar a pasta:</b> uma subpasta para cada sequência de stories, com a data no nome (ex.: “04/12 Bastidores”). Dentro dela, os stories numerados na ordem (1, 2, 3…). Se a pasta colada não tiver subpastas, ela vira uma sequência só. Escreva entre parênteses o que estiver pendente, ex.: “2 (aguardando foto).jpg”.</div>
+            <div className="field">
+              <label htmlFor="hl-url">Link da pasta de stories no Google Drive</label>
+              <input className="input" id="hl-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://drive.google.com/drive/folders/…"
+                onKeyDown={(e) => { if (e.key === 'Enter') read(); }} />
+              <span className="hint">A pasta precisa estar aberta para “qualquer pessoa com o link”.</span>
+            </div>
+          </> : <>
+            <div className="sc-warn"><b>Como montar o doc:</b> um título para cada sequência com a data (ex.: “04/12 – Bastidores”) ou um número (“1. Bastidores”), com o link da pasta do Drive ao lado. Embaixo, o roteiro dos stories. Dentro de cada pasta, os stories numerados (1, 2, 3…).</div>
+            <div className="field">
+              <label htmlFor="hl-url">Link do doc de stories no Google Docs</label>
+              <input className="input" id="hl-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://docs.google.com/document/d/…"
+                onKeyDown={(e) => { if (e.key === 'Enter') read(); }} />
+              <span className="hint">O doc e as pastas linkadas precisam estar abertos para “qualquer pessoa com o link”.</span>
+            </div>
+          </>) : via === 'drive' ? <>
             <div className="sc-warn"><b>Como organizar a pasta:</b> uma subpasta para cada destaque (o nome da pasta vira o nome do destaque). Dentro dela, os stories numerados na ordem (1, 2, 3…) e a capa com o nome do destaque ou “capa”. Escreva entre parênteses o que estiver pendente, ex.: “2 (aguardando foto).jpg”.</div>
             <div className="field">
               <label htmlFor="hl-url">Link da pasta de destaques no Google Drive</label>
@@ -291,20 +329,20 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
             </div>
           </>}
           {error && <p className="sc-err">{error}</p>}
-          <div className="sc-actions"><button className="btn" onClick={read} disabled={!url.trim()}><Icon name="sparkle" />Ler destaques</button></div>
+          <div className="sc-actions"><button className="btn" onClick={read} disabled={!url.trim()}><Icon name="sparkle" />{T.read}</button></div>
         </section>
       )}
 
       {step === 'reading' && (
-        <section className="card sc-pad sc-reading"><div className="sc-spin" /><p>{via === 'docs' ? 'Lendo o doc, abrindo as pastas e montando os destaques…' : 'Abrindo as pastas e montando os destaques…'}</p></section>
+        <section className="card sc-pad sc-reading"><div className="sc-spin" /><p>{via === 'docs' ? `Lendo o doc, abrindo as pastas e montando ${st ? 'os stories' : 'os destaques'}…` : `Abrindo as pastas e montando ${st ? 'os stories' : 'os destaques'}…`}</p></section>
       )}
 
       {step === 'review' && (
         <>
-          <div className="sc-warn"><b>Confira cada destaque antes de enviar.</b> Veja a capa e a ordem dos stories. O cliente recebe exatamente o que estiver aqui.</div>
-          <p className="small muted" style={{ margin: 0 }}>{folderTitle} · {items.length} {items.length === 1 ? 'destaque encontrado' : 'destaques encontrados'}</p>
+          <div className="sc-warn"><b>Confira {st ? 'cada sequência' : 'cada destaque'} antes de enviar.</b> {st ? 'Veja a data e a ordem dos stories.' : 'Veja a capa e a ordem dos stories.'} O cliente recebe exatamente o que estiver aqui.</div>
+          <p className="small muted" style={{ margin: 0 }}>{folderTitle} · {items.length} {items.length === 1 ? `${T.one} ${st ? 'encontrada' : 'encontrado'}` : `${T.many} ${st ? 'encontradas' : 'encontrados'}`}</p>
           {notes.map((n) => <p key={n} className="small muted" style={{ margin: 0 }}>{n}</p>)}
-          {!items.length && <div className="card sc-pad"><p className="muted" style={{ margin: 0 }}>Não achei nenhum destaque {via === 'docs' ? 'nesse doc' : 'nessa pasta'}.</p></div>}
+          {!items.length && <div className="card sc-pad"><p className="muted" style={{ margin: 0 }}>Não achei {st ? 'nenhuma sequência de stories' : 'nenhum destaque'} {via === 'docs' ? 'nesse doc' : 'nessa pasta'}.</p></div>}
           <div className="sc-list">
             {items.map((it) => {
               const lk = it.state === 'dup';
@@ -312,12 +350,13 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
                 <div key={it.key} className={`sc-row hl-row${it.sel ? ' sel' : ''}${lk ? ' off' : ''}`}>
                   <input type="checkbox" checked={it.sel} disabled={lk} aria-label={`Importar ${it.name}`}
                     onChange={(e) => update(it.key, (x) => ({ ...x, sel: e.target.checked }), false)} />
-                  <Thumb m={it.cover} className="sc-thumb hl-round" />
+                  {st ? <Thumb m={it.stories[0] ?? null} className="sc-thumb" /> : <Thumb m={it.cover} className="sc-thumb hl-round" />}
                   <div className="sc-main">
                     <div className="sc-rhead">
                       <b>{it.name}</b>
                       <span className="sc-fmt">{it.stories.length} {it.stories.length === 1 ? 'story' : 'stories'}</span>
-                      {!it.cover && <span className="sc-fmt hl-warn">sem capa</span>}
+                      {st && <span className={`sc-fmt${it.date ? '' : ' hl-warn'}`}>{it.date ? shortDate(it.date) : 'sem data'}</span>}
+                      {!st && !it.cover && <span className="sc-fmt hl-warn">sem capa</span>}
                       {it.edited && <span className="sc-edited">Alterado</span>}
                       <span className={`sc-st ${it.state}`}>{LABEL[it.state]}</span>
                     </div>
@@ -345,8 +384,8 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
           <div className="sc-bar">
             <div className="sc-bar-in">
               <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
-                <span className="small"><b>{selected.length}</b> {selected.length === 1 ? 'destaque marcado' : 'destaques marcados'}{noCoverN ? <> · <span style={{ color: 'var(--wait)' }}>{noCoverN} sem capa</span></> : null}</span>
-                <label className="sc-conf"><input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> Conferi capa e ordem dos stories</label>
+                <span className="small"><b>{selected.length}</b> {selected.length === 1 ? T.mark : T.marks}{noCoverN ? <> · <span style={{ color: 'var(--wait)' }}>{noCoverN} sem capa</span></> : null}</span>
+                <label className="sc-conf"><input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> {st ? 'Conferi a data e a ordem dos stories' : 'Conferi capa e ordem dos stories'}</label>
               </div>
               <div className="sc-actions">
                 <button className="btn line sm" onClick={() => setStep('link')}>Voltar</button>
@@ -360,9 +399,9 @@ export function DestaquesView({ client }: { client: Pick<Client, 'id' | 'name'> 
       {(step === 'importing' || step === 'done') && (
         <section className="card sc-pad">
           {step === 'importing'
-            ? <h2>Importando <b>{Object.keys(prog).length} destaques</b></h2>
-            : <h2><b>{okN} {okN === 1 ? 'destaque enviado' : 'destaques enviados'}</b> para aprovação{errN ? ` · ${errN} com erro` : ''}</h2>}
-          <p className="small muted" style={{ margin: '4px 0 14px' }}>{step === 'importing' ? 'Baixando do Drive e guardando no Aprova. Deixe esta tela aberta até terminar.' : `${client.name} já vê os destaques no link de sempre.`}</p>
+            ? <h2>Importando <b>{Object.keys(prog).length} {Object.keys(prog).length === 1 ? T.one : T.many}</b></h2>
+            : <h2><b>{okN} {okN === 1 ? T.sent : T.sents}</b> para aprovação{errN ? ` · ${errN} com erro` : ''}</h2>}
+          <p className="small muted" style={{ margin: '4px 0 14px' }}>{step === 'importing' ? 'Baixando do Drive e guardando no Aprova. Deixe esta tela aberta até terminar.' : `${client.name} já vê ${st ? 'os stories' : 'os destaques'} no link de sempre.`}</p>
           <div className="sc-prog">
             {items.filter((it) => prog[it.key]).map((it) => (
               <div key={it.key} className={`sc-pitem ${prog[it.key].state}`}>
