@@ -49,3 +49,28 @@ export async function apagarPedidoEdicao(id: string): Promise<Result> {
     return { ok: true };
   } catch (e) { return fail(e); }
 }
+
+/** Pedir alteração num vídeo já entregue: volta para a fila da editora com a tarja "Foi pedida alteração" (não conta como edição nova). */
+export async function pedirAlteracaoEdicao(id: string, texto: string, prazo: string): Promise<Result> {
+  const v = await currentViewer();
+  if (!v) return { ok: false, error: 'Faça login de novo.' };
+  if (!(v.real.owner || v.real.sections.includes('alteracoes'))) return { ok: false, error: 'Só a Kim e o João pedem alteração.' };
+  const t = (texto ?? '').trim().slice(0, 4000);
+  if (!t) return { ok: false, error: 'Escreva o que precisa alterar.' };
+  if (!YMD.test(prazo ?? '')) return { ok: false, error: 'Escolha o prazo.' };
+  try {
+    const supabase = await createClient();
+    const { data: p } = await supabase.from('editora_pedidos').select('id, status, alteracao_n').eq('id', String(id)).maybeSingle();
+    if (!p) return { ok: false, error: 'Pedido não encontrado.' };
+    if (p.status !== 'entregue') return { ok: false, error: 'Este vídeo ainda não foi entregue.' };
+    const { error } = await supabase.from('editora_pedidos').update({
+      status: 'pedido', entregue_em: null, prazo, alteracao_pedido: t, alteracao_em: new Date().toISOString(),
+      alteracao_n: (p.alteracao_n ?? 0) + 1, alteracao_por: v.real.name, updated_at: new Date().toISOString(),
+    }).eq('id', p.id);
+    if (error) throw error;
+    // o "Enviar para o cliente aprovar" deste vídeo sai: vem um novo quando ela reentregar
+    await supabase.from('tarefas').update({ status: 'cancelado', updated_at: new Date().toISOString() }).eq('editora_pedido_id', p.id).eq('status', 'fazendo');
+    revalidatePath('/dashboard/demandas');
+    return { ok: true };
+  } catch (e) { return fail(e); }
+}

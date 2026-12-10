@@ -1578,3 +1578,7 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 .precado{display:flex;gap:10px;align-items:flex-start;margin:0 16px 12px;padding:12px 14px;border-radius:12px;background:#fff6e0;border:1px solid #f0d58a;color:#5c4300;font-size:14px;line-height:1.45}
 .precado b{font-weight:600}
 .precado svg{flex:none;width:18px;height:18px;margin-top:1px}
+
+/* edição de vídeo: tarja de alteração pedida */
+.ed-alt{margin-top:8px;padding:10px 12px;border-radius:10px;background:#FDE3E1;border:1px solid #E8A39C;color:#8E1B1B;font-size:13.5px;line-height:1.45}
+.ed-alt .rt-link{color:#8E1B1B;text-decoration:underline}

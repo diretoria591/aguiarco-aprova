@@ -12,6 +12,8 @@ export type EdicaoPedido = {
   id: string; cliente: string; titulo: string; briefing: string; material_link: string;
   prazo: string | null; status: EdicaoStatus; entrega_link: string; criado_por_nome: string;
   created_at: string; entregue_em: string | null;
+  /** alteração pedida depois da entrega (volta para a fila com a tarja) */
+  alteracao_pedido?: string; alteracao_em?: string | null; alteracao_n?: number; alteracao_por?: string;
 };
 export type EdicoesData = { nome: string; valor: number; clientes: string[]; entregas: EdicaoEntrega[]; pedidos?: EdicaoPedido[] };
 

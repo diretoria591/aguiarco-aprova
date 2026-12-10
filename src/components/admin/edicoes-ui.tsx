@@ -8,7 +8,8 @@ import { copyText, useUI } from '@/components/ui';
 import { firstName, fmtDate } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
 import { EDICAO_STATUS, type EdicaoPedido } from '@/lib/edicoes';
-import { apagarPedidoEdicao, pedirEdicao } from '@/app/dashboard/demandas/edicoes-actions';
+import { apagarPedidoEdicao, pedirAlteracaoEdicao, pedirEdicao } from '@/app/dashboard/demandas/edicoes-actions';
+import { addDays } from '@/lib/alteracoes';
 
 export type Editora = { id: string; nome: string; token: string };
 
@@ -104,6 +105,21 @@ export function EdicoesPedidas({ editora, pedidos, today }: { editora: Editora; 
   const lista = verEntregues ? entregues : abertos;
   const n = (s: EdicaoPedido['status']) => pedidos.filter((p) => p.status === s).length;
 
+  // pedir alteração num vídeo entregue: volta para ela com a tarja
+  const [alt, setAlt] = useState<string | null>(null);
+  const [altTexto, setAltTexto] = useState('');
+  const [altPrazo, setAltPrazo] = useState(addDays(today, 1));
+  const [altBusy, setAltBusy] = useState(false);
+  async function enviarAlteracao(p: EdicaoPedido) {
+    setAltBusy(true);
+    const r = await pedirAlteracaoEdicao(p.id, altTexto, altPrazo);
+    setAltBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast(`Alteração pedida. Voltou para a ${nome} editar.`);
+    setAlt(null); setAltTexto('');
+    router.refresh();
+  }
+
   async function apagar(p: EdicaoPedido) {
     const ok = await confirm({ title: <>Apagar <b>este pedido</b>?</>, text: `${p.cliente} · ${p.titulo}`, okLabel: 'Apagar', danger: true });
     if (!ok) return;
@@ -144,11 +160,30 @@ export function EdicoesPedidas({ editora, pedidos, today }: { editora: Editora; 
                   {p.status === 'entregue' && p.entregue_em ? <>Entregue {fmtDate(p.entregue_em)}</> : <>Pedido {fmtDate(p.created_at)}</>}
                   {p.material_link && <> · <a className="rt-link" href={p.material_link} target="_blank" rel="noreferrer">material</a></>}
                 </div>
+                {p.status !== 'entregue' && p.alteracao_em && (
+                  <div className="ed-alt"><b>Foi pedida alteração{(p.alteracao_n ?? 0) > 1 ? ` (${p.alteracao_n}ª vez)` : ''}:</b> <Linkify text={p.alteracao_pedido ?? ''} />
+                    {p.entrega_link && <> · <a className="rt-link" href={p.entrega_link} target="_blank" rel="noreferrer">versão anterior</a></>}</div>
+                )}
                 {p.briefing && <div className="small" style={{ marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={p.briefing} /></div>}
+                {alt === p.id && (
+                  <div className="field" style={{ marginTop: 10, marginBottom: 0 }}>
+                    <label htmlFor={`alt-${p.id}`}>O que precisa alterar</label>
+                    <textarea id={`alt-${p.id}`} className="textarea" rows={3} autoFocus value={altTexto} onChange={(e) => setAltTexto(e.target.value)}
+                      placeholder="Ex.: Tirar a música, cortar os 3 primeiros segundos e trocar a foto do final." />
+                    <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <label className="small" htmlFor={`altp-${p.id}`}>Prazo</label>
+                      <input id={`altp-${p.id}`} className="input" type="date" min={today} value={altPrazo} onChange={(e) => setAltPrazo(e.target.value)} style={{ maxWidth: 180 }} />
+                      <button className="btn sm" disabled={altBusy || !altTexto.trim()} onClick={() => enviarAlteracao(p)}><Icon name="send" />{altBusy ? 'Enviando…' : `Mandar para a ${nome}`}</button>
+                      <button className="btn sm ghost" onClick={() => setAlt(null)}>Cancelar</button>
+                    </div>
+                    <span className="hint">Volta para a fila dela com a tarja “Foi pedida alteração”. Não conta como edição nova.</span>
+                  </div>
+                )}
               </div>
               <div className="ed-acoes">
                 <span className={`status ${late ? 'atraso' : st.cls}`}>{late ? 'Atrasada' : st.label}</span>
                 {p.status === 'entregue' && p.entrega_link && <a className="btn sm" href={p.entrega_link} target="_blank" rel="noreferrer"><Icon name="play" />Ver vídeo</a>}
+                {p.status === 'entregue' && alt !== p.id && <button className="btn sm line" onClick={() => { setAlt(p.id); setAltTexto(''); setAltPrazo(addDays(today, 1)); }}><Icon name="edit" />Pedir alteração</button>}
                 {p.status !== 'entregue' && <button className="btn line sm" aria-label="Apagar pedido" title="Apagar pedido" onClick={() => apagar(p)}><Icon name="trash" /></button>}
               </div>
             </div>
