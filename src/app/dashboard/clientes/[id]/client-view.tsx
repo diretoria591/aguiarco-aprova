@@ -215,6 +215,7 @@ export function ClientView({ client, posts, events, others = [] }: { client: Cli
                 <MaterialCard
                   key={m.id}
                   m={m}
+                  link={link}
                   picked={sel ? sel.has(m.id) : undefined}
                   onOpen={() => (sel ? toggle(m.id) : setDetailId(m.id))}
                 />
@@ -344,7 +345,8 @@ function MoverModal({ n, from, others, busy, onPick, onClose }: { n: number; fro
   );
 }
 
-function MaterialCard({ m, onOpen, picked }: { m: Post; onOpen: () => void; picked?: boolean }) {
+function MaterialCard({ m, link, onOpen, picked }: { m: Post; link: string; onOpen: () => void; picked?: boolean }) {
+  const { toast } = useUI();
   const { cover, items } = splitMedia(m.post_media);
   const f = items[0];
   const t = TYPES[m.format] ?? { label: m.format, icon: 'image' as const };
@@ -388,6 +390,13 @@ function MaterialCard({ m, onOpen, picked }: { m: Post; onOpen: () => void; pick
             {m.first_viewed_at ? <><Icon name="eye" />visto</> : <span className="muted">não visto</span>}
           </span>
         </div>
+        {/* link avulso: o cliente abre só este conteúdo */}
+        {m.status !== 'interno' && picked === undefined && (
+          <button className="btn sm line mlink" title="Link só deste conteúdo, para mandar avulso ao cliente"
+            onClick={async (e) => { e.stopPropagation(); toast(await copyText(`${link}?post=${m.id}`) ? 'Link deste post copiado. Mande para o cliente.' : 'Não foi possível copiar.'); }}>
+            <Icon name="link" />Copiar link do post
+          </button>
+        )}
       </div>
     </article>
   );
@@ -625,7 +634,7 @@ function PostDetail({ m, limit, avisoLegal = false, link, onClose, onNewVersion 
                 </button>
               )}
               {/* link avulso: o cliente abre só este conteúdo (e vê embaixo quantos outros faltam aprovar) */}
-              {(m.status === 'pending' || m.status === 'adjustment_requested') && (
+              {m.status !== 'interno' && (
                 <button className="btn line" onClick={async () => toast(await copyText(`${link}?post=${m.id}`) ? 'Link deste conteúdo copiado. Mande para o cliente.' : 'Não foi possível copiar.')}
                   title="Link só deste conteúdo, para mandar avulso ao cliente">
                   <Icon name="link" />Copiar link deste post
