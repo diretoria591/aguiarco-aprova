@@ -189,6 +189,13 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   // reuniões do Meet → rascunhos de demanda para Kim e João revisarem
   links.splice(1, 0, { key: 'ranking', href: '/dashboard/ranking', label: 'Ranking', extra: null, show: rankingNav });
   links.splice(1, 0, { key: 'reunioes', href: '/dashboard/reunioes', label: 'Reuniões', extra: badge(extra?.reunioes ?? 0), show: reunioesNav || reviewer || !!me.owner });
+  // Kim e João: Clientes (a página de entrada) primeiro, depois Demandas, Cobrar hoje, Alterações e Agendamento; o resto segue na ordem de sempre
+  if (reviewer || me.owner) {
+    const ORDEM = ['clientes', 'demandas', 'cobrar', 'alteracoes', 'agendamento'];
+    const pos = (k: string) => { const i = ORDEM.indexOf(k); return i < 0 ? ORDEM.length : i; };
+    const antes = new Map(links.map((l, i) => [l.key, i]));
+    links.sort((a, b) => pos(a.key) - pos(b.key) || antes.get(a.key)! - antes.get(b.key)!);
+  }
 
   return (
     <div className="shell">
