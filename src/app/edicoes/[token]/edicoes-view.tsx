@@ -64,6 +64,9 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
   const abertos = pedidos.filter((p) => p.status !== 'entregue');
   const feitos = pedidos.filter((p) => p.status === 'entregue');
   const hoje = todayYMD();
+  // clientes que ela mesma envia para aprovar (tem contato direto)
+  const direto = (cli: string) => (data.envio_direto ?? []).some((d) => d.trim().toLowerCase() === cli.trim().toLowerCase());
+  const [enviarDireto, setEnviarDireto] = useState<{ cliente: string; titulo: string; link: string } | null>(null);
 
   async function mudar(p: EdicaoPedido, status: 'editando' | 'entregue', l = '') {
     if (status === 'entregue' && !/^https?:\/\//i.test(l.trim())) return toast('Cole o link do vídeo editado (começa com https://).', 'err');
@@ -71,7 +74,11 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
     const { error } = await edicoesSupabase().rpc('editora_pedido_status', { p_token: token, p_id: p.id, p_status: status, p_link: l.trim() });
     setBusy(false);
     if (error) return toast(errMsg(error), 'err');
-    if (status === 'entregue') { setEntregar(null); setLinkPedido(''); toast('Entregue! Já entrou nas suas entregas do mês.'); }
+    if (status === 'entregue') {
+      setEntregar(null); setLinkPedido('');
+      if (direto(p.cliente)) setEnviarDireto({ cliente: p.cliente, titulo: p.titulo, link: l.trim() });
+      else toast('Entregue! Já entrou nas suas entregas do mês.');
+    }
     else toast(p.status === 'entregue' ? 'Entrega desfeita. O pedido voltou para Editando.' : 'Marcado como Editando.');
     await reload();
   }
@@ -126,6 +133,18 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
         </div>
 
         <h2 className="rt-h2">Pedidos para <b>editar</b></h2>
+        {enviarDireto && (
+          <div className="ed-direto ed-direto-big" role="alert">
+            <b>Entregue! ✅ Agora envie o vídeo para {enviarDireto.cliente} aprovar.</b>
+            <div className="small" style={{ margin: '4px 0 10px' }}>Você tem contato direto com ela. Mande o link do vídeo editado{enviarDireto.titulo ? ` (${enviarDireto.titulo})` : ''}:</div>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn sm" onClick={async () => { await navigator.clipboard.writeText(enviarDireto.link).catch(() => null); toast('Link copiado.'); }}><Icon name="copy" />Copiar link do vídeo</button>
+              <a className="btn sm line" href={`https://wa.me/?text=${encodeURIComponent(`Oi, ${firstName(enviarDireto.cliente)}! Segue o vídeo editado${enviarDireto.titulo ? ` (${enviarDireto.titulo})` : ''} para você aprovar: ${enviarDireto.link}`)}`} target="_blank" rel="noreferrer"><Icon name="send" />Enviar no WhatsApp</a>
+              <button className="btn sm ghost" onClick={() => setEnviarDireto(null)}>Já enviei</button>
+            </div>
+          </div>
+        )}
+
         <div className="chips" style={{ marginBottom: 12 }} role="group" aria-label="Pedidos">
           <button type="button" className={`chip-opt${!verEntregues ? ' on' : ''}`} onClick={() => setVerEntregues(false)}>Para fazer <span className="n">{abertos.length}</span></button>
           <button type="button" className={`chip-opt${verEntregues ? ' on' : ''}`} onClick={() => setVerEntregues(true)}>Entregues <span className="n">{feitos.length}</span></button>
@@ -150,6 +169,9 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
                   </div>
                   <span className={`status ${late ? 'atraso' : p.status !== 'entregue' && p.alteracao_em ? 'reprovado' : st.cls}`}>{late ? 'Atrasado' : p.status !== 'entregue' && p.alteracao_em ? 'Alteração' : st.label}</span>
                 </div>
+                {p.status !== 'entregue' && direto(p.cliente) && (
+                  <div className="ed-direto" style={{ marginTop: 10 }}><b>📲 Você envia este vídeo direto para {p.cliente} aprovar.</b> Ao entregar, mande o link para ela.</div>
+                )}
                 {p.status !== 'entregue' && p.alteracao_em && (
                   <div className="ed-alt" style={{ marginTop: 10 }}>
                     <b>⚠ Foi pedida alteração{(p.alteracao_n ?? 0) > 1 ? ` (${p.alteracao_n}ª vez)` : ''}{p.alteracao_por ? ` por ${firstName(p.alteracao_por)}` : ''}:</b>

@@ -17,7 +17,7 @@ export type EdicaoPedido = {
   /** pergunta para a editora responder na página dela; pergunta_mes: a resposta é o mês (YYYY-MM) do vídeo */
   pergunta?: string; pergunta_mes?: boolean; resposta?: string; respondido_em?: string | null;
 };
-export type EdicoesData = { nome: string; valor: number; clientes: string[]; entregas: EdicaoEntrega[]; pedidos?: EdicaoPedido[] };
+export type EdicoesData = { nome: string; valor: number; envio_direto?: string[]; clientes: string[]; entregas: EdicaoEntrega[]; pedidos?: EdicaoPedido[] };
 
 export const EDICAO_STATUS: Record<EdicaoStatus, { label: string; cls: string }> = {
   pedido: { label: 'Na fila', cls: 'pendente' },

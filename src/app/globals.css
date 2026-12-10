@@ -1619,3 +1619,5 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 .punico-mais p svg{width:18px;height:18px;flex:none;color:var(--muted)}
 .punico-mais.tem{background:var(--sand-3);border-color:var(--sand)}
 .punico-mais.tem p svg{color:var(--late)}
+.ed-direto{padding:10px 12px;border-radius:10px;background:#E6F2EA;border:1px solid #9CC9AC;color:#1E5A35;font-size:13.5px;line-height:1.45}
+.ed-direto-big{margin:0 0 18px;padding:14px 16px;font-size:14.5px}
