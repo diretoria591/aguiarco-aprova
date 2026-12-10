@@ -216,7 +216,7 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
           </>
         )}
         {/* conversa com quem pediu */}
-        {p.created_by && <Conversa kind="roteiro" id={p.id} label={`Falar com ${(p.created_by_name || 'quem pediu').split(' ')[0]}`} />}
+        {p.created_by && <Conversa kind="roteiro" id={p.id} label={`Bate-papo com ${(p.created_by_name || 'quem pediu').split(' ')[0]}`} />}
       </div>
     </section>
   );
@@ -289,7 +289,7 @@ function PedidoFeitoCard({ p, today }: { p: PedidoRoteiro; today: string }) {
           {back === null && <EditarBtn kind="roteiro" id={p.id} />}
           {back === null && <button className="btn sm ghost" onClick={cancel}><Icon name="trash" />Cancelar pedido</button>}
         </div>
-        <Conversa kind="roteiro" id={p.id} label={`Falar com ${(p.assignee_name || 'quem faz').split(' ')[0]}`} />
+        <Conversa kind="roteiro" id={p.id} label={`Bate-papo com ${(p.assignee_name || 'quem faz').split(' ')[0]}`} />
       </div>
     </section>
   );

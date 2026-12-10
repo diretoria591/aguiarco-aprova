@@ -5,6 +5,7 @@ import { Icon } from '@/components/icon';
 import { ClientePill } from '@/components/admin/filtros-demanda';
 import { cardCor, type CoresClientes } from '@/lib/cliente-cor';
 import { DriveBtn } from '@/components/admin/cliente-drive';
+import { useNaoLidas } from '@/components/admin/conversa';
 
 /**
  * Demanda resumida (cor do cliente, tipo, título curto, prazo e "Abrir demanda").
@@ -21,6 +22,8 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
   const [open, setOpen] = useState(aberta);
   const ref = useRef<HTMLDivElement>(null);
   const chaves = (Array.isArray(alvo) ? alvo : alvo ? [alvo] : []).join('|');
+  // mensagens novas no bate-papo desta demanda: balãozinho vermelho no card fechado
+  const [novas] = useNaoLidas(chaves.split('|')[0] ?? '');
   useEffect(() => {
     if (!chaves) return;
     const pedida = new URLSearchParams(window.location.search).get('abrir');
@@ -50,6 +53,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
         <div className="dem-mini-t">{titulo}</div>
       </div>
       <div className="dem-mini-act">
+        {novas > 0 && <button type="button" className="conv-pill" onClick={() => setOpen(true)} title="Mensagens novas no bate-papo"><Icon name="chat" />{novas}</button>}
         {status}
         <button type="button" className="btn sm" onClick={() => setOpen(true)}><Icon name="eye" />Abrir demanda</button>
       </div>
