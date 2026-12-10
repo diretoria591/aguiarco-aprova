@@ -133,8 +133,16 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
                       {p.criado_por_nome ? ` · pedido por ${firstName(p.criado_por_nome)}` : ''}
                     </div>
                   </div>
-                  <span className={`status ${late ? 'atraso' : st.cls}`}>{late ? 'Atrasado' : st.label}</span>
+                  <span className={`status ${late ? 'atraso' : p.status !== 'entregue' && p.alteracao_em ? 'reprovado' : st.cls}`}>{late ? 'Atrasado' : p.status !== 'entregue' && p.alteracao_em ? 'Alteração' : st.label}</span>
                 </div>
+                {p.status !== 'entregue' && p.alteracao_em && (
+                  <div className="ed-alt" style={{ marginTop: 10 }}>
+                    <b>⚠ Foi pedida alteração{(p.alteracao_n ?? 0) > 1 ? ` (${p.alteracao_n}ª vez)` : ''}{p.alteracao_por ? ` por ${firstName(p.alteracao_por)}` : ''}:</b>
+                    <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', marginTop: 4 }}><Linkify text={p.alteracao_pedido ?? ''} /></div>
+                    {p.entrega_link && <a className="rt-link" href={p.entrega_link} target="_blank" rel="noreferrer">Ver a versão que você entregou</a>}
+                    <div className="small" style={{ marginTop: 4 }}>Ao reentregar, cole o link do vídeo novo. A alteração não conta como edição nova.</div>
+                  </div>
+                )}
                 {p.briefing && <p className="small" style={{ margin: '10px 0 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={p.briefing} /></p>}
                 <div className="row" style={{ marginTop: 12, gap: 8, flexWrap: 'wrap' }}>
                   {p.material_link && <a className="btn sm ghost" href={p.material_link} target="_blank" rel="noreferrer"><Icon name="ext" />Abrir material</a>}
@@ -154,7 +162,7 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
                       <button className="btn sm" disabled={busy} onClick={() => mudar(p, 'entregue', linkPedido)}>{busy ? 'Enviando…' : 'Confirmar entrega'}</button>
                       <button className="btn sm ghost" onClick={() => setEntregar(null)}>Cancelar</button>
                     </div>
-                    <span className="hint">Ao entregar, a edição entra sozinha nas suas entregas do mês ({brl(data.valor)}).</span>
+                    <span className="hint">{p.alteracao_em ? 'É uma alteração: o link novo substitui o da entrega anterior.' : `Ao entregar, a edição entra sozinha nas suas entregas do mês (${brl(data.valor)}).`}</span>
                   </div>
                 )}
               </div>
