@@ -14,6 +14,8 @@ export type EdicaoPedido = {
   created_at: string; entregue_em: string | null;
   /** alteração pedida depois da entrega (volta para a fila com a tarja) */
   alteracao_pedido?: string; alteracao_em?: string | null; alteracao_n?: number; alteracao_por?: string;
+  /** pergunta para a editora responder na página dela; pergunta_mes: a resposta é o mês (YYYY-MM) do vídeo */
+  pergunta?: string; pergunta_mes?: boolean; resposta?: string; respondido_em?: string | null;
 };
 export type EdicoesData = { nome: string; valor: number; clientes: string[]; entregas: EdicaoEntrega[]; pedidos?: EdicaoPedido[] };
 

@@ -1582,3 +1582,6 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 /* edição de vídeo: tarja de alteração pedida */
 .ed-alt{margin-top:8px;padding:10px 12px;border-radius:10px;background:#FDE3E1;border:1px solid #E8A39C;color:#8E1B1B;font-size:13.5px;line-height:1.45}
 .ed-alt .rt-link{color:#8E1B1B;text-decoration:underline}
+.ed-perg{padding:10px 12px;border-radius:10px;background:#FFF4D6;border:1px solid #E9C46A;color:#6B4E00;font-size:13.5px;line-height:1.45}
+.ed-perg.ok{background:#E6F4EA;border-color:#9CCFA9;color:#1E5631}
+.ed-perg .rt-link{color:inherit;text-decoration:underline}
