@@ -281,6 +281,11 @@ export function ClientView({ client, posts, events, others = [] }: { client: Cli
               <span className="t">Destaques <b>pelo scanner</b></span>
               <span className="d">Cole o link da pasta de destaques no Drive, ou do doc de destaques no Google Docs, e o Aprova monta cada destaque com a capa e os stories na ordem.</span>
             </Link>
+            <Link className="send-choice" href={`/dashboard/clientes/${client.id}/scanner/stories`} onClick={() => setChoose(false)}>
+              <span className="tag">Stories</span>
+              <span className="t">Stories <b>pelo scanner</b></span>
+              <span className="d">Cole o link da pasta de stories no Drive, ou do doc de stories no Google Docs, e o Aprova monta cada sequência com a data e os stories na ordem.</span>
+            </Link>
           </div>
         </Modal>
       )}
