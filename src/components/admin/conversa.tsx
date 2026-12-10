@@ -60,9 +60,19 @@ export function Conversa({ kind, id, label = 'Mensagens' }: { kind: DemandaKind;
     router.refresh();
   }
   useEffect(() => { if (open) endRef.current?.scrollIntoView({ block: 'nearest' }); }, [rows, open]);
+  // veio do Bate-papo do sininho (?conversa=tarefa:id): abre a conversa e rola até ela
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('conversa') !== `${kind}:${id}`) return;
+    setOpen(true);
+    void load();
+    const t = setTimeout(() => boxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, id]);
 
   return (
-    <div className="conv">
+    <div className="conv" ref={boxRef}>
       <button type="button" className={`btn sm ${novas ? '' : 'ghost'}`} onClick={toggle} aria-expanded={open}>
         <Icon name="chat" />{novas ? `${novas} mensage${novas > 1 ? 'ns' : 'm'} nova${novas > 1 ? 's' : ''}` : label}
       </button>

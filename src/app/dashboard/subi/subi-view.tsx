@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { Conversa } from '@/components/admin/conversa';
 import { EditarBtn } from '@/components/admin/editar-demanda';
@@ -64,6 +64,16 @@ export function SubiView({ rows: todas0, error, today, reviewer, bare = false, c
   const concluidas = rows.filter((r) => r.estado === 'concluida');
   const late = andamento.filter((r) => r.late).length;
   const [filtro, setFiltro] = useState<Filtro>(conferir.length ? 'conferir' : 'andamento');
+  // veio do Bate-papo do sininho (?conversa=tarefa:id): mostra o mês e o filtro dessa demanda para a conversa aparecer
+  useEffect(() => {
+    const k = new URLSearchParams(window.location.search).get('conversa');
+    const r = k ? todas0.find((x) => `${x.kind}:${x.id}` === k) : null;
+    if (!r) return;
+    if (!(mesDe(r) === atual || (r.late && r.estado === 'aberta'))) setMes(mesDe(r));
+    setCli(''); setPessoa(''); setBusca('');
+    setFiltro(r.estado === 'aberta' ? 'andamento' : r.estado === 'conferir' ? 'conferir' : r.estado === 'concluida' ? 'concluidas' : 'todas');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const list = (filtro === 'andamento' ? andamento : filtro === 'conferir' ? conferir : filtro === 'concluidas' ? concluidas : rows)
     // em andamento: atrasadas primeiro, depois pelo prazo
     .slice().sort((a, b) => (filtro === 'andamento' ? Number(b.late) - Number(a.late) || (a.due ?? '9').localeCompare(b.due ?? '9') : 0));

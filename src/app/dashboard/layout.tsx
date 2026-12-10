@@ -17,7 +17,7 @@ import { ensureFixos, loadPedidoCounts } from '@/lib/pedidos-roteiro-server';
 import { loadUnseenFeedback } from '@/lib/desempenho-server';
 import { loadDesignCounts } from '@/lib/design-server';
 import { loadPlanCounts } from '@/lib/planejamento-server';
-import { loadNaoLidas, loadSubiCounts } from '@/lib/demandas-server';
+import { loadBatePapo, loadNaoLidas, loadSubiCounts } from '@/lib/demandas-server';
 import type { TeamRole } from '@/lib/types';
 import { loadNumerosNovos } from '@/lib/numeros-aviso';
 import { loadNovidades } from '@/lib/novidades-server';
@@ -143,7 +143,12 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const revisa = view.sections.includes('alteracoes');
   const estrategista = !view.owner && view.sections.includes('relatorios');
   // todo mundo tem o sininho: as tarefas de hoje (e atrasadas) aparecem em "Para você"
-  const novidades = await loadNovidades(supabase, view.id, view.name, !!view.owner, revisa, estrategista).catch(() => null);
+  // aba Bate-papo do sininho: mensagens que chegaram nas demandas (tarefas, roteiros, artes…)
+  const [novidades0, conversas] = await Promise.all([
+    loadNovidades(supabase, view.id, view.name, !!view.owner, revisa, estrategista).catch(() => null),
+    loadBatePapo(supabase, view.id).catch(() => []),
+  ]);
+  const novidades = novidades0 ? { ...novidades0, conversas } : conversas.length ? { items: [], visto: null, conversas } : null;
 
   // ranking: quem participa (o link no menu) e o aviso da pessoa no "Bom dia"
   const rankingIds = await supabase.from('profiles').select('id').eq('ranking', true)

@@ -4,7 +4,7 @@ import { addMonths, currentMonth, firstName, monthName, todayYMD } from './forma
 
 /** Uma novidade do sininho: o que a equipe entregou (vídeo da editora, números, relatório, reunião). */
 export type Novidade = { id: string; quando: string; texto: string; href: string; externo?: boolean; /** entrega esperando a Kim ou o João conferirem */ revisar?: boolean; /** para a própria estrategista: números chegaram / apresentação pronta */ minha?: boolean };
-export type Novidades = { items: Novidade[]; visto: string | null };
+export type Novidades = { items: Novidade[]; visto: string | null; /** aba Bate-papo: mensagens nas demandas */ conversas?: import('./demandas-server').BatePapo[] };
 
 const DIAS = 10;
 const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
