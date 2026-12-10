@@ -11,7 +11,7 @@ import { listComentarios, naoLidas, sendComentario } from '@/app/dashboard/subi/
 /* Não lidas da pessoa: uma busca só por página, dividida entre todos os botões. */
 let cache: Promise<Record<string, number>> | null = null;
 let cacheAt = 0;
-function useNaoLidas(key: string) {
+export function useNaoLidas(key: string) {
   const [n, setN] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -26,7 +26,7 @@ function useNaoLidas(key: string) {
  * Conversa da demanda (quem pediu ↔ quem faz). O botão mostra as mensagens novas;
  * ao abrir, aparece a conversa e o campo para responder.
  */
-export function Conversa({ kind, id, label = 'Mensagens' }: { kind: DemandaKind; id: string; label?: string }) {
+export function Conversa({ kind, id, label = 'Bate-papo' }: { kind: DemandaKind; id: string; label?: string }) {
   const router = useRouter();
   const { toast } = useUI();
   const [novas, setNovas] = useNaoLidas(`${kind}:${id}`);
@@ -60,16 +60,27 @@ export function Conversa({ kind, id, label = 'Mensagens' }: { kind: DemandaKind;
     router.refresh();
   }
   useEffect(() => { if (open) endRef.current?.scrollIntoView({ block: 'nearest' }); }, [rows, open]);
+  // veio do Bate-papo do sininho (?conversa=tarefa:id): abre a conversa e rola até ela
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('conversa') !== `${kind}:${id}`) return;
+    setOpen(true);
+    void load();
+    const t = setTimeout(() => boxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, id]);
 
   return (
-    <div className="conv">
-      <button type="button" className={`btn sm ${novas ? '' : 'ghost'}`} onClick={toggle} aria-expanded={open}>
-        <Icon name="chat" />{novas ? `${novas} mensage${novas > 1 ? 'ns' : 'm'} nova${novas > 1 ? 's' : ''}` : label}
+    <div className="conv" ref={boxRef}>
+      <button type="button" className={`btn sm line conv-btn${novas ? ' tem' : ''}`} onClick={toggle} aria-expanded={open}
+        aria-label={novas ? `${label} (${novas} mensage${novas > 1 ? 'ns' : 'm'} nova${novas > 1 ? 's' : ''})` : label}>
+        <Icon name="chat" />{label}{novas > 0 && <span className="conv-n" aria-hidden>{novas}</span>}
       </button>
       {open && (
         <div className="conv-box">
           {rows === null && <p className="small muted" style={{ margin: 0 }}>Carregando…</p>}
-          {rows?.length === 0 && <p className="small muted" style={{ margin: 0 }}>Nenhuma mensagem ainda. Escreva uma dúvida ou um recado sobre esta demanda.</p>}
+          {rows?.length === 0 && <p className="small muted" style={{ margin: 0 }}>Nenhuma mensagem ainda. Escreva uma dúvida ou um recado sobre esta tarefa (ex.: “Como está a entrega? Tudo certo para amanhã?”).</p>}
           {rows?.map((c) => (
             <div key={c.id} className="conv-msg">
               <div className="conv-who"><b>{c.author_name || 'Equipe'}</b> · {fmtDate(c.created_at)} {new Date(c.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div>

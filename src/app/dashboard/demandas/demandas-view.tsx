@@ -282,7 +282,7 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
             {seesClients && <Link className="btn line sm" href={`/dashboard/clientes/${a.client_id}?post=${a.post_id}`}><Icon name="eye" />Ver conteúdo e conversa</Link>}
           </div>
           {/* conversa com quem encaminhou (Kim ou João) */}
-          <Conversa kind="alteracao" id={a.id} label={`Falar com ${firstName(a.created_by_name || 'quem pediu')}`} />
+          <Conversa kind="alteracao" id={a.id} label={`Bate-papo com ${firstName(a.created_by_name || 'quem pediu')}`} />
           {state === 'vez' && (
             <p className="small muted" style={{ margin: '8px 0 0' }}>
               Quando terminar, {next ? <>passa sozinho para <b>{next.name}</b></> : <>vai para a <b>revisão da Kim ou do João</b></>}.

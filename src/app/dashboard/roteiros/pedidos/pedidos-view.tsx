@@ -208,7 +208,7 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
             </>
           )}
         </div>
-        <Conversa kind="roteiro" id={p.id} label={`Falar com ${(p.assignee_name || 'quem escreveu').split(' ')[0]}`} />
+        <Conversa kind="roteiro" id={p.id} label={`Bate-papo com ${(p.assignee_name || 'quem escreveu').split(' ')[0]}`} />
       </div>
     </section>
   );
@@ -241,7 +241,7 @@ function EquipeCard({ p, today }: { p: PedidoRoteiro; today: string }) {
         {p.briefing && <div className="alt-ask"><b>Briefing:</b> <Linkify text={p.briefing} /></div>}
         {p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> {p.back_note}</div>}
         <div className="row"><EditarBtn kind="roteiro" id={p.id} /><CancelBtn id={p.id} /></div>
-        <Conversa kind="roteiro" id={p.id} label={`Falar com ${(p.assignee_name || 'quem escreve').split(' ')[0]}`} />
+        <Conversa kind="roteiro" id={p.id} label={`Bate-papo com ${(p.assignee_name || 'quem escreve').split(' ')[0]}`} />
       </div>
     </section>
   );

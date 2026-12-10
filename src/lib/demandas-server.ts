@@ -65,6 +65,49 @@ export async function loadNaoLidas(supabase: SupabaseClient, me: string) {
   return { map, pediu, faz };
 }
 
+/** Uma conversa no "Bate-papo" do sininho: a última mensagem de uma demanda (tarefa, roteiro, arte…) e quantas estão sem ler. */
+export type BatePapo = { key: string; titulo: string; autor: string; texto: string; quando: string; novas: number; href: string };
+
+/**
+ * Bate-papo do sininho: as conversas das demandas em que a pessoa está (quem pediu ou quem faz),
+ * com mensagens dos outros. As não lidas vêm primeiro; as já lidas ficam por alguns dias.
+ * O link abre a própria demanda com a conversa aberta.
+ */
+export async function loadBatePapo(supabase: SupabaseClient, me: string): Promise<BatePapo[]> {
+  const { data } = await supabase.from('demanda_comentarios').select('kind, ref_id, creator_id, assignee_ids, to_creator, author_id, author_name, body, created_at, read_by')
+    .or(`creator_id.eq.${me},assignee_ids.cs.{${me}}`).neq('author_id', me)
+    .gte('created_at', new Date(Date.now() - 30 * 86400e3).toISOString())
+    .order('created_at', { ascending: false }).limit(200);
+  type Msg = { kind: DemandaKind; ref_id: string; creator_id: string | null; assignee_ids: string[] | null; to_creator: boolean; author_name: string; body: string; created_at: string; read_by: string[] | null };
+  const grupos = new Map<string, { m: Msg; novas: number; criador: boolean }>();
+  for (const c of (data ?? []) as Msg[]) {
+    // mesma regra das não lidas: quem pediu lê o que vem de quem faz; quem faz lê o que vem de quem pediu (ou de Kim/João)
+    const souCriador = c.creator_id === me && c.to_creator;
+    const souQuemFaz = (c.assignee_ids ?? []).includes(me) && !c.to_creator;
+    if (!souCriador && !souQuemFaz) continue;
+    const k = `${c.kind}:${c.ref_id}`;
+    const g = grupos.get(k) ?? { m: c, novas: 0, criador: souCriador };
+    if (!(c.read_by ?? []).includes(me)) g.novas++;
+    grupos.set(k, g);
+  }
+  const recente = new Date(Date.now() - 5 * 86400e3).toISOString();
+  const lista = [...grupos.entries()]
+    .filter(([, g]) => g.novas > 0 || g.m.created_at >= recente)
+    .sort(([, a], [, b]) => Number(b.novas > 0) - Number(a.novas > 0) || b.m.created_at.localeCompare(a.m.created_at))
+    .slice(0, 12);
+  const infos = await Promise.all(lista.map(([, g]) => demandaInfo(supabase, g.m.kind, g.m.ref_id).catch(() => null)));
+  return lista.map(([k, g], i) => ({
+    key: k,
+    titulo: infos[i]?.title || 'Demanda',
+    autor: g.m.author_name || 'Equipe',
+    texto: g.m.body.length > 140 ? `${g.m.body.slice(0, 140).trimEnd()}…` : g.m.body,
+    quando: g.m.created_at,
+    novas: g.novas,
+    // quem faz: abre a demanda no "Para eu fazer"; quem pediu: em "Que eu pedi". Nos dois, a conversa já vem aberta.
+    href: g.criador ? `/dashboard/demandas?aba=pedi&conversa=${k}` : `/dashboard/demandas?aba=fazer&abrir=${k}&conversa=${k}`,
+  }));
+}
+
 const isLate = (due: string | null | undefined, today: string) => !!due && due < today;
 
 /**
@@ -149,7 +192,7 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
       kind: 'design', id: d.id, paraIds: d.profile_id ? [d.profile_id] : [], pedidoPor: d.created_by_name, tipo: `Arte · ${formatosLabel(d)}`, title: designTitle({ ...d, clients: one(d.clients as Cli) }),
       cliente: one(d.clients as Cli)?.name ?? 'Cliente', para: d.designer_name || 'Design', due: d.due_date, entregue: d.delivered_at, criado: d.created_at,
       estado: estado(['aguardando', 'fazendo'].includes(d.status), d.status === 'revisao', d.status === 'entregue'),
-      status: d.status === 'aguardando' ? `Na fila de ${d.designer_name}` : d.status === 'fazendo' ? `${d.designer_name} está fazendo` : d.status === 'revisao' ? 'Arte pronta · falta conferir' : d.status === 'entregue' ? (d.post_id ? 'Com o cliente' : 'Entregue') : 'Cancelada',
+      status: d.status === 'aguardando' ? `Na fila de ${d.designer_name}` : d.status === 'fazendo' ? `${d.designer_name} está fazendo` : d.status === 'revisao' ? 'Arte pronta · falta conferir' : d.status === 'entregue' ? (d.post_id ? 'Com o cliente' : d.passado_para ? 'Passada adiante' : 'Entregue · falta mandar ao cliente') : 'Cancelada',
       late: ['aguardando', 'fazendo'].includes(d.status) && isLate(d.due_date, today),
     });
   }

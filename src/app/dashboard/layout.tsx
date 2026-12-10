@@ -17,7 +17,7 @@ import { ensureFixos, loadPedidoCounts } from '@/lib/pedidos-roteiro-server';
 import { loadUnseenFeedback } from '@/lib/desempenho-server';
 import { loadDesignCounts } from '@/lib/design-server';
 import { loadPlanCounts } from '@/lib/planejamento-server';
-import { loadNaoLidas, loadSubiCounts } from '@/lib/demandas-server';
+import { loadBatePapo, loadConcluidas, loadNaoLidas, loadSubiCounts } from '@/lib/demandas-server';
 import type { TeamRole } from '@/lib/types';
 import { loadNumerosNovos } from '@/lib/numeros-aviso';
 import { loadNovidades } from '@/lib/novidades-server';
@@ -143,7 +143,21 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const revisa = view.sections.includes('alteracoes');
   const estrategista = !view.owner && view.sections.includes('relatorios');
   // todo mundo tem o sininho: as tarefas de hoje (e atrasadas) aparecem em "Para você"
-  const novidades = await loadNovidades(supabase, view.id, view.name, !!view.owner, revisa, estrategista).catch(() => null);
+  // Kim e João: na entrada, o que a equipe concluiu nas últimas 72 horas (em ordem), para nada passar sem ver
+  const concluidas72 = reviewerView
+    ? await loadConcluidas(supabase, todayYMD(), new Date(Date.now() - 72 * 3600e3).toISOString())
+      .then((r) => r.rows.slice(0, 60).map((x) => ({
+        key: `${x.kind}:${x.id}`, quando: x.entregue!, quem: x.para, cliente: x.cliente, tipo: x.tipo, status: x.status, conferir: x.estado === 'conferir',
+        titulo: x.title.startsWith(x.cliente) ? x.title.slice(x.cliente.length).replace(/^ · /, '') || x.title : x.title,
+        href: x.kind === 'alteracao' ? '/dashboard/alteracoes' : `/dashboard/demandas?aba=fazer&abrir=${x.kind}:${x.id}`,
+      })), () => [])
+    : [];
+  // aba Bate-papo do sininho: mensagens que chegaram nas demandas (tarefas, roteiros, artes…)
+  const [novidades0, conversas] = await Promise.all([
+    loadNovidades(supabase, view.id, view.name, !!view.owner, revisa, estrategista).catch(() => null),
+    loadBatePapo(supabase, view.id).catch(() => []),
+  ]);
+  const novidades = novidades0 ? { ...novidades0, conversas } : conversas.length ? { items: [], visto: null, conversas } : null;
 
   // ranking: quem participa (o link no menu) e o aviso da pessoa no "Bom dia"
   const rankingIds = await supabase.from('profiles').select('id').eq('ranking', true)
@@ -197,7 +211,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           tutorial: !!doer.does_changes && !doer.tutorial_demandas_at && view.id === real.id,
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
-        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} rankingAviso={rankingAviso} radar={radar} rankingNav={rankingNav} bitrixAviso={bitrixAviso} tour={tour}
+        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} concluidas72={concluidas72} rankingAviso={rankingAviso} radar={radar} rankingNav={rankingNav} bitrixAviso={bitrixAviso} tour={tour}
         extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length + tarefasN, reunioes: rascunhosN }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
       </FotosProvider>
