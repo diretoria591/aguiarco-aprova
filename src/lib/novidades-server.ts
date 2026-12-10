@@ -24,8 +24,11 @@ export async function loadParaRevisar(supabase: SupabaseClient): Promise<Novidad
   ]);
   const out: Novidade[] = [];
   const cli = (c: Cli, alt?: string | null) => one(c)?.name ?? (alt || 'cliente');
+  // cada item abre a própria demanda (alteração de post: em Alterações)
+  const KIND: Record<string, string> = { t: 'roteiro', a: 'design', f: 'perfil' };
   const add = (id: string, quando: string, quem: string | null | undefined, oque: string, fim = 'revise') =>
-    out.push({ id: `rev-${id}`, quando, texto: `${firstName(quem || 'A equipe')} entregou ${oque} · ${fim}`, href: CONFERIR, revisar: true });
+    out.push({ id: `rev-${id}`, quando, texto: `${firstName(quem || 'A equipe')} entregou ${oque} · ${fim}`, revisar: true,
+      href: KIND[id[0]] ? `/dashboard/demandas?aba=fazer&abrir=${KIND[id[0]]}:${id.slice(1)}` : id[0] === 'l' ? '/dashboard/alteracoes' : CONFERIR });
   for (const r of (rot.data ?? []) as { id: string; tipo: string; assignee_name: string | null; delivered_at: string | null; created_at: string; clients: Cli }[])
     add(`t${r.id}`, r.delivered_at ?? r.created_at, r.assignee_name, `${TXT[r.tipo] ?? 'o texto'} de ${cli(r.clients)}`);
   for (const r of (des.data ?? []) as { id: string; designer_name: string | null; delivered_at: string | null; created_at: string; clients: Cli }[])
@@ -38,7 +41,7 @@ export async function loadParaRevisar(supabase: SupabaseClient): Promise<Novidad
     add(`l${r.id}`, ult?.done_at ?? r.created_at, ult?.name, `a alteração de ${cli(r.clients)}`);
   }
   for (const r of (pla.data ?? []) as { id: string; assignee_name: string | null; delivered_at: string | null; created_at: string; clients: Cli }[])
-    out.push({ id: `rev-p${r.id}`, quando: r.delivered_at ?? r.created_at, texto: `${firstName(r.assignee_name || 'A estrategista')} entregou o planejamento de ${cli(r.clients)} · falta apresentar`, href: '/dashboard/planejamento', revisar: true });
+    out.push({ id: `rev-p${r.id}`, quando: r.delivered_at ?? r.created_at, texto: `${firstName(r.assignee_name || 'A estrategista')} entregou o planejamento de ${cli(r.clients)} · falta apresentar`, href: `/dashboard/demandas?aba=fazer&abrir=planejamento:${r.id}`, revisar: true });
   return out.sort((a, b) => b.quando.localeCompare(a.quando));
 }
 

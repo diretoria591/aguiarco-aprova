@@ -15,11 +15,9 @@ type Filtro = 'andamento' | 'conferir' | 'concluidas' | 'todas';
 
 /** Onde a demanda é conferida/acompanhada (dentro de Demandas sempre que dá). */
 function hrefFor(r: DemandaRow, reviewer: boolean) {
-  if (!reviewer) return `/dashboard/demandas?aba=fazer&abrir=${r.kind}:${r.id}`;
-  if (r.estado === 'conferir' && r.kind !== 'alteracao') return '/dashboard/demandas?aba=conferir';
-  if (r.kind === 'alteracao') return '/dashboard/alteracoes';
-  if (r.kind === 'planejamento') return '/dashboard/planejamento';
-  return '/dashboard/demandas?aba=equipe';
+  // Kim e João: alteração de post se confere em Alterações; o resto abre a própria demanda, inteira (com o que foi entregue)
+  if (reviewer && r.kind === 'alteracao') return '/dashboard/alteracoes';
+  return `/dashboard/demandas?aba=fazer&abrir=${r.kind}:${r.id}`;
 }
 
 /** Sem acento e minúsculo, para a busca achar "Valeria" em "Valéria". */

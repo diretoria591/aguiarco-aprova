@@ -70,7 +70,7 @@ export type ShellExtra = {
   reunioes?: number;
 } | null;
 
-export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], rankingNav = false, bitrixAviso = false, tour = null }: {
+export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], rankingNav = false, bitrixAviso = false, tour = null, concluidas72 = [] }: {
   lembretes?: { month: string; items: { title: string; theme: string }[] } | null;
   /** reuniões com sugestões de demanda esperando revisão */
   reunioes?: { id: string; titulo: string; n: number }[];
@@ -88,6 +88,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   bitrixAviso?: boolean;
   /** mini tutorial das novidades (uma vez) */
   tour?: TourInfo | null;
+  /** Kim e João: concluídas pela equipe nas últimas 72 horas (na página de entrada) */
+  concluidas72?: Concluida72[];
   feedbacks?: { id: string; client_id: string; cliente: string; author: string; body: string; at: string }[];
   children: ReactNode; queueCount?: number; cobrarCount?: number; tasks?: ShellTasks; team?: TeamOption[] | null; pautas?: ShellPauta[]; entregas?: ShellEntregas; alt?: ShellAlt | null;
 }) {
@@ -246,6 +248,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
         {section !== 'ranking' && <RankingBanner data={rankingAviso} name={firstName(me.viewingAs?.name ?? me.name)} profileId={me.viewingAs?.id ?? me.id} viewing={!!me.viewingAs} />}
         {section !== 'entregas' && <EntregasBanner data={entregas} name={firstName(me.viewingAs?.name ?? me.name)} />}
         <RevisarBanner items={novidades?.items.filter((i) => i.revisar) ?? []} name={firstName(me.viewingAs?.name ?? me.name)} />
+        {path === home && <Concluidas72 items={concluidas72} />}
         <HelloBanner alt={alt} name={firstName(me.viewingAs?.name ?? me.name)} section={section}
           greeted={!!entregas && section !== 'entregas'} />
         <RoteirosBanner data={alt?.roteiros ?? null} name={firstName(me.viewingAs?.name ?? me.name)} section={section} />
@@ -434,6 +437,39 @@ function RevisarBanner({ items, name }: { items: Novidades['items']; name: strin
         <Link className="btn sm" href="/dashboard/demandas?aba=conferir">Conferir agora</Link>
       </div>
     </div>
+  );
+}
+
+export type Concluida72 = { key: string; quando: string; quem: string; cliente: string; tipo: string; titulo: string; status: string; conferir: boolean; href: string };
+
+/**
+ * Kim e João, na entrada: tudo o que a equipe concluiu nas últimas 72 horas, do mais recente para o mais antigo.
+ * Cada linha abre a demanda inteira (com o que foi entregue) e diz o próximo passo (conferir, mandar ao cliente…).
+ */
+function Concluidas72({ items }: { items: Concluida72[] }) {
+  const [mais, setMais] = useState(false);
+  if (!items.length) return null;
+  const vis = mais ? items : items.slice(0, 6);
+  const hora = (iso: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)).replace('.', '');
+  return (
+    <section className="card c72" aria-label="Concluídas nas últimas 72 horas">
+      <div className="c72-top">
+        <b><Icon name="check" />Concluídas nas últimas 72 horas <span className="muted">· {items.length}</span></b>
+        <Link className="small" href="/dashboard/demandas?aba=concluidas">Ver mais dias</Link>
+      </div>
+      <ol className="c72-lista">
+        {vis.map((i) => (
+          <li key={i.key}>
+            <Link href={i.href} className="c72-item">
+              <span className="c72-quando" suppressHydrationWarning>{hora(i.quando)}</span>
+              <span className="c72-o-que"><b>{i.quem}</b> concluiu <b>{i.titulo}</b><small className="muted"> · {i.cliente} · {i.tipo}</small></span>
+              <span className={`status ${i.conferir ? 'alt-rev' : /falta/i.test(i.status) ? 'atraso' : 'aprovado'}`}>{i.status}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+      {items.length > 6 && <button type="button" className="linklike small" onClick={() => setMais(!mais)}>{mais ? 'Ver menos' : `Ver as outras ${items.length - 6}`}</button>}
+    </section>
   );
 }
 

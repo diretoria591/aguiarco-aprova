@@ -192,7 +192,7 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
       kind: 'design', id: d.id, paraIds: d.profile_id ? [d.profile_id] : [], pedidoPor: d.created_by_name, tipo: `Arte · ${formatosLabel(d)}`, title: designTitle({ ...d, clients: one(d.clients as Cli) }),
       cliente: one(d.clients as Cli)?.name ?? 'Cliente', para: d.designer_name || 'Design', due: d.due_date, entregue: d.delivered_at, criado: d.created_at,
       estado: estado(['aguardando', 'fazendo'].includes(d.status), d.status === 'revisao', d.status === 'entregue'),
-      status: d.status === 'aguardando' ? `Na fila de ${d.designer_name}` : d.status === 'fazendo' ? `${d.designer_name} está fazendo` : d.status === 'revisao' ? 'Arte pronta · falta conferir' : d.status === 'entregue' ? (d.post_id ? 'Com o cliente' : 'Entregue') : 'Cancelada',
+      status: d.status === 'aguardando' ? `Na fila de ${d.designer_name}` : d.status === 'fazendo' ? `${d.designer_name} está fazendo` : d.status === 'revisao' ? 'Arte pronta · falta conferir' : d.status === 'entregue' ? (d.post_id ? 'Com o cliente' : d.passado_para ? 'Passada adiante' : 'Entregue · falta mandar ao cliente') : 'Cancelada',
       late: ['aguardando', 'fazendo'].includes(d.status) && isLate(d.due_date, today),
     });
   }

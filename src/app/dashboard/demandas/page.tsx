@@ -111,6 +111,29 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
     const artesF = (minhasArtes.data ?? []).map((r) => normDesign(r as Record<string, unknown>));
     const planos = (meusPlanos.data ?? []) as Planejamento[];
     const perfis = (perfilRes.data ?? []) as PerfilPedido[];
+    // Kim e João abrem a demanda de qualquer pessoa (vinda do quadro, do Conferir, das Concluídas ou do sininho),
+    // mesmo entregue: a demanda inteira, com o que foi entregue e os botões de conferir / enviar ao cliente
+    if (reviewer) {
+      const tem = new Set([
+        ...artesF.map((d) => `design:${d.id}`), ...artes.rows.map((d) => `design:${d.id}`), ...planos.map((x) => `planejamento:${x.id}`),
+        ...perfis.map((x) => `perfil:${x.id}`), ...tarefas.map((t) => `tarefa:${t.id}`),
+        ...[...roteiros.rows, ...roteiros.asked, ...entregues].map((r) => `roteiro:${r.id}`),
+      ]);
+      const falta = (k: string) => foco.filter((x) => x.startsWith(`${k}:`) && !tem.has(x)).map((x) => x.slice(k.length + 1));
+      const [d, pl, pe, ta, ro] = await Promise.all([
+        falta('design').length ? supabase.from('design_pedidos').select(DESIGN_SELECT).in('id', falta('design')) : null,
+        falta('planejamento').length ? supabase.from('planejamentos').select(PLAN_SELECT).in('id', falta('planejamento')) : null,
+        falta('perfil').length ? supabase.from('perfil_pedidos').select('*, clients(id, name, logo_url)').in('id', falta('perfil')) : null,
+        falta('tarefa').length ? supabase.from('tarefas').select('id, titulo, descricao, due_date, status, origem, created_by_name, client_id, msg_cliente, acao, link, clients(name, whatsapp), rotinas(tipo)').in('id', falta('tarefa')) : null,
+        falta('roteiro').length ? supabase.from('roteiro_pedidos').select('*, clients(id, name, logo_url)').in('id', falta('roteiro')) : null,
+      ]);
+      artesF.push(...(d?.data ?? []).map((r) => normDesign(r as Record<string, unknown>)));
+      planos.push(...((pl?.data ?? []) as Planejamento[]));
+      perfis.push(...((pe?.data ?? []) as PerfilPedido[]));
+      tarefas.push(...((ta?.data ?? []) as unknown as (Tarefa & { client_id: string | null; clients: { name: string } | { name: string }[] | null; rotinas: { tipo: string } | { tipo: string }[] | null })[])
+        .map((t) => ({ ...t, clients: Array.isArray(t.clients) ? t.clients[0] ?? null : t.clients, rotinas: Array.isArray(t.rotinas) ? t.rotinas[0] ?? null : t.rotinas })));
+      roteiros.asked.push(...((ro?.data ?? []) as PedidoRoteiro[]));
+    }
     const agendarGrupos = agruparAgendar(rotina.agendar);
     const f = <T,>(list: T[], key: (x: T) => string) => list.filter((x) => focoSet.has(key(x)));
     const fRot = (list: { id: string }[]) => f(list, (r) => `roteiro:${r.id}`);

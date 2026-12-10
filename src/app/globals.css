@@ -1595,3 +1595,16 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 /* edição de vídeo: tarja de alteração pedida */
 .ed-alt{margin-top:8px;padding:10px 12px;border-radius:10px;background:#FDE3E1;border:1px solid #E8A39C;color:#8E1B1B;font-size:13.5px;line-height:1.45}
 .ed-alt .rt-link{color:#8E1B1B;text-decoration:underline}
+
+/* entrada da Kim e do João: concluídas nas últimas 72 horas */
+.c72{padding:14px 16px;margin-bottom:16px;display:grid;gap:8px}
+.c72-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.c72-top b{display:inline-flex;align-items:center;gap:8px;font-size:14.5px}
+.c72-top svg{width:17px;height:17px;color:var(--ok)}
+.c72-lista{list-style:none;margin:0;padding:0;display:grid}
+.c72-lista li+li{border-top:1px solid var(--line-2)}
+.c72-item{display:grid;grid-template-columns:118px 1fr auto;gap:12px;align-items:center;padding:9px 6px;color:var(--ink);text-decoration:none;font-size:13.5px;border-radius:8px}
+.c72-item::after{content:none!important}
+.c72-item:hover{background:var(--sand-3)}
+.c72-quando{color:var(--muted);font-size:12px;text-transform:capitalize}
+@media (max-width:640px){.c72-item{grid-template-columns:1fr}.c72-item .status{justify-self:start}}
