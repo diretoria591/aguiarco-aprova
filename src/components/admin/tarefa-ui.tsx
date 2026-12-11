@@ -108,7 +108,9 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
           </div>
         )}
         {t.acao === 'enviar_cliente' && <EnviarCliente t={t} ctx={ctx} today={today} temCliente={!!clienteFull} onEnviar={() => setEnviar(true)} />}
-        {t.acao === 'legenda_capa' && <LegendaCapa t={t} />}
+        {t.acao === 'legenda_capa' && (t.status === 'concluido'
+          ? <div className="alt-ask small">Legenda e capa já entregues. O envio para o cliente aprovar fica na demanda <b>“Enviar para o cliente aprovar”</b> de {t.created_by_name.split(' ')[0] || 'quem pediu'}.</div>
+          : <LegendaCapa t={t} />)}
         {/* legenda e capa: entrega pelo botão próprio; enviar ao cliente: só conclui quando o vídeo vai para o cliente
             (um "Feito" aqui fechava a demanda e a entrega da social não tinha para onde voltar) */}
         {t.acao === 'legenda_capa' || t.acao === 'enviar_cliente' ? null : entrega !== null ? (
