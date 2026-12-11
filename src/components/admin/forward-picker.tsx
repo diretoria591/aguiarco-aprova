@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
 import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { DayStrip } from '@/components/admin/alteracoes-ui';
 import { addDays, dayLabel, doerName, dueWarnings, worksOn, type Doer, type DueWarning } from '@/lib/alteracoes';
 import { forwardAlteracao } from '@/app/dashboard/alteracoes/actions';
 import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
-import { diaCheio } from '@/lib/carga';
+import { cargaParaAlteracao, diaCheio } from '@/lib/carga';
 
 /** Escolher quem faz a alteração (1ª pessoa e, se quiser, a 2ª) e o prazo de cada uma. */
 
@@ -25,7 +26,15 @@ export function ForwardPicker({ postId, publish, doers, today, onDone }: { postI
   const pa = doers.find((d) => d.id === a) ?? null;
   const pb = doers.find((d) => d.id === b) ?? null;
   // limite de demandas por dia: a sugestão pula o dia cheio; dia cheio só vai como "Muito urgente"
-  const carga = useCarga(doers.map((d) => d.id));
+  // alterações do mesmo cliente no mesmo dia contam como 1: a carga já desconta os dias em que a pessoa tem alteração dele
+  const [clientId, setClientId] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    createClient().from('posts').select('client_id').eq('id', postId).maybeSingle()
+      .then(({ data }) => { if (vivo) setClientId((data as { client_id: string | null } | null)?.client_id ?? null); });
+    return () => { vivo = false; };
+  }, [postId]);
+  const carga = cargaParaAlteracao(useCarga(doers.map((d) => d.id)), clientId);
   const [urgente, setUrgente] = useState(false);
   const cheioA = !!pa && diaCheio(carga, pa.id, dueA);
   const cheioB = !!pb && diaCheio(carga, pb.id, dueB);

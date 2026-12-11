@@ -1,6 +1,7 @@
 /*
  * Limite de demandas por dia: cada pessoa tem um máximo de entregas no mesmo dia (perfil, aba Equipe).
- * Contam alterações, pedidos de texto, artes e planejamentos ainda abertos, pelo prazo; cada pedido vale 1.
+ * Contam alterações, pedidos de texto, artes e planejamentos ainda abertos, pelo prazo; cada pedido vale 1,
+ * menos as alterações: as do mesmo cliente no mesmo dia valem 1 (5 posts da Valéria no mesmo dia = 1 demanda).
  * Dia cheio fica bloqueado, a não ser que quem passa marque "Muito urgente".
  */
 import { addDays, dayLabel } from './alteracoes';
@@ -12,6 +13,8 @@ export type Carga = {
   trab?: Record<string, number[]>;
   /** para quem delegar quando a semana está cheia (nome) */
   backup?: Record<string, string | null>;
+  /** clientes que já têm alteração com a pessoa em cada dia (alterações do mesmo cliente no mesmo dia contam como 1) */
+  alt?: Record<string, Record<string, string[]>>;
 };
 export const CARGA_VAZIA: Carga = { max: {}, dias: {} };
 
@@ -39,6 +42,20 @@ export function semanaCheia(c: Carga, id: string | null | undefined, ymd: string
 }
 
 export const naDia = (c: Carga, id: string, ymd: string) => c.dias[id]?.[ymd] ?? 0;
+
+/**
+ * Carga vista por quem vai passar mais uma alteração deste cliente: nos dias em que a pessoa já tem
+ * alteração dele, essa nova não soma (entra no mesmo grupo), então o dia conta um a menos.
+ */
+export function cargaParaAlteracao(c: Carga, clientId: string | null | undefined): Carga {
+  if (!clientId || !c.alt) return c;
+  const dias: Carga['dias'] = {};
+  for (const [id, porDia] of Object.entries(c.dias)) {
+    dias[id] = { ...porDia };
+    for (const [d, cls] of Object.entries(c.alt[id] ?? {})) if (cls.includes(clientId)) dias[id][d] = Math.max(0, (dias[id][d] ?? 0) - 1);
+  }
+  return { ...c, dias };
+}
 /** O dia já está no limite da pessoa? */
 export const diaCheio = (c: Carga, id: string | null | undefined, ymd: string | null | undefined) => {
   if (!id || !ymd) return false;
