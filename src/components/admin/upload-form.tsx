@@ -166,11 +166,19 @@ export function UploadForm({
   const [after, setAfter] = useState<After>('cliente');
   const validate = !!direct && after === 'agendar';
   /** material novo: vai direto para o cliente ou passa antes por uma alteração da equipe */
-  const [dest, setDest] = useState<'cliente' | 'equipe'>('cliente');
+  // cliente com aprovação interna (ex.: JAH): post já vem aprovado; vídeo vai para o cliente aprovar
+  const ehVideo = (t: PostFormat) => t === 'reels' || t === 'video';
+  const [dest, setDestRaw] = useState<'cliente' | 'equipe' | 'aprovado'>(client.aprovacao_interna && !ehVideo(material?.format ?? preset?.format ?? 'carrossel') ? 'aprovado' : 'cliente');
+  const [destTocado, setDestTocado] = useState(false);
+  const setDest = (d: 'cliente' | 'equipe' | 'aprovado') => { setDestRaw(d); setDestTocado(true); };
+  useEffect(() => {
+    if (client.aprovacao_interna && !destTocado) setDestRaw(ehVideo(type) ? 'cliente' : 'aprovado');
+  }, [type]); // eslint-disable-line react-hooks/exhaustive-deps
   const [teamAsk, setTeamAsk] = useState('');
   /** depois de salvar com "equipe": escolher quem faz ali mesmo */
   const [fwd, setFwd] = useState<{ id: string; publish: string | null; doers: Doer[] } | null>(null);
   const toTeam = !isVersion && dest === 'equipe';
+  const jaAprovado = !isVersion && dest === 'aprovado';
 
   function validFiles(list: FileList | null) {
     const ok: File[] = [];
@@ -356,10 +364,16 @@ export function UploadForm({
           setFwd({ id: post.id, publish: scheduled, doers });
           return;
         }
-        await supabase.from('activity_logs').insert({
-          client_id: client.id, post_id: post.id, type: 'enviado', actor: me.name, action_text: `${me.name} enviou ${title}`,
-        });
-        toast('Material enviado para aprovação');
+        if (jaAprovado) {
+          const { error: e3 } = await supabase.rpc('team_approve_internal', { p_post_id: post.id });
+          if (e3) throw e3;
+          toast('Salvo como aprovado pela Aguiar&Co: já está na fila de agendamento');
+        } else {
+          await supabase.from('activity_logs').insert({
+            client_id: client.id, post_id: post.id, type: 'enviado', actor: me.name, action_text: `${me.name} enviou ${title}`,
+          });
+          toast('Material enviado para aprovação');
+        }
       } else if (stage) {
         // guarda os arquivos novos à parte: o conteúdo só muda no "Tudo certo" da revisão
         const rows = await uploadAll(material.id, true, items);
@@ -520,7 +534,7 @@ export function UploadForm({
         <>
           <button className="btn line" onClick={onClose} disabled={busy}>Cancelar</button>
           <button className="btn" onClick={submit} disabled={busy}>
-            <Icon name={stage || validate ? 'check' : toTeam ? 'edit' : 'send'} />{stage ? stage.submitLabel : validate ? 'Validar e mandar para agendar' : direct ? 'Reenviar para o cliente aprovar' : isVersion ? 'Enviar nova versão' : toTeam ? 'Salvar e pedir alteração' : 'Enviar para aprovação'}
+            <Icon name={stage || validate ? 'check' : toTeam ? 'edit' : 'send'} />{stage ? stage.submitLabel : validate ? 'Validar e mandar para agendar' : direct ? 'Reenviar para o cliente aprovar' : isVersion ? 'Enviar nova versão' : toTeam ? 'Salvar e pedir alteração' : jaAprovado ? 'Salvar aprovado e mandar agendar' : 'Enviar para aprovação'}
           </button>
         </>
       }
@@ -724,6 +738,11 @@ export function UploadForm({
                 <button type="button" role="radio" className={`person${dest === 'cliente' ? ' on' : ''}`} aria-checked={dest === 'cliente'} onClick={() => setDest('cliente')}>
                   <b>Enviar para o cliente aprovar{dest === 'cliente' ? ' ✓' : ''}</b><span>o cliente já vê no link</span>
                 </button>
+                {client.aprovacao_interna && (
+                  <button type="button" role="radio" className={`person${dest === 'aprovado' ? ' on' : ''}`} aria-checked={dest === 'aprovado'} onClick={() => setDest('aprovado')}>
+                    <b>Já aprovado pela Aguiar&Co{dest === 'aprovado' ? ' ✓' : ''}</b><span>vai direto para agendar; o cliente só vê no link</span>
+                  </button>
+                )}
                 <button type="button" role="radio" className={`person${dest === 'equipe' ? ' on' : ''}`} aria-checked={dest === 'equipe'} onClick={() => setDest('equipe')}>
                   <b>Pedir alteração para a equipe{dest === 'equipe' ? ' ✓' : ''}</b><span>o cliente só vê depois da sua revisão</span>
                 </button>

@@ -549,12 +549,17 @@ function PostCard({
             {long && !expanded && <button className="more" onClick={() => setExpanded(true)}>ver legenda completa</button>}
           </>
         )}
-        {m.status === 'approved' && (
+        {m.status === 'approved' && (m.aprovado_interno ? (
+          <div className="decision aprovado" suppressHydrationWarning>
+            <Icon name="check" />
+            <div>Aprovado pela Aguiar&amp;Co{m.scheduled_at ? ' · já agendado' : ' · vamos agendar'}{m.publish_at ? ` para ${fmtDate(m.publish_at)}` : ''}</div>
+          </div>
+        ) : (
           <div className="decision aprovado" suppressHydrationWarning>
             <Icon name="check" />
             <div>Aprovado{m.decided_by ? ` por ${m.decided_by}` : ''} · {fmtDate(m.decided_at)}</div>
           </div>
-        )}
+        ))}
         {m.status === 'rejected' && (
           <div className="decision reprovado"><Icon name="x" /><div>Você reprovou este conteúdo · ele não será publicado.</div></div>
         )}
@@ -564,7 +569,9 @@ function PostCard({
       </div>
       <Baixar mats={materialsOf(m)} />
       <div className="pactions">
-        {m.status === 'approved' ? (
+        {m.status === 'approved' && m.aprovado_interno ? (
+          <span style={{ gridColumn: 'span 2' }} className="small muted">Só para você acompanhar: este post já foi aprovado e é agendado pela nossa equipe.</span>
+        ) : m.status === 'approved' ? (
           <button className="btn line" style={{ gridColumn: 'span 2' }} onClick={() => toggle('changes')}><Icon name="edit" />Precisa mudar algo?</button>
         ) : m.status === 'rejected' ? (
           <button className="btn line" style={{ gridColumn: 'span 2' }} onClick={approve} disabled={busy}><Icon name="check" />Mudei de ideia: aprovar</button>

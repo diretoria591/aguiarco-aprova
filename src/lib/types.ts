@@ -9,6 +9,8 @@ export interface Client {
   collab_ig?: string | null;
   /** aviso fixo para quem agenda os posts deste cliente (ex.: fuso, localização) */
   aviso_agendar?: string | null;
+  /** outra agência faz os posts e a Aguiar&Co aprova: no envio, "Já aprovado pela Aguiar&Co" vem marcado */
+  aprovacao_interna?: boolean;
   name: string;
   logo_url: string | null;
   logo_path: string | null;
@@ -76,6 +78,8 @@ export interface Comment {
 
 export interface Post {
   id: string;
+  /** aprovado pela Aguiar&Co (não pelo cliente): o cliente só vê no link */
+  aprovado_interno?: boolean;
   aviso?: boolean | null;
   recado_cliente?: string | null;
   client_id: string;
