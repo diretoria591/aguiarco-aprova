@@ -26,6 +26,7 @@ export type DesignData = {
   legendas?: PedidoRoteiro[];
 };
 import { cancelPedido, concluirPedido, savePedido, sendBackPedido } from '../roteiros/pedidos/actions';
+import { TextoGrifo } from '@/components/texto-grifo';
 
 /**
  * Pedidos de texto em Minhas demandas: o que a pessoa tem para escrever, o que ela pediu
@@ -165,7 +166,7 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
             : p.status === 'revisao' ? <span className="status alt-rev">{p.peer ? `Com ${p.created_by_name || 'quem pediu'}` : 'Em revisão'} · entregue {fmtDate(p.delivered_at)}</span>
             : <span className="status aprovado">{p.status === 'enviado' ? 'Enviado ao cliente' : 'Concluído'} · entregue {fmtDate(p.delivered_at)}</span>}
         </div>
-        {doing && p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> {p.back_note}</div>}
+        {doing && p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> <Linkify text={p.back_note} /></div>}
         {doing && lerGrupo(p) && (
           <div className="alerta-grupo" role="alert"><b>⚠️ Atenção: leia o grupo com o cliente</b> antes de começar. Lá estão os pedidos, as datas e as novidades do cliente que precisam entrar.</div>
         )}
@@ -270,7 +271,7 @@ function PedidoFeitoCard({ p, today }: { p: PedidoRoteiro; today: string }) {
         ))}
         {back !== null && (
           <div className="field" style={{ marginBottom: 0 }}><label>O que precisa ajustar?</label>
-            <textarea className="textarea" value={back} onChange={(e) => setBack(e.target.value)} autoFocus />
+            <TextoGrifo value={back} onChange={setBack} autoFocus />
           </div>
         )}
         <div className="row">
