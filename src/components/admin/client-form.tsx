@@ -79,6 +79,7 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
       instagram: normalizeIg(f.instagram || ''),
       collab_ig: f.collab_ig?.trim() ? normalizeIg(f.collab_ig) : null,
       aviso_agendar: (f.aviso_agendar || '').trim() || null,
+      aprovacao_interna: f.aprovacao_interna === 'on',
       segment,
       revision_limit: Math.min(20, Math.max(0, Math.round(Number(f.revision_limit)) || 0)),
       ...(clientType ? { client_type: clientType } : {}),
@@ -376,6 +377,10 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
           <input className="input" id="cf-collab" name="collab_ig" defaultValue={client?.collab_ig ?? ''} placeholder="@marca" autoComplete="off" />
           <span className="hint">Todo post deste cliente vai com convite de collab para esse perfil. O cliente vê o aviso no link e quem agenda recebe o lembrete.</span>
         </div>
+        <label className="sc-conf" style={{ alignItems: 'flex-start' }}>
+          <input type="checkbox" name="aprovacao_interna" defaultChecked={!!client?.aprovacao_interna} />
+          <span>Aprovação pela Aguiar&Co <span className="muted">(outra agência faz os posts e nós aprovamos: no envio, “Já aprovado pela Aguiar&Co” vem marcado, menos em vídeos; o cliente só vê no link)</span></span>
+        </label>
         <div className="field">
           <label htmlFor="cf-aviso-ag">Aviso para quem agenda <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
           <textarea className="input" id="cf-aviso-ag" name="aviso_agendar" rows={3} defaultValue={client?.aviso_agendar ?? ''} placeholder="Ex.: cliente mora em outro fuso, agendar em horário de Brasília…" />

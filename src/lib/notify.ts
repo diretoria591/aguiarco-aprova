@@ -219,13 +219,14 @@ export function approvalEmail(
 
   const subject = wa
     ? `${cname} aprovou “${post.title}” pelo WhatsApp: leia a observação antes de agendar`
+    : post.aprovado_interno ? `Aguiar&Co aprovou “${post.title}” (${cname}), pronto para agendar`
     : `${cname} aprovou “${post.title}”, pronto para agendar`;
   const html = `<!doctype html><html><body style="margin:0;background:#F7F6F4;font-family:Poppins,Arial,sans-serif;color:#2C2C2C">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F7F6F4;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #E8E4E0;border-radius:14px;overflow:hidden">
 <tr><td style="background:#2C2C2C;color:#ffffff;padding:20px 24px;font-size:20px;font-weight:300">Aguiar<b style="font-weight:600">&amp;co</b> <span style="font-size:11px;letter-spacing:3px;color:#E1CABA;margin-left:8px">APROVA</span></td></tr>
 <tr><td style="padding:24px;font-size:15px;line-height:1.55">
-<p style="margin:0 0 12px"><b>${esc(cname)}</b> aprovou um conteúdo. Ele já está na fila de agendamento.</p>
+<p style="margin:0 0 12px">${post.aprovado_interno ? `A Aguiar&amp;Co aprovou um conteúdo de <b>${esc(cname)}</b> (aprovação recebida por e-mail).` : `<b>${esc(cname)}</b> aprovou um conteúdo.`} Ele já está na fila de agendamento.</p>
 <p style="margin:0 0 4px;font-size:12px;color:#8C8781;text-transform:uppercase;letter-spacing:1px">${esc(fmt)}</p>
 <p style="margin:0 0 6px;font-size:17px;font-weight:600">${esc(post.title)}</p>
 <p style="margin:0 0 16px;font-size:13px;color:#8C8781">${due ? `Publicação prevista: <b style="color:#2C2C2C">${esc(due)}</b> · ` : ''}Aprovado por ${esc(post.decided_by ?? 'cliente')}</p>
@@ -244,7 +245,7 @@ ${matLinks ? `<p style="margin:0 0 8px;font-size:12px;color:#555250;font-weight:
 </td></tr></table></body></html>`;
 
   const text = [
-    `${cname} aprovou “${post.title}” (${fmt}). Já está na fila de agendamento.`,
+    `${post.aprovado_interno ? `A Aguiar&Co aprovou “${post.title}” de ${cname}` : `${cname} aprovou “${post.title}”`} (${fmt}). Já está na fila de agendamento.`,
     due ? `Publicação prevista: ${due}` : '',
     note ? `\n${wa ? 'ATENÇÃO: COMBINADO COM O CLIENTE PELO WHATSAPP. AGENDE EXATAMENTE ASSIM:' : 'ANTES DE AGENDAR, LEIA:'}\n${note}` : '',
     beauty ? `\nANTES DE PUBLICAR, FAÇA AS MARCAÇÕES:\n1. Marque a profissional que fez o procedimento: ${post.featured_professional || 'confira no material quem fez e marque'}\n2. Marque também o cliente: ${client?.instagram || 'procure o @ do cliente no Instagram e marque'}` : '',
