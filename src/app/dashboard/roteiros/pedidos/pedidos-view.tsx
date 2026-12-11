@@ -15,6 +15,7 @@ import { PedirTexto } from '@/components/admin/pedir-texto';
 import { Conversa } from '@/components/admin/conversa';
 import { EditarBtn } from '@/components/admin/editar-demanda';
 import { cancelPedido, concluirPedido, deleteFixo, equipeParaPassar, passarPedido, saveFixo, sendBackPedido, sendPedidoToClient } from './actions';
+import { TextoGrifo } from '@/components/texto-grifo';
 
 export type PedidosAba = 'pedir' | 'revisar' | 'equipe' | 'enviados' | 'fixos';
 type C = { id: string; name: string; videos: number | null; pontual: boolean };
@@ -166,7 +167,7 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
         ))}
         {back !== null && (
           <div className="field" style={{ marginBottom: 0 }}><label>O que precisa ajustar?</label>
-            <textarea className="textarea" value={back} onChange={(e) => setBack(e.target.value)} autoFocus />
+            <TextoGrifo value={back} onChange={setBack} autoFocus />
           </div>
         )}
         {passar && (
@@ -239,7 +240,7 @@ function EquipeCard({ p, today }: { p: PedidoRoteiro; today: string }) {
         <Head p={p} status={<span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(p.due_date)}` : p.due_date ? `Prazo ${dayLabel(p.due_date)}` : 'Sem prazo'}</span>} />
         <div className="small muted">{feitos ? `Rascunho: ${feitos} de ${p.quantidade}` : 'Ainda não começou'}{p.peer ? ` · pedido entre a equipe (volta para ${p.created_by_name})` : ''}</div>
         {p.briefing && <div className="alt-ask"><b>Briefing:</b> <Linkify text={p.briefing} /></div>}
-        {p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> {p.back_note}</div>}
+        {p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> <Linkify text={p.back_note} /></div>}
         <div className="row"><EditarBtn kind="roteiro" id={p.id} /><CancelBtn id={p.id} /></div>
         <Conversa kind="roteiro" id={p.id} label={`Bate-papo com ${(p.assignee_name || 'quem escreve').split(' ')[0]}`} />
       </div>

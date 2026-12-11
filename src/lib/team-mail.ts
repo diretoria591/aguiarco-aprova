@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { sendResendEmail } from './ideias-email';
 import { writerName } from './pedidos-roteiro';
+import { textoRicoHtml } from './texto-rico';
 
 /* E-mail para alguém da equipe, no mesmo modelo dos avisos de pedidos de texto. */
 
@@ -28,7 +29,7 @@ export async function teamMail(supabase: SupabaseClient, profileId: string | nul
 <tr><td style="padding:22px;font-size:15px;line-height:1.55">
 <p style="margin:0 0 12px">Oi, ${esc(writerName(who))}!</p>
 <div style="background:#F3EAE3;border-radius:10px;padding:12px 14px;margin:0 0 14px">${esc(o.lead)}</div>
-${o.extra ? `<div style="background:#FFF3E0;border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:14px;white-space:pre-wrap">${esc(o.extra)}</div>` : ''}
+${o.extra ? `<div style="background:#FFF3E0;border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:14px;white-space:pre-wrap;line-height:1.6">${textoRicoHtml(o.extra)}</div>` : ''}
 <p style="margin:16px 0 10px"><a href="${esc(url)}" style="display:inline-block;background:#E1CABA;color:#2C2C2C;text-decoration:none;font-weight:600;font-size:14px;padding:12px 20px;border-radius:999px">${esc(o.button)}</a></p>
 <p style="margin:0;font-size:12.5px;color:#8C8781">${esc(o.foot)}</p>
 </td></tr></table></td></tr></table></body></html>`;

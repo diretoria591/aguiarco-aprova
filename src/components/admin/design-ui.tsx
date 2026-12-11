@@ -20,6 +20,7 @@ import { EditarBtn } from '@/components/admin/editar-demanda';
 import { clienteCompleto, clientesParaEnvio, legendaDaArte } from '@/app/dashboard/design/actions';
 import { Modal } from '@/components/ui';
 import { approveDesign, cancelDesign, createDesign, deliverDesign, designersParaPassar, linkDesignPost, passarDesign, sendBackDesign, startDesign } from '@/app/dashboard/design/actions';
+import { TextoGrifo } from '@/components/texto-grifo';
 
 type Res = { ok: true; warning?: string } | { ok: false; error: string };
 
@@ -267,7 +268,7 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
           </div>
           <DesignStatusTag d={d} today={today} />
         </div>
-        {open && d.back_note && <div className="alt-back"><b>Ajuste pedido:</b> {d.back_note}</div>}
+        {open && d.back_note && <div className="alt-back"><b>Ajuste pedido:</b> <Linkify text={d.back_note} /></div>}
         <div className="row" style={{ gap: 14 }}>
           {d.doc_url && <a className="small" href={d.doc_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Abrir o texto (Google Doc)</a>}
           {d.arte_url && <a className="small" href={d.arte_url} target="_blank" rel="noopener noreferrer"><Icon name="image" /> Abrir a arte</a>}
@@ -331,7 +332,7 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
         {back !== null && (
           <>
             <div className="field" style={{ marginBottom: 0 }}><label>O que precisa ajustar?</label>
-              <textarea className="textarea" value={back} onChange={(e) => setBack(e.target.value)} autoFocus />
+              <TextoGrifo value={back} onChange={setBack} autoFocus />
             </div>
             <div className="row">
               <button className="btn" disabled={busy} onClick={() => run(() => sendBackDesign(d.id, back), `Voltou para ${d.designer_name || 'a designer'}`)}>Devolver para {d.designer_name || 'a designer'}</button>

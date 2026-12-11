@@ -15,6 +15,7 @@ import { safePath, uploadFile } from '@/lib/upload';
 import { REDES, TIPOS_PERFIL, TIPO_AGENDAR, perfilCliente, perfilKind, tipoLabel, type PerfilPedido } from '@/lib/perfil';
 import { ConteudoEditor, ConteudoView, direcionamentoVazio, temConteudo, toItem, useConteudos } from '@/components/admin/agendamento-ui';
 import { approvePerfil, cancelPerfil, createPerfil, deliverPerfil, sendBackPerfil, togglePerfilItem } from '@/app/dashboard/perfil/actions';
+import { TextoGrifo } from '@/components/texto-grifo';
 
 type Res = { ok: true; warning?: string } | { ok: false; error: string };
 const SEM_CADASTRO = '__sem__';
@@ -232,7 +233,7 @@ export function PerfilCard({ p, today, meId, reviewer }: { p: PerfilPedido; toda
             : p.status === 'concluido' ? <span className="status aprovado"><Icon name="check" />Concluído</span>
             : <span className="status">Cancelado</span>}
         </div>
-        {fazendo && p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> {p.back_note}</div>}
+        {fazendo && p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> <Linkify text={p.back_note} /></div>}
 
         <div className="pf-check">
           {itens.map((it, i) => {
@@ -278,7 +279,7 @@ export function PerfilCard({ p, today, meId, reviewer }: { p: PerfilPedido; toda
         {back !== null && (
           <>
             <div className="field" style={{ marginBottom: 0 }}><label>O que precisa ajustar?</label>
-              <textarea className="textarea" value={back} onChange={(e) => setBack(e.target.value)} autoFocus />
+              <TextoGrifo value={back} onChange={setBack} autoFocus />
             </div>
             <div className="row">
               <button className="btn" disabled={busy} onClick={() => run(() => sendBackPerfil(p.id, back), `Voltou para ${p.assignee_name || 'a pessoa'}`)}>Devolver para {p.assignee_name || 'a pessoa'}</button>

@@ -1,21 +1,18 @@
 import { Fragment } from 'react';
+import { pedacos, rotuloLink } from '@/lib/texto-rico';
 
-/** Texto com links clicáveis (ex.: link do Drive que o cliente mandou). */
+/**
+ * Texto com links clicáveis (ex.: link do Drive que o cliente mandou),
+ * parágrafos mantidos e **grifo** (ou *grifo*, do WhatsApp) destacado.
+ */
 export function Linkify({ text }: { text: string }) {
-  const parts = text.split(/(https?:\/\/[^\s<>"“”]+)/g);
   return (
-    <>
-      {parts.map((p, i) => {
-        if (i % 2 === 0) return <Fragment key={i}>{p}</Fragment>;
-        const url = p.replace(/[.,;:!?)\]]+$/, '');
-        const rest = p.slice(url.length);
-        const drive = /drive\.google\.com|docs\.google\.com/.test(url);
-        return (
-          <Fragment key={i}>
-            <a href={url} target="_blank" rel="noopener noreferrer" className="alt-link">{drive ? 'Abrir no Drive' : url}</a>{rest}
-          </Fragment>
-        );
-      })}
-    </>
+    <span className="texto-rico">
+      {pedacos(text.trim()).map((p, i) => (
+        p.t === 'link' ? (
+          <Fragment key={i}><a href={p.url} target="_blank" rel="noopener noreferrer" className="alt-link">{rotuloLink(p.url)}</a>{p.resto}</Fragment>
+        ) : p.t === 'grifo' ? <mark key={i} className="grifo">{p.s}</mark> : <Fragment key={i}>{p.s}</Fragment>
+      ))}
+    </span>
   );
 }

@@ -1624,3 +1624,10 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 .punico-mais.tem p svg{color:var(--late)}
 .ed-direto{padding:10px 12px;border-radius:10px;background:#E6F2EA;border:1px solid #9CC9AC;color:#1E5A35;font-size:13.5px;line-height:1.45}
 .ed-direto-big{margin:0 0 18px;padding:14px 16px;font-size:14.5px}
+
+/* recados e briefings: parágrafos mantidos e trecho grifado */
+.texto-rico{white-space:pre-wrap;overflow-wrap:anywhere}
+.alt-back .texto-rico,.alt-ask .texto-rico{display:block;margin-top:4px;line-height:1.6}
+mark.grifo{background:#FFE58A;color:inherit;font-weight:600;padding:0 3px;border-radius:3px}
+.texto-grifo{display:grid;gap:6px}
+.texto-grifo-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}

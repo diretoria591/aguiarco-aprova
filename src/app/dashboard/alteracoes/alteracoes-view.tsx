@@ -15,6 +15,8 @@ import type { Client, Post, PostFormat, PostMedia } from '@/lib/types';
 import { approveAlteracao, cancelAlteracao, declinarMaterial, editarRevisao, sendBack, sendInternalToClient, validarReeditado } from './actions';
 import { ForwardPicker } from '@/components/admin/forward-picker';
 import { baseMaterial } from '@/app/dashboard/demandas/demandas-view';
+import { Linkify } from '@/components/linkify';
+import { TextoGrifo } from '@/components/texto-grifo';
 
 export type Aba = 'encaminhar' | 'equipe' | 'revisar';
 type AltRow = Alteracao & { posts: Post & { publish_at?: string | null }; clients: Client };
@@ -261,7 +263,7 @@ function EquipeCard({ a, today }: { a: AltRow; today: string }) {
           <AskBox text={a.request_text} by={askBy(a)} />
           <Material post={a.posts} />
           <ObsBox text={a.forward_note} by={a.created_by_name} />
-          {a.review_note && <div className="alt-back"><b>Recado da revisão:</b> {a.review_note}</div>}
+          {a.review_note && <div className="alt-back"><b>Recado da revisão:</b> <Linkify text={a.review_note} /></div>}
           <div className="row">
             <Link className="btn line sm" href={`/dashboard/clientes/${a.client_id}?post=${a.post_id}`}><Icon name="eye" />Ver conteúdo e conversa</Link>
             <button type="button" className="btn line sm" onClick={cancel}><Icon name="x" />Cancelar encaminhamento</button>
@@ -409,7 +411,7 @@ function RevisarCard({ a, today }: { a: AltRow; today: string }) {
         {back && (
           <div className="alt-backform">
             <label htmlFor={`back-${a.id}`}>O que falta ajustar? <span className="muted">({etapas.find((e) => e.id === back)?.name} recebe por e-mail)</span></label>
-            <textarea id={`back-${a.id}`} className="textarea" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex.: A foto 3 ficou escura, pode clarear?" />
+            <TextoGrifo id={`back-${a.id}`} value={note} onChange={setNote} placeholder="Ex.: A foto 3 ficou escura, pode clarear?" />
             <div className="row">
               <button type="button" className="btn" disabled={busy || !note.trim()} onClick={sendBackTo}><Icon name="send" />Devolver</button>
               <button type="button" className="btn line" onClick={() => setBack(null)}>Cancelar</button>

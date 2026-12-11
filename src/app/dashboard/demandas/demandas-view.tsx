@@ -252,7 +252,7 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
           </div>
           <Trail etapas={a.alteracao_etapas} review={a.status === 'revisao'} today={today} meId={meId} />
           {state === 'vez' && <PrazoBox aviso={prazoAviso({ due: etapa.due_date, today, next: next ? { name: next.name, due: next.due_date } : null, publish: a.publish_date })} />}
-          {state === 'vez' && etapa.back_note && <div className="alt-back"><b>Recado da revisão:</b> {etapa.back_note}</div>}
+          {state === 'vez' && etapa.back_note && <div className="alt-back"><b>Recado da revisão:</b> <Linkify text={etapa.back_note} /></div>}
           {state === 'vez' && prev.length > 0 && <FeitoAntes a={a} prev={prev} />}
           {state === 'depois' && <p className="small muted" style={{ margin: '0 0 8px' }}>Vem para você quando {before?.name ?? 'a outra pessoa'} terminar. Você recebe um e-mail.</p>}
           <AskBox text={a.request_text} by={a.origem === 'equipe' ? (a.posts.internal_request_by || a.created_by_name) : null} />
