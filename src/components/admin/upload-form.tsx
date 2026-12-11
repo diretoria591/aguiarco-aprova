@@ -15,6 +15,7 @@ import { STAGED_PREFIX, type Doer, type Plan, type PlanRef } from '@/lib/alterac
 import { todayYMD } from '@/lib/format';
 import { listDoers } from '@/app/dashboard/alteracoes/actions';
 import { ForwardPicker } from './forward-picker';
+import { DataPublicacao } from './data-publicacao';
 
 const ACCEPT = /^(image|video)\/|application\/pdf/;
 /** Formatos que aceitam capa personalizada. */
@@ -160,6 +161,8 @@ export function UploadForm({
     return () => { vivo = false; };
   }, [presetCover]);
   const [type, setType] = useState<PostFormat>(material?.format ?? preset?.format ?? 'carrossel');
+  /** a data escolhida já tem post no feed (e não marcou "mesmo assim") */
+  const [diaOcupado, setDiaOcupado] = useState(false);
   const [over, setOver] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   /** só no modo direto: para onde vai a versão nova */
@@ -321,6 +324,7 @@ export function UploadForm({
       });
       if (!ok) return;
     }
+    if (!isVersion && diaOcupado) return toast('Esse dia já tem post. Escolha uma das datas livres ou marque “Postar no mesmo dia mesmo assim”.', 'err');
     if (!isVersion && !dest) return toast('Escolha se o vídeo vai para o cliente aprovar ou se já foi aprovado pela Aguiar&Co.', 'err');
     if (toTeam && !teamAsk.trim()) return toast('Escreva o que a equipe precisa alterar.', 'err');
 
@@ -724,10 +728,7 @@ export function UploadForm({
           </div>
         ) : (
           <>
-            <div className="field" style={{ maxWidth: 220 }}>
-              <label>Data prevista de publicação <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
-              <input className="input" type="date" name="scheduled_date" defaultValue={preset?.scheduled ?? undefined} />
-            </div>
+            <DataPublicacao clientId={client.id} format={type} inicial={preset?.scheduled} onConflito={setDiaOcupado} />
             {client.segment === 'beleza' && (
               <div className="field">
                 <label htmlFor="uf-pro">Profissional que aparece <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
