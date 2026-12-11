@@ -92,3 +92,94 @@ export async function tarefaEnviadaCliente(id: string, postId: string): Promise<
   revalidatePath('/dashboard', 'layout');
   return { ok: true };
 }
+
+const TITULO_VIDEO = (t: string) => t.replace(/^Enviar para o cliente aprovar · /, '');
+
+/** Liga (ou troca) o cliente do Aprova de uma tarefa (ex.: vídeo da Letícia que veio sem cliente). */
+export async function ligarClienteTarefa(id: string, clientId: string): Promise<Result> {
+  const v = await currentViewer();
+  if (!v) return { ok: false, error: 'Faça login de novo.' };
+  const supabase = await createClient();
+  const { data: t } = await supabase.from('tarefas').select('profile_id, editora_pedido_id').eq('id', id).maybeSingle();
+  if (!t) return { ok: false, error: 'Tarefa não encontrada.' };
+  const reviewer = v.real.owner || v.real.sections.includes('alteracoes');
+  if (t.profile_id !== v.real.id && !reviewer) return { ok: false, error: 'Só quem faz a tarefa muda o cliente.' };
+  const { error } = await supabase.from('tarefas').update({ client_id: clientId || null, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) return { ok: false, error: error.message };
+  if (t.editora_pedido_id && clientId) await supabase.from('editora_pedidos').update({ client_id: clientId }).eq('id', t.editora_pedido_id);
+  revalidatePath('/dashboard', 'layout');
+  return { ok: true };
+}
+
+/** Kim passa o vídeo para uma social (Duda/Carol) fazer a legenda e escolher a capa; depois volta para ela. */
+export async function passarLegendaCapa(id: string, profileId: string, prazo: string, obs: string): Promise<Result> {
+  const v = await currentViewer();
+  if (!v) return { ok: false, error: 'Faça login de novo.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(prazo)) return { ok: false, error: 'Escolha o prazo.' };
+  const supabase = await createClient();
+  const { data: t } = await supabase.from('tarefas').select('id, profile_id, titulo, client_id, link, acao, clients(name)').eq('id', id).maybeSingle();
+  if (!t || t.acao !== 'enviar_cliente') return { ok: false, error: 'Tarefa não encontrada.' };
+  const reviewer = v.real.owner || v.real.sections.includes('alteracoes');
+  if (t.profile_id !== v.real.id && !reviewer) return { ok: false, error: 'Só quem faz a tarefa passa adiante.' };
+  const { data: p } = await supabase.from('profiles').select('id, name, nickname').eq('id', profileId).maybeSingle();
+  const pessoa = p as { id: string; name: string; nickname: string | null } | null;
+  if (!pessoa) return { ok: false, error: 'Escolha quem faz.' };
+  // um pedido aberto por vez
+  await supabase.from('tarefas').update({ status: 'cancelado', updated_at: new Date().toISOString() }).eq('parent_id', id).eq('status', 'fazendo');
+  const cli = (Array.isArray(t.clients) ? t.clients[0] : t.clients) as { name: string } | null;
+  const video = TITULO_VIDEO(t.titulo);
+  const titulo = `Legenda e capa · ${video}`.slice(0, 200);
+  const o = obs.trim().slice(0, 2000);
+  const { data: nova, error } = await supabase.from('tarefas').insert({
+    profile_id: pessoa.id, assignee_name: pessoa.name, client_id: t.client_id, due_date: prazo, status: 'fazendo', origem: 'manual',
+    titulo, acao: 'legenda_capa', link: t.link, parent_id: id, created_by: v.real.id, created_by_name: v.real.name,
+    descricao: [
+      `Vídeo editado${cli ? ` de ${cli.name}` : ''} pronto: escreva a legenda e escolha a capa.`,
+      t.link ? `Vídeo: ${t.link}` : '',
+      o ? `Observação: ${o}` : '',
+      `Quando terminar, preencha a legenda, suba a capa e clique em "Entregar para ${v.real.name.split(' ')[0]}". Volta para ela enviar ao cliente aprovar.`,
+    ].filter(Boolean).join('\n\n'),
+  }).select('id').single();
+  if (error || !nova) return { ok: false, error: error?.message ?? 'Não deu para criar.' };
+  await teamMail(supabase, pessoa.id, {
+    tag: 'LEGENDA E CAPA', subject: titulo,
+    lead: `${v.real.name.split(' ')[0]} pediu a legenda e a capa do vídeo "${video}"${cli ? ` (${cli.name})` : ''}.`,
+    extra: o || undefined,
+    button: 'Abrir a demanda', path: `/dashboard/demandas?aba=fazer&abrir=tarefa:${nova.id}`,
+    foot: 'Quando você entregar, volta para ela enviar ao cliente aprovar.', key: `legenda-capa-${nova.id}`,
+  }).catch(() => null);
+  revalidatePath('/dashboard', 'layout');
+  return { ok: true };
+}
+
+/** A social entrega a legenda e a capa: a tarefa dela fecha e tudo volta para quem vai enviar ao cliente. */
+export async function entregarLegendaCapa(id: string, legenda: string, capaUrl: string): Promise<Result> {
+  const v = await currentViewer();
+  if (!v) return { ok: false, error: 'Faça login de novo.' };
+  const l = legenda.trim();
+  const c = capaUrl.trim();
+  if (!l) return { ok: false, error: 'Escreva a legenda.' };
+  if (c && !URL_OK.test(c)) return { ok: false, error: 'O link da capa precisa começar com https://.' };
+  const supabase = await createClient();
+  const { data: t } = await supabase.from('tarefas').select('id, profile_id, parent_id, titulo, acao, status').eq('id', id).maybeSingle();
+  if (!t || t.acao !== 'legenda_capa') return { ok: false, error: 'Tarefa não encontrada.' };
+  const reviewer = v.real.owner || v.real.sections.includes('alteracoes');
+  if (t.profile_id !== v.real.id && !reviewer) return { ok: false, error: 'Só quem faz a tarefa entrega.' };
+  const now = new Date().toISOString();
+  const campos = { legenda: l.slice(0, 5000), capa_url: c ? c.slice(0, 1000) : null };
+  const { error } = await supabase.from('tarefas').update({ ...campos, status: 'concluido', delivered_at: now, updated_at: now, nota: 'Legenda e capa entregues' }).eq('id', id);
+  if (error) return { ok: false, error: error.message };
+  if (t.parent_id) {
+    const { data: pai } = await supabase.from('tarefas').update({ ...campos, updated_at: now }).eq('id', t.parent_id).select('id, profile_id, titulo').maybeSingle();
+    if (pai) {
+      await teamMail(supabase, pai.profile_id, {
+        tag: 'LEGENDA E CAPA PRONTAS', subject: `Legenda e capa prontas · ${TITULO_VIDEO(pai.titulo)}`,
+        lead: `${v.real.name.split(' ')[0]} entregou a legenda${c ? ' e a capa' : ''} do vídeo "${TITULO_VIDEO(pai.titulo)}". Já dá para enviar ao cliente aprovar: vem tudo preenchido.`,
+        button: 'Enviar para o cliente', path: `/dashboard/demandas?aba=fazer&abrir=tarefa:${pai.id}`,
+        foot: 'Confira a legenda e a capa antes de enviar.', key: `legenda-capa-pronta-${id}`,
+      }).catch(() => null);
+    }
+  }
+  revalidatePath('/dashboard', 'layout');
+  return { ok: true };
+}

@@ -9,7 +9,10 @@ import { Conversa } from '@/components/admin/conversa';
 import { DemandaCompacta } from '@/components/admin/demanda-compacta';
 import { dayLabel } from '@/lib/alteracoes';
 import type { CoresClientes } from '@/lib/cliente-cor';
-import { concluirTarefa, tarefaEnviadaCliente } from '@/app/dashboard/demandas/tarefas-actions';
+import { concluirTarefa, entregarLegendaCapa, ligarClienteTarefa, passarLegendaCapa, tarefaEnviadaCliente } from '@/app/dashboard/demandas/tarefas-actions';
+import { safePath, uploadFile } from '@/lib/upload';
+import { diasUteis } from '@/lib/rotinas';
+import { MAX_UPLOAD_MB } from '@/lib/constants';
 import { PedirEdicao, type Editora } from '@/components/admin/edicoes-ui';
 import { EnviarDesign } from '@/components/admin/design-ui';
 import { UploadForm } from '@/components/admin/upload-form';
@@ -17,7 +20,7 @@ import type { Designer } from '@/lib/design';
 import type { Client } from '@/lib/types';
 
 /** O que as tarefas com ação precisam na tela (pedir edição, enviar ao cliente). */
-export type TarefaCtx = { editora: Editora | null; clients: { id: string; name: string }[]; designers: Designer[]; clientsFull: Client[] };
+export type TarefaCtx = { editora: Editora | null; clients: { id: string; name: string }[]; designers: Designer[]; clientsFull: Client[]; socials?: { id: string; name: string }[] };
 
 export type Tarefa = {
   id: string; titulo: string; descricao: string; due_date: string | null; status: string; origem: string;
@@ -30,6 +33,12 @@ export type Tarefa = {
   /** 'direcionar_edicao': botões para pedir a edição; 'enviar_cliente': enviar o vídeo para o cliente aprovar */
   acao?: string | null;
   link?: string | null;
+  /** legenda e capa feitas pela social (vídeo para enviar ao cliente) */
+  legenda?: string | null;
+  capa_url?: string | null;
+  parent_id?: string | null;
+  /** enviar ao cliente: a social que está (ou esteve) com a legenda e a capa */
+  social?: { nome: string; due_date: string | null; feito: boolean } | null;
 };
 const SEM_NOVOS = 'Sem vídeos novos';
 
@@ -88,12 +97,9 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
             {!!ctx?.designers.length && <button className="btn sm" onClick={() => setPedir('brenda')}><Icon name="pen" />Pedir edição para {brenda ? brenda.nickname || brenda.name : 'a designer'}</button>}
           </div>
         )}
-        {t.acao === 'enviar_cliente' && (
-          clienteFull
-            ? <div><button className="btn sm" onClick={() => setEnviar(true)}><Icon name="upload" />Enviar para o cliente aprovar</button></div>
-            : <span className="small muted">Este vídeo não está ligado a um cliente do Aprova: envie pela página do cliente e depois clique em Feito.</span>
-        )}
-        {entrega !== null ? (
+        {t.acao === 'enviar_cliente' && <EnviarCliente t={t} ctx={ctx} today={today} temCliente={!!clienteFull} onEnviar={() => setEnviar(true)} />}
+        {t.acao === 'legenda_capa' && <LegendaCapa t={t} />}
+        {t.acao === 'legenda_capa' ? null : entrega !== null ? (
           <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
             <label className="small" htmlFor={`doc-${t.id}`}><b>Link do documento</b> com os conteúdos e as legendas <span className="muted">(opcional)</span></label>
             <input id={`doc-${t.id}`} className="input" type="url" inputMode="url" value={entrega} autoFocus onChange={(e) => setEntrega(e.target.value)} placeholder="https://docs.google.com/…" />
@@ -126,6 +132,7 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
       {enviar && clienteFull && (
         <UploadForm client={clienteFull} onClose={() => setEnviar(false)} onDone={() => router.refresh()}
           preset={{ title: t.titulo.replace(/^Enviar para o cliente aprovar · /, '').slice(0, 200), format: 'reels', scheduled: null, artUrl: t.link ?? '',
+            caption: t.legenda ?? undefined, coverUrl: t.capa_url ?? undefined,
             onCreated: (postId) => tarefaEnviadaCliente(t.id, postId) }} />
       )}
       {avisar && (
@@ -141,5 +148,129 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
         </Modal>
       )}
     </DemandaCompacta>
+  );
+}
+
+/** Vídeo pronto para o cliente: escolher o cliente, passar para a social (legenda e capa) e enviar. */
+function EnviarCliente({ t, ctx, today, temCliente, onEnviar }: { t: Tarefa; ctx?: TarefaCtx | null; today: string; temCliente: boolean; onEnviar: () => void }) {
+  const router = useRouter();
+  const { toast } = useUI();
+  const socials = ctx?.socials ?? [];
+  const [busy, setBusy] = useState(false);
+  const [trocar, setTrocar] = useState(false);
+  const [passar, setPassar] = useState(false);
+  const [quem, setQuem] = useState(socials[0]?.id ?? '');
+  const [prazo, setPrazo] = useState(diasUteis(today, 1));
+  const [obs, setObs] = useState('');
+  async function ligar(id: string) {
+    if (!id) return;
+    setBusy(true);
+    const r = await ligarClienteTarefa(t.id, id);
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    setTrocar(false);
+    router.refresh();
+  }
+  async function mandar() {
+    if (!quem) return toast('Escolha quem faz.', 'err');
+    setBusy(true);
+    const r = await passarLegendaCapa(t.id, quem, prazo, obs);
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast(`Enviado para ${socials.find((s) => s.id === quem)?.name ?? 'a social'}. Volta para você quando ela entregar.`);
+    setPassar(false);
+    router.refresh();
+  }
+  const tem = !!(t.legenda || t.capa_url);
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      {(!temCliente || trocar) ? (
+        <div className="alt-ask" style={{ display: 'grid', gap: 6 }}>
+          <span className="small">{temCliente ? 'Trocar o cliente deste vídeo:' : <>Este vídeo não está ligado a um cliente do Aprova. <b>De qual cliente é?</b></>}</span>
+          <select className="input" disabled={busy} defaultValue="" onChange={(e) => ligar(e.target.value)}>
+            <option value="" disabled>Escolha o cliente…</option>
+            {(ctx?.clients ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          {temCliente && <div><button className="btn sm ghost" onClick={() => setTrocar(false)}>Voltar</button></div>}
+        </div>
+      ) : (
+        <span className="small muted">Cliente: <b>{t.clients?.name}</b> · <button className="linkbtn" onClick={() => setTrocar(true)}>trocar</button></span>
+      )}
+      {t.social && !t.social.feito && (
+        <div className="alt-ask small">Com a <b>{t.social.nome}</b> fazendo a legenda e a capa{t.social.due_date ? ` · prazo ${dayLabel(t.social.due_date, true)}` : ''}. Volta para você quando ela entregar.</div>
+      )}
+      {tem && (
+        <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
+          <span className="small"><b>{t.social?.nome ? `${t.social.nome} entregou` : 'Entregue'}:</b> já vai preenchido no envio (dá para mudar).</span>
+          {t.capa_url && <img src={t.capa_url} alt="Capa" style={{ width: 120, borderRadius: 8, border: '1px solid var(--line, #E8E4E0)' }} />}
+          {t.legenda && <p className="small" style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{t.legenda}</p>}
+        </div>
+      )}
+      {passar ? (
+        <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
+          <b className="small">Passar para a social fazer a legenda e a capa</b>
+          {socials.length ? (
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              {socials.map((s) => <button key={s.id} type="button" className={`btn sm ${quem === s.id ? '' : 'line'}`} onClick={() => setQuem(s.id)}>{s.name}</button>)}
+            </div>
+          ) : <span className="small muted">Ninguém da equipe está marcado como quem agenda.</span>}
+          <label className="small">Prazo <input className="input" type="date" value={prazo} min={today} onChange={(e) => setPrazo(e.target.value)} /></label>
+          <textarea className="textarea" rows={3} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Observação (opcional): tom da legenda, momento para a capa…" />
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn sm" disabled={busy || !quem} onClick={mandar}><Icon name="send" />{busy ? 'Enviando…' : 'Passar'}</button>
+            <button className="btn sm ghost" disabled={busy} onClick={() => setPassar(false)}>Voltar</button>
+          </div>
+        </div>
+      ) : (
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {temCliente && <button className="btn sm" onClick={onEnviar}><Icon name="upload" />Enviar para o cliente aprovar</button>}
+          {!!socials.length && <button className="btn sm line" onClick={() => setPassar(true)}><Icon name="pen" />{t.social ? 'Pedir de novo legenda e capa' : 'Passar para a social (legenda e capa)'}</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Social: escreve a legenda, sobe a capa e entrega (volta para quem vai enviar ao cliente). */
+function LegendaCapa({ t }: { t: Tarefa }) {
+  const router = useRouter();
+  const { toast } = useUI();
+  const [legenda, setLegenda] = useState(t.legenda ?? '');
+  const [capa, setCapa] = useState(t.capa_url ?? '');
+  const [subindo, setSubindo] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function subir(f: File | undefined) {
+    if (!f) return;
+    if (!f.type.startsWith('image/')) return toast('A capa precisa ser uma imagem (JPG ou PNG).', 'err');
+    if (f.size > MAX_UPLOAD_MB * 1024 * 1024) return toast(`A capa passa de ${MAX_UPLOAD_MB} MB.`, 'err');
+    setSubindo(true);
+    try { setCapa(await uploadFile(safePath(`capas/${t.id}`, f), f)); }
+    catch (e) { toast(e instanceof Error ? e.message : 'Não deu para subir a capa.', 'err'); }
+    setSubindo(false);
+  }
+  async function entregar() {
+    setBusy(true);
+    const r = await entregarLegendaCapa(t.id, legenda, capa);
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast('Entregue! Voltou para enviar ao cliente.');
+    router.refresh();
+  }
+  return (
+    <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
+      {t.link && <a className="btn sm line" style={{ justifySelf: 'start' }} href={t.link} target="_blank" rel="noopener noreferrer"><Icon name="play" />Abrir o vídeo</a>}
+      <label className="small" htmlFor={`leg-${t.id}`}><b>Legenda</b></label>
+      <textarea id={`leg-${t.id}`} className="textarea" rows={8} value={legenda} onChange={(e) => setLegenda(e.target.value)} placeholder="Escreva aqui a legenda do post." />
+      <span className="small"><b>Capa</b> <span className="muted">(imagem; tire um print do melhor momento do vídeo ou faça no Canva)</span></span>
+      <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        {capa && <img src={capa} alt="Capa" style={{ width: 90, borderRadius: 8 }} />}
+        <label className="btn sm line" style={{ cursor: 'pointer' }}>
+          <Icon name="upload" />{subindo ? 'Subindo…' : capa ? 'Trocar capa' : 'Escolher capa'}
+          <input type="file" accept="image/*" hidden disabled={subindo} onChange={(e) => { subir(e.target.files?.[0]); e.target.value = ''; }} />
+        </label>
+        {capa && <button className="btn sm ghost" onClick={() => setCapa('')}>Tirar capa</button>}
+      </div>
+      <div><button className="btn sm" disabled={busy || subindo || !legenda.trim()} onClick={entregar}><Icon name="send" />{busy ? 'Entregando…' : `Entregar para ${t.created_by_name.split(' ')[0] || 'a Kim'}`}</button></div>
+    </div>
   );
 }

@@ -112,6 +112,8 @@ export type UploadPreset = {
   title: string; format: PostFormat; scheduled: string | null; artUrl: string;
   /** legenda que já veio pronta (pedido de legenda ligado ao mesmo texto) */
   caption?: string;
+  /** capa que já veio pronta (ex.: a social escolheu a capa do vídeo) */
+  coverUrl?: string;
   onCreated: (postId: string) => Promise<unknown> | void;
 };
 
@@ -145,6 +147,18 @@ export function UploadForm({
   const lastAsk = material ? [...material.comments].reverse().find((c) => c.author_role === 'client' && c.kind === 'adjustment') : undefined;
   const [cover, setCover] = useState<File | null>(null);
   const [dropOldCover, setDropOldCover] = useState(false);
+  // capa pronta (social): entra como se tivesse sido escolhida aqui
+  const presetCover = preset?.coverUrl;
+  useEffect(() => {
+    if (!presetCover) return;
+    let vivo = true;
+    fetch(presetCover).then((r) => (r.ok ? r.blob() : null)).then((b) => {
+      if (!vivo || !b || !b.type.startsWith('image/')) return;
+      const ext = (b.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+      setCover((cur) => cur ?? new File([b], `capa.${ext}`, { type: b.type }));
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, [presetCover]);
   const [type, setType] = useState<PostFormat>(material?.format ?? preset?.format ?? 'carrossel');
   const [over, setOver] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);

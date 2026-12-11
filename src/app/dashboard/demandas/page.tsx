@@ -84,20 +84,11 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
       // rotina: relatórios do mês (estrategista) e posts para agendar (quem agenda)
       loadRotina(supabase, me),
       // tarefas (das reuniões e dos eventos)
-      supabase.from('tarefas').select('id, titulo, descricao, due_date, status, origem, created_by_name, client_id, msg_cliente, acao, link, clients(name, whatsapp), rotinas(tipo)').eq('profile_id', me).eq('status', 'fazendo').order('due_date', { nullsFirst: false }),
+      supabase.from('tarefas').select('id, titulo, descricao, due_date, status, origem, created_by_name, client_id, msg_cliente, acao, link, legenda, capa_url, parent_id, clients(name, whatsapp), rotinas(tipo)').eq('profile_id', me).eq('status', 'fazendo').order('due_date', { nullsFirst: false }),
     ]);
     const tarefas = ((tarefasRes.data ?? []) as unknown as (Tarefa & { client_id: string | null; clients: { name: string } | { name: string }[] | null; rotinas: { tipo: string } | { tipo: string }[] | null })[])
       .map((t) => ({ ...t, clients: Array.isArray(t.clients) ? t.clients[0] ?? null : t.clients, rotinas: Array.isArray(t.rotinas) ? t.rotinas[0] ?? null : t.rotinas }));
     const origens = [...roteiros.rows, ...entregues].map((r) => r.id);
-    // tarefas com ação (direcionar a edição, enviar ao cliente): editora e clientes completos
-    const comAcao = tarefas.filter((t) => t.acao);
-    const [edTarefa, tarefaClients] = comAcao.length
-      ? await Promise.all([
-        comAcao.some((t) => t.acao === 'direcionar_edicao') ? loadEdicoes(supabase, false) : Promise.resolve(null),
-        loadClientsFull(supabase, comAcao.filter((t) => t.acao === 'enviar_cliente').map((t) => t.client_id)),
-      ])
-      : [null, []];
-    const tarefaCtx = comAcao.length ? { editora: edTarefa?.editora ?? null, clients, designers, clientsFull: tarefaClients } : null;
     const [ligadas, artClients, legendasRes] = await Promise.all([
       loadDesignByPedido(supabase, origens).catch(() => []),
       loadClientsFull(supabase, artes.rows.filter((d) => d.status === 'entregue' && !d.post_id).map((d) => d.client_id)),
@@ -124,7 +115,7 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
         falta('design').length ? supabase.from('design_pedidos').select(DESIGN_SELECT).in('id', falta('design')) : null,
         falta('planejamento').length ? supabase.from('planejamentos').select(PLAN_SELECT).in('id', falta('planejamento')) : null,
         falta('perfil').length ? supabase.from('perfil_pedidos').select('*, clients(id, name, logo_url)').in('id', falta('perfil')) : null,
-        falta('tarefa').length ? supabase.from('tarefas').select('id, titulo, descricao, due_date, status, origem, created_by_name, client_id, msg_cliente, acao, link, clients(name, whatsapp), rotinas(tipo)').in('id', falta('tarefa')) : null,
+        falta('tarefa').length ? supabase.from('tarefas').select('id, titulo, descricao, due_date, status, origem, created_by_name, client_id, msg_cliente, acao, link, legenda, capa_url, parent_id, clients(name, whatsapp), rotinas(tipo)').in('id', falta('tarefa')) : null,
         falta('roteiro').length ? supabase.from('roteiro_pedidos').select('*, clients(id, name, logo_url)').in('id', falta('roteiro')) : null,
       ]);
       artesF.push(...(d?.data ?? []).map((r) => normDesign(r as Record<string, unknown>)));
@@ -134,6 +125,29 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
         .map((t) => ({ ...t, clients: Array.isArray(t.clients) ? t.clients[0] ?? null : t.clients, rotinas: Array.isArray(t.rotinas) ? t.rotinas[0] ?? null : t.rotinas })));
       roteiros.asked.push(...((ro?.data ?? []) as PedidoRoteiro[]));
     }
+    // tarefas com ação (direcionar a edição, enviar ao cliente): editora e clientes completos
+    const comAcao = tarefas.filter((t) => t.acao);
+    const [edTarefa, tarefaClients] = comAcao.length
+      ? await Promise.all([
+        comAcao.some((t) => t.acao === 'direcionar_edicao') ? loadEdicoes(supabase, false) : Promise.resolve(null),
+        loadClientsFull(supabase, comAcao.filter((t) => t.acao === 'enviar_cliente').map((t) => t.client_id)),
+      ])
+      : [null, []];
+    // enviar ao cliente: quem está fazendo a legenda e a capa (social) e quem pode receber
+    const envIds = comAcao.filter((t) => t.acao === 'enviar_cliente').map((t) => t.id);
+    const [filhosRes, socialsRes] = envIds.length
+      ? await Promise.all([
+        supabase.from('tarefas').select('parent_id, assignee_name, due_date, status').in('parent_id', envIds).neq('status', 'cancelado').order('created_at', { ascending: false }),
+        supabase.from('profiles').select('id, name, nickname').eq('does_scheduling', true).order('name'),
+      ])
+      : [{ data: [] }, { data: [] }];
+    const filhos = (filhosRes.data ?? []) as { parent_id: string; assignee_name: string; due_date: string | null; status: string }[];
+    for (const t of tarefas) {
+      const f = filhos.find((x) => x.parent_id === t.id);
+      if (f) (t as Tarefa).social = { nome: f.assignee_name, due_date: f.due_date, feito: f.status === 'concluido' };
+    }
+    const socials = ((socialsRes.data ?? []) as { id: string; name: string; nickname: string | null }[]).map((x) => ({ id: x.id, name: x.nickname || x.name }));
+    const tarefaCtx = comAcao.length ? { editora: edTarefa?.editora ?? null, clients, designers, clientsFull: tarefaClients, socials } : null;
     const agendarGrupos = agruparAgendar(rotina.agendar);
     const f = <T,>(list: T[], key: (x: T) => string) => list.filter((x) => focoSet.has(key(x)));
     const fRot = (list: { id: string }[]) => f(list, (r) => `roteiro:${r.id}`);
