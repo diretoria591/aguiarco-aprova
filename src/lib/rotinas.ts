@@ -1,7 +1,7 @@
 /* Rotinas: tarefas que o Aprova cria sozinho (repost diário, overview semanal, destaques a cada 15 dias, Drive e sazonais dia sim, dia não, TikTok a cada 10 dias úteis). Sem banco. */
 import { addDays } from './alteracoes';
 
-export type RotinaTipo = 'repost' | 'overview' | 'destaques' | 'drive' | 'sazonais' | 'material' | 'tiktok' | 'tiktok_drive';
+export type RotinaTipo = 'repost' | 'overview' | 'destaques' | 'drive' | 'sazonais' | 'material' | 'tiktok' | 'tiktok_drive' | 'comentarios' | 'comentarios_2';
 export type RotinaFreq = 'diaria' | 'semanal' | 'quinzenal' | 'dias_uteis';
 export type Rotina = {
   id: string; tipo: RotinaTipo; profile_id: string; freq: RotinaFreq;
@@ -126,6 +126,17 @@ export function textoRotina(r: Pick<Rotina, 'tipo' | 'hora' | 'aviso'>, o: { pes
         pastas.length ? `Pastas:\n${pastas.map((p) => `• ${p.nome}: ${p.url}`).join('\n')}` : 'Pasta: a pasta do Drive do cliente.',
         'O que fazer:\n1. Abra a pasta e veja os vídeos novos desde a última vez que você conferiu.\n2. Separe os que são prioridade: os que têm data (ex.: Natal, fim de ano, promoção, evento) e os que precisam sair logo.\n3. Escreva na conversa desta demanda quais vídeos são prioridade (nome ou link do vídeo e para quando), para a edição entrar na fila.\n4. Se não tiver nada novo, é só clicar em Feito.',
         'Quando terminar, clique em Feito.',
+      ].join('\n\n'),
+    };
+  }
+  if (r.tipo === 'comentarios' || r.tipo === 'comentarios_2') {
+    return {
+      titulo: `Responder os comentários · ${o.clientes.join(', ')}`,
+      descricao: [
+        `Oi, ${o.pessoa}! Dia sim, dia não, responda os comentários dos posts dos clientes abaixo (os clientes se alternam: um dia uns, no outro os outros).`,
+        `Clientes de hoje:\n${lista(o.clientes)}`,
+        'Como fazer, em cada cliente:\n1. Abra o perfil no Instagram e veja os comentários dos posts desde a última vez.\n2. Responda todos, um por um.\n3. **Atenção ao tom de voz de cada cliente**: escreva como o cliente fala (jeito, palavras, emojis), não como a agência. Na dúvida, veja como as legendas do cliente são escritas.\n4. Comentário com reclamação, pergunta de preço ou algo delicado: não responda no impulso, chame a Kim.',
+        'Quando terminar todos os clientes, clique em Feito.',
       ].join('\n\n'),
     };
   }
