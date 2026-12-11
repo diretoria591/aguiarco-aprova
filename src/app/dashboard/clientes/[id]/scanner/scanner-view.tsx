@@ -21,6 +21,8 @@ type Item = Omit<ScanPost, 'media' | 'cover'> & {
   media: Media[]; cover: Media | null; sel: boolean; keepLate: boolean; edited: boolean; pro: string;
   /** pedir alteração para a equipe antes de ir para o cliente */
   team: boolean; teamAsk: string; aviso: boolean;
+  /** aprovação pela Aguiar&Co: true = já aprovado (vai para agendar); false = cliente aprova; null = escolher (vídeo) */
+  aprovado: boolean | null;
 };
 type Step = 'link' | 'reading' | 'review' | 'importing' | 'done';
 type Prog = { state: 'wait' | 'run' | 'ok' | 'err'; text: string };
@@ -29,7 +31,7 @@ type Swap = { key: string; target: 'media' | 'add' | 'cover'; idx?: number };
 const LABEL: Record<ScanState, string> = { ok: 'Pronto', raw: 'Material bruto', fix: 'Em alteração', gone: 'Já foi', dup: 'Já está no Aprova' };
 const COVER_FORMATS: PostFormat[] = ['reels', 'video', 'destaque'];
 const MULTI: PostFormat[] = ['carrossel', 'stories'];
-const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const dm = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : 'sem data');
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 /** Mantém o começo do título ("Reels 04/12 · …") de acordo com a data e o formato. */
@@ -43,7 +45,7 @@ type Range = 'mes' | 'ate';
 const rangeKey = (clientId: string) => `aprova:scanner-ate:${clientId}`;
 const locked = (it: Item) => it.state === 'gone' || it.state === 'dup';
 
-export function ScannerView({ client, initialUrl = '', deArte = false }: { client: Pick<Client, 'id' | 'name' | 'segment' | 'aviso_legal'>; initialUrl?: string; deArte?: boolean }) {
+export function ScannerView({ client, initialUrl = '', deArte = false }: { client: Pick<Client, 'id' | 'name' | 'segment' | 'aviso_legal' | 'aprovacao_interna'>; initialUrl?: string; deArte?: boolean }) {
   const me = useMe();
   const { toast } = useUI();
   const [step, setStep] = useState<Step>('link');
@@ -80,14 +82,16 @@ export function ScannerView({ client, initialUrl = '', deArte = false }: { clien
   }
   const beauty = client.segment === 'beleza';
 
-  const isLate = (it: Item) => it.sel && it.date < today && !it.keepLate;
+  const isLate = (it: Item) => it.sel && !!it.date && it.date < today && !it.keepLate;
+  const interna = !!client.aprovacao_interna;
+  const aprovadoInicial = (f: PostFormat): boolean | null => (!interna ? false : f === 'reels' || f === 'video' ? null : true);
   const update = (key: string, fn: (it: Item) => Item, edited = true) =>
     setItems((cur) => cur.map((it) => (it.key === key ? { ...fn(it), ...(edited ? { edited: true } : {}) } : it)));
 
   async function read() {
     setError('');
-    if (driveRef(url)?.folder) { setError('Esse é o link de uma pasta do Drive. Para destaques, volte e escolha “Destaques pelo scanner”.'); return; }
-    if (!/docs\.google\.com\/document\//.test(url)) { setError('Cole o link de um documento do Google Docs (docs.google.com/document/…).'); return; }
+    if (driveRef(url)?.folder && !interna) { setError('Esse é o link de uma pasta do Drive. Para destaques, volte e escolha “Destaques pelo scanner”.'); return; }
+    if (!driveRef(url)?.folder && !/docs\.google\.com\/document\//.test(url)) { setError('Cole o link de um documento do Google Docs (docs.google.com/document/…).'); return; }
     if (range === 'ate' && !ate) { setError('Escolha até que data escanear.'); return; }
     setStep('reading');
     try {
@@ -99,7 +103,7 @@ export function ScannerView({ client, initialUrl = '', deArte = false }: { clien
       setFiles(data.files ?? []);
       setItems((data.posts as ScanPost[]).map((p) => ({
         ...p, media: p.media.map(fromScan), cover: p.cover ? fromScan(p.cover) : null,
-        sel: p.state === 'ok', keepLate: false, edited: false, pro: '', team: false, teamAsk: '', aviso: p.format !== 'destaque',
+        sel: p.state === 'ok', keepLate: false, edited: false, pro: '', team: false, teamAsk: '', aviso: p.format !== 'destaque', aprovado: aprovadoInicial(p.format),
       })));
       setFilter('all'); setOpen(null); setSwap(null); setChecked(false);
       setStep('review');
@@ -117,7 +121,7 @@ export function ScannerView({ client, initialUrl = '', deArte = false }: { clien
     const pro = normalizeIg(it.pro).slice(0, 80);
     const { data: post, error } = await supabase.from('posts')
       .insert({
-        client_id: client.id, title: it.title.trim() || `${TYPES[it.format].label} ${dm(it.date)}`, format: it.format, caption: it.caption, scheduled_date: it.date, created_by: me.id, ...(pro ? { featured_professional: pro } : {}),
+        client_id: client.id, title: it.title.trim() || `${TYPES[it.format].label} ${dm(it.date)}`, format: it.format, caption: it.caption, scheduled_date: it.date || null, created_by: me.id, ...(pro ? { featured_professional: pro } : {}),
         ...(client.aviso_legal ? { aviso: it.aviso } : {}),
         ...(it.team ? { status: 'interno', internal_request: it.teamAsk.trim().slice(0, 3000), internal_request_by: me.name } : {}),
       })
@@ -152,6 +156,12 @@ export function ScannerView({ client, initialUrl = '', deArte = false }: { clien
       });
       setTeamPosts((t) => ({ ...t, [it.key]: post.id }));
       set('ok', 'Foi para a equipe alterar (o cliente ainda não vê)');
+      return;
+    }
+    if (it.aprovado) {
+      const { error: e3 } = await supabase.rpc('team_approve_internal', { p_post_id: post.id });
+      if (e3) throw e3;
+      set('ok', 'Aprovado pela Aguiar&Co: foi para agendar');
       return;
     }
     await supabase.from('activity_logs').insert({
@@ -216,9 +226,11 @@ export function ScannerView({ client, initialUrl = '', deArte = false }: { clien
   const emptyN = selected.filter((it) => !it.media.length && !it.caption.trim()).length;
   const teamN = selected.filter((it) => it.team).length;
   const askN = selected.filter((it) => it.team && !it.teamAsk.trim()).length;
-  const canSend = selected.length > 0 && !lateN && !emptyN && !askN && checked;
+  const semDataN = selected.filter((it) => !it.date).length;
+  const escolherN = selected.filter((it) => !it.team && it.aprovado === null).length;
+  const canSend = selected.length > 0 && !lateN && !emptyN && !askN && !semDataN && !escolherN && checked;
   const toClientN = selected.length - teamN;
-  const sendLabel = !selected.length ? 'Marque pelo menos um post' : lateN ? 'Resolva as datas' : emptyN ? 'Tem post sem arquivo e sem texto'
+  const sendLabel = !selected.length ? 'Marque pelo menos um post' : semDataN ? `Coloque a data em ${semDataN} post${semDataN > 1 ? 's' : ''}` : escolherN ? `Escolha quem aprova ${escolherN} vídeo${escolherN > 1 ? 's' : ''}` : lateN ? 'Resolva as datas' : emptyN ? 'Tem post sem arquivo e sem texto'
     : askN ? 'Escreva o que a equipe vai alterar' : !checked ? 'Confirme que conferiu'
     : !teamN ? `Enviar ${selected.length} para aprovação` : !toClientN ? `Mandar ${teamN} para a equipe alterar` : `Enviar ${toClientN} ao cliente e ${teamN} para a equipe`;
 
@@ -349,7 +361,8 @@ export function ScannerView({ client, initialUrl = '', deArte = false }: { clien
         <div className="field">
           <label>Antes de ir para o cliente</label>
           <div className="chips" role="radiogroup">
-            <button type="button" role="radio" aria-checked={!it.team} className={`chip-opt${!it.team ? ' on' : ''}`} onClick={() => update(it.key, (x) => ({ ...x, team: false }))}>Enviar para o cliente aprovar</button>
+            {interna && <button type="button" role="radio" aria-checked={!it.team && it.aprovado === true} className={`chip-opt${!it.team && it.aprovado === true ? ' on' : ''}`} onClick={() => update(it.key, (x) => ({ ...x, team: false, aprovado: true }))}>Já aprovado pela Aguiar&amp;Co</button>}
+            <button type="button" role="radio" aria-checked={!it.team && it.aprovado === false} className={`chip-opt${!it.team && it.aprovado === false ? ' on' : ''}`} onClick={() => update(it.key, (x) => ({ ...x, team: false, aprovado: false }))}>Enviar para o cliente aprovar</button>
             <button type="button" role="radio" aria-checked={it.team} className={`chip-opt${it.team ? ' on' : ''}`} onClick={() => update(it.key, (x) => ({ ...x, team: true, sel: true }))}>Pedir alteração para a equipe</button>
           </div>
           {it.team && (
@@ -388,7 +401,7 @@ export function ScannerView({ client, initialUrl = '', deArte = false }: { clien
         <section className="card sc-pad">
           <div className="sc-warn"><b>O scanner exige mais atenção.</b> O Aprova lê o calendário sozinho e pode errar uma data, um arquivo ou uma legenda. Na revisão, confira post por post antes de enviar.</div>
           <div className="field">
-            <label htmlFor="sc-url">Link do calendário no Google Docs</label>
+            <label htmlFor="sc-url">{interna ? 'Link da pasta do Drive (ou do calendário no Google Docs)' : 'Link do calendário no Google Docs'}</label>
             <input className="input" id="sc-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://docs.google.com/document/d/…"
               onKeyDown={(e) => { if (e.key === 'Enter') read(); }} />
             <span className="hint">O doc e os arquivos do Drive precisam estar abertos para “qualquer pessoa com o link”.</span>
@@ -432,7 +445,7 @@ export function ScannerView({ client, initialUrl = '', deArte = false }: { clien
           <div className="sc-list">
             {shown.map((it) => {
               const lk = locked(it);
-              const late = !lk && it.sel && it.date < today;
+              const late = !lk && it.sel && !!it.date && it.date < today;
               return (
                 <div key={it.key} className={`sc-row${it.sel ? ' sel' : ''}${lk ? ' off' : ''}`}>
                   <input type="checkbox" checked={it.sel} disabled={lk} aria-label={`Importar post de ${dm(it.date)}`}
@@ -440,14 +453,19 @@ export function ScannerView({ client, initialUrl = '', deArte = false }: { clien
                   <Thumb m={it.cover ?? it.media[0] ?? null} />
                   <div className="sc-main">
                     <div className="sc-rhead">
-                      <b>{dm(it.date)}</b><span className="sc-fmt">{TYPES[it.format].label}</span>
+                      <b style={!it.date ? { color: 'var(--late)' } : undefined}>{dm(it.date)}</b><span className="sc-fmt">{TYPES[it.format].label}</span>
+                      {interna && !lk && !it.team && (
+                        <span className="sc-fmt" style={it.aprovado === null ? { color: 'var(--late)' } : undefined}>
+                          {it.aprovado === null ? 'Escolha quem aprova (em Editar)' : it.aprovado ? 'Já aprovado pela Aguiar&Co' : 'Cliente aprova'}
+                        </span>
+                      )}
                       {it.media.length > 1 && <span className="sc-fmt">{it.media.length} arquivos</span>}
                       {it.edited && <span className="sc-edited">Alterado</span>}
                       {it.team && <span className="sc-team">Vai para a equipe alterar</span>}
                       {client.aviso_legal && !lk && <span className="sc-fmt">{it.aviso ? 'Com aviso obrigatório' : 'Sem aviso (comercial)'}</span>}
                       <span className={`sc-st ${it.state}`}>{LABEL[it.state]}</span>
                     </div>
-                    {it.caption && <div className="sc-cap">{it.caption.replace(/\s+/g, ' ')}</div>}
+                    {it.caption ? <div className="sc-cap">{it.caption.replace(/\s+/g, ' ')}</div> : interna && <div className="sc-cap"><b>{it.title}</b> · sem legenda (coloque em Editar)</div>}
                     <div className="sc-why">{it.why}</div>
                     {it.team && it.teamAsk.trim() && <div className="sc-why"><b>Pedido para a equipe:</b> {it.teamAsk.trim()}</div>}
                     {it.flags.length > 0 && <div className="sc-flags">{it.flags.map((f) => <span key={f}>{f}</span>)}</div>}

@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { DriveError, fetchDocMarkdown, listFolder } from '@/lib/drive';
-import { docIdFromUrl, parseCalendar } from '@/lib/scanner';
+import { docIdFromUrl, driveRef, parseCalendar } from '@/lib/scanner';
+import { lerPastaNumerada } from '@/lib/scanner-pasta';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -20,11 +21,26 @@ export async function POST(req: NextRequest) {
   const clientId = String(body.clientId ?? '');
   const docId = docIdFromUrl(String(body.url ?? ''));
   const ate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.ate ?? '')) ? String(body.ate) : '';
-  if (!docId) return NextResponse.json({ error: 'Cole o link de um documento do Google Docs (docs.google.com/document/…).' }, { status: 400 });
+  const pasta = driveRef(String(body.url ?? ''));
 
   // a política do banco só mostra o cliente para a equipe
-  const { data: client } = await supabase.from('clients').select('id').eq('id', clientId).maybeSingle();
+  const { data: client } = await supabase.from('clients').select('id, aprovacao_interna').eq('id', clientId).maybeSingle();
   if (!client) return NextResponse.json({ error: 'Cliente não encontrado.' }, { status: 404 });
+
+  // clientes com aprovação pela Aguiar&Co (ex.: JAH): pasta numerada do Drive, uma subpasta por post
+  if (!docId && pasta?.folder && (client as { aprovacao_interna?: boolean }).aprovacao_interna) {
+    const r = await lerPastaNumerada(pasta.id).catch(() => null);
+    if (!r) return NextResponse.json({ error: 'O Aprova não conseguiu abrir a pasta. No Drive, clique em Compartilhar e deixe "Qualquer pessoa com o link" como Leitor.' }, { status: 422 });
+    if (!r.posts.length) return NextResponse.json({ error: 'Não achei subpastas de post nessa pasta (ex.: 001, 002…).' }, { status: 422 });
+    const titles = r.posts.map((p) => p.title);
+    const { data: existing } = await supabase.from('posts').select('title, status').eq('client_id', clientId).in('title', titles);
+    for (const p of r.posts) {
+      const hit = (existing ?? []).find((e) => e.title === p.title && e.status !== 'rejected');
+      if (hit) { p.state = 'dup'; p.why = 'Já está no Aprova'; }
+    }
+    return NextResponse.json({ docId: '', title: r.title, month: '', posts: r.posts, files: r.files, ate: '', later: 0, pasta: true });
+  }
+  if (!docId) return NextResponse.json({ error: 'Cole o link de um documento do Google Docs (docs.google.com/document/…).' }, { status: 400 });
 
   let md: string;
   try {

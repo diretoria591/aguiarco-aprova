@@ -17,7 +17,7 @@ export default async function ScannerPage({ params, searchParams }: { params: Pr
   const doc = String(sp.doc ?? '');
   if (!UUID.test(id)) notFound();
   const supabase = await createClient();
-  const { data } = await supabase.from('clients').select('id, name, segment, aviso_legal').eq('id', id).maybeSingle();
+  const { data } = await supabase.from('clients').select('id, name, segment, aviso_legal, aprovacao_interna').eq('id', id).maybeSingle();
   if (!data) notFound();
-  return <ScannerView client={data as Pick<Client, 'id' | 'name' | 'segment' | 'aviso_legal'>} initialUrl={/^https:\/\/docs\.google\.com\/document\//.test(doc) ? doc.slice(0, 500) : ''} deArte={sp.origem === 'arte'} />;
+  return <ScannerView client={data as Pick<Client, 'id' | 'name' | 'segment' | 'aviso_legal' | 'aprovacao_interna'>} initialUrl={/^https:\/\/docs\.google\.com\/document\//.test(doc) ? doc.slice(0, 500) : ''} deArte={sp.origem === 'arte'} />;
 }
