@@ -1,8 +1,8 @@
-/* Rotinas: tarefas que o Aprova cria sozinho (repost diário, overview semanal, destaques a cada 15 dias, Drive e sazonais dia sim, dia não). Sem banco. */
+/* Rotinas: tarefas que o Aprova cria sozinho (repost diário, overview semanal, destaques a cada 15 dias, Drive e sazonais dia sim, dia não, TikTok a cada 10 dias úteis). Sem banco. */
 import { addDays } from './alteracoes';
 
-export type RotinaTipo = 'repost' | 'overview' | 'destaques' | 'drive' | 'sazonais' | 'material';
-export type RotinaFreq = 'diaria' | 'semanal' | 'quinzenal';
+export type RotinaTipo = 'repost' | 'overview' | 'destaques' | 'drive' | 'sazonais' | 'material' | 'tiktok' | 'tiktok_drive';
+export type RotinaFreq = 'diaria' | 'semanal' | 'quinzenal' | 'dias_uteis';
 export type Rotina = {
   id: string; tipo: RotinaTipo; profile_id: string; freq: RotinaFreq;
   /** semanal: 1 = segunda … 5 = sexta */
@@ -22,6 +22,8 @@ export type Rotina = {
   pausa_ini?: string | null; pausa_fim?: string | null;
   /** outras pausas (feriados), cada uma de ini a fim */
   pausas?: { ini: string; fim: string }[] | null;
+  /** dias_uteis: primeiro dia (YYYY-MM-DD) e de quantos em quantos dias úteis repete (dias de pausa não contam) */
+  inicio?: string | null; intervalo?: number | null;
 };
 
 /** 1 = segunda … 7 = domingo */
@@ -32,12 +34,19 @@ const proxUtil = (ymd: string) => { let d = ymd; while (!util(d)) d = addDays(d,
 export const diasUteis = (ymd: string, n: number) => { let d = ymd; for (let i = 0; i < n; i++) d = proxUtil(addDays(d, 1)); return d; };
 
 /** Hoje é dia desta rotina? Diária: seg a sex. Semanal: no dia da semana. Quinzenal: dia 1 e 16 (ou o próximo dia útil). */
-export function ehDia(r: Pick<Rotina, 'freq' | 'dia_semana' | 'pausa_ini' | 'pausa_fim' | 'pausas' | 'dias'>, hoje: string) {
+export function ehDia(r: Pick<Rotina, 'freq' | 'dia_semana' | 'pausa_ini' | 'pausa_fim' | 'pausas' | 'dias' | 'inicio' | 'intervalo'>, hoje: string) {
   const pausado = (d: string) => (!!r.pausa_ini && !!r.pausa_fim && d >= r.pausa_ini && d <= r.pausa_fim)
     || (r.pausas ?? []).some((p) => d >= p.ini && d <= p.fim);
   if (!util(hoje) || pausado(hoje)) return false;
   if (r.freq === 'diaria') return !r.dias?.length || r.dias.includes(diaSemana(hoje));
   if (r.freq === 'semanal') return diaSemana(hoje) === (r.dia_semana || 1);
+  if (r.freq === 'dias_uteis') {
+    // conta os dias úteis (fora das pausas) desde o início: repete a cada `intervalo`
+    if (!r.inicio || hoje < r.inicio) return false;
+    let n = 0;
+    for (let d = r.inicio; d < hoje; d = addDays(d, 1)) if (util(d) && !pausado(d)) n++;
+    return n % Math.max(1, r.intervalo || 10) === 0;
+  }
   // quinzenal: o dia 1 ou 16 que caiu no recesso passa para o primeiro dia útil depois dele
   const ancora = `${hoje.slice(0, 8)}${Number(hoje.slice(8, 10)) >= 16 ? '16' : '01'}`;
   let d = proxUtil(ancora);
@@ -70,6 +79,31 @@ export function textoRotina(r: Pick<Rotina, 'tipo' | 'hora' | 'aviso'>, o: { pes
         'O que fazer:\n1. Abra a pasta e mapeie só os conteúdos sazonais: eventos, datas comemorativas e o que é bom postar logo.\n2. Confira no Instagram quais deles ainda não foram postados.\n3. Veja se cada um ainda faz sentido publicar (a data já passou? o assunto perdeu o timing?).\n4. Organize num documento (Google Docs), com o link de cada conteúdo.\n5. Escreva uma legenda para cada um, respeitando o posicionamento e a comunicação da marca.',
         'Quando terminar, clique em Feito e cole o link do documento: a demanda vai sozinha para a Renata direcionar a edição (Letícia ou Brenda). Depois de editado, volta para a Renata enviar para o cliente aprovar pelo Aprova.',
         'O Aprova confere a pasta antes de criar esta demanda: os vídeos que chegaram desde a última vez vêm listados no fim. Nos dias sem vídeo novo, a demanda já vem concluída. Se mesmo assim não tiver nada para postar, clique em "Sem vídeos novos".',
+      ].join('\n\n'),
+    };
+  }
+  if (r.tipo === 'tiktok') {
+    return {
+      titulo: `Subir no TikTok os posts do feed · ${o.clientes.join(', ')}`,
+      descricao: [
+        `Oi, ${o.pessoa}! A cada 10 dias úteis, leve para o TikTok os posts do feed que combinam com o TikTok.`,
+        `Clientes:\n${lista(o.clientes)}`,
+        'O que fazer, em cada cliente:\n1. Veja os posts que foram para o feed do Instagram desde a última vez (últimos 10 dias úteis).\n2. Escolha os que **mais combinam com o TikTok**: vídeo satisfatório, antes e depois, texto na tela, resultado bonito (ex.: mulher com um loiro bonito).\n3. Suba esses no TikTok do cliente.',
+        'Amanhã chega a outra parte: olhar o Drive dos mesmos clientes atrás de vídeos para editar no formato do TikTok.',
+        'Quando terminar, clique em Feito. Se nenhum post combinar com o TikTok, clique em **"Nada novo para o TikTok"**.',
+      ].join('\n\n'),
+    };
+  }
+  if (r.tipo === 'tiktok_drive') {
+    const pastas = o.pastas ?? [];
+    return {
+      titulo: `Vídeos do Drive para o TikTok · ${o.clientes.join(', ')}`,
+      descricao: [
+        `Oi, ${o.pessoa}! Ontem foi a vez de subir os posts do feed no TikTok. Hoje, olhe o Drive dos clientes atrás de vídeos que dão para editar no formato do TikTok.`,
+        `Pastas:\n${pastas.map((p) => `• ${p.nome}: ${p.url || 'a pasta não está cadastrada no Aprova, use a do Drive da agência'}`).join('\n')}`,
+        'Que vídeo serve: **não precisa ser novo**. Vídeo satisfatório, antes e depois, vídeo com texto na tela, resultado bonito (ex.: mulher com um loiro bonito, como os vários que temos do João).',
+        'O que fazer:\n1. Mapeie esses vídeos e coloque num documento (Google Docs), separado por cliente, com o link de cada vídeo.\n2. No documento, escreva o direcionamento da edição: **edição bem simples, no formato do TikTok, com texto na tela** (ex.: escrito "Mooca").\n3. Clique em **"Pedir edição para a Brenda"** e cole o link do documento.',
+        'Quando mandar para a Brenda, clique em Feito. Se não tiver nada para o TikTok nas pastas, clique em **"Nada novo para o TikTok"**.',
       ].join('\n\n'),
     };
   }

@@ -52,6 +52,8 @@ export async function gerarRotinas(supabase: SupabaseClient) {
     const rows: Row[] = r.por_cliente
       ? clientes.map((c) => ({ ...base, ...textoRotina(r, { pessoa, clientes: [c.name], cliente: c.name }), client_id: c.id, msg_cliente: r.tipo === 'destaques' ? MSG_DESTAQUES : r.tipo === 'material' ? msgMaterial(c.contact_name) : '' }))
       : [{ ...base, ...textoRotina(r, { pessoa, clientes: clientes.map((c) => c.name), pastas: clientes.map((c) => ({ nome: c.name, url: c.drive_url ?? '' })) }), client_id: null, msg_cliente: '' }];
+    // TikTok (Drive): a própria Duda manda a edição para a Brenda pela demanda
+    if (r.tipo === 'tiktok_drive') for (const row of rows) Object.assign(row, { acao: 'direcionar_brenda' });
     // sazonais: o Aprova confere as pastas antes (uma por cliente). Sem vídeo novo em nenhuma, a demanda já nasce concluída ("Sem vídeos novos").
     let semNovos = false;
     if (r.tipo === 'sazonais' && rows.length === 1) {
@@ -91,14 +93,16 @@ export async function gerarRotinas(supabase: SupabaseClient) {
     out.push(`${r.tipo} ${p.name}: ${rows.length}`);
     // repost é fixo todo dia: o e-mail vai só no lembrete (se não estiver feito); os outros avisam ao criar
     if (r.tipo === 'repost') continue;
-    const lead = r.tipo === 'sazonais' ? `Hora de mapear os conteúdos sazonais no Drive (${clientes.map((c) => c.name).join(' e ')}) que ainda não foram publicados e escrever as legendas. Prazo: hoje, até as 15h. Ao clicar em Feito, vai para a Renata direcionar a edição.`
+    const lead = r.tipo === 'tiktok' ? `Dia de subir no TikTok os posts do feed que combinam com o TikTok (${clientes.map((c) => c.name).join(', ')}).`
+      : r.tipo === 'tiktok_drive' ? `Dia de olhar o Drive (${clientes.map((c) => c.name).join(', ')}) atrás de vídeos para editar no formato do TikTok e mandar para a Brenda.`
+      : r.tipo === 'sazonais' ? `Hora de mapear os conteúdos sazonais no Drive (${clientes.map((c) => c.name).join(' e ')}) que ainda não foram publicados e escrever as legendas. Prazo: hoje, até as 15h. Ao clicar em Feito, vai para a Renata direcionar a edição.`
       : r.tipo === 'drive' ? `Hora de conferir os vídeos novos que o Felipe subiu no Drive (${clientes.map((c) => c.name).join(' e ')}) e separar os que são prioridade.`
       : r.tipo === 'material' ? `Segunda-feira: hora de perguntar aos clientes (${clientes.map((c) => c.name).join(', ')}) como foi o fim de semana e se têm material novo. A mensagem pronta está em cada demanda.`
       : r.tipo === 'overview' ? `Segunda-feira: hora de revisar se está tudo certo nos perfis (${clientes.map((c) => c.name).join(', ')}).`
       : `Hora de atualizar os destaques de ${clientes.map((c) => c.name).join(', ')}. Prazo: ${due.split('-').reverse().slice(0, 2).join('/')}.`;
     await teamMail(supabase, p.id, {
-      tag: r.tipo === 'sazonais' ? 'CONTEÚDOS SAZONAIS' : r.tipo === 'drive' ? 'VÍDEOS NO DRIVE' : r.tipo === 'overview' ? 'REVISÃO DOS PERFIS' : r.tipo === 'material' ? 'MATERIAL DA SEMANA' : 'DESTAQUES', subject: rows.length === 1 ? rows[0].titulo : r.tipo === 'material' ? `Perguntar o material novo da semana · ${rows.length} clientes` : `Atualizar os destaques · ${rows.length} clientes`,
-      lead, button: 'Abrir o meu quadro', path: '/dashboard/demandas', foot: r.tipo === 'sazonais' ? 'O passo a passo está na própria demanda. Sem vídeos novos? Clique em "Sem vídeos novos" e ela já fica concluída.' : 'O passo a passo está na própria demanda. Quando terminar, clique em Feito.', key: `rotina-${r.id}-${hoje}`,
+      tag: r.tipo === 'tiktok' || r.tipo === 'tiktok_drive' ? 'TIKTOK' : r.tipo === 'sazonais' ? 'CONTEÚDOS SAZONAIS' : r.tipo === 'drive' ? 'VÍDEOS NO DRIVE' : r.tipo === 'overview' ? 'REVISÃO DOS PERFIS' : r.tipo === 'material' ? 'MATERIAL DA SEMANA' : 'DESTAQUES', subject: rows.length === 1 ? rows[0].titulo : r.tipo === 'material' ? `Perguntar o material novo da semana · ${rows.length} clientes` : `Atualizar os destaques · ${rows.length} clientes`,
+      lead, button: 'Abrir o meu quadro', path: '/dashboard/demandas', foot: r.tipo === 'tiktok' || r.tipo === 'tiktok_drive' ? 'O passo a passo está na própria demanda. Não tem nada para o TikTok? Clique em "Nada novo para o TikTok".' : r.tipo === 'sazonais' ? 'O passo a passo está na própria demanda. Sem vídeos novos? Clique em "Sem vídeos novos" e ela já fica concluída.' : 'O passo a passo está na própria demanda. Quando terminar, clique em Feito.', key: `rotina-${r.id}-${hoje}`,
     }).catch(() => null);
   }
   return out;
