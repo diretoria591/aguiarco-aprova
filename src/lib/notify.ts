@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { TYPES } from './constants';
 import { fmtDay } from './format';
 import { materialsOf } from './media';
+import { quemAgenda, toAgendadores } from './agenda-divisao';
 import type { Client, Post } from './types';
 import { isWhatsappNote } from './whatsapp-note';
 
@@ -144,10 +145,8 @@ ${roundTxt ? `<p style="margin:0 0 16px;font-size:13px;color:${extra ? '#C62828'
 async function sendApprovalEmail(admin: SupabaseClient, row: OutboxRow, siteUrl: string) {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.NOTIFY_EMAIL_FROM;
-  const to = (process.env.SCHEDULER_EMAIL ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   if (!key) throw new Error('RESEND_API_KEY não configurada.');
   if (!from) throw new Error('NOTIFY_EMAIL_FROM não configurado.');
-  if (!to.length) throw new Error('SCHEDULER_EMAIL não configurado.');
 
   const { data, error } = await admin.from('posts')
     .select('*, post_media(*), clients(name,instagram,segment,collab_ig,aviso_agendar)').eq('id', row.post_id).maybeSingle();
@@ -156,6 +155,8 @@ async function sendApprovalEmail(admin: SupabaseClient, row: OutboxRow, siteUrl:
   const post = data as Post & { clients: Pick<Client, 'name' | 'instagram' | 'segment' | 'collab_ig' | 'aviso_agendar'> | null; is_roteiro?: boolean };
   // roteiro aprovado não vai para o agendamento: não avisa quem agenda
   if (post.is_roteiro) return;
+  const to = await approvalRecipients(admin, post);
+  if (!to.length) throw new Error('SCHEDULER_EMAIL não configurado.');
   const client = post.clients;
   const { subject, html, text } = approvalEmail(post, client, siteUrl);
 
@@ -174,6 +175,27 @@ async function sendApprovalEmail(admin: SupabaseClient, row: OutboxRow, siteUrl:
     try { const j = await r.json(); if (j?.message) msg += `: ${j.message}`; } catch { /* corpo vazio */ }
     throw new Error(msg);
   }
+}
+
+/**
+ * Quem recebe o aviso de aprovação: só quem agenda aquele post, pela divisão
+ * de Equipe → Agenda (ex.: cliente da Carol não vai para a Duda).
+ * Endereços do SCHEDULER_EMAIL que não são de ninguém que agenda (ex.: cópia
+ * da diretoria) continuam recebendo tudo. Sem ninguém marcado como "Agenda",
+ * vale a lista do SCHEDULER_EMAIL inteira, como antes.
+ */
+async function approvalRecipients(admin: SupabaseClient, post: { client_id: string | null; format?: string | null }) {
+  const lista = (process.env.SCHEDULER_EMAIL ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const { data: team } = await admin.from('profiles').select('*').eq('does_scheduling', true);
+  const rows = (team ?? []) as (Parameters<typeof toAgendadores>[0][number] & { email?: string | null })[];
+  const ags = toAgendadores(rows);
+  if (!ags.length) return lista;
+  const emailDe = new Map(rows.map((r) => [r.id, (r.email ?? '').trim()]));
+  const deQuemAgenda = new Set([...emailDe.values()].filter(Boolean).map((e) => e.toLowerCase()));
+  const responsaveis = quemAgenda(post, ags).map((id) => emailDe.get(id) ?? '').filter(Boolean);
+  const copias = lista.filter((e) => !deQuemAgenda.has(e.toLowerCase()));
+  const seen = new Set<string>();
+  return [...responsaveis, ...copias].filter((e) => !seen.has(e.toLowerCase()) && !!seen.add(e.toLowerCase()));
 }
 
 export function approvalEmail(
