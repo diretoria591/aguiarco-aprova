@@ -15,12 +15,15 @@ const CONFERIR = '/dashboard/demandas?aba=conferir';
 /** Entregas da equipe esperando conferir (todas, até alguém conferir). */
 export async function loadParaRevisar(supabase: SupabaseClient): Promise<Novidade[]> {
   type Cli = { name: string } | { name: string }[] | null;
-  const [rot, des, per, alt, pla] = await Promise.all([
+  const [rot, des, per, alt, pla, leg] = await Promise.all([
     supabase.from('roteiro_pedidos').select('id, tipo, nome, assignee_name, delivered_at, created_at, clients(name)').eq('status', 'revisao').limit(100),
     supabase.from('design_pedidos').select('id, nome, designer_name, delivered_at, created_at, clients(name)').eq('status', 'revisao').limit(100),
     supabase.from('perfil_pedidos').select('id, client_name, assignee_name, delivered_at, created_at, clients(name)').eq('status', 'revisao').limit(100),
     supabase.from('alteracoes').select('id, created_at, clients(name), alteracao_etapas(name, done_at)').eq('status', 'revisao').limit(100),
     supabase.from('planejamentos').select('id, assignee_name, delivered_at, created_at, clients(name)').eq('status', 'entregue').limit(100),
+    // legenda e capa entregues pela social, com o vídeo ainda não enviado ao cliente
+    supabase.from('tarefas').select('id, parent_id, assignee_name, delivered_at, created_at, clients(name), pai:parent_id(id, titulo, status)')
+      .eq('acao', 'legenda_capa').eq('status', 'concluido').order('delivered_at', { ascending: false }).limit(100),
   ]);
   const out: Novidade[] = [];
   const cli = (c: Cli, alt?: string | null) => one(c)?.name ?? (alt || 'cliente');
@@ -42,6 +45,17 @@ export async function loadParaRevisar(supabase: SupabaseClient): Promise<Novidad
   }
   for (const r of (pla.data ?? []) as { id: string; assignee_name: string | null; delivered_at: string | null; created_at: string; clients: Cli }[])
     out.push({ id: `rev-p${r.id}`, quando: r.delivered_at ?? r.created_at, texto: `${firstName(r.assignee_name || 'A estrategista')} entregou o planejamento de ${cli(r.clients)} · falta apresentar`, href: `/dashboard/demandas?aba=fazer&abrir=planejamento:${r.id}`, revisar: true });
+  const vistos = new Set<string>();
+  for (const r of (leg.data ?? []) as unknown as { id: string; parent_id: string; assignee_name: string | null; delivered_at: string | null; created_at: string; clients: Cli; pai: { id: string; titulo: string; status: string } | { id: string; titulo: string; status: string }[] | null }[]) {
+    const pai = one(r.pai);
+    // só a última entrega de cada vídeo, e só enquanto ele não foi para o cliente
+    if (!pai || pai.status !== 'fazendo' || vistos.has(pai.id)) continue;
+    vistos.add(pai.id);
+    const video = pai.titulo.replace(/^Enviar para o cliente aprovar · /, '');
+    out.push({ id: `rev-lc${pai.id}`, quando: r.delivered_at ?? r.created_at, revisar: true,
+      texto: `${firstName(r.assignee_name || 'A social')} entregou a legenda e a capa de ${cli(r.clients)} (${video}) · confira e envie para o cliente aprovar`,
+      href: `/dashboard/demandas?aba=fazer&abrir=tarefa:${pai.id}` });
+  }
   return out.sort((a, b) => b.quando.localeCompare(a.quando));
 }
 
