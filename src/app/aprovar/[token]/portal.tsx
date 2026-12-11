@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchPortal, portalSupabase, rpcError, type PortalData } from '@/lib/portal';
 import { STATUS_CLASS, TYPES, countStatuses } from '@/lib/constants';
 import { currentMonth, fmtDate, fmtDay, monthLabel, monthName, sentMonth } from '@/lib/format';
-import { isVideoLike, splitMedia } from '@/lib/media';
+import { isVideoLike, materialsOf, splitMedia, type Material } from '@/lib/media';
 import type { Post, PostStatus } from '@/lib/types';
 import { Icon } from '@/components/icon';
 import { Modal, Viewer, Wordmark, useUI } from '@/components/ui';
@@ -309,6 +309,40 @@ function monthPosts(all: Post[]): Post[] {
 }
 const isNew = (m: Post) => m.status === 'pending' && !m.first_viewed_at;
 
+/** Botão para o cliente baixar o post (para repostar): um arquivo baixa direto; vários abrem a lista. */
+function Baixar({ mats }: { mats: Material[] }) {
+  const [open, setOpen] = useState(false);
+  const ok = mats.filter((x) => x.downloadUrl);
+  if (!ok.length) return null;
+  const link = (x: Material, label: string, cls: string) => (
+    <a key={x.key} className={cls} href={x.downloadUrl!} rel="noopener noreferrer"
+      target={x.source === 'upload' ? undefined : '_blank'} download={x.source === 'upload' ? '' : undefined}>
+      <Icon name="download" />{label}
+    </a>
+  );
+  if (ok.length === 1) {
+    return <div className="pdl">{link(ok[0], ok[0].kind === 'video' ? 'Clique aqui para baixar o vídeo' : 'Clique aqui para baixar o post', 'btn line')}</div>;
+  }
+  const baixarTodos = () => ok.filter((x) => x.source === 'upload').forEach((x, i) => setTimeout(() => {
+    const a = document.createElement('a');
+    a.href = x.downloadUrl!; a.rel = 'noopener'; a.download = '';
+    document.body.appendChild(a); a.click(); a.remove();
+  }, i * 600));
+  return (
+    <div className="pdl">
+      <button type="button" className="btn line" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <Icon name="download" />Clique aqui para baixar o post ({ok.length} arquivos)
+      </button>
+      {open && (
+        <div className="pdl-list">
+          {ok.some((x) => x.source === 'upload') && <button type="button" className="btn sm" onClick={baixarTodos}><Icon name="download" />Baixar todos</button>}
+          {ok.map((x) => link(x, x.label, 'btn sm line'))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PostCard({
   m, isNew, token, supabase, askName, reload, limit,
 }: {
@@ -528,6 +562,7 @@ function PostCard({
           <div className="decision ajustes"><Icon name="edit" /><div>Você pediu alterações · nossa equipe já está ajustando.</div></div>
         )}
       </div>
+      <Baixar mats={materialsOf(m)} />
       <div className="pactions">
         {m.status === 'approved' ? (
           <button className="btn line" style={{ gridColumn: 'span 2' }} onClick={() => toggle('changes')}><Icon name="edit" />Precisa mudar algo?</button>
