@@ -16,7 +16,7 @@ import { MockupModal } from './mockup';
 import { isWhatsappNote } from '@/lib/whatsapp-note';
 
 export type AgendaPost = Post & {
-  client: Pick<Client, 'id' | 'name' | 'logo_url' | 'instagram' | 'segment' | 'collab_ig'>;
+  client: Pick<Client, 'id' | 'name' | 'logo_url' | 'instagram' | 'segment' | 'collab_ig' | 'aviso_agendar'>;
   scheduled_by_name: string | null;
   client_notified_by_name: string | null;
 };
@@ -290,6 +290,10 @@ function Row({ p, busy, selected, onToggle, onSchedule, onNotified, onView, who 
 
         {note && st !== 'done' && (
           <div className={`note${wa ? ' red' : ''}`}><span className="h"><Icon name="alert" />{wa ? 'Atenção: combinado pelo WhatsApp. Agende exatamente assim' : 'Antes de agendar, leia'}</span>{noteEdited && <small style={{ fontWeight: 600 }} suppressHydrationWarning>Atualizada{p.schedule_note_updated_by ? ` por ${p.schedule_note_updated_by}` : ''} · {fmtAgo(p.schedule_note_updated_at)}</small>}<Linkified text={note} /></div>
+        )}
+
+        {p.client.aviso_agendar && st !== 'done' && (
+          <div className="note red"><span className="h"><Icon name="alert" />Atenção ao agendar {p.client.name}</span><Linkified text={p.client.aviso_agendar} /></div>
         )}
 
         {p.client.collab_ig && st !== 'done' && (

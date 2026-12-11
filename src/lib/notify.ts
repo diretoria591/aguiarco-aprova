@@ -150,10 +150,10 @@ async function sendApprovalEmail(admin: SupabaseClient, row: OutboxRow, siteUrl:
   if (!to.length) throw new Error('SCHEDULER_EMAIL não configurado.');
 
   const { data, error } = await admin.from('posts')
-    .select('*, post_media(*), clients(name,instagram,segment,collab_ig)').eq('id', row.post_id).maybeSingle();
+    .select('*, post_media(*), clients(name,instagram,segment,collab_ig,aviso_agendar)').eq('id', row.post_id).maybeSingle();
   if (error) throw error;
   if (!data) throw new Error('Conteúdo não encontrado (pode ter sido excluído).');
-  const post = data as Post & { clients: Pick<Client, 'name' | 'instagram' | 'segment' | 'collab_ig'> | null; is_roteiro?: boolean };
+  const post = data as Post & { clients: Pick<Client, 'name' | 'instagram' | 'segment' | 'collab_ig' | 'aviso_agendar'> | null; is_roteiro?: boolean };
   // roteiro aprovado não vai para o agendamento: não avisa quem agenda
   if (post.is_roteiro) return;
   const client = post.clients;
@@ -177,7 +177,7 @@ async function sendApprovalEmail(admin: SupabaseClient, row: OutboxRow, siteUrl:
 }
 
 export function approvalEmail(
-  post: Post, client: Pick<Client, 'name' | 'instagram' | 'segment' | 'collab_ig'> | null, siteUrl: string,
+  post: Post, client: Pick<Client, 'name' | 'instagram' | 'segment' | 'collab_ig' | 'aviso_agendar'> | null, siteUrl: string,
 ) {
   const cname = client?.name ?? 'Cliente';
   const queue = `${siteUrl.replace(/\/$/, '')}/dashboard/agendamento`;
@@ -213,6 +213,7 @@ ${note ? (wa
 ${beauty ? `<div style="background:#F3EAE3;border-radius:10px;padding:12px 14px;margin:0 0 16px;font-size:13px;line-height:1.6"><b style="color:#7A5A47">Antes de publicar, faça as marcações</b><br>
 <b>1. Não esqueça de marcar na publicação a profissional que fez o procedimento:</b> ${post.featured_professional ? esc(post.featured_professional) : 'o @ dela não foi informado no envio, confira no material quem fez e marque.'}<br>
 <b>2. Marque também o cliente:</b> ${client?.instagram ? esc(client.instagram) : 'o @ do cliente não está cadastrado no Aprova. Se ele tiver Instagram, procure e marque.'}</div>` : ''}
+${client?.aviso_agendar ? `<div style="background:#FDE3E1;color:#8E1B1B;border:2px solid #C62828;border-radius:10px;padding:12px 14px;margin:0 0 16px;font-size:14px;white-space:pre-wrap"><b style="color:#C62828">⚠ Atenção ao agendar este cliente:</b>\n${esc(client.aviso_agendar)}</div>` : ''}
 ${client?.collab_ig ? `<div style="background:#F3EAE3;border-radius:10px;padding:12px 14px;margin:0 0 16px;font-size:13px;line-height:1.6"><b style="color:#7A5A47">Ao publicar, peça collab:</b> convide ${esc(client.collab_ig)} como colaborador neste post (a cliente decide se aceita).</div>` : ''}
 ${matLinks ? `<p style="margin:0 0 8px;font-size:12px;color:#555250;font-weight:600;letter-spacing:1px;text-transform:uppercase">Materiais</p>${matLinks}` : ''}
 <p style="margin:16px 0 0"><a href="${esc(queue)}" style="color:#7A5A47;font-weight:600">Abrir a fila de agendamento →</a></p>

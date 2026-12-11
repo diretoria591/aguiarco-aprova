@@ -7,6 +7,8 @@ export interface Client {
   id: string;
   aviso_legal?: string | null;
   collab_ig?: string | null;
+  /** aviso fixo para quem agenda os posts deste cliente (ex.: fuso, localização) */
+  aviso_agendar?: string | null;
   name: string;
   logo_url: string | null;
   logo_path: string | null;
