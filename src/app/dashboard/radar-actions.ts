@@ -11,12 +11,21 @@ import { addDays } from '@/lib/alteracoes';
 export async function radarMarcar(id: string, resolvido: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!(await currentViewer())) return { ok: false, error: 'Entre de novo no Aprova.' };
   const supabase = await createClient();
-  const { data: r } = await supabase.from('radar').select('id, voltar_uteis, ciente_n, repetir_dias').eq('id', String(id)).maybeSingle();
+  const { data: r } = await supabase.from('radar').select('id, voltar_uteis, ciente_n, repetir_dias, repetir_dia').eq('id', String(id)).maybeSingle();
   if (!r) return { ok: false, error: 'Aviso não encontrado.' };
   const now = new Date().toISOString();
-  const repetir = (r as { repetir_dias?: number | null }).repetir_dias;
+  const { repetir_dias: repetir, repetir_dia: diaFixo } = r as { repetir_dias?: number | null; repetir_dia?: number | null };
+  // dia da semana fixo (ex.: toda terça): o próximo desse dia, depois de hoje
+  const proxima = (() => {
+    if (!repetir) return null;
+    if (diaFixo == null) return addDays(todayYMD(), repetir);
+    const hoje = todayYMD();
+    const dow = new Date(`${hoje}T12:00:00Z`).getUTCDay();
+    const ate = ((diaFixo - dow + 7) % 7) || 7;
+    return addDays(hoje, ate + Math.max(0, repetir - 7));
+  })();
   const { error } = await supabase.from('radar').update(resolvido
-    ? repetir ? { mostrar_em: addDays(todayYMD(), repetir), resolvido_em: now, ciente_n: 0 } : { status: 'resolvido', resolvido_em: now }
+    ? proxima ? { mostrar_em: proxima, resolvido_em: now, ciente_n: 0 } : { status: 'resolvido', resolvido_em: now }
     : { mostrar_em: diasUteis(todayYMD(), r.voltar_uteis || 4), ciente_em: now, ciente_n: (r.ciente_n ?? 0) + 1 }).eq('id', r.id);
   if (error) return { ok: false, error: error.message };
   revalidatePath('/dashboard', 'layout');

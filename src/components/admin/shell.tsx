@@ -668,7 +668,7 @@ function FeedbackClienteBanner({ items, viewing }: { items: { id: string; client
   );
 }
 
-type RadarItem = { id: string; titulo: string; detalhe: string; ciente_n: number; created_by_name: string; feito_label: string; repetir_dias?: number | null };
+type RadarItem = { id: string; titulo: string; detalhe: string; ciente_n: number; created_by_name: string; feito_label: string; repetir_dias?: number | null; repetir_dia?: number | null };
 
 /** Radar: não é demanda. "Tô ciente" esconde por uns dias úteis; volta até marcar como resolvido. */
 function RadarBanner({ items, name, viewing }: { items: RadarItem[]; name: string; viewing: boolean }) {
@@ -690,7 +690,7 @@ function RadarBanner({ items, name, viewing }: { items: RadarItem[]; name: strin
         <ul className="rev-lista" style={{ display: 'grid', gap: 10 }}>
           {items.map((i) => (
             <li key={i.id}>
-              <b>{i.titulo}</b>{i.ciente_n > 0 ? <small className="muted"> · voltou para o radar</small> : null}{i.repetir_dias ? <small className="muted"> · volta a cada {i.repetir_dias} dias</small> : null}
+              <b>{i.titulo}</b>{i.ciente_n > 0 ? <small className="muted"> · voltou para o radar</small> : null}{i.repetir_dias ? <small className="muted"> · {i.repetir_dia != null && i.repetir_dias === 7 ? ['todo domingo', 'toda segunda', 'toda terça', 'toda quarta', 'toda quinta', 'toda sexta', 'todo sábado'][i.repetir_dia] : `volta a cada ${i.repetir_dias} dias`}</small> : null}
               {i.detalhe && <div className="small" style={{ whiteSpace: 'pre-wrap' }}>{i.detalhe}</div>}
               <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
                 <button className="btn sm line" disabled={viewing || busy === i.id} onClick={() => marcar(i.id, false)}><Icon name="eye" />Tô ciente, estou vendo</button>
