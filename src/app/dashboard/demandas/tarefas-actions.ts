@@ -172,7 +172,11 @@ export async function entregarLegendaCapa(id: string, legenda: string, capaUrl: 
   const { error } = await supabase.from('tarefas').update({ ...campos, status: 'concluido', delivered_at: now, updated_at: now, nota: 'Legenda e capa entregues' }).eq('id', id);
   if (error) return { ok: false, error: error.message };
   if (t.parent_id) {
-    const { data: pai } = await supabase.from('tarefas').update({ ...campos, updated_at: now }).eq('id', t.parent_id).select('id, profile_id, titulo').maybeSingle();
+    // a demanda de enviar ao cliente volta a ficar aberta (se alguém fechou antes, sem ter enviado), com prazo hoje
+    const { data: atual } = await supabase.from('tarefas').select('status, nota').eq('id', t.parent_id).maybeSingle();
+    const reabrir = !!atual && atual.status !== 'fazendo' && atual.nota !== 'Enviado para o cliente';
+    const { data: pai } = await supabase.from('tarefas').update({ ...campos, updated_at: now, ...(reabrir ? { status: 'fazendo', delivered_at: null, due_date: todayYMD() } : {}) })
+      .eq('id', t.parent_id).select('id, profile_id, titulo').maybeSingle();
     if (pai) {
       await teamMail(supabase, pai.profile_id, {
         tag: 'LEGENDA E CAPA PRONTAS', subject: `Legenda e capa prontas · ${TITULO_VIDEO(pai.titulo)}`,
