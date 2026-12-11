@@ -78,6 +78,7 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
       email: (f.email || '').trim(),
       instagram: normalizeIg(f.instagram || ''),
       collab_ig: f.collab_ig?.trim() ? normalizeIg(f.collab_ig) : null,
+      aviso_agendar: (f.aviso_agendar || '').trim() || null,
       segment,
       revision_limit: Math.min(20, Math.max(0, Math.round(Number(f.revision_limit)) || 0)),
       ...(clientType ? { client_type: clientType } : {}),
@@ -374,6 +375,11 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
           <label htmlFor="cf-collab">Pedir collab com <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
           <input className="input" id="cf-collab" name="collab_ig" defaultValue={client?.collab_ig ?? ''} placeholder="@marca" autoComplete="off" />
           <span className="hint">Todo post deste cliente vai com convite de collab para esse perfil. O cliente vê o aviso no link e quem agenda recebe o lembrete.</span>
+        </div>
+        <div className="field">
+          <label htmlFor="cf-aviso-ag">Aviso para quem agenda <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
+          <textarea className="input" id="cf-aviso-ag" name="aviso_agendar" rows={3} defaultValue={client?.aviso_agendar ?? ''} placeholder="Ex.: cliente mora em outro fuso, agendar em horário de Brasília…" />
+          <span className="hint">Aparece em vermelho em todo post deste cliente na fila de agendamento e no e-mail de quem agenda.</span>
         </div>
         <div className="field">
           <label htmlFor="cf-rev">Rodadas de revisão por conteúdo</label>

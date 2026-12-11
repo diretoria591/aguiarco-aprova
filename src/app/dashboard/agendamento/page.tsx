@@ -18,7 +18,7 @@ export default async function AgendamentoPage() {
   const [postsRes, profilesRes] = await Promise.all([
     supabase
       .from('posts')
-      .select('*, post_media(*), clients(id,name,logo_url,instagram,segment,collab_ig)')
+      .select('*, post_media(*), clients(id,name,logo_url,instagram,segment,collab_ig,aviso_agendar)')
       .eq('status', 'approved')
       .eq('is_roteiro', false)
       .or(`client_notified_at.is.null,client_notified_at.gt.${since}`)
@@ -27,7 +27,7 @@ export default async function AgendamentoPage() {
   ]);
 
   const names = new Map(((profilesRes.data ?? []) as Profile[]).map((p) => [p.id, p.name || p.email]));
-  type Row = Post & { clients: Pick<Client, 'id' | 'name' | 'logo_url' | 'instagram' | 'segment' | 'collab_ig'> | null };
+  type Row = Post & { clients: Pick<Client, 'id' | 'name' | 'logo_url' | 'instagram' | 'segment' | 'collab_ig' | 'aviso_agendar'> | null };
   const posts: AgendaPost[] = ((postsRes.data ?? []) as Row[])
     .filter((p) => p.clients)
     .map((p) => ({
