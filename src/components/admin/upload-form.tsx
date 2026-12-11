@@ -168,11 +168,13 @@ export function UploadForm({
   /** material novo: vai direto para o cliente ou passa antes por uma alteração da equipe */
   // cliente com aprovação interna (ex.: JAH): post já vem aprovado; vídeo vai para o cliente aprovar
   const ehVideo = (t: PostFormat) => t === 'reels' || t === 'video';
-  const [dest, setDestRaw] = useState<'cliente' | 'equipe' | 'aprovado'>(client.aprovacao_interna && !ehVideo(material?.format ?? preset?.format ?? 'carrossel') ? 'aprovado' : 'cliente');
+  // vídeo desses clientes: nada marcado, a pessoa escolhe (vai para o cliente aprovar ou já aprovado)
+  const destInicial = (t: PostFormat) => (client.aprovacao_interna ? (ehVideo(t) ? null : 'aprovado') : 'cliente');
+  const [dest, setDestRaw] = useState<'cliente' | 'equipe' | 'aprovado' | null>(destInicial(material?.format ?? preset?.format ?? 'carrossel'));
   const [destTocado, setDestTocado] = useState(false);
   const setDest = (d: 'cliente' | 'equipe' | 'aprovado') => { setDestRaw(d); setDestTocado(true); };
   useEffect(() => {
-    if (client.aprovacao_interna && !destTocado) setDestRaw(ehVideo(type) ? 'cliente' : 'aprovado');
+    if (client.aprovacao_interna && !destTocado) setDestRaw(destInicial(type));
   }, [type]); // eslint-disable-line react-hooks/exhaustive-deps
   const [teamAsk, setTeamAsk] = useState('');
   /** depois de salvar com "equipe": escolher quem faz ali mesmo */
@@ -319,6 +321,7 @@ export function UploadForm({
       });
       if (!ok) return;
     }
+    if (!isVersion && !dest) return toast('Escolha se o vídeo vai para o cliente aprovar ou se já foi aprovado pela Aguiar&Co.', 'err');
     if (toTeam && !teamAsk.trim()) return toast('Escreva o que a equipe precisa alterar.', 'err');
 
     const supabase = createClient();
@@ -747,6 +750,7 @@ export function UploadForm({
                   <b>Pedir alteração para a equipe{dest === 'equipe' ? ' ✓' : ''}</b><span>o cliente só vê depois da sua revisão</span>
                 </button>
               </div>
+              {!dest && <span className="hint" style={{ color: 'var(--late)' }}>Vídeo: escolha se vai para o cliente aprovar ou se já foi aprovado pela Aguiar&amp;Co.</span>}
               {dest === 'equipe' && (
                 <div style={{ marginTop: 10 }}>
                   <label htmlFor="uf-team">O que precisa alterar?</label>
