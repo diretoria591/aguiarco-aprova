@@ -117,7 +117,7 @@ export async function passarLegendaCapa(id: string, profileId: string, prazo: st
   if (!v) return { ok: false, error: 'Faça login de novo.' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(prazo)) return { ok: false, error: 'Escolha o prazo.' };
   const supabase = await createClient();
-  const { data: t } = await supabase.from('tarefas').select('id, profile_id, titulo, client_id, link, acao, clients(name)').eq('id', id).maybeSingle();
+  const { data: t } = await supabase.from('tarefas').select('id, profile_id, titulo, client_id, link, acao, editora_pedido_id, clients(name)').eq('id', id).maybeSingle();
   if (!t || t.acao !== 'enviar_cliente') return { ok: false, error: 'Tarefa não encontrada.' };
   const reviewer = v.real.owner || v.real.sections.includes('alteracoes');
   if (t.profile_id !== v.real.id && !reviewer) return { ok: false, error: 'Só quem faz a tarefa passa adiante.' };
@@ -130,12 +130,14 @@ export async function passarLegendaCapa(id: string, profileId: string, prazo: st
   const video = TITULO_VIDEO(t.titulo);
   const titulo = `Legenda e capa · ${video}`.slice(0, 200);
   const o = obs.trim().slice(0, 2000);
+  // material bruto que foi para a Letícia: a social usa para escolher a capa, se precisar
+  const { data: ped } = t.editora_pedido_id ? await supabase.from('editora_pedidos').select('material_link').eq('id', t.editora_pedido_id).maybeSingle() : { data: null };
+  const bruto = ((ped as { material_link: string | null } | null)?.material_link ?? '').trim().slice(0, 2000);
   const { data: nova, error } = await supabase.from('tarefas').insert({
     profile_id: pessoa.id, assignee_name: pessoa.name, client_id: t.client_id, due_date: prazo, status: 'fazendo', origem: 'manual',
-    titulo, acao: 'legenda_capa', link: t.link, parent_id: id, created_by: v.real.id, created_by_name: v.real.name,
+    titulo, acao: 'legenda_capa', link: t.link, material_url: bruto || null, parent_id: id, created_by: v.real.id, created_by_name: v.real.name,
     descricao: [
       `Vídeo editado${cli ? ` de ${cli.name}` : ''} pronto: escreva a legenda e escolha a capa.`,
-      t.link ? `Vídeo: ${t.link}` : '',
       o ? `Observação: ${o}` : '',
       `Quando terminar, preencha a legenda, suba a capa e clique em "Entregar para ${v.real.name.split(' ')[0]}". Volta para ela enviar ao cliente aprovar.`,
     ].filter(Boolean).join('\n\n'),
