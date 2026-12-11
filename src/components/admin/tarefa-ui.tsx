@@ -109,7 +109,9 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
         )}
         {t.acao === 'enviar_cliente' && <EnviarCliente t={t} ctx={ctx} today={today} temCliente={!!clienteFull} onEnviar={() => setEnviar(true)} />}
         {t.acao === 'legenda_capa' && <LegendaCapa t={t} />}
-        {t.acao === 'legenda_capa' ? null : entrega !== null ? (
+        {/* legenda e capa: entrega pelo botão próprio; enviar ao cliente: só conclui quando o vídeo vai para o cliente
+            (um "Feito" aqui fechava a demanda e a entrega da social não tinha para onde voltar) */}
+        {t.acao === 'legenda_capa' || t.acao === 'enviar_cliente' ? null : entrega !== null ? (
           <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
             <label className="small" htmlFor={`doc-${t.id}`}><b>Link do documento</b> com os conteúdos e as legendas <span className="muted">(opcional)</span></label>
             <input id={`doc-${t.id}`} className="input" type="url" inputMode="url" value={entrega} autoFocus onChange={(e) => setEntrega(e.target.value)} placeholder="https://docs.google.com/…" />
@@ -165,7 +167,7 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
 /** Vídeo pronto para o cliente: escolher o cliente, passar para a social (legenda e capa) e enviar. */
 function EnviarCliente({ t, ctx, today, temCliente, onEnviar }: { t: Tarefa; ctx?: TarefaCtx | null; today: string; temCliente: boolean; onEnviar: () => void }) {
   const router = useRouter();
-  const { toast } = useUI();
+  const { toast, confirm } = useUI();
   const socials = ctx?.socials ?? [];
   const [busy, setBusy] = useState(false);
   const [trocar, setTrocar] = useState(false);
@@ -190,6 +192,15 @@ function EnviarCliente({ t, ctx, today, temCliente, onEnviar }: { t: Tarefa; ctx
     if (!r.ok) return toast(r.error, 'err');
     toast(`Enviado para ${socials.find((s) => s.id === quem)?.name ?? 'a social'}. Volta para você quando ela entregar.`);
     setPassar(false);
+    router.refresh();
+  }
+  async function semEnviar() {
+    const ok = await confirm({ title: 'Concluir sem enviar para o cliente?', text: 'Use só se este vídeo não vai para o cliente aprovar.', okLabel: 'Concluir' });
+    if (!ok) return;
+    setBusy(true);
+    const r = await concluirTarefa(t.id, true, 'Não foi para o cliente');
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
     router.refresh();
   }
   const tem = !!(t.legenda || t.capa_url);
@@ -236,6 +247,7 @@ function EnviarCliente({ t, ctx, today, temCliente, onEnviar }: { t: Tarefa; ctx
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           {temCliente && <button className="btn sm" onClick={onEnviar}><Icon name="upload" />Enviar para o cliente aprovar</button>}
           {!!socials.length && <button className="btn sm line" onClick={() => setPassar(true)}><Icon name="pen" />{t.social ? 'Pedir de novo legenda e capa' : 'Passar para a social (legenda e capa)'}</button>}
+          {!(t.social && !t.social.feito) && <button className="btn sm ghost" disabled={busy} onClick={semEnviar}>Concluir sem enviar</button>}
         </div>
       )}
     </div>
