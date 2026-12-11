@@ -37,6 +37,8 @@ export type Tarefa = {
   legenda?: string | null;
   capa_url?: string | null;
   parent_id?: string | null;
+  /** legenda e capa: material bruto (o que foi para a edição), para escolher a capa */
+  material_url?: string | null;
   /** enviar ao cliente: a social que está (ou esteve) com a legenda e a capa */
   social?: { nome: string; due_date: string | null; feito: boolean } | null;
 };
@@ -258,7 +260,16 @@ function LegendaCapa({ t }: { t: Tarefa }) {
   }
   return (
     <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
-      {t.link && <a className="btn sm line" style={{ justifySelf: 'start' }} href={t.link} target="_blank" rel="noopener noreferrer"><Icon name="play" />Abrir o vídeo</a>}
+      <div style={{ display: 'grid', gap: 6 }}>
+        <span className="small"><b>Vídeo editado:</b>{' '}
+          {t.link ? <a className="alt-link" href={t.link} target="_blank" rel="noopener noreferrer">Abrir o vídeo editado</a> : <span className="muted">sem link</span>}</span>
+        <span className="small" style={{ overflowWrap: 'anywhere' }}><b>Material bruto</b> (para escolher a capa, se precisar):{' '}
+          {t.material_url
+            ? /^https?:\/\/\S+$/.test(t.material_url)
+              ? <a className="alt-link" href={t.material_url} target="_blank" rel="noopener noreferrer">Abrir o material bruto</a>
+              : <span style={{ whiteSpace: 'pre-wrap' }}><Linkify text={t.material_url} /></span>
+            : <span className="muted">não veio junto: peça no bate-papo.</span>}</span>
+      </div>
       <label className="small" htmlFor={`leg-${t.id}`}><b>Legenda</b></label>
       <textarea id={`leg-${t.id}`} className="textarea" rows={8} value={legenda} onChange={(e) => setLegenda(e.target.value)} placeholder="Escreva aqui a legenda do post." />
       <span className="small"><b>Capa</b> <span className="muted">(imagem; tire um print do melhor momento do vídeo ou faça no Canva)</span></span>
