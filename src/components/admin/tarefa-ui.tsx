@@ -43,6 +43,8 @@ export type Tarefa = {
   social?: { nome: string; due_date: string | null; feito: boolean } | null;
 };
 const SEM_NOVOS = 'Sem vídeos novos';
+const NADA_TIKTOK = 'Nada novo para o TikTok';
+const OBS_TIKTOK = 'Edição bem simples, no formato do TikTok: texto na tela (ex.: escrito "Mooca"). Os vídeos e o direcionamento estão no documento.';
 
 /** Tarefa aberta pelo quadro: o que fazer, prazo, quem pediu, conversa e o botão Feito. */
 export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string; cores?: CoresClientes; ctx?: TarefaCtx | null }) {
@@ -53,6 +55,7 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
   const [avisar, setAvisar] = useState(false);
   const [msg, setMsg] = useState(t.msg_cliente ?? '');
   const sazonais = t.rotinas?.tipo === 'sazonais';
+  const tiktok = t.rotinas?.tipo === 'tiktok' || t.rotinas?.tipo === 'tiktok_drive';
   /** material da semana: a mensagem vem antes (manda e depois clica em Feito) */
   const material = t.rotinas?.tipo === 'material' && !!t.msg_cliente;
   /** sazonais: ao clicar em Feito, pede o link do documento (opcional) */
@@ -99,6 +102,11 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
             {!!ctx?.designers.length && <button className="btn sm" onClick={() => setPedir('brenda')}><Icon name="pen" />Pedir edição para {brenda ? brenda.nickname || brenda.name : 'a designer'}</button>}
           </div>
         )}
+        {t.acao === 'direcionar_brenda' && !!ctx?.designers.length && (
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn sm" onClick={() => setPedir('brenda')}><Icon name="pen" />Pedir edição para {brenda ? brenda.nickname || brenda.name : 'a designer'}</button>
+          </div>
+        )}
         {t.acao === 'enviar_cliente' && <EnviarCliente t={t} ctx={ctx} today={today} temCliente={!!clienteFull} onEnviar={() => setEnviar(true)} />}
         {t.acao === 'legenda_capa' && <LegendaCapa t={t} />}
         {t.acao === 'legenda_capa' ? null : entrega !== null ? (
@@ -115,6 +123,7 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <button className="btn sm" disabled={busy} onClick={() => (sazonais ? setEntrega('') : feito())}><Icon name="check" />{busy ? 'Salvando…' : 'Feito'}</button>
             {sazonais && <button className="btn sm line" disabled={busy} onClick={() => feito(SEM_NOVOS)}>{SEM_NOVOS}</button>}
+            {tiktok && <button className="btn sm line" disabled={busy} onClick={() => feito(NADA_TIKTOK)}>{NADA_TIKTOK}</button>}
           </div>
         )}
         <Conversa kind="tarefa" id={t.id} />
@@ -128,7 +137,7 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
       {pedir === 'brenda' && ctx && (
         <Modal wide title={<>Pedir edição de vídeo</>} onClose={() => setPedir(null)}>
           <EnviarDesign clients={ctx.clients} designers={ctx.designers} today={today} onDone={() => setPedir(null)}
-            video={{ clientId: t.client_id ?? null, material: t.link ?? '', designerId: brenda?.id ?? null }} />
+            video={{ clientId: t.client_id ?? null, material: t.link ?? '', designerId: brenda?.id ?? null, ...(t.acao === 'direcionar_brenda' ? { nome: 'Vídeos para o TikTok', obs: OBS_TIKTOK } : {}) }} />
         </Modal>
       )}
       {enviar && clienteFull && (

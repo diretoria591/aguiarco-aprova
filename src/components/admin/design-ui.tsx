@@ -35,13 +35,13 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
   /** prazo da legenda desse texto: a arte fica para depois */
   depoisDe?: string | null;
   /** edição de vídeo (ex.: Brenda): formato fixo "Edição de vídeo", com o cliente e o link do material já preenchidos */
-  video?: { clientId: string | null; material: string; designerId?: string | null } | null;
+  video?: { clientId: string | null; material: string; designerId?: string | null; nome?: string; obs?: string } | null;
 }) {
   // a sugestão de prazo começa depois da legenda (se já tem legenda pedida)
   const today = depoisDe && depoisDe > hoje ? depoisDe : hoje;
   const direto = !pedidoId;
   const [clientId, setClientId] = useState(video?.clientId ?? '');
-  const [nomeDemanda, setNomeDemanda] = useState('');
+  const [nomeDemanda, setNomeDemanda] = useState(video?.nome ?? '');
   const [doc, setDoc] = useState(video?.material ?? '');
   const router = useRouter();
   const { toast } = useUI();
@@ -53,7 +53,7 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
   /** a pessoa mexeu no prazo: não sugere de novo por cima */
   const [touched, setTouched] = useState(false);
   const [refs, setRefs] = useState('');
-  const [obs, setObs] = useState('');
+  const [obs, setObs] = useState(video?.obs ?? '');
   const [busy, setBusy] = useState(false);
   const w = designers.find((d) => d.id === who) ?? null;
   // limite de demandas por dia de cada designer
