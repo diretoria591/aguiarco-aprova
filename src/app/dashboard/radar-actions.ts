@@ -5,16 +5,18 @@ import { createClient } from '@/lib/supabase/server';
 import { currentViewer } from '@/lib/auth';
 import { todayYMD } from '@/lib/format';
 import { diasUteis } from '@/lib/rotinas';
+import { addDays } from '@/lib/alteracoes';
 
-/** "Tô ciente, estou vendo": some e volta depois de alguns dias úteis. "Resolvido": fecha de vez. */
+/** "Tô ciente, estou vendo": some e volta depois de alguns dias úteis. "Resolvido": fecha de vez (o que se repete volta depois de N dias). */
 export async function radarMarcar(id: string, resolvido: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!(await currentViewer())) return { ok: false, error: 'Entre de novo no Aprova.' };
   const supabase = await createClient();
-  const { data: r } = await supabase.from('radar').select('id, voltar_uteis, ciente_n').eq('id', String(id)).maybeSingle();
+  const { data: r } = await supabase.from('radar').select('id, voltar_uteis, ciente_n, repetir_dias').eq('id', String(id)).maybeSingle();
   if (!r) return { ok: false, error: 'Aviso não encontrado.' };
   const now = new Date().toISOString();
+  const repetir = (r as { repetir_dias?: number | null }).repetir_dias;
   const { error } = await supabase.from('radar').update(resolvido
-    ? { status: 'resolvido', resolvido_em: now }
+    ? repetir ? { mostrar_em: addDays(todayYMD(), repetir), resolvido_em: now, ciente_n: 0 } : { status: 'resolvido', resolvido_em: now }
     : { mostrar_em: diasUteis(todayYMD(), r.voltar_uteis || 4), ciente_em: now, ciente_n: (r.ciente_n ?? 0) + 1 }).eq('id', r.id);
   if (error) return { ok: false, error: error.message };
   revalidatePath('/dashboard', 'layout');

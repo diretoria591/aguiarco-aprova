@@ -170,9 +170,9 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const rankingIds = await supabase.from('profiles').select('id').eq('ranking', true)
     .then((r) => ((r.data ?? []) as { id: string }[]).map((p) => p.id), () => [] as string[]);
   // radar: avisos fixos (não são demanda) até a pessoa marcar como resolvido
-  const radar = await supabase.from('radar').select('id, titulo, detalhe, ciente_n, created_by_name, feito_label').eq('profile_id', view.id).eq('status', 'aberto')
+  const radar = await supabase.from('radar').select('id, titulo, detalhe, ciente_n, created_by_name, feito_label, repetir_dias').eq('profile_id', view.id).eq('status', 'aberto')
     .lte('mostrar_em', todayYMD()).order('created_at')
-    .then((r) => (r.data ?? []) as { id: string; titulo: string; detalhe: string; ciente_n: number; created_by_name: string; feito_label: string }[], () => []);
+    .then((r) => (r.data ?? []) as { id: string; titulo: string; detalhe: string; ciente_n: number; created_by_name: string; feito_label: string; repetir_dias: number | null }[], () => []);
   const rankingAviso = rankingIds.includes(view.id) ? await loadRankingAviso(supabase, view.id).catch(() => null) : null;
   // Kim e quem revisa (João) acompanham o ranking; as participantes veem o delas
   const rankingNav = !!view.owner || view.sections.includes('alteracoes') || rankingIds.includes(view.id);
