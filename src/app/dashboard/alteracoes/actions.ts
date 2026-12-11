@@ -88,7 +88,7 @@ export async function forwardAlteracao(input: { postId: string; steps: { profile
   const person = (id: string) => (people ?? []).find((p) => p.id === id) as { id: string; name: string; nickname: string | null; email: string } | undefined;
   if (steps.some((s) => !person(s.profileId))) return { ok: false, error: 'Pessoa não encontrada na equipe.' };
   // limite de demandas por dia (o "Muito urgente" libera)
-  const cheio = await checkCarga(supabase, steps.map((s) => ({ ...s, name: doerName(person(s.profileId)!) })), !!input.urgente);
+  const cheio = await checkCarga(supabase, steps.map((s) => ({ ...s, name: doerName(person(s.profileId)!) })), !!input.urgente, post.client_id);
   if (cheio) return { ok: false, error: cheio };
 
   const { data: alt, error } = await supabase.from('alteracoes').insert({

@@ -2,7 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { dayLabel } from './alteracoes';
 import { todayYMD } from './format';
-import type { Carga } from './carga';
+import { cargaParaAlteracao, type Carga } from './carga';
 
 /**
  * Entregas abertas de cada pessoa por dia (a partir de hoje): etapas de alteração aguardando ou fazendo
@@ -17,7 +17,7 @@ export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promis
   type R = { profile_id: string; due_date: string | null };
   const [profs, alts, peds, arts, plans, perfis, esteira, tars] = await Promise.all([
     supabase.from('profiles').select('id, max_por_dia, delivery_days, backup_id').in('id', list),
-    supabase.from('alteracao_etapas').select('profile_id, due_date, alteracoes!inner(status)')
+    supabase.from('alteracao_etapas').select('profile_id, due_date, alteracoes!inner(status, client_id)')
       .in('profile_id', list).in('status', ['aguardando', 'fazendo']).eq('alteracoes.status', 'fazendo').gte('due_date', today),
     supabase.from('roteiro_pedidos').select('profile_id, due_date').in('profile_id', list).eq('status', 'fazendo').gte('due_date', today),
     supabase.from('design_pedidos').select('profile_id, due_date').in('profile_id', list).in('status', ['aguardando', 'fazendo']).gte('due_date', today),
@@ -45,21 +45,34 @@ export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promis
   const aCaminho = ((esteira.data ?? []) as { depois: { profile_id?: string; due_date?: string; design_id?: string | null } | null }[])
     .map((x) => x.depois).filter((d) => !!d && !d.design_id && !!d.profile_id && list.includes(d.profile_id) && !!d.due_date && d.due_date >= today)
     .map((d) => ({ profile_id: d!.profile_id!, due_date: d!.due_date! }));
-  for (const r of [...(alts.data ?? []), ...(peds.data ?? []), ...(arts.data ?? []), ...(plans.data ?? []), ...(perfis.data ?? []), ...(tars.data ?? []), ...aCaminho] as R[]) {
+  // alterações: as do mesmo cliente no mesmo dia contam como 1
+  const alt: NonNullable<Carga['alt']> = {};
+  for (const r of (alts.data ?? []) as unknown as (R & { alteracoes: { client_id: string | null } | { client_id: string | null }[] | null })[]) {
+    if (!r.due_date) continue;
+    const a = Array.isArray(r.alteracoes) ? r.alteracoes[0] : r.alteracoes;
+    const cli = a?.client_id ?? `sem-${Math.random()}`;
+    const lista = ((alt[r.profile_id] ??= {})[r.due_date] ??= []);
+    if (lista.includes(cli)) continue;
+    lista.push(cli);
+    const d = (dias[r.profile_id] ??= {});
+    d[r.due_date] = (d[r.due_date] ?? 0) + 1;
+  }
+  for (const r of [...(peds.data ?? []), ...(arts.data ?? []), ...(plans.data ?? []), ...(perfis.data ?? []), ...(tars.data ?? []), ...aCaminho] as R[]) {
     if (!r.due_date) continue;
     const d = (dias[r.profile_id] ??= {});
     d[r.due_date] = (d[r.due_date] ?? 0) + 1;
   }
-  return { max, dias, trab, backup };
+  return { max, dias, trab, backup, alt };
 }
 
 /**
  * Confere o limite antes de passar uma demanda. Volta a mensagem de bloqueio (ou null se pode).
  * `urgente` libera o dia cheio.
  */
-export async function checkCarga(supabase: SupabaseClient, steps: { profileId: string; due: string; name: string }[], urgente: boolean) {
+export async function checkCarga(supabase: SupabaseClient, steps: { profileId: string; due: string; name: string }[], urgente: boolean, alteracaoDe?: string | null) {
   if (urgente || !steps.length) return null;
-  const c = await loadCarga(supabase, steps.map((s) => s.profileId));
+  // alteração: se a pessoa já tem alteração deste cliente no dia, esta não soma
+  const c = cargaParaAlteracao(await loadCarga(supabase, steps.map((s) => s.profileId)), alteracaoDe);
   for (const s of steps) {
     const max = c.max[s.profileId];
     const n = c.dias[s.profileId]?.[s.due] ?? 0;
