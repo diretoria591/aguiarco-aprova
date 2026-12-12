@@ -146,7 +146,7 @@ export function textoRotina(r: Pick<Rotina, 'tipo' | 'hora' | 'aviso'>, o: { pes
       descricao: [
         `Oi, ${o.pessoa}! Esta é uma demanda fixa: todo dia, reposte nos stories de cada perfil abaixo os stories em que ele foi marcado (clientes, parceiros, quem marcar o perfil).`,
         `Perfis:\n${lista(o.clientes)}`,
-        'Como fazer, em cada perfil:\n1. Abra o Instagram do perfil e veja as mensagens/notificações de menção nos stories desde a última vez.\n2. Toque em "Adicionar ao seu story" em cada story que marcou o perfil e publique.\n3. Não deixe acumular: o que foi marcado no dia é repostado no mesmo dia.\n4. Story que não combina com a marca (imagem ruim, fora do tom, algo delicado): não reposte e avise na conversa da demanda.',
+        'Como fazer, em cada perfil:\n1. Abra o Instagram do perfil e veja as mensagens/notificações de menção nos stories desde a última vez.\n2. Toque em "Adicionar ao seu story" em cada story que marcou o perfil e publique.\n3. Não deixe acumular: o que foi marcado no dia é repostado no mesmo dia.\n4. Se hoje ninguém marcou o perfil, reposte os stories que marcaram no dia anterior (os que ainda não foram repostados).\n5. Story que não combina com a marca (imagem ruim, fora do tom, algo delicado): não reposte e avise na conversa da demanda.',
         'Quando terminar todos os perfis, clique em Feito.',
       ].join('\n\n'),
     };
