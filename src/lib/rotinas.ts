@@ -1,7 +1,7 @@
 /* Rotinas: tarefas que o Aprova cria sozinho (repost diário, overview semanal, destaques a cada 15 dias, Drive e sazonais dia sim, dia não, TikTok a cada 10 dias úteis). Sem banco. */
 import { addDays } from './alteracoes';
 
-export type RotinaTipo = 'repost' | 'overview' | 'destaques' | 'drive' | 'sazonais' | 'material' | 'tiktok' | 'tiktok_drive' | 'comentarios' | 'comentarios_2';
+export type RotinaTipo = 'repost' | 'overview' | 'destaques' | 'drive' | 'sazonais' | 'material' | 'tiktok' | 'tiktok_drive' | 'comentarios' | 'comentarios_2' | 'marcacoes';
 export type RotinaFreq = 'diaria' | 'semanal' | 'quinzenal' | 'dias_uteis';
 export type Rotina = {
   id: string; tipo: RotinaTipo; profile_id: string; freq: RotinaFreq;
@@ -137,6 +137,17 @@ export function textoRotina(r: Pick<Rotina, 'tipo' | 'hora' | 'aviso'>, o: { pes
         `Clientes de hoje:\n${lista(o.clientes)}`,
         'Como fazer, em cada cliente:\n1. Abra o perfil no Instagram e veja os comentários dos posts desde a última vez.\n2. Responda todos, um por um.\n3. **Atenção ao tom de voz de cada cliente**: escreva como o cliente fala (jeito, palavras, emojis), não como a agência. Na dúvida, veja como as legendas do cliente são escritas.\n4. Comentário com reclamação, pergunta de preço ou algo delicado: não responda no impulso, chame a Kim.',
         'Quando terminar todos os clientes, clique em Feito.',
+      ].join('\n\n'),
+    };
+  }
+  if (r.tipo === 'marcacoes') {
+    return {
+      titulo: `Repostar os stories que marcam · ${o.clientes.join(', ')}`,
+      descricao: [
+        `Oi, ${o.pessoa}! Esta é uma demanda fixa: todo dia, reposte nos stories de cada perfil abaixo os stories em que ele foi marcado (clientes, parceiros, quem marcar o perfil).`,
+        `Perfis:\n${lista(o.clientes)}`,
+        'Como fazer, em cada perfil:\n1. Abra o Instagram do perfil e veja as mensagens/notificações de menção nos stories desde a última vez.\n2. Toque em "Adicionar ao seu story" em cada story que marcou o perfil e publique.\n3. Não deixe acumular: o que foi marcado no dia é repostado no mesmo dia.\n4. Se hoje ninguém marcou o perfil, reposte os stories que marcaram no dia anterior (os que ainda não foram repostados).\n5. Story que não combina com a marca (imagem ruim, fora do tom, algo delicado): não reposte e avise na conversa da demanda.',
+        'Quando terminar todos os perfis, clique em Feito.',
       ].join('\n\n'),
     };
   }

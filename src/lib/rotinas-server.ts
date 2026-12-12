@@ -86,13 +86,13 @@ export async function gerarRotinas(supabase: SupabaseClient) {
     if (semNovos) { out.push(`${r.tipo} ${p.name}: sem vídeos novos`); continue; }
     // o repost (e a conferida do Drive) que ficou aberto sai: o de hoje vale no lugar
     // (os sazonais não: cada um tem a sua lista de vídeos novos)
-    if (r.tipo === 'repost' || r.tipo === 'drive' || r.tipo === 'material') {
+    if (r.tipo === 'repost' || r.tipo === 'marcacoes' || r.tipo === 'drive' || r.tipo === 'material') {
       await supabase.from('tarefas').update({ status: 'cancelado', updated_at: new Date().toISOString() })
         .eq('rotina_id', r.id).eq('status', 'fazendo').lt('rotina_data', hoje);
     }
     out.push(`${r.tipo} ${p.name}: ${rows.length}`);
-    // repost é fixo todo dia: o e-mail vai só no lembrete (se não estiver feito); os outros avisam ao criar
-    if (r.tipo === 'repost') continue;
+    // repost e marcações são fixos todo dia: o e-mail vai só no lembrete (se não estiver feito); os outros avisam ao criar
+    if (r.tipo === 'repost' || r.tipo === 'marcacoes') continue;
     const lead = r.tipo === 'tiktok' ? `Dia de subir no TikTok os posts do feed que combinam com o TikTok (${clientes.map((c) => c.name).join(', ')}).`
       : r.tipo === 'tiktok_drive' ? `Dia de olhar o Drive (${clientes.map((c) => c.name).join(', ')}) atrás de vídeos para editar no formato do TikTok e mandar para a Brenda.`
       : r.tipo === 'sazonais' ? `Hora de mapear os conteúdos sazonais no Drive (${clientes.map((c) => c.name).join(' e ')}) que ainda não foram publicados e escrever as legendas. Prazo: hoje, até as 15h. Ao clicar em Feito, vai para a Renata direcionar a edição.`
