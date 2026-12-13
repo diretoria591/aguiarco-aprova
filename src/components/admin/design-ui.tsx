@@ -213,18 +213,17 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
     }
     setUpload({ caption: leg.caption, client: cli });
   }
-  /** confirma a escolha: arte ok (se ainda estava em revisão) e segue para o scanner ou para o envio de um post */
+  /**
+   * Confirma a escolha e segue para o scanner ou para o envio de um post.
+   * A arte só vira "entregue" quando o material for criado de verdade (no envio ou no scanner):
+   * se o envio travar ou for fechado, ela continua em revisão, com o botão de enviar.
+   */
   async function seguirEnvio() {
     if (!envio?.clientId) return toast('Escolha o cliente.', 'err');
     if (envio.modo === 'scanner' && !/docs\.google\.com\/document\//.test(envio.link)) return toast('Cole o link do calendário no Google Docs (docs.google.com/document/…).', 'err');
     setBusy(true);
-    if (d.status === 'revisao' && !aprovada) {
-      const r = await approveDesign(d.id);
-      if (!r.ok) { setBusy(false); return toast(r.error, 'err'); }
-      setAprovada(true);
-    }
     if (envio.modo === 'scanner') {
-      router.push(`/dashboard/clientes/${envio.clientId}/scanner?origem=arte&doc=${encodeURIComponent(envio.link)}`);
+      router.push(`/dashboard/clientes/${envio.clientId}/scanner?origem=arte&arte=${d.id}&doc=${encodeURIComponent(envio.link)}`);
       return;
     }
     const cli = await clienteCompleto(envio.clientId);
@@ -381,7 +380,7 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
           )}
           {envio.modo === 'post' && <p className="small muted" style={{ marginTop: 0 }}>Abre o envio de um material: você coloca os arquivos, a data de publicação e a legenda (se tiver).</p>}
           <div className="row" style={{ gap: 8 }}>
-            <button className="btn" disabled={busy || !envio.clientId} onClick={seguirEnvio}><Icon name="send" />{busy ? 'Abrindo…' : d.status === 'revisao' && !aprovada ? 'Arte ok e continuar' : 'Continuar'}</button>
+            <button className="btn" disabled={busy || !envio.clientId} onClick={seguirEnvio}><Icon name="send" />{busy ? 'Abrindo…' : 'Continuar'}</button>
             <button className="btn ghost" onClick={() => { setEnvio(null); if (aprovada) router.refresh(); }}>Cancelar</button>
           </div>
         </Modal>
@@ -397,7 +396,16 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
             scheduled: d.publish_date,
             artUrl: d.arte_url,
             caption: upload.caption,
-            onCreated: (postId) => linkDesignPost(d.id, postId),
+            onCreated: async (postId) => {
+              // o material foi criado: agora sim a arte fica entregue e ligada ao post
+              if (d.status === 'revisao' && !aprovada) {
+                const r = await approveDesign(d.id);
+                if (!r.ok) return toast(r.error, 'err');
+                setAprovada(true);
+              }
+              const r = await linkDesignPost(d.id, postId);
+              if (!r.ok) toast(r.error, 'err');
+            },
           }}
         />
       )}
