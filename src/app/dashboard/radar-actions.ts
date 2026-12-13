@@ -7,16 +7,26 @@ import { todayYMD } from '@/lib/format';
 import { diasUteis } from '@/lib/rotinas';
 import { addDays } from '@/lib/alteracoes';
 
+/** O dia `dia` do mês seguinte ao de `hoje` (em mês mais curto, o último dia). */
+function proximoDiaDoMes(hoje: string, dia: number) {
+  const [y, m] = hoje.split('-').map(Number);
+  const ano = m === 12 ? y + 1 : y;
+  const mes = m === 12 ? 1 : m + 1;
+  const ultimo = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+  return `${ano}-${String(mes).padStart(2, '0')}-${String(Math.min(dia, ultimo)).padStart(2, '0')}`;
+}
+
 /** "Tô ciente, estou vendo": some e volta depois de alguns dias úteis. "Resolvido": fecha de vez (o que se repete volta depois de N dias). */
 export async function radarMarcar(id: string, resolvido: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!(await currentViewer())) return { ok: false, error: 'Entre de novo no Aprova.' };
   const supabase = await createClient();
-  const { data: r } = await supabase.from('radar').select('id, voltar_uteis, ciente_n, repetir_dias, repetir_dia').eq('id', String(id)).maybeSingle();
+  const { data: r } = await supabase.from('radar').select('id, voltar_uteis, ciente_n, repetir_dias, repetir_dia, repetir_mes_dia').eq('id', String(id)).maybeSingle();
   if (!r) return { ok: false, error: 'Aviso não encontrado.' };
   const now = new Date().toISOString();
-  const { repetir_dias: repetir, repetir_dia: diaFixo } = r as { repetir_dias?: number | null; repetir_dia?: number | null };
-  // dia da semana fixo (ex.: toda terça): o próximo desse dia, depois de hoje
+  const { repetir_dias: repetir, repetir_dia: diaFixo, repetir_mes_dia: diaMes } = r as { repetir_dias?: number | null; repetir_dia?: number | null; repetir_mes_dia?: number | null };
+  // dia da semana fixo (ex.: toda terça): o próximo desse dia, depois de hoje. Dia do mês (ex.: todo dia 5): esse dia no mês seguinte
   const proxima = (() => {
+    if (diaMes) return proximoDiaDoMes(todayYMD(), diaMes);
     if (!repetir) return null;
     if (diaFixo == null) return addDays(todayYMD(), repetir);
     const hoje = todayYMD();
