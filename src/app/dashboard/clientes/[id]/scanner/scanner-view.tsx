@@ -16,6 +16,7 @@ import { useMe } from '@/components/admin/me';
 import { ForwardPicker } from '@/components/admin/forward-picker';
 import { listDoers } from '@/app/dashboard/alteracoes/actions';
 import type { Doer } from '@/lib/alteracoes';
+import { approveDesign } from '@/app/dashboard/design/actions';
 
 type Item = Omit<ScanPost, 'media' | 'cover'> & {
   media: Media[]; cover: Media | null; sel: boolean; keepLate: boolean; edited: boolean; pro: string;
@@ -45,7 +46,7 @@ type Range = 'mes' | 'ate';
 const rangeKey = (clientId: string) => `aprova:scanner-ate:${clientId}`;
 const locked = (it: Item) => it.state === 'gone' || it.state === 'dup';
 
-export function ScannerView({ client, initialUrl = '', deArte = false }: { client: Pick<Client, 'id' | 'name' | 'segment' | 'aviso_legal' | 'aprovacao_interna'>; initialUrl?: string; deArte?: boolean }) {
+export function ScannerView({ client, initialUrl = '', deArte = false, arteId = '' }: { client: Pick<Client, 'id' | 'name' | 'segment' | 'aviso_legal' | 'aprovacao_interna'>; initialUrl?: string; deArte?: boolean; arteId?: string }) {
   const me = useMe();
   const { toast } = useUI();
   const [step, setStep] = useState<Step>('link');
@@ -178,10 +179,16 @@ export function ScannerView({ client, initialUrl = '', deArte = false }: { clien
     if (list.some((it) => it.team)) listDoers().then(setDoers).catch(() => setDoers([]));
     setStep('importing');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    let criados = 0;
     for (const it of list) {
-      try { await importOne(it); } catch (e) {
+      try { await importOne(it); criados++; } catch (e) {
         setProg((p) => ({ ...p, [it.key]: { state: 'err', text: errMsg(e) } }));
       }
+    }
+    // veio de uma arte em revisão ("Arte ok e enviar para o cliente"): só agora, com os posts criados, a arte fica entregue
+    if (arteId && criados > 0) {
+      const r = await approveDesign(arteId);
+      if (!r.ok && !/não está esperando conferência/.test(r.error)) toast(r.error, 'err');
     }
     setStep('done');
   }
