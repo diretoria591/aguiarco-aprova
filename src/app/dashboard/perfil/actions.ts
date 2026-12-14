@@ -80,7 +80,7 @@ export async function createPerfil(input: {
       extra: [checklist(itens), p.observacao ? `Observação: ${p.observacao}` : '', p.anexo_url ? `Anexo: ${p.anexo_url}` : ''].filter(Boolean).join('\n\n'),
       button: 'Abrir minhas demandas', path: '/dashboard/demandas',
       foot: 'Marque cada item conforme fizer e clique em Feito. A Kim ou o João conferem antes de fechar.',
-      key: `perfil-${p.id}-nova`,
+      key: `perfil-${p.id}-nova`, due: input.due,
     });
     refresh();
     return { ok: true, warning };

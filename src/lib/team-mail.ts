@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { sendResendEmail } from './ideias-email';
 import { writerName } from './pedidos-roteiro';
 import { textoRicoHtml } from './texto-rico';
+import { assuntoUrgente, vaiParaResumo } from './email-politica';
 
 /* E-mail para alguém da equipe, no mesmo modelo dos avisos de pedidos de texto. */
 
@@ -16,8 +17,13 @@ async function siteUrl() {
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
 /** E-mail simples no padrão do Aprova. Falha no e-mail nunca desfaz nada: volta como aviso. */
-export async function teamMail(supabase: SupabaseClient, profileId: string | null, o: { tag: string; subject: string; lead: string; extra?: string; button: string; path: string; foot: string; key: string }) {
+export async function teamMail(supabase: SupabaseClient, profileId: string | null, o: { tag: string; subject: string; lead: string; extra?: string; button: string; path: string; foot: string; key: string;
+  /** prazo da demanda: até o próximo dia útil, o e-mail sai na hora; senão, vai no resumo do dia */
+  due?: string | null; urgente?: boolean }) {
   if (!profileId) return undefined;
+  // menos e-mails: demanda sem pressa e rotina entram no resumo do dia (ver email-politica)
+  if (vaiParaResumo(o)) return undefined;
+  o = { ...o, subject: assuntoUrgente(o) };
   const { data } = await supabase.from('profiles').select('name, nickname, email').eq('id', profileId).maybeSingle();
   const who = data as { name: string; nickname: string | null; email: string | null } | null;
   if (!who?.email) return `${who?.name ?? 'A pessoa'} não tem e-mail cadastrado.`;

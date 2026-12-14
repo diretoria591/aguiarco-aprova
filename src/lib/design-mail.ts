@@ -22,7 +22,7 @@ export function notifyDesigner(supabase: Supa, d: DesignPedido, kind: 'nova' | '
     ].filter(Boolean).join('\n'),
     button: 'Abrir Demandas', path: '/dashboard/demandas',
     foot: 'Quando terminar, cole o link da arte (Canva/Drive) no Aprova e entregue para conferência.',
-    key: `design-${d.id}-${kind}`,
+    key: `design-${d.id}-${kind}`, due: d.due_date,
   });
 }
 

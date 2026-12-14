@@ -72,7 +72,7 @@ async function paraRenata(supabase: Supa, o: { de: { id: string; name: string };
     tag: 'SAZONAIS PARA EDITAR', subject: titulo,
     lead: `${o.de.name} entregou os conteúdos sazonais de ${cliente?.name ?? 'o cliente'}. Escolha quem edita cada vídeo (Letícia ou Brenda).`,
     button: 'Abrir a demanda', path: `/dashboard/demandas?aba=fazer&abrir=tarefa:${nova.id}`,
-    foot: 'Quando o vídeo editado chegar, ele volta para você enviar para o cliente aprovar pelo Aprova.', key: `sazonais-renata-${nova.id}`,
+    foot: 'Quando o vídeo editado chegar, ele volta para você enviar para o cliente aprovar pelo Aprova.', key: `sazonais-renata-${nova.id}`, due,
   }).catch(() => null);
 }
 
@@ -148,7 +148,7 @@ export async function passarLegendaCapa(id: string, profileId: string, prazo: st
     lead: `${v.real.name.split(' ')[0]} pediu a legenda e a capa do vídeo "${video}"${cli ? ` (${cli.name})` : ''}.`,
     extra: o || undefined,
     button: 'Abrir a demanda', path: `/dashboard/demandas?aba=fazer&abrir=tarefa:${nova.id}`,
-    foot: 'Quando você entregar, volta para ela enviar ao cliente aprovar.', key: `legenda-capa-${nova.id}`,
+    foot: 'Quando você entregar, volta para ela enviar ao cliente aprovar.', key: `legenda-capa-${nova.id}`, due: prazo,
   }).catch(() => null);
   revalidatePath('/dashboard', 'layout');
   return { ok: true };

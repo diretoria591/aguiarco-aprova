@@ -70,7 +70,7 @@ export async function createPlan(input: { nome?: string; clientId: string; profi
       extra: p.briefing ? `Briefing: ${p.briefing}` : '',
       button: 'Abrir Demandas', path: '/dashboard/demandas',
       foot: 'Quando terminar, cole o link no Aprova e marque a apresentação com o cliente.',
-      key: `plan-${p.id}-nova`,
+      key: `plan-${p.id}-nova`, due: input.due,
     });
     refresh();
     return { ok: true, warning };
