@@ -1,0 +1,883 @@
+{
+ "rosto_y": 0.62,
+ "legenda_y": 1560,
+ "legenda_y_com_foto": 1560,
+ "legendas": [
+  {
+   "id": "l001",
+   "a": 0,
+   "b": 1.71,
+   "pt": "Creatina, glutamina",
+   "en": "Creatine, glutamine"
+  },
+  {
+   "id": "l002",
+   "a": 1.71,
+   "b": 2.79,
+   "pt": "Será que é pra mim?",
+   "en": "Are they for me?"
+  },
+  {
+   "id": "l003",
+   "a": 2.79,
+   "b": 3.79,
+   "pt": "Acho que é só",
+   "en": "Isn't it just"
+  },
+  {
+   "id": "l004",
+   "a": 3.79,
+   "b": 5.39,
+   "pt": "pra quem treina",
+   "en": "for gym-goers?"
+  },
+  {
+   "id": "l005",
+   "a": 5.39,
+   "b": 6.73,
+   "pt": "Eu não faço academia",
+   "en": "I don't go to the gym"
+  },
+  {
+   "id": "l006",
+   "a": 6.73,
+   "b": 7.39,
+   "pt": "E agora?",
+   "en": "So now what?"
+  },
+  {
+   "id": "l007",
+   "a": 7.39,
+   "b": 8.77,
+   "pt": "Fica aqui que eu te explico",
+   "en": "Stick around, I'll explain"
+  },
+  {
+   "id": "l008",
+   "a": 8.77,
+   "b": 11.25,
+   "pt": "Se você tá mais cansada",
+   "en": "If you're feeling more tired"
+  },
+  {
+   "id": "l009",
+   "a": 11.25,
+   "b": 12.47,
+   "pt": "com a barriga estufada",
+   "en": "bloated"
+  },
+  {
+   "id": "l010",
+   "a": 12.47,
+   "b": 13.81,
+   "pt": "a cabeça lenta",
+   "en": "or a bit foggy"
+  },
+  {
+   "id": "l011",
+   "a": 13.81,
+   "b": 17.05,
+   "pt": "precisa saber pra que serve",
+   "en": "you need to know what they do"
+  },
+  {
+   "id": "l012",
+   "a": 17.05,
+   "b": 18.73,
+   "pt": "Não precisa de academia",
+   "en": "You don't need the gym"
+  },
+  {
+   "id": "l013",
+   "a": 18.73,
+   "b": 19.65,
+   "pt": "nem malhar",
+   "en": "or to work out"
+  },
+  {
+   "id": "l014",
+   "a": 19.65,
+   "b": 21.37,
+   "pt": "Pra que serve a creatina?",
+   "en": "So what's creatine for?"
+  },
+  {
+   "id": "l015",
+   "a": 21.37,
+   "b": 23.13,
+   "pt": "Pense numa bateria",
+   "en": "Think of it as a battery"
+  },
+  {
+   "id": "l016",
+   "a": 23.13,
+   "b": 24.51,
+   "pt": "do seu corpo",
+   "en": "for your body"
+  },
+  {
+   "id": "l017",
+   "a": 24.51,
+   "b": 26.91,
+   "pt": "energia rápida pro músculo",
+   "en": "quick energy for your muscles"
+  },
+  {
+   "id": "l018",
+   "a": 26.91,
+   "b": 28.37,
+   "pt": "e pro cérebro também",
+   "en": "and for your brain too"
+  },
+  {
+   "id": "l019",
+   "a": 28.37,
+   "b": 29.95,
+   "pt": "Por que importa?",
+   "en": "Why does it matter?"
+  },
+  {
+   "id": "l020",
+   "a": 29.95,
+   "b": 32.29,
+   "pt": "Dos 35, 40 em diante",
+   "en": "From 35 to 40 and beyond"
+  },
+  {
+   "id": "l021",
+   "a": 32.29,
+   "b": 33.75,
+   "pt": "você perde músculo",
+   "en": "you start losing muscle"
+  },
+  {
+   "id": "l022",
+   "a": 33.75,
+   "b": 34.23,
+   "pt": "Por quê?",
+   "en": "Why?"
+  },
+  {
+   "id": "l023",
+   "a": 34.23,
+   "b": 36.35,
+   "pt": "Oscilações hormonais",
+   "en": "Hormonal ups and downs"
+  },
+  {
+   "id": "l024",
+   "a": 36.35,
+   "b": 37.85,
+   "pt": "o estrogênio oscila",
+   "en": "your oestrogen fluctuates"
+  },
+  {
+   "id": "l025",
+   "a": 37.85,
+   "b": 39.01,
+   "pt": "e menos músculo é",
+   "en": "and less muscle means"
+  },
+  {
+   "id": "l026",
+   "a": 39.01,
+   "b": 41.15,
+   "pt": "menos força, menos firmeza",
+   "en": "less strength, less tone"
+  },
+  {
+   "id": "l027",
+   "a": 41.15,
+   "b": 43.03,
+   "pt": "e metabolismo mais lento",
+   "en": "and a slower metabolism"
+  },
+  {
+   "id": "l028",
+   "a": 43.03,
+   "b": 44.03,
+   "pt": "E a glutamina?",
+   "en": "And glutamine?"
+  },
+  {
+   "id": "l029",
+   "a": 44.03,
+   "b": 45.67,
+   "pt": "Ela alimenta as células",
+   "en": "It feeds the cells"
+  },
+  {
+   "id": "l030",
+   "a": 45.67,
+   "b": 46.95,
+   "pt": "do intestino",
+   "en": "of your gut"
+  },
+  {
+   "id": "l031",
+   "a": 46.95,
+   "b": 47.95,
+   "pt": "Pense no intestino",
+   "en": "Picture your gut"
+  },
+  {
+   "id": "l032",
+   "a": 47.95,
+   "b": 49.01,
+   "pt": "como um muro",
+   "en": "as a wall"
+  },
+  {
+   "id": "l033",
+   "a": 49.01,
+   "b": 52.57,
+   "pt": "a glutamina nutre os tijolos",
+   "en": "glutamine feeds the bricks"
+  },
+  {
+   "id": "l034",
+   "a": 52.57,
+   "b": 54.57,
+   "pt": "Também é combustível",
+   "en": "It's also fuel"
+  },
+  {
+   "id": "l035",
+   "a": 54.57,
+   "b": 56.07,
+   "pt": "pras células de defesa",
+   "en": "for your immune cells"
+  },
+  {
+   "id": "l036",
+   "a": 56.07,
+   "b": 58.37,
+   "pt": "É bom tomar glutamina",
+   "en": "Glutamine's great to take"
+  },
+  {
+   "id": "l037",
+   "a": 58.37,
+   "b": 59.29,
+   "pt": "logo de manhã",
+   "en": "first thing in the morning"
+  },
+  {
+   "id": "l038",
+   "a": 59.29,
+   "b": 61.67,
+   "pt": "num shot pra imunidade",
+   "en": "as an immunity shot"
+  },
+  {
+   "id": "l039",
+   "a": 61.67,
+   "b": 64.71,
+   "pt": "limão, água, glutamina",
+   "en": "lemon, water, glutamine"
+  },
+  {
+   "id": "l040",
+   "a": 64.71,
+   "b": 68.95,
+   "pt": "própolis, canela",
+   "en": "add propolis, cinnamon"
+  },
+  {
+   "id": "l041",
+   "a": 68.95,
+   "b": 71.91,
+   "pt": "pimenta, cúrcuma",
+   "en": "pepper, turmeric"
+  },
+  {
+   "id": "l042",
+   "a": 71.91,
+   "b": 74.41,
+   "pt": "Você precisa entender",
+   "en": "So you need to understand"
+  },
+  {
+   "id": "l043",
+   "a": 74.41,
+   "b": 77.45,
+   "pt": "quando tomar cada uma",
+   "en": "when to take each one"
+  },
+  {
+   "id": "l044",
+   "a": 77.45,
+   "b": 79.33,
+   "pt": "as duas são ótimas",
+   "en": "both are brilliant"
+  },
+  {
+   "id": "l045",
+   "a": 79.33,
+   "b": 82.63,
+   "pt": "Esse olhar pra você mesma",
+   "en": "Look after yourself"
+  },
+  {
+   "id": "l046",
+   "a": 82.63,
+   "b": 83.85,
+   "pt": "é autocuidado",
+   "en": "it's self-care"
+  },
+  {
+   "id": "l047",
+   "a": 83.85,
+   "b": 85.75,
+   "pt": "Fica a dica",
+   "en": "There's my tip"
+  },
+  {
+   "id": "l048",
+   "a": 85.75,
+   "b": 87.69,
+   "pt": "Se quiser mais dicas",
+   "en": "If you'd like more tips"
+  },
+  {
+   "id": "l049",
+   "a": 87.69,
+   "b": 88.99,
+   "pt": "escreva na comunidade",
+   "en": "post in my community"
+  },
+  {
+   "id": "l050",
+   "a": 88.99,
+   "b": 90.25,
+   "pt": "Sou Teresa Mello",
+   "en": "I'm Teresa Mello"
+  },
+  {
+   "id": "l051",
+   "a": 90.25,
+   "b": 91.37,
+   "pt": "farmacêutica",
+   "en": "a pharmacist"
+  },
+  {
+   "id": "l052",
+   "a": 91.37,
+   "b": 92.29,
+   "pt": "e especialista",
+   "en": "and a specialist"
+  },
+  {
+   "id": "l053",
+   "a": 92.29,
+   "b": 93.27,
+   "pt": "em medicina integrativa",
+   "en": "in integrative medicine"
+  },
+  {
+   "id": "l054",
+   "a": 93.27,
+   "b": 95.67,
+   "pt": "Tenho trazido essas dicas",
+   "en": "I'm sharing these tips"
+  },
+  {
+   "id": "l055",
+   "a": 95.67,
+   "b": 98.91,
+   "pt": "pra esclarecer",
+   "en": "to help clear things up"
+  },
+  {
+   "id": "l056",
+   "a": 98.91,
+   "b": 102.43,
+   "pt": "Mulheres 40+, cheguem",
+   "en": "Women over 40, come in"
+  },
+  {
+   "id": "l057",
+   "a": 102.43,
+   "b": 105.29,
+   "pt": "tragam suas dúvidas",
+   "en": "bring your questions"
+  },
+  {
+   "id": "l058",
+   "a": 105.29,
+   "b": 105.93,
+   "pt": "e me sigam",
+   "en": "and follow me"
+  },
+  {
+   "id": "l059",
+   "a": 105.93,
+   "b": 107.36,
+   "pt": "Obrigada",
+   "en": "Thank you"
+  }
+ ],
+ "fotos": [
+  {
+   "id": "m01",
+   "a": 2.79,
+   "b": 7.37,
+   "frase": "só pra quem faz academia",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/52104.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m02",
+   "a": 8.77,
+   "b": 11.25,
+   "frase": "mais cansada",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/fotos/estressada.jpg",
+   "foco_y": 0.35
+  },
+  {
+   "id": "m03",
+   "a": 11.25,
+   "b": 12.47,
+   "frase": "barriga estufada",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/fotos/estufada.jpg",
+   "foco_y": 0.4
+  },
+  {
+   "id": "m04",
+   "a": 12.47,
+   "b": 17.05,
+   "frase": "cabeça lenta",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/fotos/chaves.jpg",
+   "foco_y": 0.35
+  },
+  {
+   "id": "m05",
+   "a": 17.05,
+   "b": 19.83,
+   "frase": "não precisa de academia",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/52112.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m06",
+   "a": 21.37,
+   "b": 26.91,
+   "frase": "bateria do corpo",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/49048.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m07",
+   "a": 26.91,
+   "b": 28.67,
+   "frase": "cérebro",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/9339.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m08",
+   "a": 29.95,
+   "b": 34.25,
+   "frase": "perde músculo",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/52111.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m09",
+   "a": 38.13,
+   "b": 43.03,
+   "frase": "menos força, metabolismo lento",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/52112.mp4",
+   "inicio": 8
+  },
+  {
+   "id": "m10",
+   "a": 43.03,
+   "b": 46.95,
+   "frase": "glutamina alimenta o intestino",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/45697.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m11",
+   "a": 46.95,
+   "b": 52.57,
+   "frase": "muro de tijolos",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/20874.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m12",
+   "a": 52.57,
+   "b": 56.07,
+   "frase": "células de defesa",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/6127.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m13",
+   "a": 56.07,
+   "b": 61.67,
+   "frase": "shot de imunidade",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/342.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m14",
+   "a": 61.67,
+   "b": 64.71,
+   "frase": "limão",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/42945.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m15",
+   "a": 64.71,
+   "b": 66.99,
+   "frase": "própolis",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/46374.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m16",
+   "a": 66.99,
+   "b": 68.95,
+   "frase": "canela",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/43031.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m17",
+   "a": 68.95,
+   "b": 71.91,
+   "frase": "pimenta, cúrcuma",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/32024.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m18",
+   "a": 71.91,
+   "b": 79.33,
+   "frase": "quando tomar cada uma",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/16420.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m19",
+   "a": 79.33,
+   "b": 85.75,
+   "frase": "autocuidado",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/fotos/devagar.jpg",
+   "foco_y": 0.4
+  },
+  {
+   "id": "m20",
+   "a": 85.75,
+   "b": 89.01,
+   "frase": "comunidade",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/21442.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m21",
+   "a": 93.55,
+   "b": 98.93,
+   "frase": "dicas no celular",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/14669.mp4",
+   "inicio": 1
+  }
+ ],
+ "destaques": [
+  {
+   "id": "d01",
+   "a": 0.0,
+   "b": 1.92,
+   "texto": "CREATINA E GLUTAMINA"
+  },
+  {
+   "id": "d02",
+   "a": 34.28,
+   "b": 38.1,
+   "texto": "OSCILAÇÃO HORMONAL"
+  },
+  {
+   "id": "d03",
+   "a": 89.04,
+   "b": 93.52,
+   "texto": "MEDICINA INTEGRATIVA"
+  },
+  {
+   "id": "d04",
+   "a": 98.96,
+   "b": 105.54,
+   "texto": "MULHERES 40+"
+  },
+  {
+   "id": "d05",
+   "a": 105.34,
+   "b": 107.36,
+   "texto": "@teresa_mello_pharmacist"
+  }
+ ],
+ "sons": [
+  {
+   "id": "sfx28",
+   "t": 0,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p01-dry.wav",
+   "db": -6,
+   "evento": "d01"
+  },
+  {
+   "id": "sfx29",
+   "t": 0,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d01 apoio"
+  },
+  {
+   "id": "sfx01",
+   "t": 2.785,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m01 clique"
+  },
+  {
+   "id": "sfx02",
+   "t": 6.734,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w01-air.wav",
+   "db": -15,
+   "evento": "m01 sai"
+  },
+  {
+   "id": "sfx03",
+   "t": 8.765,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m02 clique"
+  },
+  {
+   "id": "sfx04",
+   "t": 11.245,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m03 clique"
+  },
+  {
+   "id": "sfx05",
+   "t": 12.465,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m04 clique"
+  },
+  {
+   "id": "sfx06",
+   "t": 17.045,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m05 clique"
+  },
+  {
+   "id": "sfx07",
+   "t": 19.194,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w01-air.wav",
+   "db": -15,
+   "evento": "m05 sai"
+  },
+  {
+   "id": "sfx08",
+   "t": 21.365,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m06 clique"
+  },
+  {
+   "id": "sfx09",
+   "t": 26.905,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m07 clique"
+  },
+  {
+   "id": "sfx10",
+   "t": 27.962,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w02-fast.wav",
+   "db": -15,
+   "evento": "m07 sai"
+  },
+  {
+   "id": "sfx11",
+   "t": 29.945,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m08 clique"
+  },
+  {
+   "id": "sfx12",
+   "t": 33.175,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w04-cine.wav",
+   "db": -15,
+   "evento": "m08 sai"
+  },
+  {
+   "id": "sfx30",
+   "t": 34.047,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p02-bubble.wav",
+   "db": -6,
+   "evento": "d02"
+  },
+  {
+   "id": "sfx31",
+   "t": 34.095,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d02 apoio"
+  },
+  {
+   "id": "sfx13",
+   "t": 38.125,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m09 clique"
+  },
+  {
+   "id": "sfx14",
+   "t": 43.025,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m10 clique"
+  },
+  {
+   "id": "sfx15",
+   "t": 46.945,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m11 clique"
+  },
+  {
+   "id": "sfx16",
+   "t": 52.565,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m12 clique"
+  },
+  {
+   "id": "sfx17",
+   "t": 56.065,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m13 clique"
+  },
+  {
+   "id": "sfx18",
+   "t": 61.665,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m14 clique"
+  },
+  {
+   "id": "sfx19",
+   "t": 64.705,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m15 clique"
+  },
+  {
+   "id": "sfx20",
+   "t": 66.985,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m16 clique"
+  },
+  {
+   "id": "sfx21",
+   "t": 68.945,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m17 clique"
+  },
+  {
+   "id": "sfx22",
+   "t": 71.905,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m18 clique"
+  },
+  {
+   "id": "sfx23",
+   "t": 79.325,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m19 clique"
+  },
+  {
+   "id": "sfx24",
+   "t": 85.745,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m20 clique"
+  },
+  {
+   "id": "sfx25",
+   "t": 87.935,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w04-cine.wav",
+   "db": -15,
+   "evento": "m20 sai"
+  },
+  {
+   "id": "sfx33",
+   "t": 88.855,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d03 apoio"
+  },
+  {
+   "id": "sfx32",
+   "t": 89.019,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p03-long.wav",
+   "db": -6,
+   "evento": "d03"
+  },
+  {
+   "id": "sfx26",
+   "t": 93.545,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m21 clique"
+  },
+  {
+   "id": "sfx27",
+   "t": 98.294,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w01-air.wav",
+   "db": -15,
+   "evento": "m21 sai"
+  },
+  {
+   "id": "sfx35",
+   "t": 98.775,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d04 apoio"
+  },
+  {
+   "id": "sfx34",
+   "t": 98.943,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p01-dry.wav",
+   "db": -6,
+   "evento": "d04"
+  },
+  {
+   "id": "sfx36",
+   "t": 105.107,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p02-bubble.wav",
+   "db": -6,
+   "evento": "d05"
+  },
+  {
+   "id": "sfx37",
+   "t": 105.155,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d05 apoio"
+  }
+ ]
+}
