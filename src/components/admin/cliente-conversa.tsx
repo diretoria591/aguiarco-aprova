@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/icon';
 import { Modal, useUI } from '@/components/ui';
@@ -31,7 +32,8 @@ export function IniciarConversa({ clientId, clientName, novas = 0, className = '
         aria-label={novas ? `Iniciar conversa (${novas} mensage${novas > 1 ? 'ns' : 'm'} nova${novas > 1 ? 's' : ''})` : 'Iniciar conversa'}>
         <Icon name="chat" />Iniciar conversa{novas > 0 && <span className="conv-n" aria-hidden>{novas}</span>}
       </button>
-      {open && <ClienteConversa clientId={clientId} clientName={clientName} onClose={() => setOpen(false)} />}
+      {/* fora do cartão: o cartão tem transform/overflow e prenderia a janela dentro dele */}
+      {open && createPortal(<ClienteConversa clientId={clientId} clientName={clientName} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
@@ -84,7 +86,7 @@ function ClienteConversa({ clientId, clientName, onClose }: { clientId: string; 
       {rows?.length === 0 && <p className="small muted" style={{ margin: 0 }}>{vazio}</p>}
       {rows?.map((c) => (
         <div key={c.id} className="conv-msg">
-          <div className="conv-who"><b>{c.author_name || 'Equipe'}</b> · {fmtDate(c.created_at)} {new Date(c.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div>
+          <div className="conv-who"><b>{c.author_name || 'Equipe'}</b> · {fmtDate(c.created_at)}</div>
           <div className="conv-body">{c.body}</div>
         </div>
       ))}

@@ -83,7 +83,7 @@ export function Conversa({ kind, id, label = 'Bate-papo' }: { kind: DemandaKind;
           {rows?.length === 0 && <p className="small muted" style={{ margin: 0 }}>Nenhuma mensagem ainda. Escreva uma dúvida ou um recado sobre esta tarefa (ex.: “Como está a entrega? Tudo certo para amanhã?”).</p>}
           {rows?.map((c) => (
             <div key={c.id} className="conv-msg">
-              <div className="conv-who"><b>{c.author_name || 'Equipe'}</b> · {fmtDate(c.created_at)} {new Date(c.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div>
+              <div className="conv-who"><b>{c.author_name || 'Equipe'}</b> · {fmtDate(c.created_at)}</div>
               <div className="conv-body">{c.body}</div>
             </div>
           ))}
