@@ -333,6 +333,7 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
               </div>
             </div>
             <input className="input" name="meta_obs" defaultValue={client?.meta_obs ?? ''} placeholder="Observação do escopo (ex.: só vídeos, sem feed estático)" style={{ marginTop: 8 }} />
+            <span className="hint">Stories e destaques não contam na meta. Se o total de posts for igual ao de vídeos, só Reels/vídeos contam.</span>
             <span className="hint">Usado no termômetro de entregas e nos pedidos de roteiro. Se o contrato é só de vídeos, preencha só os vídeos: o total do mês fica igual.</span>
           </div>
         )}

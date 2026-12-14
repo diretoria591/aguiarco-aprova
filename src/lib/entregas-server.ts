@@ -33,10 +33,15 @@ export async function loadEntregas(supabase: SupabaseClient, supervisorId: strin
   const error = clientsRes.error ?? postsRes.error ?? extRes.error;
   const names = new Map(((profRes.data ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
 
+  // contrato só de vídeos (ex.: JAH, 12 Reels): meta de posts = meta de vídeos, então só Reels/vídeos contam
+  const soVideos = new Set(((clientsRes.data ?? []) as C[])
+    .filter((c) => c.meta_videos_min && c.meta_posts_min === c.meta_videos_min && (c.meta_posts_max == null || c.meta_posts_max === c.meta_videos_min))
+    .map((c) => c.id));
+  const conta = (clientId: string, format: string) => !FORA_DA_META.has(format) && (!soVideos.has(clientId) || VIDEO.has(format));
   const acc = new Map<string, { delivered: number; videos: number; inProgress: number }>();
   const add = (id: string) => acc.get(id) ?? acc.set(id, { delivered: 0, videos: 0, inProgress: 0 }).get(id)!;
   for (const p of (postsRes.data ?? []) as { client_id: string; status: string; format: string; scheduled_date: string | null; sent_at: string }[]) {
-    if (reportMonth(p) !== month || FORA_DA_META.has(p.format)) continue;
+    if (reportMonth(p) !== month || !conta(p.client_id, p.format)) continue;
     const a = add(p.client_id);
     if (p.status === 'approved') { a.delivered++; if (VIDEO.has(p.format)) a.videos++; }
     else if (p.status === 'pending' || p.status === 'adjustment_requested' || p.status === 'interno') a.inProgress++;
@@ -49,7 +54,7 @@ export async function loadEntregas(supabase: SupabaseClient, supervisorId: strin
     extras.set(m.client_id, [...(extras.get(m.client_id) ?? []), m]);
   }
   for (const e of (extRes.data ?? []) as { client_id: string; format: string }[]) {
-    if (FORA_DA_META.has(e.format)) continue;
+    if (!conta(e.client_id, e.format)) continue;
     const a = add(e.client_id);
     a.delivered++;
     if (VIDEO.has(e.format)) a.videos++;
