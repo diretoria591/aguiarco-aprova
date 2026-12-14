@@ -2,7 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { nowHM, todayYMD } from './format';
 import { diaSemana, diasUteis } from './rotinas';
-import { loadBatePapo, loadEquipeAbertas, loadParaResponder } from './demandas-server';
+import { loadBatePapo, loadEquipeAbertas, loadParaResponder, textoOrganizacao } from './demandas-server';
 import { teamMail } from './team-mail';
 import type { DemandaRow } from './demandas';
 
@@ -69,9 +69,11 @@ export async function enviarResumos(supabase: SupabaseClient) {
       novas.length ? `${novas.length} nova${novas.length > 1 ? 's' : ''}` : '',
       msgs.length ? `${msgs.length} mensage${msgs.length > 1 ? 'ns' : 'm'}` : '',
     ].filter(Boolean);
+    // atrasou: lembrete cordial de quanto tem para entregar hoje (as de hoje + as atrasadas)
+    const org = textoOrganizacao({ hoje: deHoje.length, atrasadas: atrasadas.length });
     const warn = await teamMail(supabase, p.id, {
       tag: 'RESUMO DO DIA', subject: `Seu dia no Aprova · ${dm(hoje)}${partes.length ? ` · ${partes.join(', ')}` : ''}`,
-      lead: `Bom dia! Este é o seu resumo de hoje. Tudo o que é seu no Aprova, num e-mail só. Comece pelo que está atrasado e pelo que vence hoje.`,
+      lead: org ? `${org.titulo} ${org.dica}` : 'Bom dia! Este é o seu resumo de hoje. Tudo o que é seu no Aprova, num e-mail só. Comece pelo que vence hoje.',
       extra, button: 'Abrir o meu quadro', path: '/dashboard/demandas',
       foot: 'Você recebe este resumo uma vez por dia, no começo do expediente. E-mail com 🚨 no assunto é urgente: abra na hora.',
       key: `resumo-${p.id}-${hoje}`,

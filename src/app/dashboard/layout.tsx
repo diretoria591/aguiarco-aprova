@@ -17,7 +17,7 @@ import { ensureFixos, loadPedidoCounts } from '@/lib/pedidos-roteiro-server';
 import { loadUnseenFeedback } from '@/lib/desempenho-server';
 import { loadDesignCounts } from '@/lib/design-server';
 import { loadPlanCounts } from '@/lib/planejamento-server';
-import { loadBatePapo, loadConcluidas, loadNaoLidas, loadParaResponder, loadSubiCounts } from '@/lib/demandas-server';
+import { loadBatePapo, loadCargaHoje, loadConcluidas, loadNaoLidas, loadParaResponder, loadSubiCounts, textoOrganizacao } from '@/lib/demandas-server';
 import type { TeamRole } from '@/lib/types';
 import { loadNumerosNovos } from '@/lib/numeros-aviso';
 import { loadNovidades } from '@/lib/novidades-server';
@@ -167,6 +167,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const novidades = novidades0 ? { ...novidades0, conversas } : conversas.length ? { items: [], visto: null, conversas } : null;
   // aviso no topo: mensagens esperando resposta (some quando a pessoa abre a conversa)
   const responder = await loadParaResponder(supabase, view.id, conversas).catch(() => []);
+  // lembrete cordial para quem está com atraso: quanto tem para entregar hoje (as de hoje + as atrasadas)
+  const organizacao = view.owner ? null : await loadCargaHoje(supabase, view.id, todayYMD()).then(textoOrganizacao, () => null);
 
   // ranking: quem participa (o link no menu) e o aviso da pessoa no "Bom dia"
   const rankingIds = await supabase.from('profiles').select('id').eq('ranking', true)
@@ -223,7 +225,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           tutorial: !!doer.does_changes && !doer.tutorial_demandas_at && view.id === real.id,
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
-        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} concluidas72={concluidas72} rankingAviso={rankingAviso} radar={radar} responder={responder} rankingNav={rankingNav} bitrixAviso={bitrixAviso} tour={tour}
+        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} concluidas72={concluidas72} rankingAviso={rankingAviso} radar={radar} responder={responder} organizacao={organizacao} rankingNav={rankingNav} bitrixAviso={bitrixAviso} tour={tour}
         extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length + tarefasN, reunioes: rascunhosN }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
       </FotosProvider>
