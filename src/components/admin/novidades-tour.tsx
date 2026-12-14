@@ -6,11 +6,13 @@ import { Icon } from '@/components/icon';
 import { Modal } from '@/components/ui';
 
 /** Versão do tutorial de novidades: quem já viu esta não vê de novo. */
-export const TOUR_VERSAO = '2026-12';
+export const TOUR_VERSAO = '2026-12-conversa';
+/** Versão anterior: quem já viu ela vê só o que entrou depois (a conversa pelo cartão do cliente). */
+export const TOUR_ANTERIOR = '2026-12';
 
 export type TourInfo = {
   /** o que mostrar para a pessoa */
-  passos: ('demandas' | 'foto' | 'ranking' | 'rotinas' | 'textos' | 'semana' | 'delegar' | 'dona')[];
+  passos: ('demandas' | 'foto' | 'ranking' | 'rotinas' | 'textos' | 'semana' | 'delegar' | 'dona' | 'conversa')[];
   /** rotinas da pessoa ("repost", "overview"…) */
   rotinas: string[];
 };
@@ -57,6 +59,23 @@ export function NovidadesTour({ name, profileId, info, save, onClose }: { name: 
   }
 
   const todos: Record<TourInfo['passos'][number], { title: string; body: ReactNode }> = {
+    conversa: {
+      title: 'Iniciar conversa pelo cliente 💬',
+      body: (
+        <>
+          <p>Agora todo <b>cartão de cliente</b> (em Clientes) tem o botão <span className="btn sm line" style={{ pointerEvents: 'none' }}><Icon name="chat" />Iniciar conversa</span>. Ao clicar, você escolhe:</p>
+          <ul>
+            <li><b>Falar sobre uma demanda</b>: aparecem as demandas abertas daquele cliente. Escolha uma e depois <b>Pedir atualização</b>, <b>Solicitar ajuste</b> ou <b>Deixar mensagem</b>. A mensagem fica no bate-papo da própria demanda.</li>
+            <li><b>Deixar uma mensagem geral</b>: um recado sobre o cliente, sem precisar de demanda.</li>
+          </ul>
+          <p>Nada é enviado até você clicar em <b>Enviar</b>. Errou o caminho? Tem <b>Voltar</b> em todos os passos.</p>
+          <div className="msg-banner" style={{ margin: 0 }}>
+            <div className="msg-banner-head"><Icon name="chat" /><b>Mensagem para você? Aparece assim, no topo:</b></div>
+            <p className="small" style={{ margin: 0 }}>O aviso vermelho fica em todas as páginas até você abrir a conversa. <b>Responda pelo botão “Responder”</b>, sempre pelo Aprova.</p>
+          </div>
+        </>
+      ),
+    },
     demandas: {
       title: 'Demandas: mais simples',
       body: (
@@ -147,7 +166,7 @@ export function NovidadesTour({ name, profileId, info, save, onClose }: { name: 
     },
   };
   const steps = [
-    { title: `Oi, ${name}! Tem novidade no Aprova ✨`, body: <><p>Separamos rapidinho <b>só o que mudou na sua área</b>. São {info.passos.length} passos.</p><p className="small muted">Leva menos de um minuto.</p></> },
+    { title: `Oi, ${name}! Tem novidade no Aprova ✨`, body: <><p>Separamos rapidinho <b>só o que mudou na sua área</b>. {info.passos.length === 1 ? 'É 1 passo só' : `São ${info.passos.length} passos`}.</p><p className="small muted">Leva menos de um minuto.</p></> },
     ...info.passos.map((k) => todos[k]),
   ];
   const last = i === steps.length - 1;

@@ -22,7 +22,7 @@ import type { TeamRole } from '@/lib/types';
 import { loadNumerosNovos } from '@/lib/numeros-aviso';
 import { loadNovidades } from '@/lib/novidades-server';
 import { loadRankingAviso } from '@/lib/ranking-server';
-import { TOUR_VERSAO, type TourInfo } from '@/components/admin/novidades-tour';
+import { TOUR_ANTERIOR, TOUR_VERSAO, type TourInfo } from '@/components/admin/novidades-tour';
 import { loadFeedbacks } from '@/lib/feedback-server';
 import { agruparAgendar, loadRotina } from '@/lib/rotina-server';
 import { quemAgenda, toAgendadores } from '@/lib/agenda-divisao';
@@ -193,6 +193,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     const p = me as { tour_visto: string | null; writes_roteiros: boolean | null; does_design: boolean | null } | null;
     if (!p || p.tour_visto === TOUR_VERSAO) return null;
     const rotinas = [...new Set(((rots.data ?? []) as { tipo: string }[]).map((r) => r.tipo))];
+    // já viu o tutorial de dezembro: só o que entrou depois
+    if (p.tour_visto === TOUR_ANTERIOR) return { passos: ['conversa'], rotinas };
     const passos: TourInfo['passos'] = ['demandas', 'foto'];
     if (rankingIds.includes(real.id)) passos.push('ranking');
     if (rotinas.length) passos.push('rotinas');
@@ -200,6 +202,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     if (!real.owner) passos.push('semana');
     if (!real.owner && view.sections.includes('alteracoes')) passos.push('delegar');
     if (real.owner) passos.push('delegar', 'dona');
+    passos.push('conversa');
     return { passos, rotinas };
   })().catch(() => null) : null;
 
