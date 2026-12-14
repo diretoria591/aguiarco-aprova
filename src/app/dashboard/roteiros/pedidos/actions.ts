@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
+import { assuntoUrgente, vaiParaResumo } from '@/lib/email-politica';
 import { createClient } from '@/lib/supabase/server';
 import { currentViewer } from '@/lib/auth';
 import { sendResendEmail } from '@/lib/ideias-email';
@@ -58,8 +59,11 @@ async function prazoArte(supabase: Supa, pedidoId: string) {
 }
 
 /** E-mail simples no padrão do Aprova. Falha no e-mail nunca desfaz nada: volta como aviso. */
-async function mail(supabase: Supa, profileId: string | null, o: { tag: string; subject: string; lead: string; extra?: string; button: string; path: string; foot: string; key: string }) {
+async function mail(supabase: Supa, profileId: string | null, o: { tag: string; subject: string; lead: string; extra?: string; button: string; path: string; foot: string; key: string; due?: string | null }) {
   if (!profileId) return undefined;
+  // menos e-mails: pedido sem pressa entra no resumo do dia; urgente sai na hora com 🚨
+  if (vaiParaResumo(o)) return undefined;
+  o = { ...o, subject: assuntoUrgente(o) };
   const { data } = await supabase.from('profiles').select('name, nickname, email').eq('id', profileId).maybeSingle();
   const who = data as { name: string; nickname: string | null; email: string | null } | null;
   if (!who?.email) return `${who?.name ?? 'A pessoa'} não tem e-mail cadastrado.`;
@@ -101,7 +105,7 @@ function notifyWriter(supabase: Supa, p: PedidoRoteiro, kind: 'nova' | 'volta', 
     ].filter(Boolean).join('\n'),
     button: 'Abrir minhas demandas', path: '/dashboard/demandas',
     foot: p.peer ? 'Quando terminar, entregue pelo Aprova: volta para quem pediu.' : 'Quando terminar, entregue pelo Aprova. Passa pela revisão da Kim ou do João antes de ir para o cliente.',
-    key: `pedido-${p.id}-${kind}`,
+    key: `pedido-${p.id}-${kind}`, due: p.due_date,
   });
 }
 

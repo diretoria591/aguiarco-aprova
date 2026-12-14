@@ -9,6 +9,7 @@ import { avisarSemanaCheia } from '@/lib/semana-cheia';
 import { completarPosts } from '@/lib/completar-posts';
 import { fecharRanking } from '@/lib/ranking-server';
 import { gerarReprovados } from '@/lib/reprovados-server';
+import { enviarResumos, lembrarMensagens } from '@/lib/resumo-server';
 
 export const dynamic = 'force-dynamic';
 // os sazonais leem a pasta do Drive inteira (algumas centenas de subpastas)
@@ -38,7 +39,10 @@ export async function POST(req: NextRequest) {
   const ranking = await fecharRanking(admin).catch((e) => String(e));
   // dia 3: cada estrategista recebe os conteúdos que os clientes dela reprovaram no mês anterior
   const reprovados = await gerarReprovados(admin).catch((e) => String(e));
-  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas, semanaCheia, completar, ranking, reprovados });
+  // resumo do dia (um e-mail por pessoa, no começo do expediente) e lembrete de mensagem sem resposta há 2h
+  const resumos = await enviarResumos(admin).catch((e) => String(e));
+  const mensagens = await lembrarMensagens(admin).catch((e) => String(e));
+  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens });
   const [result, reunioes] = await Promise.all([syncAll(admin), syncReunioes(admin).catch((e) => String(e))]);
-  return NextResponse.json({ result, reunioes, automaticas, rotinas, semanaCheia, completar, ranking, reprovados });
+  return NextResponse.json({ result, reunioes, automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens });
 }

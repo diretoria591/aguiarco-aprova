@@ -340,13 +340,17 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
     }
     if (!mudou.length) return { ok: true };
     const lista = [...new Set(mudou)];
+    // prazo atual: perto (até o próximo dia útil) o aviso sai na hora; senão vai no resumo do dia
+    const tabela = (TABLE as Record<string, string>)[kind];
+    const { data: dd } = tabela ? await supabase.from(tabela).select('due_date').eq('id', id).maybeSingle() : { data: null };
+    const prazoAtual = ((dd as { due_date?: string | null } | null)?.due_date) ?? null;
     const warns = await Promise.all(info.assigneeIds.filter((x) => x !== u.id).map((pid) => teamMail(supabase, pid, {
       tag: 'DEMANDA EDITADA',
       subject: `${firstName(u.name)} editou: ${info.title}`,
       lead: `${firstName(u.name)} mudou ${lista.join(', ')} da demanda ${info.title}.`,
       button: 'Ver a demanda', path: ASSIGNEE_PATH[kind],
       foot: 'Confira o que mudou antes de continuar.',
-      key: `edit-${kind}-${id}`,
+      key: `edit-${kind}-${id}`, due: prazoAtual,
     })));
     // quem recebeu a demanda: aviso de demanda nova
     const novas = await Promise.all([...new Set(novos)].filter((x) => x !== u.id).map((pid) => teamMail(supabase, pid, {
@@ -355,7 +359,7 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
       lead: `${firstName(u.name)} passou a demanda ${info.title} para você.`,
       button: 'Ver a demanda', path: ASSIGNEE_PATH[kind],
       foot: 'Ela já aparece em Demandas · Meu quadro.',
-      key: `passou-${kind}-${id}-${pid}`,
+      key: `passou-${kind}-${id}-${pid}`, due: prazoAtual,
     })));
     refresh();
     return { ok: true, warning: [...warns, ...novas].find(Boolean) };

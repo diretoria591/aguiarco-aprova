@@ -1,5 +1,6 @@
 'use server';
 
+import { assuntoUrgente, vaiParaResumo } from '@/lib/email-politica';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
@@ -46,6 +47,9 @@ async function loadAlt(supabase: Awaited<ReturnType<typeof createClient>>, id: s
 /** Avisa a pessoa por e-mail. Falha no e-mail não desfaz nada: volta como aviso. */
 async function notify(alt: AltFull, etapa: Etapa, kind: 'nova' | 'vez' | 'volta', by: string, extra: { next?: string | null; prevName?: string; prevNote?: string; backNote?: string } = {}) {
   if (!etapa.email) return `${etapa.name} não tem e-mail cadastrado.`;
+  // menos e-mails: alteração nova sem pressa entra no resumo do dia; ajuste pedido (volta) sai sempre na hora
+  const gate = { tag: 'ALTERAÇÃO', subject: alt.posts?.title ?? '', due: etapa.due_date };
+  if (kind !== 'volta' && vaiParaResumo(gate)) return undefined;
   try {
     const nx = etapasOf(alt).find((e) => e.ordem > etapa.ordem && e.status !== 'feita') ?? null;
     const aviso = prazoAviso({ due: etapa.due_date, today: todayYMD(), next: nx ? { name: nx.name, due: nx.due_date } : null, publish: alt.publish_date });
@@ -58,6 +62,7 @@ async function notify(alt: AltFull, etapa: Etapa, kind: 'nova' | 'vez' | 'volta'
       internalBy: alt.origem === 'equipe' ? (alt.posts.internal_request_by || alt.created_by_name) : null,
       url: `${await siteUrl()}/dashboard/demandas?cliente=${alt.client_id}`,
     });
+    if (kind !== 'volta') mail.subject = assuntoUrgente({ ...gate, subject: mail.subject });
     await sendResendEmail({ to: [etapa.email], ...mail }, `alteracao-${etapa.id}-${kind}-${Date.now()}`);
     return undefined;
   } catch (e) {
