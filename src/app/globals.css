@@ -1631,3 +1631,12 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 mark.grifo{background:#FFE58A;color:inherit;font-weight:600;padding:0 3px;border-radius:3px}
 .texto-grifo{display:grid;gap:6px}
 .texto-grifo-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+/* Cartão do cliente com "Iniciar conversa" (o link cobre a capa e o corpo; o botão fica embaixo) */
+.ccard-wrap{cursor:default}
+.ccard-link{display:block;color:inherit;text-decoration:none}
+.ccard-acoes{padding:0 18px 16px}
+.conv-opcao{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer;font:inherit;color:inherit;transition:border-color .15s,background .15s}
+.conv-opcao:hover,.conv-opcao:focus-visible{border-color:var(--sand);background:var(--sand-3)}
+.conv-opcao>span{display:grid;gap:2px;min-width:0}
+.conv-opcao svg{flex:none;width:18px;height:18px;margin-top:2px}
