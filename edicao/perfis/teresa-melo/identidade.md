@@ -13,6 +13,9 @@ Medidas em vídeo 1080x1920.
 - Fonte: sem serifa, arredondada e pesada. Usar Nunito Black ou Montserrat ExtraBold (gratuitas) até a pessoa informar a original.
 - Posição: na referência fica bem baixa (~77% e ~83% da altura), em cima do nome e da descrição do Instagram. Usar na altura do peito, **nunca no pescoço** (pedido da Teresa em 25/11): centro do português em y≈1460 (y≈1530 com foto em cima), inglês logo abaixo, com 16 px de espaço entre as caixas. Abaixo de ~1720 o nome e a descrição do Instagram cobrem.
 
+## Tradução da legenda (pedido em 14/12)
+- Fala em português → inglês britânico nativo (UK). Fala em inglês → português do Brasil falado. Nada de tradução literal.
+
 ## Fotos
 - A foto ocupa a faixa de cima, largura inteira, ~37% da altura (0 a ~710 px), cortada para preencher, sem borda. Ela continua embaixo, enquadrada para o rosto ficar na faixa de baixo. (ref02)
 - Corte seco na entrada e na saída da foto (na ref02 não há borda nem moldura).
