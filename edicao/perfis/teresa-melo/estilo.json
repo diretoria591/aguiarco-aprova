@@ -28,5 +28,28 @@
  "foto": {
   "altura": 710,
   "rosto_alvo_y": 1080
+ },
+ "gancho": {
+  "centro_y": 760,
+  "padx": 28,
+  "pady": 10,
+  "raio": 0,
+  "linhas": [
+   {
+    "tam": 74,
+    "texto": "#000000",
+    "caixa": "#FFFFFF"
+   },
+   {
+    "tam": 96,
+    "texto": "#FFFFFF",
+    "caixa": "#0B1440"
+   },
+   {
+    "tam": 64,
+    "texto": "#000000",
+    "caixa": "#FFFFFF"
+   }
+  ]
  }
 }

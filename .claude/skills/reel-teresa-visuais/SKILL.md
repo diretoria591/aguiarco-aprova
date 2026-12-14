@@ -38,6 +38,9 @@ Ordem das fontes, para cada foto (registrar a fonte e a licença em `creditos.tx
 Critérios para escolher: realista (não ilustração, salvo pedido), combina com o tom quente do perfil, o assunto aparece claro numa faixa larga e baixa (1080x710), sem marca d'água, sem texto. Abra a imagem e olhe antes de aceitar.
 Recorte: `foco_y` (0 a 1) diz qual altura da imagem fica no meio da faixa.
 
+## Gancho (título dos primeiros 5 s)
+Escreva um título de 3 linhas sobre o tema (ver `identidade.md`, seção Gancho): linha 1 começa a frase, linha 2 é a parte forte em MAIÚSCULAS (2 a 4 palavras), linha 3 fecha com curiosidade. No `plano.json`: `"gancho": {"a": 0.0, "b": 5.0, "linhas": [...]}`. Nenhuma foto nem destaque antes de 5 s.
+
 ## visuais.json
 ```json
 {"fotos": [{"id": "f01", "a": 6.2, "b": 9.0, "arquivo": "fotos/f01.jpg", "foco_y": 0.45, "frase": "...", "fonte": "openverse CC0"}],

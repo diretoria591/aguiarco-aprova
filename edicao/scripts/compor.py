@@ -13,6 +13,7 @@ PLANO.json:
   "fotos":    [{"id": "f01", "a": 5.0, "b": 8.0, "arquivo": "caminho.jpg", "foco_y": 0.5},
                {"id": "v01", "a": 9.0, "b": 13.0, "video": "clipe.mp4", "inicio": 0.0}],   # vídeo na faixa de cima (sem som)
   "destaques":[{"id": "d01", "a": 12.0, "b": 13.6, "texto": "3 SINAIS"}],
+  "gancho":   {"a": 0.0, "b": 5.0, "linhas": ["O seu fígado", "PODE ESTAR GORDO", "e você nem sabe"]},   # título fixo do começo
   "sons":     [{"id": "sfx01", "t": 5.0, "arquivo": "whoosh.wav", "db": -20, "alinhar": "inicio"}]
 }
 Como funciona: o Python lê o corte quadro a quadro, desenha tudo por cima (PIL/numpy) e manda os
@@ -79,6 +80,24 @@ for lg in P.get("legendas", []):
 D = EST["destaque"]
 dest_imgs = {d["id"]: caixa_texto(d["texto"], D["tam"], D["texto_cor"], D["caixa"], D["padx"], D["pady"], D["raio"])[0]
              for d in P.get("destaques", [])}
+
+# ---------- gancho: título de 3 linhas fixo nos primeiros segundos ----------
+G = EST.get("gancho", {})
+gancho_img = None
+if P.get("gancho"):
+    estilos = G.get("linhas", [])
+    camada = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    pecas = []
+    for k, txt in enumerate(P["gancho"]["linhas"]):
+        e = estilos[k % len(estilos)] if estilos else {"tam": 70, "texto": "#000000", "caixa": "#FFFFFF"}
+        im, m = caixa_texto(txt, e["tam"], e["texto"], e["caixa"], G.get("padx", 26), G.get("pady", 10), G.get("raio", 0), sombra=True)
+        pecas.append((im, m))
+    alt = sum(im.height - 2 * m for im, m in pecas)
+    y = int(G.get("centro_y", 640) - alt / 2)
+    for im, m in pecas:
+        camada.alpha_composite(im, (int((W - im.width) / 2), y - m))
+        y += im.height - 2 * m
+    gancho_img = camada
 
 F = EST["foto"]
 foto_imgs = {}
@@ -150,6 +169,8 @@ for i in range(N + 5):
         dj = di.resize((max(1, int(di.width * k)), max(1, int(di.height * k))), Image.BILINEAR) if k != 1 else di
         cy = D["centro_y_com_foto"] if fotos else D["centro_y"]
         im.alpha_composite(dj, (int((W - dj.width) / 2), int(cy - dj.height / 2)))
+    if gancho_img is not None and P["gancho"]["a"] <= t < P["gancho"]["b"]:
+        im.alpha_composite(gancho_img)
     for lg in ativo(P.get("legendas", []), t):
         im.alpha_composite(leg_imgs[lg["id"]][1 if fotos else 0])
     enc.stdin.write(im.convert("RGB").tobytes())

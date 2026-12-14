@@ -28,3 +28,8 @@ Medidas em vídeo 1080x1920.
 - Uma persona só por vídeo, a mesma do começo ao fim. A cliente gosta de mulher de **cabelo preto**: padrão "Brazilian woman in her late 40s, straight shoulder-length black hair, light olive skin, brown eyes, warm natural look".
 - Gerar a primeira foto dela e usar como referência (`imageReferences`) em todas as outras. **Persona fixa entre vídeos:** media id do Canva `MAHb8oeB6BI` (mulher de cabelo preto no sofá), usada nos vídeos 4 e 5.
 - Muitas fotos, uma emendando na outra, ocupando a faixa de cima quase o vídeo todo.
+
+## Gancho (título fixo no começo, pedido em 14/12; ref03)
+- Nos primeiros ~5 s, um título de 3 linhas empilhadas no centro, acima do rosto: linha 1 texto preto em caixa branca; linha 2 (a mais forte, em MAIÚSCULAS) texto branco em caixa azul-marinho `#0B1440`, maior; linha 3 texto preto em caixa branca. Caixas retas, sem arredondar.
+- O texto é escrito para o tema do vídeo, curioso e direto (ex.: "Creatina não é / SÓ PRA ACADEMIA / e a glutamina também não"). Nunca copiar o texto da referência. Em português (o público principal).
+- Sem foto em cima nem destaque durante o gancho; entra com um pop.
