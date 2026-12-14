@@ -8,6 +8,9 @@ import { fmtDate } from '@/lib/format';
 import type { Comentario, DemandaKind } from '@/lib/demandas';
 import { listComentarios, naoLidas, sendComentario } from '@/app/dashboard/subi/actions';
 
+/** links que costumam ser entrega (vão no botão de entregar, não no bate-papo) */
+const LINK_ENTREGA = /(drive\.google\.com|docs\.google\.com|canva\.com|canva\.link|dropbox\.com|wetransfer\.com|we\.tl)/i;
+
 /* Não lidas da pessoa: uma busca só por página, dividida entre todos os botões. */
 let cache: Promise<Record<string, number>> | null = null;
 let cacheAt = 0;
@@ -34,6 +37,8 @@ export function Conversa({ kind, id, label = 'Bate-papo' }: { kind: DemandaKind;
   const [rows, setRows] = useState<Comentario[] | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  /** link de entrega (Drive, Docs, Canva…) colado no bate-papo: avisa antes de mandar */
+  const [avisoLink, setAvisoLink] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   async function load() {
@@ -48,8 +53,10 @@ export function Conversa({ kind, id, label = 'Bate-papo' }: { kind: DemandaKind;
     setOpen(next);
     if (next) await load();
   }
-  async function send() {
+  async function send(mesmoAssim = false) {
     if (!text.trim()) return;
+    if (!mesmoAssim && LINK_ENTREGA.test(text)) return setAvisoLink(true);
+    setAvisoLink(false);
     setBusy(true);
     const r = await sendComentario(kind, id, text);
     setBusy(false);
@@ -92,10 +99,18 @@ export function Conversa({ kind, id, label = 'Bate-papo' }: { kind: DemandaKind;
           ))}
           <div ref={endRef} />
           <div className="conv-new">
-            <textarea className="textarea" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Escreva sua mensagem…"
+            <textarea className="textarea" rows={2} value={text} onChange={(e) => { setText(e.target.value); setAvisoLink(false); }} placeholder="Escreva sua mensagem…"
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(); }} />
-            <button type="button" className="btn sm" disabled={busy || !text.trim()} onClick={send}><Icon name="send" />{busy ? 'Enviando…' : 'Enviar'}</button>
+            <button type="button" className="btn sm" disabled={busy || !text.trim()} onClick={() => send()}><Icon name="send" />{busy ? 'Enviando…' : 'Enviar'}</button>
           </div>
+          {avisoLink ? (
+            <div className="conv-aviso err" role="alert">
+              <span><b>Isso parece uma entrega.</b> O link do material vai no botão de entregar/concluir da demanda, não no bate-papo, senão a Kim e o João não recebem para conferir.</span>
+              <button type="button" className="btn sm line" disabled={busy} onClick={() => send(true)}>É só um recado, enviar mesmo assim</button>
+            </div>
+          ) : (
+            <p className="conv-aviso small muted">O bate-papo é para dúvidas e recados. Para entregar, use o botão de entregar/concluir da demanda.</p>
+          )}
         </div>
       )}
     </div>

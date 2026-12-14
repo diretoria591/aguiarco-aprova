@@ -16,7 +16,7 @@ type Result = { ok: true } | { ok: false; error: string };
  * Quem faz (ou Kim e João) marca a tarefa como feita. `nota` registra como terminou (ex.: "Sem vídeos novos").
  * `link`: o que foi entregue (ex.: o documento dos sazonais). Os sazonais entregues seguem para a Renata direcionar a edição.
  */
-export async function concluirTarefa(id: string, feita = true, nota = '', link = ''): Promise<Result> {
+export async function concluirTarefa(id: string, feita = true, nota = '', link = '', resultado = ''): Promise<Result> {
   const v = await currentViewer();
   if (!v) return { ok: false, error: 'Faça login de novo.' };
   const l = link.trim();
@@ -27,7 +27,7 @@ export async function concluirTarefa(id: string, feita = true, nota = '', link =
   const reviewer = v.real.owner || v.real.sections.includes('alteracoes');
   if (t.profile_id !== v.real.id && !reviewer) return { ok: false, error: 'Só quem faz a tarefa marca como feita.' };
   const { error } = await supabase.from('tarefas').update(feita
-    ? { status: 'concluido', delivered_at: new Date().toISOString(), updated_at: new Date().toISOString(), nota: nota.slice(0, 200), ...(l ? { link: l.slice(0, 1000) } : {}) }
+    ? { status: 'concluido', delivered_at: new Date().toISOString(), updated_at: new Date().toISOString(), nota: nota.slice(0, 200), resultado: resultado.trim().slice(0, 2000), ...(l ? { link: l.slice(0, 1000) } : {}) }
     : { status: 'fazendo', delivered_at: null, updated_at: new Date().toISOString(), nota: '' }).eq('id', id);
   if (error) return { ok: false, error: error.message };
   const rot = (Array.isArray(t.rotinas) ? t.rotinas[0] : t.rotinas) as { tipo: string; client_ids: string[] | null } | null;

@@ -251,6 +251,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
             <button className="btn sm line" onClick={() => viewAs('')}>Voltar para a minha visão</button>
           </div>
         )}
+        {/* concluídas da equipe (Kim e João, na entrada) primeiro: o aviso de mensagens não pode escondê-las */}
+        {path === home && <Concluidas72 items={concluidas72} />}
         <MensagensBanner items={responder} name={firstName(me.viewingAs?.name ?? me.name)} />
         <FeedbackBanner data={feedback} viewing={!!me.viewingAs} />
         <RadarBanner items={radar} name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
@@ -258,7 +260,6 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
         {section !== 'ranking' && <RankingBanner data={rankingAviso} name={firstName(me.viewingAs?.name ?? me.name)} profileId={me.viewingAs?.id ?? me.id} viewing={!!me.viewingAs} />}
         {section !== 'entregas' && <EntregasBanner data={entregas} name={firstName(me.viewingAs?.name ?? me.name)} />}
         <RevisarBanner items={novidades?.items.filter((i) => i.revisar) ?? []} name={firstName(me.viewingAs?.name ?? me.name)} />
-        {path === home && <Concluidas72 items={concluidas72} />}
         <HelloBanner alt={alt} name={firstName(me.viewingAs?.name ?? me.name)} section={section}
           greeted={!!entregas && section !== 'entregas'} />
         <RoteirosBanner data={alt?.roteiros ?? null} name={firstName(me.viewingAs?.name ?? me.name)} section={section} />
@@ -711,11 +712,16 @@ function RadarBanner({ items, name, viewing }: { items: RadarItem[]; name: strin
 
 /** Mensagens esperando resposta: em destaque no topo de todas as páginas até a pessoa abrir a conversa. */
 function MensagensBanner({ items, name }: { items: import('@/lib/demandas-server').ParaResponder[]; name: string }) {
+  // compacto (uma linha): a lista só abre no "Ver"
+  const [aberto, setAberto] = useState(false);
   if (!items.length) return null;
   const total = items.reduce((n, i) => n + i.novas, 0);
   return (
     <div className="msg-banner" role="alert">
-      <div className="msg-banner-head"><Icon name="chat" /><b>{name}, {total === 1 ? 'tem 1 mensagem esperando a sua resposta' : `tem ${total} mensagens esperando a sua resposta`}</b></div>
+      <div className="msg-banner-head"><Icon name="chat" /><b>{name}, {total === 1 ? 'tem 1 mensagem esperando a sua resposta' : `tem ${total} mensagens esperando a sua resposta`}</b>
+        <button type="button" className="btn sm line msg-banner-ver" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>{aberto ? 'Fechar' : 'Ver'}</button>
+      </div>
+      {aberto && <>
       <ul className="msg-banner-lista">
         {items.slice(0, 6).map((i) => (
           <li key={i.key}>
@@ -727,6 +733,7 @@ function MensagensBanner({ items, name }: { items: import('@/lib/demandas-server
         ))}
       </ul>
       {items.length > 6 && <small>E mais {items.length - 6} conversa{items.length - 6 > 1 ? 's' : ''} no sininho (aba Bate-papo).</small>}
+      </>}
     </div>
   );
 }
