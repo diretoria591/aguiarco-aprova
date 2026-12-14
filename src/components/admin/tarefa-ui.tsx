@@ -141,7 +141,9 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
           </div>
         ) : (
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn sm" disabled={busy} onClick={() => (sazonais ? setEntrega('') : t.status === 'fazendo' && !t.msg_cliente ? setResultado('') : feito())}><Icon name="check" />{busy ? 'Salvando…' : 'Feito'}</button>
+            {t.acao === 'ciente'
+              ? <button className="btn sm" disabled={busy} onClick={() => feito('Li e estou ciente')}><Icon name="check" />{busy ? 'Salvando…' : 'Li e estou ciente'}</button>
+              : <button className="btn sm" disabled={busy} onClick={() => (sazonais ? setEntrega('') : t.status === 'fazendo' && !t.msg_cliente ? setResultado('') : feito())}><Icon name="check" />{busy ? 'Salvando…' : 'Feito'}</button>}
             {sazonais && <button className="btn sm line" disabled={busy} onClick={() => feito(SEM_NOVOS)}>{SEM_NOVOS}</button>}
             {tiktok && <button className="btn sm line" disabled={busy} onClick={() => feito(NADA_TIKTOK)}>{NADA_TIKTOK}</button>}
           </div>
