@@ -12,3 +12,4 @@ Formato: `- [ ] <etapa> · <pedido, com contexto> · <dd/mm>`
 - [x] sons · clique em toda foto que aparece · 25/11 → reel-teresa-sons
 - [x] visuais · vídeos na faixa de cima junto com as fotos (Mixkit, sem rosto) · 25/11 → reel-teresa-visuais
 - [x] cortes · tirar as travadas dela ("é...", sílaba arrastada, "seu... metabolismo") para a fala ficar fluida · 25/11 → reel-teresa-cortes (muletas.py)
+- [ ] visuais · neste vídeo: mais vídeos do que fotos na faixa de cima · 14/12 (talvez vire padrão)
