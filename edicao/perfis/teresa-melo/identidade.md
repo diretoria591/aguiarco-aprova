@@ -30,6 +30,6 @@ Medidas em vídeo 1080x1920.
 - Muitas fotos, uma emendando na outra, ocupando a faixa de cima quase o vídeo todo.
 
 ## Gancho (título fixo no começo, pedido em 14/12; ref03)
-- Nos primeiros ~5 s, um título de 3 linhas empilhadas no centro, acima do rosto: linha 1 texto preto em caixa branca; linha 2 (a mais forte, em MAIÚSCULAS) texto branco em caixa azul-marinho `#0B1440`, maior; linha 3 texto preto em caixa branca. Caixas retas, sem arredondar.
-- O texto é escrito para o tema do vídeo, curioso e direto (ex.: "Creatina não é / SÓ PRA ACADEMIA / e a glutamina também não"). Nunca copiar o texto da referência. Em português (o público principal).
+- Nos primeiros ~5 s, um título de 3 linhas empilhadas no centro, acima do rosto, **na paleta verde da legenda** (pedido em 14/12): linha 1 texto verde `#1E7821` em caixa cinza-clara `#E7E3E4`; linha 2 (a mais forte, em MAIÚSCULAS, maior) texto branco em caixa verde `#1E7821`; linha 3 texto verde em caixa cinza-clara. Caixas retas, sem arredondar.
+- O texto é escrito para o tema do vídeo, curioso e direto (ex.: "Creatina não é / SÓ PRA ACADEMIA / e a glutamina também não"). Nunca copiar o texto da referência. **Na língua em que ela fala:** português se ela fala português; inglês britânico se ela fala inglês (pedido em 14/12).
 - Sem foto em cima nem destaque durante o gancho; entra com um pop.

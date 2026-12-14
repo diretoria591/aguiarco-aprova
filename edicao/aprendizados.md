@@ -15,3 +15,4 @@ Formato: `- [ ] <etapa> · <pedido, com contexto> · <dd/mm>`
 - [ ] visuais · neste vídeo: mais vídeos do que fotos na faixa de cima · 14/12 (talvez vire padrão)
 - [x] legenda · tradução como nativo: PT→inglês britânico; EN→português do Brasil falado · 14/12 → reel-teresa-legenda e perfil
 - [x] visuais · título de gancho de 3 linhas nos primeiros 5 s, com texto do tema (ref03) · 14/12 → identidade.md, estilo.json, compor.py, reel-teresa-visuais
+- [x] visuais · gancho na paleta verde e na língua da fala (PT ou inglês britânico) · 14/12 → estilo.json, identidade.md, reel-teresa-visuais

@@ -37,18 +37,18 @@
   "linhas": [
    {
     "tam": 74,
-    "texto": "#000000",
-    "caixa": "#FFFFFF"
+    "texto": "#1E7821",
+    "caixa": "#E7E3E4"
    },
    {
     "tam": 96,
     "texto": "#FFFFFF",
-    "caixa": "#0B1440"
+    "caixa": "#1E7821"
    },
    {
     "tam": 64,
-    "texto": "#000000",
-    "caixa": "#FFFFFF"
+    "texto": "#1E7821",
+    "caixa": "#E7E3E4"
    }
   ]
  }

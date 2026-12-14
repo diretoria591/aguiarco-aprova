@@ -39,7 +39,7 @@ Critérios para escolher: realista (não ilustração, salvo pedido), combina co
 Recorte: `foco_y` (0 a 1) diz qual altura da imagem fica no meio da faixa.
 
 ## Gancho (título dos primeiros 5 s)
-Escreva um título de 3 linhas sobre o tema (ver `identidade.md`, seção Gancho): linha 1 começa a frase, linha 2 é a parte forte em MAIÚSCULAS (2 a 4 palavras), linha 3 fecha com curiosidade. No `plano.json`: `"gancho": {"a": 0.0, "b": 5.0, "linhas": [...]}`. Nenhuma foto nem destaque antes de 5 s.
+Escreva um título de 3 linhas sobre o tema (ver `identidade.md`, seção Gancho): linha 1 começa a frase, linha 2 é a parte forte em MAIÚSCULAS (2 a 4 palavras), linha 3 fecha com curiosidade. Cores na paleta verde (estão no `estilo.json`). **Língua do título = língua da fala**: português se ela fala português, inglês britânico se ela fala inglês. No `plano.json`: `"gancho": {"a": 0.0, "b": 5.0, "linhas": [...]}`. Nenhuma foto nem destaque antes de 5 s.
 
 ## visuais.json
 ```json
