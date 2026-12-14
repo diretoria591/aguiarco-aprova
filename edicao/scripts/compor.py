@@ -93,7 +93,11 @@ if P.get("gancho"):
         im, m = caixa_texto(txt, e["tam"], e["texto"], e["caixa"], G.get("padx", 26), G.get("pady", 10), G.get("raio", 0), sombra=True)
         pecas.append((im, m))
     alt = sum(im.height - 2 * m for im, m in pecas)
-    y = int(G.get("centro_y", 640) - alt / 2)
+    # nunca em cima do rosto: o bloco termina acima do topo da cabeça (rosto_y menos ~1/6 da altura),
+    # e não sobe além da faixa segura do topo do Instagram
+    topo_cabeca = P.get("rosto_y", 0.5) * H - G.get("folga_cabeca", 330)
+    y = int(min(G.get("centro_y", 640) - alt / 2, topo_cabeca - alt))
+    y = max(y, G.get("topo_min", 230))
     for im, m in pecas:
         camada.alpha_composite(im, (int((W - im.width) / 2), y - m))
         y += im.height - 2 * m
