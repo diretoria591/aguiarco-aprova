@@ -1,0 +1,954 @@
+{
+ "rosto_y": 0.6,
+ "legenda_y": 1560,
+ "legenda_y_com_foto": 1560,
+ "legendas": [
+  {
+   "id": "l001",
+   "a": 0,
+   "b": 1.47,
+   "pt": "Senta e pensa comigo",
+   "en": "Sit down and think with me"
+  },
+  {
+   "id": "l002",
+   "a": 1.47,
+   "b": 5.09,
+   "pt": "O que te contaram",
+   "en": "What did they tell you"
+  },
+  {
+   "id": "l003",
+   "a": 5.09,
+   "b": 6.19,
+   "pt": "Provavelmente calorão",
+   "en": "Probably hot flushes"
+  },
+  {
+   "id": "l004",
+   "a": 6.19,
+   "b": 7.07,
+   "pt": "Só isso",
+   "en": "That's it"
+  },
+  {
+   "id": "l005",
+   "a": 7.07,
+   "b": 8.59,
+   "pt": "Mas nunca te contaram",
+   "en": "But they never told you"
+  },
+  {
+   "id": "l006",
+   "a": 8.59,
+   "b": 11.45,
+   "pt": "que começa na mente",
+   "en": "it starts in the mind"
+  },
+  {
+   "id": "l007",
+   "a": 11.45,
+   "b": 13.23,
+   "pt": "Você se sente",
+   "en": "You feel completely"
+  },
+  {
+   "id": "l008",
+   "a": 13.23,
+   "b": 15.29,
+   "pt": "confusa, irritada",
+   "en": "messy, irritated"
+  },
+  {
+   "id": "l009",
+   "a": 15.29,
+   "b": 17.01,
+   "pt": "e ao mesmo tempo",
+   "en": "and at the same time"
+  },
+  {
+   "id": "l010",
+   "a": 17.01,
+   "b": 19.03,
+   "pt": "uma hora depois chora",
+   "en": "an hour later you cry"
+  },
+  {
+   "id": "l011",
+   "a": 19.03,
+   "b": 20.07,
+   "pt": "choro emocional",
+   "en": "emotional crying"
+  },
+  {
+   "id": "l012",
+   "a": 20.07,
+   "b": 21.23,
+   "pt": "Quando você vê",
+   "en": "When you see"
+  },
+  {
+   "id": "l013",
+   "a": 21.23,
+   "b": 22.57,
+   "pt": "uma xícara suja na cozinha",
+   "en": "a dirty cup in the kitchen"
+  },
+  {
+   "id": "l014",
+   "a": 22.57,
+   "b": 23.37,
+   "pt": "o que você faz?",
+   "en": "what do you do?"
+  },
+  {
+   "id": "l015",
+   "a": 23.37,
+   "b": 24.15,
+   "pt": "Você grita",
+   "en": "You shout"
+  },
+  {
+   "id": "l016",
+   "a": 24.15,
+   "b": 26.29,
+   "pt": "e perde o controle",
+   "en": "and lose control"
+  },
+  {
+   "id": "l017",
+   "a": 26.29,
+   "b": 28.35,
+   "pt": "Você não entende",
+   "en": "You can't understand why"
+  },
+  {
+   "id": "l018",
+   "a": 28.35,
+   "b": 30.47,
+   "pt": "e tem ansiedade também",
+   "en": "and you have anxiety too"
+  },
+  {
+   "id": "l019",
+   "a": 30.47,
+   "b": 31.33,
+   "pt": "Às 3 da manhã",
+   "en": "At 3 a.m."
+  },
+  {
+   "id": "l020",
+   "a": 31.33,
+   "b": 32.37,
+   "pt": "você não dorme",
+   "en": "you can't sleep"
+  },
+  {
+   "id": "l021",
+   "a": 32.37,
+   "b": 34.17,
+   "pt": "o coração dispara",
+   "en": "your heart races"
+  },
+  {
+   "id": "l022",
+   "a": 34.17,
+   "b": 35.73,
+   "pt": "Nunca te contaram",
+   "en": "They never told you"
+  },
+  {
+   "id": "l023",
+   "a": 35.73,
+   "b": 38.83,
+   "pt": "que começa enquanto",
+   "en": "it starts while"
+  },
+  {
+   "id": "l024",
+   "a": 38.83,
+   "b": 39.69,
+   "pt": "você ainda menstrua",
+   "en": "you still get your period"
+  },
+  {
+   "id": "l025",
+   "a": 39.69,
+   "b": 41.13,
+   "pt": "todo mês",
+   "en": "every single month"
+  },
+  {
+   "id": "l026",
+   "a": 41.13,
+   "b": 42.93,
+   "pt": "seus hormônios caem",
+   "en": "your hormones drop"
+  },
+  {
+   "id": "l027",
+   "a": 42.93,
+   "b": 45.03,
+   "pt": "a progesterona cai muito",
+   "en": "progesterone drops a lot"
+  },
+  {
+   "id": "l028",
+   "a": 45.03,
+   "b": 47.67,
+   "pt": "o estrogênio oscila",
+   "en": "estrogen swings"
+  },
+  {
+   "id": "l029",
+   "a": 47.67,
+   "b": 49.91,
+   "pt": "como uma montanha-russa",
+   "en": "like a roller coaster"
+  },
+  {
+   "id": "l030",
+   "a": 49.91,
+   "b": 50.99,
+   "pt": "Nunca te disseram isso",
+   "en": "They never said this"
+  },
+  {
+   "id": "l031",
+   "a": 50.99,
+   "b": 53.51,
+   "pt": "Esse é o retrato",
+   "en": "This is a picture"
+  },
+  {
+   "id": "l032",
+   "a": 53.51,
+   "b": 55.63,
+   "pt": "do seu corpo",
+   "en": "of your body"
+  },
+  {
+   "id": "l033",
+   "a": 55.63,
+   "b": 57.73,
+   "pt": "enfrentando e lutando",
+   "en": "facing and struggling"
+  },
+  {
+   "id": "l034",
+   "a": 57.73,
+   "b": 59.19,
+   "pt": "com a perimenopausa",
+   "en": "with perimenopause"
+  },
+  {
+   "id": "l035",
+   "a": 59.19,
+   "b": 60.47,
+   "pt": "Você achou",
+   "en": "You thought"
+  },
+  {
+   "id": "l036",
+   "a": 60.47,
+   "b": 61.79,
+   "pt": "que o problema era você",
+   "en": "the problem was you"
+  },
+  {
+   "id": "l037",
+   "a": 61.79,
+   "b": 62.77,
+   "pt": "e não é",
+   "en": "and it's not"
+  },
+  {
+   "id": "l038",
+   "a": 62.77,
+   "b": 64.13,
+   "pt": "Você não está sozinha",
+   "en": "You are not alone"
+  },
+  {
+   "id": "l039",
+   "a": 64.13,
+   "b": 65.71,
+   "pt": "Você não está ficando louca",
+   "en": "You are not going crazy"
+  },
+  {
+   "id": "l040",
+   "a": 65.71,
+   "b": 67.15,
+   "pt": "Deixa eu explicar",
+   "en": "Let me explain"
+  },
+  {
+   "id": "l041",
+   "a": 67.15,
+   "b": 67.89,
+   "pt": "Eu sou Teresa Mello",
+   "en": "I'm Teresa Mello"
+  },
+  {
+   "id": "l042",
+   "a": 67.89,
+   "b": 68.73,
+   "pt": "farmacêutica",
+   "en": "a pharmacist"
+  },
+  {
+   "id": "l043",
+   "a": 68.73,
+   "b": 69.33,
+   "pt": "e especialista",
+   "en": "and a specialist"
+  },
+  {
+   "id": "l044",
+   "a": 69.33,
+   "b": 70.91,
+   "pt": "em medicina integrativa",
+   "en": "in integrative medicine"
+  },
+  {
+   "id": "l045",
+   "a": 70.91,
+   "b": 73.59,
+   "pt": "e estou aqui para te ajudar",
+   "en": "and I'm here to help you"
+  },
+  {
+   "id": "l046",
+   "a": 73.59,
+   "b": 76.65,
+   "pt": "Podemos mudar hábitos",
+   "en": "We can change lifestyle"
+  },
+  {
+   "id": "l047",
+   "a": 76.65,
+   "b": 78.07,
+   "pt": "usar suplementos",
+   "en": "add supplements"
+  },
+  {
+   "id": "l048",
+   "a": 78.07,
+   "b": 79.21,
+   "pt": "como magnésio",
+   "en": "like magnesium"
+  },
+  {
+   "id": "l049",
+   "a": 79.21,
+   "b": 81.01,
+   "pt": "ashwagandha, sálvia",
+   "en": "ashwagandha, sage"
+  },
+  {
+   "id": "l050",
+   "a": 81.01,
+   "b": 85.03,
+   "pt": "B6, B12, ômega-3",
+   "en": "B6, B12, omega-3"
+  },
+  {
+   "id": "l051",
+   "a": 85.03,
+   "b": 86.55,
+   "pt": "Tudo isso ajuda",
+   "en": "All this helps"
+  },
+  {
+   "id": "l052",
+   "a": 86.55,
+   "b": 88.59,
+   "pt": "mas não siga só dicas",
+   "en": "but don't just follow tips"
+  },
+  {
+   "id": "l053",
+   "a": 88.59,
+   "b": 92.57,
+   "pt": "e conselhos soltos",
+   "en": "and random advice"
+  },
+  {
+   "id": "l054",
+   "a": 92.57,
+   "b": 94.03,
+   "pt": "A gente entende",
+   "en": "We understand"
+  },
+  {
+   "id": "l055",
+   "a": 94.03,
+   "b": 94.85,
+   "pt": "e adapta",
+   "en": "and tailor"
+  },
+  {
+   "id": "l056",
+   "a": 94.85,
+   "b": 98.13,
+   "pt": "a cada cliente",
+   "en": "to each client's needs"
+  },
+  {
+   "id": "l057",
+   "a": 98.13,
+   "b": 100.29,
+   "pt": "Comece falando",
+   "en": "Start by talking"
+  },
+  {
+   "id": "l058",
+   "a": 100.29,
+   "b": 101.81,
+   "pt": "com seu médico",
+   "en": "to your GP"
+  },
+  {
+   "id": "l059",
+   "a": 101.81,
+   "b": 103.05,
+   "pt": "seu profissional de saúde",
+   "en": "your healthcare provider"
+  },
+  {
+   "id": "l060",
+   "a": 103.05,
+   "b": 104.81,
+   "pt": "e mande uma mensagem",
+   "en": "and send us a message"
+  },
+  {
+   "id": "l061",
+   "a": 104.81,
+   "b": 106.91,
+   "pt": "Estou aqui para te apoiar",
+   "en": "I'm here to support you"
+  },
+  {
+   "id": "l062",
+   "a": 106.91,
+   "b": 109.03,
+   "pt": "Criei uma comunidade",
+   "en": "I created a community"
+  },
+  {
+   "id": "l063",
+   "a": 109.03,
+   "b": 110.83,
+   "pt": "Você pode participar",
+   "en": "You can join"
+  },
+  {
+   "id": "l064",
+   "a": 110.83,
+   "b": 111.91,
+   "pt": "onde eu compartilho",
+   "en": "where I share"
+  },
+  {
+   "id": "l065",
+   "a": 111.91,
+   "b": 113.71,
+   "pt": "essas informações",
+   "en": "this information"
+  },
+  {
+   "id": "l066",
+   "a": 113.71,
+   "b": 116.31,
+   "pt": "Você é muito bem-vinda",
+   "en": "You're more than welcome"
+  },
+  {
+   "id": "l067",
+   "a": 116.31,
+   "b": 117.79,
+   "pt": "Obrigada",
+   "en": "Thank you"
+  },
+  {
+   "id": "l068",
+   "a": 117.79,
+   "b": 119.07,
+   "pt": "Espero poder ajudar",
+   "en": "I hope I can help"
+  },
+  {
+   "id": "l069",
+   "a": 119.07,
+   "b": 122.66,
+   "pt": "Fica comigo para mais",
+   "en": "Stay with me for more"
+  }
+ ],
+ "fotos": [
+  {
+   "id": "m01",
+   "a": 5.09,
+   "b": 7.07,
+   "frase": "calorão",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/fotos/calor.jpg",
+   "foco_y": 0.4
+  },
+  {
+   "id": "m02",
+   "a": 7.07,
+   "b": 15.29,
+   "frase": "começa na mente, confusa",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/fotos/chaves.jpg",
+   "foco_y": 0.35
+  },
+  {
+   "id": "m03",
+   "a": 15.29,
+   "b": 17.01,
+   "frase": "ao mesmo tempo (feliz)",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/fotos/rindo.jpg",
+   "foco_y": 0.35
+  },
+  {
+   "id": "m04",
+   "a": 17.01,
+   "b": 20.07,
+   "frase": "uma hora depois chora",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/fotos/chorando.jpg",
+   "foco_y": 0.35
+  },
+  {
+   "id": "m05",
+   "a": 20.07,
+   "b": 23.37,
+   "frase": "xícara na cozinha",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/clipes/44956.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m06",
+   "a": 23.37,
+   "b": 28.35,
+   "frase": "grita, perde o controle",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/fotos/irritada.jpg",
+   "foco_y": 0.35
+  },
+  {
+   "id": "m07",
+   "a": 28.35,
+   "b": 30.47,
+   "frase": "ansiedade",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/fotos/insonia.jpg",
+   "foco_y": 0.4
+  },
+  {
+   "id": "m08",
+   "a": 30.47,
+   "b": 32.37,
+   "frase": "3 da manhã: despertador",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/clipes/14850.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m09",
+   "a": 32.37,
+   "b": 34.17,
+   "frase": "coração dispara: monitor",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/clipes/46368.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m10",
+   "a": 34.17,
+   "b": 41.15,
+   "frase": "menstruação todo mês: calendário",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/clipes/17412.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m11",
+   "a": 42.93,
+   "b": 49.91,
+   "frase": "estrogênio oscila: montanha-russa",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/clipes/45183.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m12",
+   "a": 49.91,
+   "b": 55.63,
+   "frase": "retrato do corpo na perimenopausa",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/fotos/calor.jpg",
+   "foco_y": 0.4
+  },
+  {
+   "id": "m12b",
+   "a": 55.63,
+   "b": 59.21,
+   "frase": "lutando com a perimenopausa",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/fotos/insonia.jpg",
+   "foco_y": 0.4
+  },
+  {
+   "id": "m13",
+   "a": 62.93,
+   "b": 64.15,
+   "frase": "não está sozinha: mãos dadas",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/clipes/46800.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m14",
+   "a": 71.09,
+   "b": 73.59,
+   "frase": "estou aqui para ajudar: consulta",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/fotos/consulta.jpg",
+   "foco_y": 0.4
+  },
+  {
+   "id": "m15",
+   "a": 73.59,
+   "b": 76.65,
+   "frase": "mudar hábitos: caminhada",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/fotos/parque.jpg",
+   "foco_y": 0.35
+  },
+  {
+   "id": "m16",
+   "a": 76.65,
+   "b": 86.55,
+   "frase": "suplementos: cápsulas",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/clipes/16420.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m17",
+   "a": 86.55,
+   "b": 92.57,
+   "frase": "não siga só dicas: confusa",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/fotos/chaves.jpg",
+   "foco_y": 0.35
+  },
+  {
+   "id": "m18",
+   "a": 92.57,
+   "b": 98.13,
+   "frase": "adaptamos a cada cliente",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/fotos/consulta.jpg",
+   "foco_y": 0.4
+  },
+  {
+   "id": "m19",
+   "a": 98.13,
+   "b": 103.05,
+   "frase": "fale com seu médico",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/clipes/17540.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m20",
+   "a": 103.05,
+   "b": 106.91,
+   "frase": "mande uma mensagem: celular",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/clipes/14669.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m21",
+   "a": 106.91,
+   "b": 116.33,
+   "frase": "comunidade: mãos unidas",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video5/clipes/21442.mp4",
+   "inicio": 1.0
+  }
+ ],
+ "destaques": [
+  {
+   "id": "d01",
+   "a": 41.18,
+   "b": 42.91,
+   "texto": "HORMÔNIOS EM QUEDA"
+  },
+  {
+   "id": "d02",
+   "a": 59.24,
+   "b": 62.9,
+   "texto": "O PROBLEMA NÃO É VOCÊ"
+  },
+  {
+   "id": "d03",
+   "a": 64.18,
+   "b": 65.84,
+   "texto": "VOCÊ NÃO ESTÁ LOUCA"
+  },
+  {
+   "id": "d04",
+   "a": 68.78,
+   "b": 71.06,
+   "texto": "MEDICINA INTEGRATIVA"
+  },
+  {
+   "id": "d05",
+   "a": 116.36,
+   "b": 122.56,
+   "texto": "@teresa_mello_pharmacist"
+  }
+ ],
+ "sons": [
+  {
+   "id": "sfx01",
+   "t": 5.085,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m01 clique"
+  },
+  {
+   "id": "sfx02",
+   "t": 7.065,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m02 clique"
+  },
+  {
+   "id": "sfx03",
+   "t": 15.285,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m03 clique"
+  },
+  {
+   "id": "sfx04",
+   "t": 17.005,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m04 clique"
+  },
+  {
+   "id": "sfx05",
+   "t": 20.065,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m05 clique"
+  },
+  {
+   "id": "sfx06",
+   "t": 23.365,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m06 clique"
+  },
+  {
+   "id": "sfx07",
+   "t": 28.345,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m07 clique"
+  },
+  {
+   "id": "sfx08",
+   "t": 30.465,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m08 clique"
+  },
+  {
+   "id": "sfx09",
+   "t": 32.365,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m09 clique"
+  },
+  {
+   "id": "sfx10",
+   "t": 34.165,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m10 clique"
+  },
+  {
+   "id": "sfx11",
+   "t": 40.965,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -15,
+   "evento": "m10 sai"
+  },
+  {
+   "id": "sfx27",
+   "t": 40.995,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d01 apoio"
+  },
+  {
+   "id": "sfx26",
+   "t": 41.163,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p01-dry.wav",
+   "db": -6,
+   "evento": "d01"
+  },
+  {
+   "id": "sfx12",
+   "t": 42.925,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m11 clique"
+  },
+  {
+   "id": "sfx13",
+   "t": 49.905,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m12 clique"
+  },
+  {
+   "id": "sfx14",
+   "t": 58.135,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w04-cine.wav",
+   "db": -15,
+   "evento": "m12 sai"
+  },
+  {
+   "id": "sfx28",
+   "t": 59.007,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p02-bubble.wav",
+   "db": -6,
+   "evento": "d02"
+  },
+  {
+   "id": "sfx29",
+   "t": 59.055,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d02 apoio"
+  },
+  {
+   "id": "sfx15",
+   "t": 62.925,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m13 clique"
+  },
+  {
+   "id": "sfx16",
+   "t": 63.514,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w01-air.wav",
+   "db": -15,
+   "evento": "m13 sai"
+  },
+  {
+   "id": "sfx31",
+   "t": 63.995,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d03 apoio"
+  },
+  {
+   "id": "sfx30",
+   "t": 64.159,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p03-long.wav",
+   "db": -6,
+   "evento": "d03"
+  },
+  {
+   "id": "sfx33",
+   "t": 68.595,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d04 apoio"
+  },
+  {
+   "id": "sfx32",
+   "t": 68.763,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p01-dry.wav",
+   "db": -6,
+   "evento": "d04"
+  },
+  {
+   "id": "sfx17",
+   "t": 71.085,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m14 clique"
+  },
+  {
+   "id": "sfx18",
+   "t": 73.585,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m15 clique"
+  },
+  {
+   "id": "sfx19",
+   "t": 76.645,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m16 clique"
+  },
+  {
+   "id": "sfx20",
+   "t": 86.545,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m17 clique"
+  },
+  {
+   "id": "sfx21",
+   "t": 92.565,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m18 clique"
+  },
+  {
+   "id": "sfx22",
+   "t": 98.125,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m19 clique"
+  },
+  {
+   "id": "sfx23",
+   "t": 103.045,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m20 clique"
+  },
+  {
+   "id": "sfx24",
+   "t": 106.905,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m21 clique"
+  },
+  {
+   "id": "sfx25",
+   "t": 115.694,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w01-air.wav",
+   "db": -15,
+   "evento": "m21 sai"
+  },
+  {
+   "id": "sfx34",
+   "t": 116.127,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p02-bubble.wav",
+   "db": -6,
+   "evento": "d05"
+  },
+  {
+   "id": "sfx35",
+   "t": 116.175,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d05 apoio"
+  },
+  {
+   "id": "sfx99",
+   "t": 55.625,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m12b clique"
+  }
+ ]
+}

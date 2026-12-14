@@ -21,7 +21,7 @@ Entrega o vídeo cortado (`corte_vNN.mp4`), ainda sem legenda, fotos ou sons. As
 O Whisper não escreve muletas e travadas ("é...", "ã", "me... metabolismo", sílaba arrastada), então elas passam despercebidas na transcrição. Depois do primeiro render:
 1. `python3 -I edicao/scripts/muletas.py <pasta>/work` lista trechos com voz e sem palavra, e palavras curtas alongadas, já com o tempo no original.
 2. Olhe também, em `work/palavras.json`, palavras seguidas de um buraco grande antes da próxima (ex.: "seu" e "metabolismo" 1,4 s depois): costuma ser uma travada dentro do trecho. Veja o envelope (`probe.py --db`) para achar os pedaços de voz no meio.
-3. Teste cada corte com `probe.py` (com e sem o corte): só entra se o texto continuar idêntico. Se mudar uma palavra, não corta.
+3. Teste todos de uma vez com `FALA_LINGUA=<en|pt> python3 -I edicao/scripts/testar_cortes.py <pasta>/work candidatos.json` (lista `[[a, b], ...]` no tempo do original): transcreve com e sem cada corte e aceita só se o texto continuar idêntico (grava `work/cortes_aceitos.json`). Diferença só de grafia ("3 a.m."/"3am", "Teresa"/"Theresa") também pode ser aceita; se mudar uma palavra, não corta.
 4. Junte todos no `edit.json` e renderize de novo. Se legenda, fotos e sons já existirem, remapeie os tempos pela palavra (mesmo índice de palavra no `palavras.json` antigo e no novo).
 
 ## Conferir (obrigatório, porque a pessoa só vê o final)

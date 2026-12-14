@@ -23,5 +23,5 @@ Medidas em vídeo 1080x1920.
 
 ## Persona das fotos (pedido em 25/11)
 - Uma persona só por vídeo, a mesma do começo ao fim. A cliente gosta de mulher de **cabelo preto**: padrão "Brazilian woman in her late 40s, straight shoulder-length black hair, light olive skin, brown eyes, warm natural look".
-- Gerar a primeira foto dela e usar como referência (`imageReferences`) em todas as outras.
+- Gerar a primeira foto dela e usar como referência (`imageReferences`) em todas as outras. **Persona fixa entre vídeos:** media id do Canva `MAHb8oeB6BI` (mulher de cabelo preto no sofá), usada nos vídeos 4 e 5.
 - Muitas fotos, uma emendando na outra, ocupando a faixa de cima quase o vídeo todo.

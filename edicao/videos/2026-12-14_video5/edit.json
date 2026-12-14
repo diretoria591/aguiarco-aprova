@@ -1,0 +1,113 @@
+{
+ "start": 1.45,
+ "end": 142.3,
+ "cuts": [
+  [
+   9.47,
+   9.61,
+   "travada"
+  ],
+  [
+   19.77,
+   19.9,
+   "travada"
+  ],
+  [
+   21.12,
+   21.3,
+   "travada"
+  ],
+  [
+   26.38,
+   26.53,
+   "travada"
+  ],
+  [
+   41.79,
+   42.47,
+   "travada"
+  ],
+  [
+   63.03,
+   63.21,
+   "travada"
+  ],
+  [
+   67.78,
+   67.97,
+   "travada"
+  ],
+  [
+   71.55,
+   72.36,
+   "travada"
+  ],
+  [
+   78.96,
+   79.09,
+   "travada"
+  ],
+  [
+   80.53,
+   80.9,
+   "travada"
+  ],
+  [
+   82.23,
+   82.66,
+   "travada"
+  ],
+  [
+   89.52,
+   89.71,
+   "travada"
+  ],
+  [
+   91.38,
+   91.6,
+   "travada"
+  ],
+  [
+   95.38,
+   95.78,
+   "travada"
+  ],
+  [
+   100.26,
+   100.83,
+   "travada"
+  ],
+  [
+   101.83,
+   102.49,
+   "travada"
+  ]
+ ],
+ "zooms": [
+  [
+   11.6,
+   15.95,
+   "They never told you when it starts in the mind"
+  ],
+  [
+   73.2,
+   75.25,
+   "You thought the problem was you"
+  ],
+  [
+   79.1,
+   80.55,
+   "You are not going crazy"
+  ],
+  [
+   82.6,
+   85.6,
+   "I'm Teresa Mello, I'm a pharmacist"
+  ]
+ ],
+ "zoom_amount": 0.05,
+ "anchor": [
+  0.5,
+  0.55
+ ]
+}
