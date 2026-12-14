@@ -420,7 +420,7 @@
  "fotos": [
   {
    "id": "m01",
-   "a": 2.79,
+   "a": 5.0,
    "b": 7.37,
    "frase": "só pra quem faz academia",
    "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video7/clipes/52104.mp4",
@@ -589,12 +589,6 @@
  ],
  "destaques": [
   {
-   "id": "d01",
-   "a": 0.0,
-   "b": 1.92,
-   "texto": "CREATINA E GLUTAMINA"
-  },
-  {
    "id": "d02",
    "a": 34.28,
    "b": 38.1,
@@ -621,22 +615,15 @@
  ],
  "sons": [
   {
-   "id": "sfx28",
-   "t": 0,
-   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p01-dry.wav",
+   "id": "sfx_gancho",
+   "t": 0.05,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p03-long.wav",
    "db": -6,
-   "evento": "d01"
-  },
-  {
-   "id": "sfx29",
-   "t": 0,
-   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
-   "db": -14,
-   "evento": "d01 apoio"
+   "evento": "gancho"
   },
   {
    "id": "sfx01",
-   "t": 2.785,
+   "t": 4.995,
    "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
    "db": -6,
    "evento": "m01 clique"
@@ -879,5 +866,14 @@
    "db": -14,
    "evento": "d05 apoio"
   }
- ]
+ ],
+ "gancho": {
+  "a": 0.0,
+  "b": 5.0,
+  "linhas": [
+   "Creatina não é",
+   "SÓ PRA ACADEMIA",
+   "e a glutamina também não"
+  ]
+ }
 }

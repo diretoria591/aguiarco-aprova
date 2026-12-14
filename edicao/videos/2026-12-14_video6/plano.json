@@ -518,7 +518,7 @@
  "fotos": [
   {
    "id": "m01",
-   "a": 1.83,
+   "a": 5.0,
    "b": 7.43,
    "frase": "à noite parece grávida, estufada",
    "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/fotos/estufada.jpg",
@@ -765,8 +765,15 @@
  ],
  "sons": [
   {
+   "id": "sfx_gancho",
+   "t": 0.05,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p03-long.wav",
+   "db": -6,
+   "evento": "gancho"
+  },
+  {
    "id": "sfx01",
-   "t": 1.825,
+   "t": 4.995,
    "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
    "db": -6,
    "evento": "m01 clique"
@@ -805,6 +812,20 @@
    "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w01-air.wav",
    "db": -15,
    "evento": "m05 sai"
+  },
+  {
+   "id": "sfx98",
+   "t": 33.464999999999996,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m26 clique"
+  },
+  {
+   "id": "sfx99",
+   "t": 38.314,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w01-air.wav",
+   "db": -15,
+   "evento": "m26 sai"
   },
   {
    "id": "sfx33",
@@ -1064,20 +1085,15 @@
    "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w01-air.wav",
    "db": -15,
    "evento": "m25 sai"
-  },
-  {
-   "id": "sfx98",
-   "t": 33.464999999999996,
-   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
-   "db": -6,
-   "evento": "m26 clique"
-  },
-  {
-   "id": "sfx99",
-   "t": 38.314,
-   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w01-air.wav",
-   "db": -15,
-   "evento": "m26 sai"
   }
- ]
+ ],
+ "gancho": {
+  "a": 0.0,
+  "b": 5.0,
+  "linhas": [
+   "Barriga lisa de manhã",
+   "ESTUFADA À NOITE?",
+   "seu intestino pode estar inflamado"
+  ]
+ }
 }

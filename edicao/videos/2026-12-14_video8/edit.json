@@ -1,0 +1,103 @@
+{
+ "start": 1.1,
+ "end": 214.1,
+ "cuts": [
+  [
+   24.54,
+   24.66,
+   "travada"
+  ],
+  [
+   32.36,
+   32.48,
+   "travada"
+  ],
+  [
+   44.7,
+   44.83,
+   "travada"
+  ],
+  [
+   57.76,
+   57.88,
+   "travada"
+  ],
+  [
+   75.0,
+   75.55,
+   "trava antes de oestrogen"
+  ],
+  [
+   76.15,
+   76.28,
+   "travada"
+  ],
+  [
+   86.15,
+   86.28,
+   "travada"
+  ],
+  [
+   126.7,
+   127.0,
+   "juice juice -> juice"
+  ],
+  [
+   128.15,
+   128.6,
+   "the the -> the"
+  ],
+  [
+   153.95,
+   154.8,
+   "You... (pausa) You are -> fica a última"
+  ],
+  [
+   183.0,
+   183.4,
+   "'food' solto"
+  ],
+  [
+   193.43,
+   193.59,
+   "travada"
+  ],
+  [
+   197.71,
+   198.35,
+   "travada"
+  ],
+  [
+   200.39,
+   200.51,
+   "travada"
+  ]
+ ],
+ "zooms": [
+  [
+   1.2,
+   5.0,
+   "around 1 in 3 adults has fat in the liver"
+  ],
+  [
+   10.5,
+   13.05,
+   "Fat liver usually is silent"
+  ],
+  [
+   93.6,
+   98.65,
+   "the ferritin was very high"
+  ],
+  [
+   200.5,
+   203.5,
+   "I'm Teresa Mello, I'm a pharmacist"
+  ]
+ ],
+ "zoom_amount": 0.05,
+ "anchor": [
+  0.5,
+  0.5
+ ]
+}

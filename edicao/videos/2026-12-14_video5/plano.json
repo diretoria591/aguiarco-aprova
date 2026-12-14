@@ -699,8 +699,15 @@
  ],
  "sons": [
   {
+   "id": "sfx_gancho",
+   "t": 0.05,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p03-long.wav",
+   "db": -6,
+   "evento": "gancho"
+  },
+  {
    "id": "sfx01",
-   "t": 5.085,
+   "t": 4.995,
    "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
    "db": -6,
    "evento": "m01 clique"
@@ -802,6 +809,13 @@
    "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
    "db": -6,
    "evento": "m12 clique"
+  },
+  {
+   "id": "sfx99",
+   "t": 55.625,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m12b clique"
   },
   {
    "id": "sfx14",
@@ -942,13 +956,15 @@
    "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
    "db": -14,
    "evento": "d05 apoio"
-  },
-  {
-   "id": "sfx99",
-   "t": 55.625,
-   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
-   "db": -6,
-   "evento": "m12b clique"
   }
- ]
+ ],
+ "gancho": {
+  "a": 0.0,
+  "b": 5.0,
+  "linhas": [
+   "Perimenopause isn't",
+   "JUST HOT FLUSHES",
+   "it starts in your mind"
+  ]
+ }
 }

@@ -1,0 +1,1213 @@
+{
+ "rosto_y": 0.54,
+ "legenda_y": 1520,
+ "legenda_y_com_foto": 1520,
+ "legendas": [
+  {
+   "id": "l001",
+   "a": 0,
+   "b": 0.69,
+   "pt": "Sabia que",
+   "en": "Did you know"
+  },
+  {
+   "id": "l002",
+   "a": 0.69,
+   "b": 2.77,
+   "pt": "1 em cada 3 adultos",
+   "en": "about 1 in 3 adults"
+  },
+  {
+   "id": "l003",
+   "a": 2.77,
+   "b": 4.07,
+   "pt": "tem gordura no fígado",
+   "en": "have a fatty liver"
+  },
+  {
+   "id": "l004",
+   "a": 4.07,
+   "b": 6.69,
+   "pt": "e a maioria nem sabe",
+   "en": "and most have no idea"
+  },
+  {
+   "id": "l005",
+   "a": 6.69,
+   "b": 8.41,
+   "pt": "e talvez você seja um deles",
+   "en": "and you might be one of them"
+  },
+  {
+   "id": "l006",
+   "a": 8.41,
+   "b": 9.41,
+   "pt": "O fígado gordo",
+   "en": "Fatty liver"
+  },
+  {
+   "id": "l007",
+   "a": 9.41,
+   "b": 11.05,
+   "pt": "costuma ser silencioso",
+   "en": "is usually silent"
+  },
+  {
+   "id": "l008",
+   "a": 11.05,
+   "b": 12.71,
+   "pt": "Você se sente cansada",
+   "en": "You feel tired"
+  },
+  {
+   "id": "l009",
+   "a": 12.71,
+   "b": 13.61,
+   "pt": "mas não liga os pontos",
+   "en": "but don't connect it"
+  },
+  {
+   "id": "l010",
+   "a": 13.61,
+   "b": 14.99,
+   "pt": "a barriga cresce",
+   "en": "your belly grows"
+  },
+  {
+   "id": "l011",
+   "a": 14.99,
+   "b": 16.95,
+   "pt": "mesmo comendo menos",
+   "en": "even eating less"
+  },
+  {
+   "id": "l012",
+   "a": 16.95,
+   "b": 18.19,
+   "pt": "você fica estufada",
+   "en": "you feel bloated"
+  },
+  {
+   "id": "l013",
+   "a": 18.19,
+   "b": 19.93,
+   "pt": "e não faz a ligação",
+   "en": "and you don't connect it"
+  },
+  {
+   "id": "l014",
+   "a": 19.93,
+   "b": 21.79,
+   "pt": "Isso é fígado gordo",
+   "en": "That's fatty liver"
+  },
+  {
+   "id": "l015",
+   "a": 21.79,
+   "b": 23.03,
+   "pt": "Fígado gordo",
+   "en": "Fatty liver"
+  },
+  {
+   "id": "l016",
+   "a": 23.03,
+   "b": 24.81,
+   "pt": "e intestino doente",
+   "en": "and an unhealthy gut"
+  },
+  {
+   "id": "l017",
+   "a": 24.81,
+   "b": 26.27,
+   "pt": "conversam entre si",
+   "en": "talk to each other"
+  },
+  {
+   "id": "l018",
+   "a": 26.27,
+   "b": 28.91,
+   "pt": "e produzem hormônios",
+   "en": "and produce hormones"
+  },
+  {
+   "id": "l019",
+   "a": 28.91,
+   "b": 31.01,
+   "pt": "Então, quando tem",
+   "en": "So when you have"
+  },
+  {
+   "id": "l020",
+   "a": 31.01,
+   "b": 32.23,
+   "pt": "bebida açucarada",
+   "en": "sugary drinks"
+  },
+  {
+   "id": "l021",
+   "a": 32.23,
+   "b": 34.61,
+   "pt": "álcool",
+   "en": "alcohol"
+  },
+  {
+   "id": "l022",
+   "a": 34.61,
+   "b": 36.89,
+   "pt": "mais carboidrato",
+   "en": "more carbs"
+  },
+  {
+   "id": "l023",
+   "a": 36.89,
+   "b": 40.07,
+   "pt": "uma alimentação ruim",
+   "en": "an unhealthy diet"
+  },
+  {
+   "id": "l024",
+   "a": 40.07,
+   "b": 43.39,
+   "pt": "seus hormônios bagunçam",
+   "en": "your hormones are thrown off"
+  },
+  {
+   "id": "l025",
+   "a": 43.39,
+   "b": 45.15,
+   "pt": "Você tem a serotonina",
+   "en": "You have serotonin"
+  },
+  {
+   "id": "l026",
+   "a": 45.15,
+   "b": 48.21,
+   "pt": "faz o intestino andar",
+   "en": "keeps things moving"
+  },
+  {
+   "id": "l027",
+   "a": 48.21,
+   "b": 51.31,
+   "pt": "produzida no intestino",
+   "en": "made in your gut"
+  },
+  {
+   "id": "l028",
+   "a": 51.31,
+   "b": 52.87,
+   "pt": "Você tem o GLP-1",
+   "en": "You have GLP-1"
+  },
+  {
+   "id": "l029",
+   "a": 52.87,
+   "b": 55.55,
+   "pt": "hormônios",
+   "en": "some hormones"
+  },
+  {
+   "id": "l030",
+   "a": 55.55,
+   "b": 58.85,
+   "pt": "ligados ao intestino",
+   "en": "linked to your gut"
+  },
+  {
+   "id": "l031",
+   "a": 58.85,
+   "b": 60.59,
+   "pt": "Então você precisa",
+   "en": "So you need"
+  },
+  {
+   "id": "l032",
+   "a": 60.59,
+   "b": 63.81,
+   "pt": "de um intestino saudável",
+   "en": "a healthy gut"
+  },
+  {
+   "id": "l033",
+   "a": 63.81,
+   "b": 67.01,
+   "pt": "pra produzir estrogênio",
+   "en": "to make oestrogen"
+  },
+  {
+   "id": "l034",
+   "a": 67.01,
+   "b": 68.17,
+   "pt": "e entender",
+   "en": "and understand"
+  },
+  {
+   "id": "l035",
+   "a": 68.17,
+   "b": 70.59,
+   "pt": "a inflamação",
+   "en": "the inflammation"
+  },
+  {
+   "id": "l036",
+   "a": 70.59,
+   "b": 72.05,
+   "pt": "Não importa",
+   "en": "It doesn't matter"
+  },
+  {
+   "id": "l037",
+   "a": 72.05,
+   "b": 73.89,
+   "pt": "se é mulher ou homem",
+   "en": "if you're a woman or a man"
+  },
+  {
+   "id": "l038",
+   "a": 73.89,
+   "b": 75.27,
+   "pt": "Aqui eu falo mais",
+   "en": "I talk more"
+  },
+  {
+   "id": "l039",
+   "a": 75.27,
+   "b": 76.75,
+   "pt": "com mulheres",
+   "en": "with women here"
+  },
+  {
+   "id": "l040",
+   "a": 76.75,
+   "b": 78.63,
+   "pt": "mas atendo homens",
+   "en": "but I see men too"
+  },
+  {
+   "id": "l041",
+   "a": 78.63,
+   "b": 81.09,
+   "pt": "com muita inflamação",
+   "en": "with high inflammation"
+  },
+  {
+   "id": "l042",
+   "a": 81.09,
+   "b": 83.17,
+   "pt": "no fígado",
+   "en": "in the liver"
+  },
+  {
+   "id": "l043",
+   "a": 83.17,
+   "b": 88.15,
+   "pt": "e a ferritina muito alta",
+   "en": "and their ferritin was very high"
+  },
+  {
+   "id": "l044",
+   "a": 88.15,
+   "b": 92.85,
+   "pt": "Me contaram o que comem",
+   "en": "They told me about their diet"
+  },
+  {
+   "id": "l045",
+   "a": 92.85,
+   "b": 94.49,
+   "pt": "e eu identifiquei",
+   "en": "and I spotted"
+  },
+  {
+   "id": "l046",
+   "a": 94.49,
+   "b": 96.49,
+   "pt": "fígado gordo",
+   "en": "fatty liver"
+  },
+  {
+   "id": "l047",
+   "a": 96.49,
+   "b": 100.59,
+   "pt": "precisavam comer melhor",
+   "en": "they needed better nutrition"
+  },
+  {
+   "id": "l048",
+   "a": 100.59,
+   "b": 102.99,
+   "pt": "e eu vi um padrão",
+   "en": "and I saw a pattern"
+  },
+  {
+   "id": "l049",
+   "a": 102.99,
+   "b": 105.55,
+   "pt": "Vou te dar umas dicas",
+   "en": "I'll show you some tips"
+  },
+  {
+   "id": "l050",
+   "a": 105.55,
+   "b": 106.95,
+   "pt": "Eu vi o padrão",
+   "en": "I could see the pattern"
+  },
+  {
+   "id": "l051",
+   "a": 106.95,
+   "b": 109.33,
+   "pt": "eles bebem à noite",
+   "en": "they drink alcohol at night"
+  },
+  {
+   "id": "l052",
+   "a": 109.33,
+   "b": 111.17,
+   "pt": "e acham que tá tudo bem",
+   "en": "and think it's fine"
+  },
+  {
+   "id": "l053",
+   "a": 111.17,
+   "b": 114.59,
+   "pt": "às vezes tomam suco",
+   "en": "sometimes they drink juice"
+  },
+  {
+   "id": "l054",
+   "a": 114.59,
+   "b": 118.09,
+   "pt": "de lata ou de garrafinha",
+   "en": "from a can or a bottle"
+  },
+  {
+   "id": "l055",
+   "a": 118.09,
+   "b": 119.97,
+   "pt": "ou espremido na hora",
+   "en": "or freshly squeezed"
+  },
+  {
+   "id": "l056",
+   "a": 119.97,
+   "b": 124.17,
+   "pt": "\"Eu faço suco em casa\"",
+   "en": "\"I make juice at home\""
+  },
+  {
+   "id": "l057",
+   "a": 124.17,
+   "b": 126.55,
+   "pt": "\"com laranja inteira\"",
+   "en": "\"with whole oranges\""
+  },
+  {
+   "id": "l058",
+   "a": 126.55,
+   "b": 128.67,
+   "pt": "mas tem muita frutose",
+   "en": "but it's high in fructose"
+  },
+  {
+   "id": "l059",
+   "a": 128.67,
+   "b": 131.91,
+   "pt": "Comer a fruta tudo bem",
+   "en": "Eating the fruit is fine"
+  },
+  {
+   "id": "l060",
+   "a": 131.91,
+   "b": 134.49,
+   "pt": "mas quando vira suco",
+   "en": "but when you juice it"
+  },
+  {
+   "id": "l061",
+   "a": 134.49,
+   "b": 139.17,
+   "pt": "e ainda tem refrigerante",
+   "en": "and add sugary drinks"
+  },
+  {
+   "id": "l062",
+   "a": 139.17,
+   "b": 144.27,
+   "pt": "o açúcar no sangue dispara",
+   "en": "your sugar levels spike"
+  },
+  {
+   "id": "l063",
+   "a": 144.27,
+   "b": 147.67,
+   "pt": "e vem o fígado gordo",
+   "en": "and you get fatty liver"
+  },
+  {
+   "id": "l064",
+   "a": 147.67,
+   "b": 149.29,
+   "pt": "Beleza?",
+   "en": "Alright?"
+  },
+  {
+   "id": "l065",
+   "a": 149.29,
+   "b": 150.99,
+   "pt": "Agora, mais dicas",
+   "en": "Now, more tips"
+  },
+  {
+   "id": "l066",
+   "a": 150.99,
+   "b": 153.51,
+   "pt": "Diminua o álcool",
+   "en": "Cut down on alcohol"
+  },
+  {
+   "id": "l067",
+   "a": 153.51,
+   "b": 156.79,
+   "pt": "corte os processados",
+   "en": "cut processed food"
+  },
+  {
+   "id": "l068",
+   "a": 156.79,
+   "b": 160.21,
+   "pt": "sucos, refrigerantes",
+   "en": "juices, fizzy drinks"
+  },
+  {
+   "id": "l069",
+   "a": 160.21,
+   "b": 162.99,
+   "pt": "beba mais água",
+   "en": "drink more water"
+  },
+  {
+   "id": "l070",
+   "a": 162.99,
+   "b": 164.23,
+   "pt": "mais proteína",
+   "en": "add more protein"
+  },
+  {
+   "id": "l071",
+   "a": 164.23,
+   "b": 167.47,
+   "pt": "e azeite",
+   "en": "and olive oil"
+  },
+  {
+   "id": "l072",
+   "a": 167.47,
+   "b": 170.13,
+   "pt": "peixe gordo 2x por semana",
+   "en": "oily fish twice a week"
+  },
+  {
+   "id": "l073",
+   "a": 170.13,
+   "b": 172.11,
+   "pt": "chá de funcho",
+   "en": "have fennel tea"
+  },
+  {
+   "id": "l074",
+   "a": 172.11,
+   "b": 174.53,
+   "pt": "gengibre, hortelã",
+   "en": "ginger, peppermint tea"
+  },
+  {
+   "id": "l075",
+   "a": 174.53,
+   "b": 177.83,
+   "pt": "cúrcuma e essas especiarias",
+   "en": "turmeric and these spices"
+  },
+  {
+   "id": "l076",
+   "a": 177.83,
+   "b": 179.79,
+   "pt": "Se quiser entender mais",
+   "en": "If you'd like to know more"
+  },
+  {
+   "id": "l077",
+   "a": 179.79,
+   "b": 180.83,
+   "pt": "Sou Teresa Mello",
+   "en": "I'm Teresa Mello"
+  },
+  {
+   "id": "l078",
+   "a": 180.83,
+   "b": 181.87,
+   "pt": "farmacêutica",
+   "en": "a pharmacist"
+  },
+  {
+   "id": "l079",
+   "a": 181.87,
+   "b": 184.01,
+   "pt": "me segue",
+   "en": "follow me"
+  },
+  {
+   "id": "l080",
+   "a": 184.01,
+   "b": 187.67,
+   "pt": "e entra na comunidade",
+   "en": "and join my community"
+  },
+  {
+   "id": "l081",
+   "a": 187.67,
+   "b": 191.94,
+   "pt": "onde eu compartilho dicas",
+   "en": "where I share these tips"
+  }
+ ],
+ "fotos": [
+  {
+   "id": "m01",
+   "a": 8.41,
+   "b": 11.05,
+   "frase": "silencioso: células",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/31563.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m02",
+   "a": 11.05,
+   "b": 13.61,
+   "frase": "cansada",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/fotos/estressada.jpg",
+   "foco_y": 0.35
+  },
+  {
+   "id": "m03",
+   "a": 13.61,
+   "b": 19.95,
+   "frase": "barriga cresce, estufada",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/fotos/estufada.jpg",
+   "foco_y": 0.4
+  },
+  {
+   "id": "m04",
+   "a": 22.07,
+   "b": 26.57,
+   "frase": "fígado e intestino: ultrassom",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/6294.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m05",
+   "a": 28.91,
+   "b": 32.23,
+   "frase": "bebida açucarada",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/5077.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m06",
+   "a": 32.23,
+   "b": 34.61,
+   "frase": "álcool",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/52407.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m07",
+   "a": 34.61,
+   "b": 36.89,
+   "frase": "carboidrato",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/52213.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m08",
+   "a": 36.89,
+   "b": 40.07,
+   "frase": "alimentação ruim",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/372.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m09",
+   "a": 40.07,
+   "b": 43.39,
+   "frase": "hormônios bagunçados",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/fotos/chaves.jpg",
+   "foco_y": 0.35
+  },
+  {
+   "id": "m10",
+   "a": 43.39,
+   "b": 51.31,
+   "frase": "serotonina, intestino",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/45697.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m11",
+   "a": 51.31,
+   "b": 58.85,
+   "frase": "GLP-1, hormônios",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/5850.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m12",
+   "a": 58.85,
+   "b": 70.59,
+   "frase": "intestino saudável",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/10420.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m13",
+   "a": 70.59,
+   "b": 76.75,
+   "frase": "mulher ou homem",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/fotos/consulta.jpg",
+   "foco_y": 0.4
+  },
+  {
+   "id": "m14",
+   "a": 76.75,
+   "b": 83.17,
+   "frase": "atendo homens",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/17469.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m15",
+   "a": 83.17,
+   "b": 88.15,
+   "frase": "ferritina alta",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/33603.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m16",
+   "a": 88.15,
+   "b": 96.49,
+   "frase": "me contaram a dieta",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/fotos/consulta.jpg",
+   "foco_y": 0.4
+  },
+  {
+   "id": "m17",
+   "a": 96.49,
+   "b": 100.59,
+   "frase": "comer melhor",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/52468.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m18",
+   "a": 100.59,
+   "b": 105.55,
+   "frase": "dicas",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/fotos/devagar.jpg",
+   "foco_y": 0.4
+  },
+  {
+   "id": "m19",
+   "a": 105.55,
+   "b": 111.17,
+   "frase": "bebem à noite",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/52407.mp4",
+   "inicio": 8
+  },
+  {
+   "id": "m20",
+   "a": 111.17,
+   "b": 118.09,
+   "frase": "suco de lata, garrafa",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/20037.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m21",
+   "a": 118.09,
+   "b": 126.55,
+   "frase": "suco de laranja em casa",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/15954.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m22",
+   "a": 126.55,
+   "b": 131.91,
+   "frase": "comer a fruta",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/10434.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m23",
+   "a": 131.91,
+   "b": 139.19,
+   "frase": "suco + refrigerante",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/5077.mp4",
+   "inicio": 6
+  },
+  {
+   "id": "m24",
+   "a": 142.49,
+   "b": 147.97,
+   "frase": "açúcar dispara",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/12909.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m25",
+   "a": 153.79,
+   "b": 160.21,
+   "frase": "processados",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/41117.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m26",
+   "a": 160.21,
+   "b": 162.99,
+   "frase": "água",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/48335.mp4",
+   "inicio": 3
+  },
+  {
+   "id": "m27",
+   "a": 162.99,
+   "b": 164.23,
+   "frase": "proteína",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/46582.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m28",
+   "a": 164.23,
+   "b": 167.47,
+   "frase": "azeite",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/52468.mp4",
+   "inicio": 6
+  },
+  {
+   "id": "m29",
+   "a": 167.47,
+   "b": 170.13,
+   "frase": "peixe",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/49371.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m30",
+   "a": 170.13,
+   "b": 174.53,
+   "frase": "chás",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/9267.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m31",
+   "a": 174.53,
+   "b": 177.93,
+   "frase": "especiarias",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/32024.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m32",
+   "a": 182.25,
+   "b": 187.67,
+   "frase": "comunidade",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/21442.mp4",
+   "inicio": 1
+  },
+  {
+   "id": "m33",
+   "a": 187.67,
+   "b": 191.59,
+   "frase": "dicas",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video8/clipes/14669.mp4",
+   "inicio": 1
+  }
+ ],
+ "destaques": [
+  {
+   "id": "d01",
+   "a": 19.98,
+   "b": 22.04,
+   "texto": "FÍGADO GORDO"
+  },
+  {
+   "id": "d02",
+   "a": 139.22,
+   "b": 142.46,
+   "texto": "PICO DE AÇÚCAR"
+  },
+  {
+   "id": "d03",
+   "a": 151.04,
+   "b": 153.76,
+   "texto": "MENOS ÁLCOOL"
+  },
+  {
+   "id": "d04",
+   "a": 179.84,
+   "b": 182.22,
+   "texto": "@teresa_mello_pharmacist"
+  }
+ ],
+ "sons": [
+  {
+   "id": "sfx_gancho",
+   "t": 0.05,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p03-long.wav",
+   "db": -6,
+   "evento": "gancho"
+  },
+  {
+   "id": "sfx01",
+   "t": 8.405,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m01 clique"
+  },
+  {
+   "id": "sfx02",
+   "t": 11.045,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m02 clique"
+  },
+  {
+   "id": "sfx03",
+   "t": 13.605,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m03 clique"
+  },
+  {
+   "id": "sfx04",
+   "t": 19.242,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w02-fast.wav",
+   "db": -15,
+   "evento": "m03 sai"
+  },
+  {
+   "id": "sfx41",
+   "t": 19.795,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d01 apoio"
+  },
+  {
+   "id": "sfx40",
+   "t": 19.963,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p01-dry.wav",
+   "db": -6,
+   "evento": "d01"
+  },
+  {
+   "id": "sfx05",
+   "t": 22.065,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m04 clique"
+  },
+  {
+   "id": "sfx06",
+   "t": 25.495,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w04-cine.wav",
+   "db": -15,
+   "evento": "m04 sai"
+  },
+  {
+   "id": "sfx07",
+   "t": 28.905,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m05 clique"
+  },
+  {
+   "id": "sfx08",
+   "t": 32.225,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m06 clique"
+  },
+  {
+   "id": "sfx09",
+   "t": 34.605,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m07 clique"
+  },
+  {
+   "id": "sfx10",
+   "t": 36.885,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m08 clique"
+  },
+  {
+   "id": "sfx11",
+   "t": 40.065,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m09 clique"
+  },
+  {
+   "id": "sfx12",
+   "t": 43.385,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m10 clique"
+  },
+  {
+   "id": "sfx13",
+   "t": 51.305,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m11 clique"
+  },
+  {
+   "id": "sfx14",
+   "t": 58.845,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m12 clique"
+  },
+  {
+   "id": "sfx15",
+   "t": 70.585,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m13 clique"
+  },
+  {
+   "id": "sfx16",
+   "t": 76.745,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m14 clique"
+  },
+  {
+   "id": "sfx17",
+   "t": 83.165,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m15 clique"
+  },
+  {
+   "id": "sfx18",
+   "t": 88.145,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m16 clique"
+  },
+  {
+   "id": "sfx19",
+   "t": 96.485,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m17 clique"
+  },
+  {
+   "id": "sfx20",
+   "t": 100.585,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m18 clique"
+  },
+  {
+   "id": "sfx21",
+   "t": 105.545,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m19 clique"
+  },
+  {
+   "id": "sfx22",
+   "t": 111.165,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m20 clique"
+  },
+  {
+   "id": "sfx23",
+   "t": 118.085,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m21 clique"
+  },
+  {
+   "id": "sfx24",
+   "t": 126.545,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m22 clique"
+  },
+  {
+   "id": "sfx25",
+   "t": 131.905,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m23 clique"
+  },
+  {
+   "id": "sfx26",
+   "t": 138.482,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w02-fast.wav",
+   "db": -15,
+   "evento": "m23 sai"
+  },
+  {
+   "id": "sfx42",
+   "t": 138.987,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p02-bubble.wav",
+   "db": -6,
+   "evento": "d02"
+  },
+  {
+   "id": "sfx43",
+   "t": 139.035,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d02 apoio"
+  },
+  {
+   "id": "sfx27",
+   "t": 142.485,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m24 clique"
+  },
+  {
+   "id": "sfx28",
+   "t": 146.895,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w04-cine.wav",
+   "db": -15,
+   "evento": "m24 sai"
+  },
+  {
+   "id": "sfx45",
+   "t": 150.855,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d03 apoio"
+  },
+  {
+   "id": "sfx44",
+   "t": 151.019,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p03-long.wav",
+   "db": -6,
+   "evento": "d03"
+  },
+  {
+   "id": "sfx29",
+   "t": 153.785,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m25 clique"
+  },
+  {
+   "id": "sfx30",
+   "t": 160.205,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m26 clique"
+  },
+  {
+   "id": "sfx31",
+   "t": 162.985,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m27 clique"
+  },
+  {
+   "id": "sfx32",
+   "t": 164.225,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m28 clique"
+  },
+  {
+   "id": "sfx33",
+   "t": 167.465,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m29 clique"
+  },
+  {
+   "id": "sfx34",
+   "t": 170.125,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m30 clique"
+  },
+  {
+   "id": "sfx35",
+   "t": 174.525,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m31 clique"
+  },
+  {
+   "id": "sfx36",
+   "t": 177.222,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w02-fast.wav",
+   "db": -15,
+   "evento": "m31 sai"
+  },
+  {
+   "id": "sfx47",
+   "t": 179.655,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d04 apoio"
+  },
+  {
+   "id": "sfx46",
+   "t": 179.823,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p01-dry.wav",
+   "db": -6,
+   "evento": "d04"
+  },
+  {
+   "id": "sfx37",
+   "t": 182.245,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m32 clique"
+  },
+  {
+   "id": "sfx38",
+   "t": 187.665,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m33 clique"
+  },
+  {
+   "id": "sfx39",
+   "t": 190.954,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w01-air.wav",
+   "db": -15,
+   "evento": "m33 sai"
+  }
+ ],
+ "gancho": {
+  "a": 0.0,
+  "b": 5.0,
+  "linhas": [
+   "1 in 3 adults",
+   "HAVE A FATTY LIVER",
+   "and most have no idea"
+  ]
+ }
+}
