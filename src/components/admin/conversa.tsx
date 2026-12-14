@@ -65,9 +65,12 @@ export function Conversa({ kind, id, label = 'Bate-papo' }: { kind: DemandaKind;
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('conversa') !== `${kind}:${id}`) return;
     setOpen(true);
-    void load();
-    const t = setTimeout(() => boxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
-    return () => clearTimeout(t);
+    const rola = () => boxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const t = setTimeout(rola, 250);
+    // ao ler, o aviso vermelho do topo some e a página sobe: rola de novo depois disso
+    let t2: ReturnType<typeof setTimeout> | undefined;
+    void load().then(() => { t2 = setTimeout(rola, 700); });
+    return () => { clearTimeout(t); if (t2) clearTimeout(t2); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, id]);
 

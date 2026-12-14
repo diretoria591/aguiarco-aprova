@@ -720,7 +720,9 @@ function MensagensBanner({ items, name }: { items: import('@/lib/demandas-server
         {items.slice(0, 6).map((i) => (
           <li key={i.key}>
             <span className="msg-banner-txt"><b>{i.autor}</b> · {i.titulo}{i.novas > 1 ? <small> ({i.novas} novas)</small> : null}<span className="small">“{i.texto}”</span></span>
-            <Link className="btn sm" href={i.href}><Icon name="send" />Responder</Link>
+            {/* navegação completa: a página abre do zero já com a conversa certa aberta
+                (com Link, clicar estando na mesma página não abria nada e deixava a tela num estado misturado) */}
+            <a className="btn sm" href={i.href}><Icon name="send" />Responder</a>
           </li>
         ))}
       </ul>
