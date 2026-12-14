@@ -189,3 +189,35 @@ export async function entregarLegendaCapa(id: string, legenda: string, capaUrl: 
   revalidatePath('/dashboard', 'layout');
   return { ok: true };
 }
+
+/**
+ * Kim e João: a tarefa concluída volta para quem fez, com o recado do ajuste (vai para o bate-papo da tarefa
+ * e por e-mail na hora). `due`: novo prazo (opcional; sem ele, mantém o prazo, ou hoje se já passou).
+ */
+export async function devolverTarefa(id: string, recado: string, due = ''): Promise<Result> {
+  const v = await currentViewer();
+  if (!v) return { ok: false, error: 'Faça login de novo.' };
+  if (!(v.real.owner || v.real.sections.includes('alteracoes'))) return { ok: false, error: 'Só a Kim e o João devolvem uma tarefa.' };
+  const texto = recado.trim().slice(0, 3000);
+  if (!texto) return { ok: false, error: 'Escreva o que precisa ajustar.' };
+  const supabase = await createClient();
+  const { data: t } = await supabase.from('tarefas').select('id, titulo, status, profile_id, due_date, created_by').eq('id', id).maybeSingle();
+  if (!t) return { ok: false, error: 'Tarefa não encontrada.' };
+  if (!t.profile_id) return { ok: false, error: 'Essa tarefa não tem quem faz.' };
+  const hoje = todayYMD();
+  const prazo = /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : t.due_date && t.due_date >= hoje ? t.due_date : hoje;
+  const { error } = await supabase.from('tarefas').update({ status: 'fazendo', delivered_at: null, nota: '', due_date: prazo, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) return { ok: false, error: error.message };
+  await supabase.from('demanda_comentarios').insert({
+    kind: 'tarefa', ref_id: id, author_id: v.real.id, author_name: v.real.name, body: `Voltei para ajuste:\n${texto}`,
+    creator_id: t.created_by ?? v.real.id, assignee_ids: [t.profile_id], to_creator: false, read_by: [v.real.id],
+  });
+  const warning = await teamMail(supabase, t.profile_id, {
+    tag: 'AJUSTE NA TAREFA', subject: `Ajuste pedido: ${t.titulo}`,
+    lead: `${v.real.name.split(' ')[0]} conferiu "${t.titulo}" e pediu um ajuste. Prazo: ${prazo.split('-').reverse().slice(0, 2).join('/')}.`,
+    extra: `Recado: ${texto}`, button: 'Abrir a tarefa', path: `/dashboard/demandas?aba=fazer&abrir=tarefa:${id}&conversa=tarefa:${id}`,
+    foot: 'Quando ajustar, clique em Feito de novo.', key: `tarefa-volta-${id}`,
+  }).catch(() => undefined);
+  revalidatePath('/dashboard', 'layout');
+  return warning ? { ok: false, error: `Voltou para ajuste, mas ${warning}` } : { ok: true };
+}
