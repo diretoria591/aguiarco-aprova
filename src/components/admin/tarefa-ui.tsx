@@ -33,6 +33,8 @@ export type Tarefa = {
   /** 'direcionar_edicao': botões para pedir a edição; 'enviar_cliente': enviar o vídeo para o cliente aprovar */
   acao?: string | null;
   link?: string | null;
+  /** o que foi feito (escrito ao concluir) */
+  resultado?: string | null;
   /** legenda e capa feitas pela social (vídeo para enviar ao cliente) */
   legenda?: string | null;
   capa_url?: string | null;
@@ -65,9 +67,11 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
   const cliente = t.client_id ? ctx?.clients.find((c) => c.id === t.client_id) ?? null : null;
   const clienteFull = t.client_id ? ctx?.clientsFull.find((c) => c.id === t.client_id) ?? null : null;
   const brenda = ctx?.designers.find((d) => /brenda/i.test(d.name)) ?? null;
-  async function feito(nota = '', link = '') {
+  /** rotina e tarefas comuns: ao clicar em Feito, abre "O que foi feito" (a entrega fica na demanda, não no bate-papo) */
+  const [resultado, setResultado] = useState<string | null>(null);
+  async function feito(nota = '', link = '', res = '') {
     setBusy(true);
-    const r = await concluirTarefa(t.id, true, nota, link);
+    const r = await concluirTarefa(t.id, true, nota, link, res);
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast(nota ? `Concluída: ${nota.toLowerCase()}.` : 'Tarefa concluída.');
@@ -84,6 +88,7 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
       <div className="card" style={{ padding: '14px 16px', display: 'grid', gap: 8 }}>
         <b>{t.titulo}</b>
         {t.descricao && <p className="small" style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={t.descricao} /></p>}
+        {!!t.resultado && <div className="alt-ask small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><b>O que foi feito:</b> <Linkify text={t.resultado} /></div>}
         <span className="small muted">Pedido por {t.created_by_name || 'Kim/João'}{t.due_date ? ` · prazo ${dayLabel(t.due_date, true)}` : ''}</span>
         {material && (
           <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
@@ -123,9 +128,20 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
               <button className="btn sm ghost" disabled={busy} onClick={() => setEntrega(null)}>Voltar</button>
             </div>
           </div>
+        ) : resultado !== null ? (
+          <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
+            <label className="small" htmlFor={`res-${t.id}`}><b>O que foi feito?</b> <span className="muted">(opcional, mas ajuda quem pediu)</span></label>
+            <textarea id={`res-${t.id}`} className="textarea" rows={3} value={resultado} autoFocus onChange={(e) => setResultado(e.target.value)}
+              placeholder="Ex.: respondi 12 comentários · sem acesso à conta da Teresa · nada novo hoje" />
+            <span className="small muted">Fica registrado na demanda para a Kim e o João verem. Não precisa escrever no bate-papo.</span>
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn sm" disabled={busy} onClick={() => feito('', '', resultado)}><Icon name="check" />{busy ? 'Salvando…' : 'Concluir'}</button>
+              <button className="btn sm ghost" disabled={busy} onClick={() => setResultado(null)}>Voltar</button>
+            </div>
+          </div>
         ) : (
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn sm" disabled={busy} onClick={() => (sazonais ? setEntrega('') : feito())}><Icon name="check" />{busy ? 'Salvando…' : 'Feito'}</button>
+            <button className="btn sm" disabled={busy} onClick={() => (sazonais ? setEntrega('') : t.status === 'fazendo' && !t.msg_cliente ? setResultado('') : feito())}><Icon name="check" />{busy ? 'Salvando…' : 'Feito'}</button>
             {sazonais && <button className="btn sm line" disabled={busy} onClick={() => feito(SEM_NOVOS)}>{SEM_NOVOS}</button>}
             {tiktok && <button className="btn sm line" disabled={busy} onClick={() => feito(NADA_TIKTOK)}>{NADA_TIKTOK}</button>}
           </div>
