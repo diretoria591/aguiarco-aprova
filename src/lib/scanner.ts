@@ -29,6 +29,8 @@ export type ScanPost = {
   flags: string[];
   /** Status escrito no doc (ex.: "aprovado — agendado dia 12/11"). */
   docStatus: string;
+  /** o cliente já reprovou esse conteúdo no Aprova (mesma data e formato): fica à vista, com o motivo */
+  reprovado?: { titulo: string; motivo: string } | null;
 };
 export type ScanResult = { title: string; month: string; posts: ScanPost[]; files: ScanFile[] };
 

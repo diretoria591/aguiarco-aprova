@@ -33,10 +33,13 @@ export async function POST(req: NextRequest) {
     if (!r) return NextResponse.json({ error: 'O Aprova não conseguiu abrir a pasta. No Drive, clique em Compartilhar e deixe "Qualquer pessoa com o link" como Leitor.' }, { status: 422 });
     if (!r.posts.length) return NextResponse.json({ error: 'Não achei subpastas de post nessa pasta (ex.: 001, 002…).' }, { status: 422 });
     const titles = r.posts.map((p) => p.title);
-    const { data: existing } = await supabase.from('posts').select('title, status').eq('client_id', clientId).in('title', titles);
+    const { data: existing } = await supabase.from('posts').select('id, title, status').eq('client_id', clientId).in('title', titles);
+    const motivos = await motivosReprovados(supabase, (existing ?? []).filter((e) => e.status === 'rejected').map((e) => e.id));
     for (const p of r.posts) {
       const hit = (existing ?? []).find((e) => e.title === p.title && e.status !== 'rejected');
-      if (hit) { p.state = 'dup'; p.why = 'Já está no Aprova'; }
+      if (hit) { p.state = 'dup'; p.why = 'Já está no Aprova'; continue; }
+      const rej = (existing ?? []).find((e) => e.title === p.title && e.status === 'rejected');
+      if (rej) p.reprovado = { titulo: rej.title, motivo: motivos.get(rej.id) ?? '' };
     }
     return NextResponse.json({ docId: '', title: r.title, month: '', posts: r.posts, files: r.files, ate: '', later: 0, pasta: true });
   }
@@ -83,14 +86,29 @@ export async function POST(req: NextRequest) {
   const dates = Array.from(new Set(result.posts.map((p) => p.date)));
   if (dates.length) {
     const { data: existing } = await supabase
-      .from('posts').select('title, format, scheduled_date, status')
+      .from('posts').select('id, title, format, scheduled_date, status')
       .eq('client_id', clientId).in('scheduled_date', dates);
+    const motivos = await motivosReprovados(supabase, (existing ?? []).filter((e) => e.status === 'rejected').map((e) => e.id));
     for (const p of result.posts) {
+      const mesmo = (e: { scheduled_date: string | null; format: string }) => e.scheduled_date === p.date && e.format === p.format;
+      const hit = (existing ?? []).find((e) => mesmo(e) && e.status !== 'rejected');
+      // reprovado pelo cliente (e nada novo no lugar): não some, aparece com o motivo
+      const rej = hit ? null : (existing ?? []).filter((e) => mesmo(e) && e.status === 'rejected').pop();
+      if (rej) p.reprovado = { titulo: rej.title, motivo: motivos.get(rej.id) ?? '' };
       if (p.state === 'gone') continue;
-      const hit = (existing ?? []).find((e) => e.scheduled_date === p.date && e.format === p.format && e.status !== 'rejected');
       if (hit) { p.state = 'dup'; p.why = `Já está no Aprova: “${hit.title}”`; }
     }
   }
 
   return NextResponse.json({ docId, ...result, ate, later });
+}
+
+/** Motivo que o cliente deu ao reprovar (ou ao pedir a alteração que acabou declinada): o último comentário dele. */
+async function motivosReprovados(supabase: Awaited<ReturnType<typeof createClient>>, ids: string[]) {
+  const m = new Map<string, string>();
+  if (!ids.length) return m;
+  const { data } = await supabase.from('comments').select('post_id, content, created_at')
+    .in('post_id', ids).eq('author_role', 'client').in('kind', ['rejection', 'adjustment']).order('created_at');
+  for (const c of (data ?? []) as { post_id: string; content: string }[]) m.set(c.post_id, String(c.content ?? '').replace(/^Reprovado:\s*/i, '').trim());
+  return m;
 }

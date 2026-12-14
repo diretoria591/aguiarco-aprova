@@ -104,7 +104,7 @@ export function ScannerView({ client, initialUrl = '', deArte = false, arteId = 
       setFiles(data.files ?? []);
       setItems((data.posts as ScanPost[]).map((p) => ({
         ...p, media: p.media.map(fromScan), cover: p.cover ? fromScan(p.cover) : null,
-        sel: p.state === 'ok', keepLate: false, edited: false, pro: '', team: false, teamAsk: '', aviso: p.format !== 'destaque', aprovado: aprovadoInicial(p.format),
+        sel: p.state === 'ok' && !p.reprovado, keepLate: false, edited: false, pro: '', team: false, teamAsk: '', aviso: p.format !== 'destaque', aprovado: aprovadoInicial(p.format),
       })));
       setFilter('all'); setOpen(null); setSwap(null); setChecked(false);
       setStep('review');
@@ -470,8 +470,15 @@ export function ScannerView({ client, initialUrl = '', deArte = false, arteId = 
                       {it.edited && <span className="sc-edited">Alterado</span>}
                       {it.team && <span className="sc-team">Vai para a equipe alterar</span>}
                       {client.aviso_legal && !lk && <span className="sc-fmt">{it.aviso ? 'Com aviso obrigatório' : 'Sem aviso (comercial)'}</span>}
+                      {it.reprovado && <span className="sc-rep">Reprovado pelo cliente</span>}
                       <span className={`sc-st ${it.state}`}>{LABEL[it.state]}</span>
                     </div>
+                    {it.reprovado && (
+                      <div className="sc-why sc-rep-why">
+                        <b>O cliente reprovou “{it.reprovado.titulo}”</b>{it.reprovado.motivo ? <> · motivo: “{it.reprovado.motivo}”</> : null}.
+                        {' '}O reprovado continua no Aprova. Se este for uma versão nova, marque para enviar de novo.
+                      </div>
+                    )}
                     {it.caption ? <div className="sc-cap">{it.caption.replace(/\s+/g, ' ')}</div> : interna && <div className="sc-cap"><b>{it.title}</b> · sem legenda (coloque em Editar)</div>}
                     <div className="sc-why">{it.why}</div>
                     {it.team && it.teamAsk.trim() && <div className="sc-why"><b>Pedido para a equipe:</b> {it.teamAsk.trim()}</div>}

@@ -173,9 +173,9 @@ export function UploadForm({
   const ehVideo = (t: PostFormat) => t === 'reels' || t === 'video';
   // vídeo desses clientes: nada marcado, a pessoa escolhe (vai para o cliente aprovar ou já aprovado)
   const destInicial = (t: PostFormat) => (client.aprovacao_interna ? (ehVideo(t) ? null : 'aprovado') : 'cliente');
-  const [dest, setDestRaw] = useState<'cliente' | 'equipe' | 'aprovado' | null>(destInicial(material?.format ?? preset?.format ?? 'carrossel'));
+  const [dest, setDestRaw] = useState<'cliente' | 'equipe' | 'aprovado' | 'cliente_ok' | null>(destInicial(material?.format ?? preset?.format ?? 'carrossel'));
   const [destTocado, setDestTocado] = useState(false);
-  const setDest = (d: 'cliente' | 'equipe' | 'aprovado') => { setDestRaw(d); setDestTocado(true); };
+  const setDest = (d: 'cliente' | 'equipe' | 'aprovado' | 'cliente_ok') => { setDestRaw(d); setDestTocado(true); };
   useEffect(() => {
     if (client.aprovacao_interna && !destTocado) setDestRaw(destInicial(type));
   }, [type]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -184,6 +184,8 @@ export function UploadForm({
   const [fwd, setFwd] = useState<{ id: string; publish: string | null; doers: Doer[] } | null>(null);
   const toTeam = !isVersion && dest === 'equipe';
   const jaAprovado = !isVersion && dest === 'aprovado';
+  /** o cliente já aprovou por WhatsApp ou e-mail: entra aprovado, direto para quem agenda */
+  const clienteJaAprovou = !isVersion && dest === 'cliente_ok';
 
   function validFiles(list: FileList | null) {
     const ok: File[] = [];
@@ -375,6 +377,10 @@ export function UploadForm({
           const { error: e3 } = await supabase.rpc('team_approve_internal', { p_post_id: post.id });
           if (e3) throw e3;
           toast('Salvo como aprovado pela Aguiar&Co: já está na fila de agendamento');
+        } else if (clienteJaAprovou) {
+          const { error: e3 } = await supabase.rpc('team_approve_client', { p_post_id: post.id });
+          if (e3) throw e3;
+          toast('Salvo como aprovado pelo cliente: já está na fila de agendamento');
         } else {
           await supabase.from('activity_logs').insert({
             client_id: client.id, post_id: post.id, type: 'enviado', actor: me.name, action_text: `${me.name} enviou ${title}`,
@@ -745,6 +751,11 @@ export function UploadForm({
                 {client.aprovacao_interna && (
                   <button type="button" role="radio" className={`person${dest === 'aprovado' ? ' on' : ''}`} aria-checked={dest === 'aprovado'} onClick={() => setDest('aprovado')}>
                     <b>Já aprovado pela Aguiar&Co{dest === 'aprovado' ? ' ✓' : ''}</b><span>vai direto para agendar; o cliente só vê no link</span>
+                  </button>
+                )}
+                {!client.aprovacao_interna && (
+                  <button type="button" role="radio" className={`person${dest === 'cliente_ok' ? ' on' : ''}`} aria-checked={dest === 'cliente_ok'} onClick={() => setDest('cliente_ok')}>
+                    <b>Cliente já aprovou{dest === 'cliente_ok' ? ' ✓' : ''}</b><span>aprovou por WhatsApp ou e-mail: vai direto para agendar</span>
                   </button>
                 )}
                 <button type="button" role="radio" className={`person${dest === 'equipe' ? ' on' : ''}`} aria-checked={dest === 'equipe'} onClick={() => setDest('equipe')}>
