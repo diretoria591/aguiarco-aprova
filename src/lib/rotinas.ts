@@ -124,7 +124,7 @@ export function textoRotina(r: Pick<Rotina, 'tipo' | 'hora' | 'aviso'>, o: { pes
       descricao: [
         `Oi, ${o.pessoa}! Agora somos nós que editamos os vídeos do Felipe (Espaço Hi). Ele sobe os vídeos brutos na pasta do Drive. Dia sim, dia não (segunda, quarta e sexta), confira a pasta para a gente não perder o tempo dos vídeos.`,
         pastas.length ? `Pastas:\n${pastas.map((p) => `• ${p.nome}: ${p.url}`).join('\n')}` : 'Pasta: a pasta do Drive do cliente.',
-        'O que fazer:\n1. Abra a pasta e veja os vídeos novos desde a última vez que você conferiu.\n2. Separe os que são prioridade: os que têm data (ex.: Natal, fim de ano, promoção, evento) e os que precisam sair logo.\n3. Escreva na conversa desta demanda quais vídeos são prioridade (nome ou link do vídeo e para quando), para a edição entrar na fila.\n4. Se não tiver nada novo, é só clicar em Feito.',
+        'O que fazer:\n1. Abra a pasta e veja os vídeos novos desde a última vez que você conferiu.\n2. Separe os que são prioridade: os que têm data (ex.: Natal, fim de ano, promoção, evento) e os que precisam sair logo.\n3. Clique em Feito e escreva em "O que foi feito" quais vídeos são prioridade (nome ou link do vídeo e para quando), para a edição entrar na fila.\n4. Se não tiver nada novo, é só clicar em Feito.',
         'Quando terminar, clique em Feito.',
       ].join('\n\n'),
     };

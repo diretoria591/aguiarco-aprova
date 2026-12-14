@@ -1,5 +1,6 @@
 'use client';
 
+import { useMe } from '@/components/admin/me';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/icon';
@@ -9,7 +10,7 @@ import { Conversa } from '@/components/admin/conversa';
 import { DemandaCompacta } from '@/components/admin/demanda-compacta';
 import { dayLabel } from '@/lib/alteracoes';
 import type { CoresClientes } from '@/lib/cliente-cor';
-import { concluirTarefa, entregarLegendaCapa, ligarClienteTarefa, passarLegendaCapa, tarefaEnviadaCliente } from '@/app/dashboard/demandas/tarefas-actions';
+import { concluirTarefa, devolverTarefa, entregarLegendaCapa, ligarClienteTarefa, passarLegendaCapa, tarefaEnviadaCliente } from '@/app/dashboard/demandas/tarefas-actions';
 import { safePath, uploadFile } from '@/lib/upload';
 import { diasUteis } from '@/lib/rotinas';
 import { MAX_UPLOAD_MB } from '@/lib/constants';
@@ -69,6 +70,20 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
   const brenda = ctx?.designers.find((d) => /brenda/i.test(d.name)) ?? null;
   /** rotina e tarefas comuns: ao clicar em Feito, abre "O que foi feito" (a entrega fica na demanda, não no bate-papo) */
   const [resultado, setResultado] = useState<string | null>(null);
+  /** Kim e João: tarefa concluída volta para quem fez, com o recado do ajuste */
+  const me = useMe();
+  const revisa = !!me.owner || !!me.sections?.includes('alteracoes');
+  const [volta, setVolta] = useState<string | null>(null);
+  async function devolver() {
+    if (!volta?.trim()) return toast('Escreva o que precisa ajustar.', 'err');
+    setBusy(true);
+    const r = await devolverTarefa(t.id, volta);
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast(`Voltou para quem fez ajustar.`);
+    setVolta(null);
+    router.refresh();
+  }
   async function feito(nota = '', link = '', res = '') {
     setBusy(true);
     const r = await concluirTarefa(t.id, true, nota, link, res);
@@ -118,7 +133,22 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
           : <LegendaCapa t={t} />)}
         {/* legenda e capa: entrega pelo botão próprio; enviar ao cliente: só conclui quando o vídeo vai para o cliente
             (um "Feito" aqui fechava a demanda e a entrega da social não tinha para onde voltar) */}
-        {t.acao === 'legenda_capa' || t.acao === 'enviar_cliente' ? null : entrega !== null ? (
+        {t.status === 'concluido' && revisa ? (volta === null ? (
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn sm line" disabled={busy} onClick={() => setVolta('')}><Icon name="left" />Voltar para ajuste</button>
+          </div>
+        ) : (
+          <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
+            <label className="small" htmlFor={`volta-${t.id}`}><b>O que precisa ajustar?</b></label>
+            <textarea id={`volta-${t.id}`} className="textarea" rows={3} value={volta} autoFocus onChange={(e) => setVolta(e.target.value)}
+              placeholder="Ex.: Não é “a Hi”, é “o Hi”. Desfoque o fundo: está com muita informação." />
+            <span className="small muted">A tarefa volta para quem fez com esse recado (no bate-papo e por e-mail).</span>
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn sm" disabled={busy} onClick={devolver}><Icon name="send" />{busy ? 'Enviando…' : 'Voltar para ajuste'}</button>
+              <button className="btn sm ghost" disabled={busy} onClick={() => setVolta(null)}>Cancelar</button>
+            </div>
+          </div>
+        )) : t.status === 'concluido' ? null : t.acao === 'legenda_capa' || t.acao === 'enviar_cliente' ? null : entrega !== null ? (
           <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
             <label className="small" htmlFor={`doc-${t.id}`}><b>Link do documento</b> com os conteúdos e as legendas <span className="muted">(opcional)</span></label>
             <input id={`doc-${t.id}`} className="input" type="url" inputMode="url" value={entrega} autoFocus onChange={(e) => setEntrega(e.target.value)} placeholder="https://docs.google.com/…" />
