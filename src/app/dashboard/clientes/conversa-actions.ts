@@ -51,7 +51,7 @@ export async function listClienteMensagens(clientId: string): Promise<{ ok: true
     const unread = rows.filter((c) => c.author_id !== u.id && !(c.read_by ?? []).includes(u.id));
     if (unread.length) {
       await Promise.all(unread.map((c) => supabase.from('cliente_mensagens').update({ read_by: [...(c.read_by ?? []), u.id] }).eq('id', c.id)));
-      revalidatePath('/dashboard');
+      revalidatePath('/dashboard', 'layout');
     }
     return { ok: true, rows: rows.map(({ read_by: _r, ...c }) => { void _r; return c; }) };
   } catch (e) { return fail(e); }
@@ -68,11 +68,15 @@ export async function sendClienteMensagem(clientId: string, body: string): Promi
     const supabase = await createClient();
     const { data: c } = await supabase.from('clients').select('name, strategist_id').eq('id', clientId).maybeSingle();
     if (!c) return { ok: false, error: 'Cliente não encontrado.' };
-    const { error } = await supabase.from('cliente_mensagens').insert({ client_id: clientId, author_id: u.id, author_name: u.name, body: text, read_by: [u.id] });
-    if (error) throw error;
-    const { data: donos } = await supabase.from('profiles').select('id').eq('owner', true);
-    const para = [...new Set([c.strategist_id as string | null, ...((donos ?? []) as { id: string }[]).map((d) => d.id)])]
+    // para quem: a responsável pelo cliente, a direção e quem já conversou ali (para a resposta chegar)
+    const [{ data: donos }, { data: antes }] = await Promise.all([
+      supabase.from('profiles').select('id').eq('owner', true),
+      supabase.from('cliente_mensagens').select('author_id').eq('client_id', clientId).gte('created_at', new Date(Date.now() - 90 * 86400e3).toISOString()),
+    ]);
+    const para = [...new Set([c.strategist_id as string | null, ...((donos ?? []) as { id: string }[]).map((d) => d.id), ...((antes ?? []) as { author_id: string | null }[]).map((m) => m.author_id)])]
       .filter((x): x is string => !!x && x !== u.id);
+    const { error } = await supabase.from('cliente_mensagens').insert({ client_id: clientId, author_id: u.id, author_name: u.name, body: text, read_by: [u.id], para_ids: para });
+    if (error) throw error;
     const warns = await Promise.all(para.map((pid) => teamMail(supabase, pid, {
       tag: 'MENSAGEM SOBRE O CLIENTE',
       subject: `${firstName(u.name)} escreveu sobre ${c.name}`,
@@ -82,7 +86,7 @@ export async function sendClienteMensagem(clientId: string, body: string): Promi
       foot: 'Responda pelo botão "Iniciar conversa" no cartão do cliente.',
       key: `cliente-msg-${clientId}`,
     }).catch(() => null)));
-    revalidatePath('/dashboard');
+    revalidatePath('/dashboard', 'layout');
     return { ok: true, warning: warns.find(Boolean) ?? undefined };
   } catch (e) { return fail(e); }
 }

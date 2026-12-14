@@ -70,7 +70,7 @@ export type ShellExtra = {
   reunioes?: number;
 } | null;
 
-export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], rankingNav = false, bitrixAviso = false, tour = null, concluidas72 = [] }: {
+export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], responder = [], rankingNav = false, bitrixAviso = false, tour = null, concluidas72 = [] }: {
   lembretes?: { month: string; items: { title: string; theme: string }[] } | null;
   /** reuniões com sugestões de demanda esperando revisão */
   reunioes?: { id: string; titulo: string; n: number }[];
@@ -84,6 +84,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   rankingAviso?: RankingAviso | null; rankingNav?: boolean;
   /** radar: avisos fixos até a pessoa marcar como resolvido */
   radar?: RadarItem[];
+  /** mensagens esperando resposta (demandas e bate-papo dos clientes) */
+  responder?: import('@/lib/demandas-server').ParaResponder[];
   /** aviso único: lançar as demandas entregues pelo Bitrix */
   bitrixAviso?: boolean;
   /** mini tutorial das novidades (uma vez) */
@@ -249,6 +251,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
             <button className="btn sm line" onClick={() => viewAs('')}>Voltar para a minha visão</button>
           </div>
         )}
+        <MensagensBanner items={responder} name={firstName(me.viewingAs?.name ?? me.name)} />
         <FeedbackBanner data={feedback} viewing={!!me.viewingAs} />
         <RadarBanner items={radar} name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
         {bitrixAviso && <BitrixAviso profileId={me.viewingAs?.id ?? me.id} name={firstName(me.viewingAs?.name ?? me.name)} mes="2026-12" viewing={!!me.viewingAs} />}
@@ -702,6 +705,26 @@ function RadarBanner({ items, name, viewing }: { items: RadarItem[]; name: strin
         {viewing && <small className="muted">Você está vendo como outra pessoa: só ela marca.</small>}
         {erro && <small style={{ color: 'var(--late)' }}>{erro}</small>}
       </span>
+    </div>
+  );
+}
+
+/** Mensagens esperando resposta: em destaque no topo de todas as páginas até a pessoa abrir a conversa. */
+function MensagensBanner({ items, name }: { items: import('@/lib/demandas-server').ParaResponder[]; name: string }) {
+  if (!items.length) return null;
+  const total = items.reduce((n, i) => n + i.novas, 0);
+  return (
+    <div className="msg-banner" role="alert">
+      <div className="msg-banner-head"><Icon name="chat" /><b>{name}, {total === 1 ? 'tem 1 mensagem esperando a sua resposta' : `tem ${total} mensagens esperando a sua resposta`}</b></div>
+      <ul className="msg-banner-lista">
+        {items.slice(0, 6).map((i) => (
+          <li key={i.key}>
+            <span className="msg-banner-txt"><b>{i.autor}</b> · {i.titulo}{i.novas > 1 ? <small> ({i.novas} novas)</small> : null}<span className="small">“{i.texto}”</span></span>
+            <Link className="btn sm" href={i.href}><Icon name="send" />Responder</Link>
+          </li>
+        ))}
+      </ul>
+      {items.length > 6 && <small>E mais {items.length - 6} conversa{items.length - 6 > 1 ? 's' : ''} no sininho (aba Bate-papo).</small>}
     </div>
   );
 }

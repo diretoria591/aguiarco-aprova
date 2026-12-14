@@ -251,3 +251,23 @@ export async function loadSubiCounts(supabase: SupabaseClient, me: string) {
     return { abertas: 0, conferir: 0 };
   }
 }
+
+/** Mensagens para responder (aviso no topo): demandas com mensagem nova + bate-papo geral dos clientes endereçado à pessoa. */
+export type ParaResponder = { key: string; titulo: string; autor: string; texto: string; quando: string; novas: number; href: string };
+export async function loadParaResponder(supabase: SupabaseClient, me: string, conversas: BatePapo[]): Promise<ParaResponder[]> {
+  const out: ParaResponder[] = conversas.filter((c) => c.novas > 0);
+  const { data } = await supabase.from('cliente_mensagens').select('client_id, author_name, body, created_at, read_by, clients(name)')
+    .contains('para_ids', [me]).neq('author_id', me).gte('created_at', new Date(Date.now() - 60 * 86400e3).toISOString())
+    .order('created_at', { ascending: false }).limit(100);
+  const grupos = new Map<string, ParaResponder>();
+  for (const m of (data ?? []) as { client_id: string; author_name: string; body: string; created_at: string; read_by: string[] | null; clients: Cli }[]) {
+    if ((m.read_by ?? []).includes(me)) continue;
+    const g = grupos.get(m.client_id);
+    if (g) { g.novas++; continue; }
+    grupos.set(m.client_id, {
+      key: `cliente:${m.client_id}`, titulo: `${one(m.clients)?.name ?? 'Cliente'} · mensagem geral`, autor: m.author_name || 'Equipe',
+      texto: m.body.length > 140 ? `${m.body.slice(0, 140).trimEnd()}…` : m.body, quando: m.created_at, novas: 1, href: `/dashboard?conversa=${m.client_id}`,
+    });
+  }
+  return [...out, ...grupos.values()].sort((a, b) => b.quando.localeCompare(a.quando));
+}

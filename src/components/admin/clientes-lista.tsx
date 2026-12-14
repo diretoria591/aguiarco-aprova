@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { Mono } from '@/components/ui';
 import { fmtAgo } from '@/lib/format';
@@ -26,6 +26,8 @@ export function ClientesLista({ clients, mes }: { clients: ClientCard[]; mes: st
     .sort((a, b) => ['vermelho', 'ambar', 'verde'].indexOf(a.lista?.saude.nivel ?? 'verde') - ['vermelho', 'ambar', 'verde'].indexOf(b.lista?.saude.nivel ?? 'verde') || a.name.localeCompare(b.name, 'pt-BR')),
   [clients, filtro]);
   const [selId, setSelId] = useState<string | null>(null);
+  // veio do aviso de mensagens (?conversa=<cliente>): já seleciona o cliente (a conversa abre sozinha)
+  useEffect(() => { const c = new URLSearchParams(window.location.search).get('conversa'); if (c) setSelId(c); }, []);
   const sel = rows.find((c) => c.id === selId) ?? rows[0] ?? null;
 
   return (
