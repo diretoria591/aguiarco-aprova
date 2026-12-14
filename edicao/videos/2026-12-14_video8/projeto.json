@@ -1,0 +1,20 @@
+{
+ "origem": "https://drive.google.com/file/d/1yRRS1PCHTrtzSOqJaoG-jtSzLLKRwfrf",
+ "perfil": "teresa-melo",
+ "criado": "2026-12-14",
+ "etapas": {
+  "preparar": "concluido",
+  "cortes": "concluido",
+  "legenda": "concluido",
+  "visuais": "concluido",
+  "sons": "concluido",
+  "render": "aguardando_aprovacao"
+ },
+ "entregas": [
+  "Teresa_Video8_final_v01.mp4"
+ ],
+ "pendencias": [],
+ "lingua": "en",
+ "rosto_y": 0.54,
+ "corte": "corte_v01.mp4"
+}
