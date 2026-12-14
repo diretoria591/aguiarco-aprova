@@ -1,0 +1,1083 @@
+{
+ "rosto_y": 0.56,
+ "legenda_y": 1540,
+ "legenda_y_com_foto": 1540,
+ "legendas": [
+  {
+   "id": "l001",
+   "a": 0,
+   "b": 0.77,
+   "pt": "Você acorda",
+   "en": "You wake up"
+  },
+  {
+   "id": "l002",
+   "a": 0.77,
+   "b": 1.83,
+   "pt": "com a barriga lisa",
+   "en": "with a flat belly"
+  },
+  {
+   "id": "l003",
+   "a": 1.83,
+   "b": 4.77,
+   "pt": "e à noite parece grávida",
+   "en": "and at night you look pregnant"
+  },
+  {
+   "id": "l004",
+   "a": 4.77,
+   "b": 5.67,
+   "pt": "estufada",
+   "en": "bloated"
+  },
+  {
+   "id": "l005",
+   "a": 5.67,
+   "b": 7.43,
+   "pt": "e não entende muito bem",
+   "en": "and you don't understand why"
+  },
+  {
+   "id": "l006",
+   "a": 7.43,
+   "b": 9.55,
+   "pt": "Tem dias que o intestino",
+   "en": "Some days your gut"
+  },
+  {
+   "id": "l007",
+   "a": 9.55,
+   "b": 10.77,
+   "pt": "fica mais preso",
+   "en": "is more stuck"
+  },
+  {
+   "id": "l008",
+   "a": 10.77,
+   "b": 13.59,
+   "pt": "outros dias fica solto",
+   "en": "other days it's loose"
+  },
+  {
+   "id": "l009",
+   "a": 13.59,
+   "b": 15.55,
+   "pt": "Sente gases",
+   "en": "You feel gas"
+  },
+  {
+   "id": "l010",
+   "a": 15.55,
+   "b": 16.73,
+   "pt": "come alguma coisa",
+   "en": "you eat something"
+  },
+  {
+   "id": "l011",
+   "a": 16.73,
+   "b": 18.75,
+   "pt": "e acha que não digeriu",
+   "en": "and it doesn't digest well"
+  },
+  {
+   "id": "l012",
+   "a": 18.75,
+   "b": 20.29,
+   "pt": "Às vezes você recorre",
+   "en": "Sometimes you need"
+  },
+  {
+   "id": "l013",
+   "a": 20.29,
+   "b": 24.89,
+   "pt": "a enzimas, suplementos",
+   "en": "enzymes, supplements"
+  },
+  {
+   "id": "l014",
+   "a": 24.89,
+   "b": 27.77,
+   "pt": "e acha que é da idade",
+   "en": "and you think it's your age"
+  },
+  {
+   "id": "l015",
+   "a": 27.77,
+   "b": 29.05,
+   "pt": "ou que é assim mesmo",
+   "en": "or that it's just how it is"
+  },
+  {
+   "id": "l016",
+   "a": 29.05,
+   "b": 31.79,
+   "pt": "ou uma semana estressante",
+   "en": "or a stressful week"
+  },
+  {
+   "id": "l017",
+   "a": 31.79,
+   "b": 33.47,
+   "pt": "ou que já é um hábito",
+   "en": "or just a habit"
+  },
+  {
+   "id": "l018",
+   "a": 33.47,
+   "b": 34.59,
+   "pt": "Fica que eu vou explicar",
+   "en": "Stay, I'll explain"
+  },
+  {
+   "id": "l019",
+   "a": 34.59,
+   "b": 38.93,
+   "pt": "como detectar a inflamação",
+   "en": "how to spot your inflammation"
+  },
+  {
+   "id": "l020",
+   "a": 38.93,
+   "b": 42.09,
+   "pt": "o intestino irritável",
+   "en": "also called irritable bowel"
+  },
+  {
+   "id": "l021",
+   "a": 42.09,
+   "b": 43.33,
+   "pt": "Se você reconheceu",
+   "en": "If you recognized"
+  },
+  {
+   "id": "l022",
+   "a": 43.33,
+   "b": 44.33,
+   "pt": "esses 3 sinais",
+   "en": "these 3 signs"
+  },
+  {
+   "id": "l023",
+   "a": 44.33,
+   "b": 45.65,
+   "pt": "seu intestino",
+   "en": "your gut"
+  },
+  {
+   "id": "l024",
+   "a": 45.65,
+   "b": 46.83,
+   "pt": "está inflamado",
+   "en": "is inflamed"
+  },
+  {
+   "id": "l025",
+   "a": 46.83,
+   "b": 48.47,
+   "pt": "e precisa desinflamar",
+   "en": "and needs to calm down"
+  },
+  {
+   "id": "l026",
+   "a": 48.47,
+   "b": 51.35,
+   "pt": "Recebo muitos clientes",
+   "en": "I see many clients"
+  },
+  {
+   "id": "l027",
+   "a": 51.35,
+   "b": 52.87,
+   "pt": "é muito comum",
+   "en": "it's very common"
+  },
+  {
+   "id": "l028",
+   "a": 52.87,
+   "b": 54.03,
+   "pt": "nas mulheres",
+   "en": "especially in women"
+  },
+  {
+   "id": "l029",
+   "a": 54.03,
+   "b": 55.35,
+   "pt": "Mexe com a sua energia",
+   "en": "It affects your energy"
+  },
+  {
+   "id": "l030",
+   "a": 55.35,
+   "b": 57.37,
+   "pt": "o humor, o sono",
+   "en": "your mood, your sleep"
+  },
+  {
+   "id": "l031",
+   "a": 57.37,
+   "b": 61.53,
+   "pt": "Desinflamando o organismo",
+   "en": "When we reduce inflammation"
+  },
+  {
+   "id": "l032",
+   "a": 61.53,
+   "b": 63.37,
+   "pt": "o seu segundo cérebro",
+   "en": "your second brain"
+  },
+  {
+   "id": "l033",
+   "a": 63.37,
+   "b": 64.29,
+   "pt": "tudo muda",
+   "en": "everything changes"
+  },
+  {
+   "id": "l034",
+   "a": 64.29,
+   "b": 66.23,
+   "pt": "é o seu intestino",
+   "en": "that's your gut"
+  },
+  {
+   "id": "l035",
+   "a": 66.23,
+   "b": 67.53,
+   "pt": "Um: tire o álcool",
+   "en": "One: no alcohol"
+  },
+  {
+   "id": "l036",
+   "a": 67.53,
+   "b": 68.51,
+   "pt": "por 30 dias",
+   "en": "for 30 days"
+  },
+  {
+   "id": "l037",
+   "a": 68.51,
+   "b": 71.15,
+   "pt": "ele irrita o intestino",
+   "en": "it irritates the gut wall"
+  },
+  {
+   "id": "l038",
+   "a": 71.15,
+   "b": 76.23,
+   "pt": "Dois: veja como você reage",
+   "en": "Two: notice how you react"
+  },
+  {
+   "id": "l039",
+   "a": 76.23,
+   "b": 78.49,
+   "pt": "a alho, cebola, trigo",
+   "en": "to garlic, onion, wheat"
+  },
+  {
+   "id": "l040",
+   "a": 78.49,
+   "b": 83.15,
+   "pt": "leite e processados",
+   "en": "dairy and processed foods"
+  },
+  {
+   "id": "l041",
+   "a": 83.15,
+   "b": 85.05,
+   "pt": "Isso é muito importante",
+   "en": "That's very important"
+  },
+  {
+   "id": "l042",
+   "a": 85.05,
+   "b": 87.71,
+   "pt": "Três: talvez uma dieta",
+   "en": "Three: maybe you need a diet"
+  },
+  {
+   "id": "l043",
+   "a": 87.71,
+   "b": 89.83,
+   "pt": "chamada Low FODMAP",
+   "en": "called Low FODMAP"
+  },
+  {
+   "id": "l044",
+   "a": 89.83,
+   "b": 91.17,
+   "pt": "por 6 semanas",
+   "en": "for 6 weeks"
+  },
+  {
+   "id": "l045",
+   "a": 91.17,
+   "b": 93.31,
+   "pt": "tirando alimentos",
+   "en": "removing foods"
+  },
+  {
+   "id": "l046",
+   "a": 93.31,
+   "b": 94.31,
+   "pt": "que fermentam",
+   "en": "that ferment"
+  },
+  {
+   "id": "l047",
+   "a": 94.31,
+   "b": 98.57,
+   "pt": "atrapalham a digestão",
+   "en": "they hurt your digestion"
+  },
+  {
+   "id": "l048",
+   "a": 98.57,
+   "b": 102.39,
+   "pt": "se não caem bem",
+   "en": "if they don't sit well"
+  },
+  {
+   "id": "l049",
+   "a": 102.39,
+   "b": 105.63,
+   "pt": "é preciso ter cuidado",
+   "en": "we need to be careful"
+  },
+  {
+   "id": "l050",
+   "a": 105.63,
+   "b": 108.69,
+   "pt": "existe a dieta Low FODMAP",
+   "en": "there's a Low FODMAP diet"
+  },
+  {
+   "id": "l051",
+   "a": 108.69,
+   "b": 110.97,
+   "pt": "Depois, coma devagar",
+   "en": "Then, eat slowly"
+  },
+  {
+   "id": "l052",
+   "a": 110.97,
+   "b": 113.63,
+   "pt": "para a gente entender",
+   "en": "so we can understand"
+  },
+  {
+   "id": "l053",
+   "a": 113.63,
+   "b": 119.65,
+   "pt": "sem celular, sem TV",
+   "en": "no phone, no TV"
+  },
+  {
+   "id": "l054",
+   "a": 119.65,
+   "b": 122.15,
+   "pt": "durante a refeição",
+   "en": "while you eat"
+  },
+  {
+   "id": "l055",
+   "a": 122.15,
+   "b": 124.65,
+   "pt": "Reserve o seu tempo",
+   "en": "Take your time"
+  },
+  {
+   "id": "l056",
+   "a": 124.65,
+   "b": 128.73,
+   "pt": "mastigue, digira melhor",
+   "en": "chew, digest better"
+  },
+  {
+   "id": "l057",
+   "a": 128.73,
+   "b": 130.37,
+   "pt": "não coma rápido",
+   "en": "don't eat fast"
+  },
+  {
+   "id": "l058",
+   "a": 130.37,
+   "b": 132.05,
+   "pt": "Por último, a glutamina",
+   "en": "Finally, glutamine"
+  },
+  {
+   "id": "l059",
+   "a": 132.05,
+   "b": 133.77,
+   "pt": "A glutamina é ótima",
+   "en": "Glutamine is great"
+  },
+  {
+   "id": "l060",
+   "a": 133.77,
+   "b": 137.33,
+   "pt": "para dar suporte",
+   "en": "to support you"
+  },
+  {
+   "id": "l061",
+   "a": 137.33,
+   "b": 139.03,
+   "pt": "Suplementos ajudam",
+   "en": "Supplements help too"
+  },
+  {
+   "id": "l062",
+   "a": 139.03,
+   "b": 141.65,
+   "pt": "mas a gente personaliza",
+   "en": "but we personalize them"
+  },
+  {
+   "id": "l063",
+   "a": 141.65,
+   "b": 145.35,
+   "pt": "e vê o que ajuda",
+   "en": "and see what helps"
+  },
+  {
+   "id": "l064",
+   "a": 145.35,
+   "b": 147.33,
+   "pt": "Fazendo isso",
+   "en": "With these steps"
+  },
+  {
+   "id": "l065",
+   "a": 147.33,
+   "b": 150.33,
+   "pt": "seu intestino melhora muito",
+   "en": "your gut health improves a lot"
+  },
+  {
+   "id": "l066",
+   "a": 150.33,
+   "b": 152.23,
+   "pt": "Para mais dicas, siga",
+   "en": "For more tips, follow"
+  },
+  {
+   "id": "l067",
+   "a": 152.23,
+   "b": 153.11,
+   "pt": "Sou Teresa Mello",
+   "en": "I'm Teresa Mello"
+  },
+  {
+   "id": "l068",
+   "a": 153.11,
+   "b": 153.91,
+   "pt": "farmacêutica",
+   "en": "a pharmacist"
+  },
+  {
+   "id": "l069",
+   "a": 153.91,
+   "b": 155.17,
+   "pt": "medicina integrativa",
+   "en": "integrative medicine"
+  },
+  {
+   "id": "l070",
+   "a": 155.17,
+   "b": 157.71,
+   "pt": "Entre na comunidade",
+   "en": "Join my community"
+  },
+  {
+   "id": "l071",
+   "a": 157.71,
+   "b": 159.71,
+   "pt": "Clique, peça o link",
+   "en": "Click here, ask for the link"
+  },
+  {
+   "id": "l072",
+   "a": 159.71,
+   "b": 162.97,
+   "pt": "e fique mais informada",
+   "en": "join and stay informed"
+  },
+  {
+   "id": "l073",
+   "a": 162.97,
+   "b": 164.54,
+   "pt": "Obrigada, até lá!",
+   "en": "Thank you, see you!"
+  }
+ ],
+ "fotos": [
+  {
+   "id": "m01",
+   "a": 1.83,
+   "b": 7.43,
+   "frase": "à noite parece grávida, estufada",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/fotos/estufada.jpg",
+   "foco_y": 0.4
+  },
+  {
+   "id": "m02",
+   "a": 7.43,
+   "b": 13.59,
+   "frase": "intestino preso / solto: mãos na barriga",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/45697.mp4",
+   "inicio": 0.5
+  },
+  {
+   "id": "m03",
+   "a": 13.59,
+   "b": 18.75,
+   "frase": "gases, não digeriu: comendo",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/45948.mp4",
+   "inicio": 0.5
+  },
+  {
+   "id": "m04",
+   "a": 18.75,
+   "b": 24.89,
+   "frase": "enzimas, suplementos: cápsulas",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/16420.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m05",
+   "a": 24.89,
+   "b": 33.65,
+   "frase": "idade, semana estressante",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/fotos/estressada.jpg",
+   "foco_y": 0.35
+  },
+  {
+   "id": "m26",
+   "a": 33.47,
+   "b": 38.95,
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/33383.mp4",
+   "inicio": 1.0,
+   "frase": "como detectar a inflamação"
+  },
+  {
+   "id": "m06",
+   "a": 48.55,
+   "b": 54.03,
+   "frase": "recebo muitas clientes",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/fotos/consulta.jpg",
+   "foco_y": 0.4
+  },
+  {
+   "id": "m07",
+   "a": 54.03,
+   "b": 57.37,
+   "frase": "energia, humor, sono",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/33066.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m08",
+   "a": 57.37,
+   "b": 62.31,
+   "frase": "desinflamando o organismo",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/40524.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m09",
+   "a": 66.43,
+   "b": 71.15,
+   "frase": "tire o álcool",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/52407.mp4",
+   "inicio": 0.5
+  },
+  {
+   "id": "m10",
+   "a": 71.15,
+   "b": 77.05,
+   "frase": "alho",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/43055.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m11",
+   "a": 77.05,
+   "b": 78.49,
+   "frase": "cebola, trigo",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/9409.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m12",
+   "a": 78.49,
+   "b": 80.37,
+   "frase": "leite",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/8425.mp4",
+   "inicio": 0.5
+  },
+  {
+   "id": "m13",
+   "a": 80.37,
+   "b": 83.35,
+   "frase": "processados",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/372.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m14",
+   "a": 90.21,
+   "b": 94.31,
+   "frase": "alimentos que fermentam",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/19165.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m15",
+   "a": 94.31,
+   "b": 102.39,
+   "frase": "atrapalham a digestão",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/45697.mp4",
+   "inicio": 8.0
+  },
+  {
+   "id": "m16",
+   "a": 102.39,
+   "b": 108.69,
+   "frase": "cuidado com os alimentos",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/10434.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m17",
+   "a": 108.69,
+   "b": 113.63,
+   "frase": "coma devagar",
+   "arquivo": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/fotos/devagar.jpg",
+   "foco_y": 0.4
+  },
+  {
+   "id": "m18",
+   "a": 113.63,
+   "b": 119.65,
+   "frase": "sem TV",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/26092.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m19",
+   "a": 119.65,
+   "b": 122.15,
+   "frase": "controle remoto",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/14648.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m20",
+   "a": 122.15,
+   "b": 130.39,
+   "frase": "reserve o tempo, mastigue",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/26085.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m21",
+   "a": 132.41,
+   "b": 137.33,
+   "frase": "glutamina",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/16420.mp4",
+   "inicio": 6.0
+  },
+  {
+   "id": "m22",
+   "a": 137.33,
+   "b": 145.35,
+   "frase": "personalizar suplementos",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/17540.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m23",
+   "a": 145.35,
+   "b": 150.35,
+   "frase": "intestino melhora",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/40531.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m24",
+   "a": 155.45,
+   "b": 157.71,
+   "frase": "comunidade",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/21442.mp4",
+   "inicio": 1.0
+  },
+  {
+   "id": "m25",
+   "a": 157.71,
+   "b": 163.03,
+   "frase": "peça o link",
+   "video": "/tmp/claude-0/-home-user-aguiarco-aprova/8f15d9b5-0984-5395-9623-ec5b92b9d511/scratchpad/video6/clipes/14669.mp4",
+   "inicio": 1.0
+  }
+ ],
+ "destaques": [
+  {
+   "id": "d01",
+   "a": 38.98,
+   "b": 42.24,
+   "texto": "INTESTINO IRRITÁVEL"
+  },
+  {
+   "id": "d02",
+   "a": 44.38,
+   "b": 48.52,
+   "texto": "INTESTINO INFLAMADO"
+  },
+  {
+   "id": "d03",
+   "a": 62.34,
+   "b": 66.4,
+   "texto": "SEGUNDO CÉREBRO"
+  },
+  {
+   "id": "d04",
+   "a": 87.76,
+   "b": 90.18,
+   "texto": "DIETA LOW FODMAP"
+  },
+  {
+   "id": "d05",
+   "a": 130.42,
+   "b": 132.38,
+   "texto": "GLUTAMINA"
+  },
+  {
+   "id": "d06",
+   "a": 150.38,
+   "b": 155.42,
+   "texto": "@teresa_mello_pharmacist"
+  }
+ ],
+ "sons": [
+  {
+   "id": "sfx01",
+   "t": 1.825,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m01 clique"
+  },
+  {
+   "id": "sfx02",
+   "t": 7.425,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m02 clique"
+  },
+  {
+   "id": "sfx03",
+   "t": 13.585,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m03 clique"
+  },
+  {
+   "id": "sfx04",
+   "t": 18.745,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m04 clique"
+  },
+  {
+   "id": "sfx05",
+   "t": 24.885,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m05 clique"
+  },
+  {
+   "id": "sfx06",
+   "t": 33.014,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w01-air.wav",
+   "db": -15,
+   "evento": "m05 sai"
+  },
+  {
+   "id": "sfx33",
+   "t": 38.795,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d01 apoio"
+  },
+  {
+   "id": "sfx32",
+   "t": 38.963,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p01-dry.wav",
+   "db": -6,
+   "evento": "d01"
+  },
+  {
+   "id": "sfx34",
+   "t": 44.147,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p02-bubble.wav",
+   "db": -6,
+   "evento": "d02"
+  },
+  {
+   "id": "sfx35",
+   "t": 44.195,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d02 apoio"
+  },
+  {
+   "id": "sfx07",
+   "t": 48.545,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m06 clique"
+  },
+  {
+   "id": "sfx08",
+   "t": 54.025,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m07 clique"
+  },
+  {
+   "id": "sfx09",
+   "t": 57.365,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m08 clique"
+  },
+  {
+   "id": "sfx10",
+   "t": 61.235,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w04-cine.wav",
+   "db": -15,
+   "evento": "m08 sai"
+  },
+  {
+   "id": "sfx37",
+   "t": 62.155,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d03 apoio"
+  },
+  {
+   "id": "sfx36",
+   "t": 62.319,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p03-long.wav",
+   "db": -6,
+   "evento": "d03"
+  },
+  {
+   "id": "sfx11",
+   "t": 66.425,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m09 clique"
+  },
+  {
+   "id": "sfx12",
+   "t": 71.145,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m10 clique"
+  },
+  {
+   "id": "sfx13",
+   "t": 77.045,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m11 clique"
+  },
+  {
+   "id": "sfx14",
+   "t": 78.485,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m12 clique"
+  },
+  {
+   "id": "sfx15",
+   "t": 80.365,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m13 clique"
+  },
+  {
+   "id": "sfx16",
+   "t": 82.714,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w01-air.wav",
+   "db": -15,
+   "evento": "m13 sai"
+  },
+  {
+   "id": "sfx39",
+   "t": 87.575,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d04 apoio"
+  },
+  {
+   "id": "sfx38",
+   "t": 87.743,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p01-dry.wav",
+   "db": -6,
+   "evento": "d04"
+  },
+  {
+   "id": "sfx17",
+   "t": 90.205,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m14 clique"
+  },
+  {
+   "id": "sfx18",
+   "t": 94.305,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m15 clique"
+  },
+  {
+   "id": "sfx19",
+   "t": 102.385,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m16 clique"
+  },
+  {
+   "id": "sfx20",
+   "t": 108.685,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m17 clique"
+  },
+  {
+   "id": "sfx21",
+   "t": 113.625,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m18 clique"
+  },
+  {
+   "id": "sfx22",
+   "t": 119.645,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m19 clique"
+  },
+  {
+   "id": "sfx23",
+   "t": 122.145,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m20 clique"
+  },
+  {
+   "id": "sfx24",
+   "t": 129.315,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w04-cine.wav",
+   "db": -15,
+   "evento": "m20 sai"
+  },
+  {
+   "id": "sfx40",
+   "t": 130.187,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p02-bubble.wav",
+   "db": -6,
+   "evento": "d05"
+  },
+  {
+   "id": "sfx41",
+   "t": 130.235,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d05 apoio"
+  },
+  {
+   "id": "sfx25",
+   "t": 132.405,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m21 clique"
+  },
+  {
+   "id": "sfx26",
+   "t": 137.325,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m22 clique"
+  },
+  {
+   "id": "sfx27",
+   "t": 145.345,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c03-tick.wav",
+   "db": -6,
+   "evento": "m23 clique"
+  },
+  {
+   "id": "sfx28",
+   "t": 149.642,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w02-fast.wav",
+   "db": -15,
+   "evento": "m23 sai"
+  },
+  {
+   "id": "sfx43",
+   "t": 150.195,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w03-arrow.wav",
+   "db": -14,
+   "evento": "d06 apoio"
+  },
+  {
+   "id": "sfx42",
+   "t": 150.359,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/pop/p03-long.wav",
+   "db": -6,
+   "evento": "d06"
+  },
+  {
+   "id": "sfx29",
+   "t": 155.445,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c04-shutter.wav",
+   "db": -6,
+   "evento": "m24 clique"
+  },
+  {
+   "id": "sfx30",
+   "t": 157.705,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c01-mouse.wav",
+   "db": -6,
+   "evento": "m25 clique"
+  },
+  {
+   "id": "sfx31",
+   "t": 162.394,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w01-air.wav",
+   "db": -15,
+   "evento": "m25 sai"
+  },
+  {
+   "id": "sfx98",
+   "t": 33.464999999999996,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/clique/c02-soft.wav",
+   "db": -6,
+   "evento": "m26 clique"
+  },
+  {
+   "id": "sfx99",
+   "t": 38.314,
+   "arquivo": "/home/user/aguiarco-aprova/edicao/sons/whoosh/w01-air.wav",
+   "db": -15,
+   "evento": "m26 sai"
+  }
+ ]
+}

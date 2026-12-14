@@ -1,0 +1,83 @@
+{
+ "start": 0.4,
+ "end": 182.4,
+ "cuts": [
+  [
+   18.28,
+   18.4,
+   "travada"
+  ],
+  [
+   25.35,
+   26.45,
+   "alguns... hum... enzimas"
+  ],
+  [
+   30.75,
+   31.6,
+   "'Aqui' solto"
+  ],
+  [
+   75.32,
+   75.44,
+   "travada"
+  ],
+  [
+   116.65,
+   117.45,
+   "a gente tem que... é um... ter um cuidado"
+  ],
+  [
+   121.8,
+   124.4,
+   "ruídos 'E aí' / 'Tchau'"
+  ],
+  [
+   125.08,
+   125.28,
+   "travada"
+  ],
+  [
+   131.97,
+   132.15,
+   "travada"
+  ],
+  [
+   157.75,
+   158.1,
+   "tem que... para personalizar"
+  ],
+  [
+   175.8,
+   176.65,
+   "Mande, peça -> peça"
+  ]
+ ],
+ "zooms": [
+  [
+   0.5,
+   2.5,
+   "Você acorda com a barriga lisa"
+  ],
+  [
+   52.9,
+   55.4,
+   "seu intestino está inflamado"
+  ],
+  [
+   70.0,
+   72.6,
+   "a gente fala do seu segundo cérebro"
+  ],
+  [
+   168.9,
+   171.6,
+   "sou Tereza Mello, sou farmacêutica"
+  ]
+ ],
+ "zoom_amount": 0.05,
+ "anchor": [
+  0.5,
+  0.5
+ ]
+}
