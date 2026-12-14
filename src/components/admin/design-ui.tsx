@@ -19,7 +19,7 @@ import { Conversa } from '@/components/admin/conversa';
 import { EditarBtn } from '@/components/admin/editar-demanda';
 import { clienteCompleto, clientesParaEnvio, legendaDaArte } from '@/app/dashboard/design/actions';
 import { Modal } from '@/components/ui';
-import { approveDesign, cancelDesign, createDesign, deliverDesign, designersParaPassar, linkDesignPost, passarDesign, sendBackDesign, startDesign } from '@/app/dashboard/design/actions';
+import { approveDesign, enviarArteDireto, cancelDesign, createDesign, deliverDesign, designersParaPassar, linkDesignPost, passarDesign, sendBackDesign, startDesign } from '@/app/dashboard/design/actions';
 import { TextoGrifo } from '@/components/texto-grifo';
 
 type Res = { ok: true; warning?: string } | { ok: false; error: string };
@@ -233,6 +233,19 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
     await abrirEnvio(cli);
   }
   const [busy, setBusy] = useState(false);
+  /** envio em um clique: a arte do Drive vira o post para o cliente aprovar (com recado opcional) */
+  const doDrive = /drive\.google\.com\/(drive\/(u\/\d+\/)?folders\/|file\/d\/|open\?)/.test(d.arte_url ?? '');
+  const [direto, setDireto] = useState<string | null>(null);
+  async function enviarDireto() {
+    setBusy(true);
+    const r = await enviarArteDireto(d.id, direto ?? '');
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast(`Enviado para ${d.clients?.name ?? 'o cliente'} aprovar ✓`);
+    if (r.warning) toast(r.warning, 'err');
+    setDireto(null);
+    router.refresh();
+  }
   /** conferiu e já envia: aprova sem recarregar (o card sairia da tela) e abre o envio para o cliente */
   const [aprovada, setAprovada] = useState(false);
 
@@ -296,7 +309,8 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
         {/* quem pediu (Renata), Kim ou João: conferir */}
         {confer && d.status === 'revisao' && !aprovada && back === null && !passar && (
           <div className="row">
-            <button className="btn" disabled={busy} onClick={abrirEscolha}><Icon name="upload" />Arte ok e enviar para o cliente</button>
+            {doDrive && d.client_id && <button className="btn" disabled={busy || direto !== null} onClick={() => setDireto('')}><Icon name="send" />Enviar para o cliente</button>}
+            <button className={doDrive && d.client_id ? 'btn line' : 'btn'} disabled={busy} onClick={abrirEscolha}><Icon name="upload" />{doDrive && d.client_id ? 'Enviar manualmente' : 'Arte ok e enviar para o cliente'}</button>
             <button className="btn line" disabled={busy} onClick={() => run(() => approveDesign(d.id), 'Arte entregue ✓')}><Icon name="check" />Arte ok, marcar como entregue</button>
             <button className="btn line" disabled={busy} onClick={() => setBack('')}>Pedir ajuste</button>
             <button className="btn line" disabled={busy} onClick={abrirPassar}><Icon name="users" />Passar para outra pessoa</button>
@@ -343,7 +357,22 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
         {/* arte entregue: segue para o cliente aprovar pelo fluxo atual de materiais */}
         {confer && (d.status === 'entregue' || aprovada) && !d.post_id && !d.passado_para && (
           <div className="row">
-            <button className="btn" disabled={busy} onClick={abrirEscolha}><Icon name="upload" />Enviar para o cliente aprovar</button>
+            {doDrive && d.client_id && <button className="btn" disabled={busy || direto !== null} onClick={() => setDireto('')}><Icon name="send" />Enviar para o cliente</button>}
+            <button className={doDrive && d.client_id ? 'btn line' : 'btn'} disabled={busy} onClick={abrirEscolha}><Icon name="upload" />{doDrive && d.client_id ? 'Enviar manualmente' : 'Enviar para o cliente aprovar'}</button>
+          </div>
+        )}
+
+        {direto !== null && (
+          <div className="alt-ask" style={{ display: 'grid', gap: 10 }}>
+            <b>Enviar para {d.clients?.name ?? 'o cliente'} aprovar</b>
+            <span className="small muted">A arte do Drive vai direto para o link de aprovação{d.publish_date ? `, com publicação em ${fmtDate(d.publish_date)}` : ''}, com a legenda que já estiver pronta.</span>
+            <div className="field" style={{ margin: 0 }}><label>Recado para o cliente (opcional)</label>
+              <textarea className="textarea" value={direto} onChange={(e) => setDireto(e.target.value)} placeholder="Ex.: Fizemos esta segunda opção. Aprove a que preferir." />
+            </div>
+            <div className="row">
+              <button className="btn" disabled={busy} onClick={enviarDireto}><Icon name="send" />{busy ? 'Enviando…' : 'Enviar agora'}</button>
+              <button className="btn ghost" disabled={busy} onClick={() => setDireto(null)}>Voltar</button>
+            </div>
           </div>
         )}
 
