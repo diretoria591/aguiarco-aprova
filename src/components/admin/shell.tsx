@@ -70,7 +70,7 @@ export type ShellExtra = {
   reunioes?: number;
 } | null;
 
-export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], responder = [], rankingNav = false, bitrixAviso = false, tour = null, concluidas72 = [] }: {
+export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], responder = [], organizacao = null, rankingNav = false, bitrixAviso = false, tour = null, concluidas72 = [] }: {
   lembretes?: { month: string; items: { title: string; theme: string }[] } | null;
   /** reuniões com sugestões de demanda esperando revisão */
   reunioes?: { id: string; titulo: string; n: number }[];
@@ -86,6 +86,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   radar?: RadarItem[];
   /** mensagens esperando resposta (demandas e bate-papo dos clientes) */
   responder?: import('@/lib/demandas-server').ParaResponder[];
+  /** lembrete cordial de organização (quem tem demanda atrasada) */
+  organizacao?: { titulo: string; dica: string } | null;
   /** aviso único: lançar as demandas entregues pelo Bitrix */
   bitrixAviso?: boolean;
   /** mini tutorial das novidades (uma vez) */
@@ -253,6 +255,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
         )}
         {/* concluídas da equipe (Kim e João, na entrada) primeiro: o aviso de mensagens não pode escondê-las */}
         {path === home && <Concluidas72 items={concluidas72} />}
+        {organizacao && <OrganizacaoBanner data={organizacao} name={firstName(me.viewingAs?.name ?? me.name)} />}
         <MensagensBanner items={responder} name={firstName(me.viewingAs?.name ?? me.name)} />
         <FeedbackBanner data={feedback} viewing={!!me.viewingAs} />
         <RadarBanner items={radar} name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
@@ -734,6 +737,20 @@ function MensagensBanner({ items, name }: { items: import('@/lib/demandas-server
       </ul>
       {items.length > 6 && <small>E mais {items.length - 6} conversa{items.length - 6 > 1 ? 's' : ''} no sininho (aba Bate-papo).</small>}
       </>}
+    </div>
+  );
+}
+
+/** Lembrete cordial para quem atrasou: quanto tem para entregar hoje e uma dica de organização (sem bronca). */
+function OrganizacaoBanner({ data, name }: { data: { titulo: string; dica: string }; name: string }) {
+  return (
+    <div className="task-banner hello-banner org-banner">
+      <span suppressHydrationWarning>
+        <b>{name}, {data.titulo.charAt(0).toLowerCase()}{data.titulo.slice(1)}</b> {data.dica}
+      </span>
+      <div className="hello-actions">
+        <Link className="btn sm" href="/dashboard/demandas">Organizar meu dia</Link>
+      </div>
     </div>
   );
 }

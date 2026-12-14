@@ -271,3 +271,31 @@ export async function loadParaResponder(supabase: SupabaseClient, me: string, co
   }
   return [...out, ...grupos.values()].sort((a, b) => b.quando.localeCompare(a.quando));
 }
+
+/**
+ * Carga de hoje da pessoa: o que vence hoje e o que já venceu (abertos), em todos os tipos de demanda.
+ * Usado no lembrete cordial de organização (topo do Aprova e resumo do dia).
+ */
+export async function loadCargaHoje(supabase: SupabaseClient, me: string, today: string): Promise<{ hoje: number; atrasadas: number }> {
+  const q = (table: string, status: string[]) => supabase.from(table).select('due_date').eq('profile_id', me).in('status', status).lte('due_date', today);
+  const rs = await Promise.all([
+    q('roteiro_pedidos', ['fazendo']), q('design_pedidos', ['aguardando', 'fazendo']), q('planejamentos', ['fazendo']),
+    q('perfil_pedidos', ['fazendo']), q('tarefas', ['fazendo']), q('alteracao_etapas', ['fazendo']),
+  ]);
+  let hoje = 0, atrasadas = 0;
+  for (const r of rs) for (const x of (r.data ?? []) as { due_date: string | null }[]) {
+    if (x.due_date === today) hoje++; else if (x.due_date && x.due_date < today) atrasadas++;
+  }
+  return { hoje, atrasadas };
+}
+
+/** Frase cordial: "Hoje você teria 2 entregas, mas com 3 atrasadas são 5 para entregar hoje…" */
+export function textoOrganizacao(c: { hoje: number; atrasadas: number }) {
+  if (!c.atrasadas) return null;
+  const total = c.hoje + c.atrasadas;
+  const prev = c.hoje === 0 ? 'Hoje você não teria nenhuma entrega no prazo' : `Hoje você teria ${c.hoje === 1 ? '1 entrega' : `${c.hoje} entregas`}`;
+  return {
+    titulo: `${prev}, mas com ${c.atrasadas === 1 ? '1 atrasada' : `${c.atrasadas} atrasadas`}, ${total === 1 ? 'é 1 para entregar' : `são ${total} para entregar`} hoje.`,
+    dica: 'Às vezes não é excesso de demanda, é só organização. Que tal começar pelas atrasadas mais antigas e reservar um bloco do expediente só para elas? Você consegue! 💛',
+  };
+}
