@@ -19,10 +19,13 @@ const firstTab = (ps: Post[]): Tab => {
   const c = countStatuses(ps);
   return c.pendente ? 'pending' : c.ajustes ? 'adjustment_requested' : 'todos';
 };
-/** Abre em Posts do feed; só começa em Destaques quando o feed não tem nada esperando e os destaques têm. */
+/**
+ * Stories e destaques esperando aprovação vêm na frente: o cliente costuma olhar só o feed e não via o que estava
+ * na outra aba. Sem nada esperando lá, abre no feed.
+ */
 const firstKind = (ps: Post[]): Kind => {
-  const wait = (k: Kind) => ps.some((m) => kindOf(m) === k && (m.status === 'pending' || m.status === 'adjustment_requested'));
-  return !wait('feed') && wait('destaque') ? 'destaque' : 'feed';
+  const wait = (k: Kind) => ps.some((m) => kindOf(m) === k && m.status === 'pending');
+  return wait('destaque') ? 'destaque' : 'feed';
 };
 
 const store = {
@@ -150,7 +153,9 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
         {hasBoth && (
           <>
             <div className="pkinds" role="tablist" aria-label="Tipo de conteúdo">
-              {([['feed', 'Posts do feed', 'Reels, carrosséis e fotos', 'layers'], ['destaque', storyLabel, storySub, 'sparkle']] as const).map(([k, label, sub, icon]) => {
+              {/* com story/destaque esperando aprovação, essa aba vem primeiro */}
+              {(waiting('destaque') ? [['destaque', storyLabel, storySub, 'sparkle'], ['feed', 'Posts do feed', 'Reels, carrosséis e fotos', 'layers']] as const
+                : [['feed', 'Posts do feed', 'Reels, carrosséis e fotos', 'layers'], ['destaque', storyLabel, storySub, 'sparkle']] as const).map(([k, label, sub, icon]) => {
                 const n = waiting(k);
                 return (
                   <button key={k} type="button" role="tab" aria-selected={kind === k} className={`pkind${kind === k ? ' on' : ''}`} onClick={() => pickKind(k)}>
@@ -161,6 +166,11 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
                 );
               })}
             </div>
+            {kind === 'feed' && waiting('destaque') > 0 && (
+              <button type="button" className="pstories-alerta" onClick={() => pickKind('destaque')}>
+                <Icon name="alert" /><span>Você também tem <b>{waiting('destaque')} {storyLabel === 'Destaques' ? (waiting('destaque') > 1 ? 'destaques' : 'destaque') : (waiting('destaque') > 1 ? 'stories' : 'story')}</b> esperando aprovação. <u>Ver agora</u></span>
+              </button>
+            )}
             <p className="pwhere">
               {kind === 'feed'
                 ? <>Estes vão para o <b>feed</b> do seu Instagram.</>
