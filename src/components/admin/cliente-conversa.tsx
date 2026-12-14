@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/icon';
 import { Modal, useUI } from '@/components/ui';
@@ -20,23 +21,25 @@ const ACOES: { key: string; label: string; icon: 'refresh' | 'pen' | 'chat'; tex
 /** Botão "Iniciar conversa" do cartão do cliente. `novas`: mensagens gerais do cliente sem ler. */
 export function IniciarConversa({ clientId, clientName, novas = 0, className = 'btn sm line' }: { clientId: string; clientName: string; novas?: number; className?: string }) {
   const [open, setOpen] = useState(false);
-  // veio do e-mail (?conversa=<cliente>): abre direto
+  /** veio do e-mail ou do aviso de mensagens (?conversa=<cliente>): abre direto no bate-papo geral */
+  const [direto, setDireto] = useState(false);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('conversa') === clientId) setOpen(true);
+    if (new URLSearchParams(window.location.search).get('conversa') === clientId) { setDireto(true); setOpen(true); }
   }, [clientId]);
   return (
     <>
       <button type="button" className={`${className} conv-btn${novas ? ' tem' : ''}`}
-        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(true); }}
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDireto(false); setOpen(true); }}
         aria-label={novas ? `Iniciar conversa (${novas} mensage${novas > 1 ? 'ns' : 'm'} nova${novas > 1 ? 's' : ''})` : 'Iniciar conversa'}>
         <Icon name="chat" />Iniciar conversa{novas > 0 && <span className="conv-n" aria-hidden>{novas}</span>}
       </button>
-      {open && <ClienteConversa clientId={clientId} clientName={clientName} onClose={() => setOpen(false)} />}
+      {/* fora do cartão: o cartão tem transform/overflow e prenderia a janela dentro dele */}
+      {open && createPortal(<ClienteConversa clientId={clientId} clientName={clientName} geral={direto} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
 
-function ClienteConversa({ clientId, clientName, onClose }: { clientId: string; clientName: string; onClose: () => void }) {
+function ClienteConversa({ clientId, clientName, geral = false, onClose }: { clientId: string; clientName: string; geral?: boolean; onClose: () => void }) {
   const router = useRouter();
   const { toast } = useUI();
   const [passo, setPasso] = useState<Passo>('inicio');
@@ -47,6 +50,8 @@ function ClienteConversa({ clientId, clientName, onClose }: { clientId: string; 
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'nearest' }); }, [rows]);
+  // aberto pelo aviso: já mostra o bate-papo geral (e marca como lido)
+  useEffect(() => { if (geral) abrirGeral(); }, [geral]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function abrirDemandas() {
     setPasso('demandas');
@@ -84,7 +89,7 @@ function ClienteConversa({ clientId, clientName, onClose }: { clientId: string; 
       {rows?.length === 0 && <p className="small muted" style={{ margin: 0 }}>{vazio}</p>}
       {rows?.map((c) => (
         <div key={c.id} className="conv-msg">
-          <div className="conv-who"><b>{c.author_name || 'Equipe'}</b> · {fmtDate(c.created_at)} {new Date(c.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div>
+          <div className="conv-who"><b>{c.author_name || 'Equipe'}</b> · {fmtDate(c.created_at)}</div>
           <div className="conv-body">{c.body}</div>
         </div>
       ))}

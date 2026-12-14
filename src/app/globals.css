@@ -1640,3 +1640,13 @@ mark.grifo{background:#FFE58A;color:inherit;font-weight:600;padding:0 3px;border
 .conv-opcao:hover,.conv-opcao:focus-visible{border-color:var(--sand);background:var(--sand-3)}
 .conv-opcao>span{display:grid;gap:2px;min-width:0}
 .conv-opcao svg{flex:none;width:18px;height:18px;margin-top:2px}
+
+/* Mensagens esperando resposta (topo de todas as páginas) */
+.msg-banner{margin:0 0 16px;padding:14px 16px;border-radius:14px;border:1.5px solid #F2C2BE;background:var(--late-bg);display:grid;gap:10px}
+.msg-banner-head{display:flex;align-items:center;gap:8px;color:var(--late)}
+.msg-banner-head svg{width:18px;height:18px}
+.msg-banner-lista{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.msg-banner-lista li{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border-radius:10px;padding:10px 12px}
+.msg-banner-txt{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.msg-banner-txt .small{color:var(--ink-2)}
+@media (max-width:640px){.msg-banner-lista li{flex-direction:column;align-items:stretch}}
