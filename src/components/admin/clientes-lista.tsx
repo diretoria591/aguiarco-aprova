@@ -7,6 +7,7 @@ import { Mono } from '@/components/ui';
 import { fmtAgo } from '@/lib/format';
 import { metaText } from '@/lib/entregas';
 import { SAUDE_INFO } from '@/lib/saude-cliente';
+import { IniciarConversa } from './cliente-conversa';
 import type { ClientCard } from '@/app/dashboard/dashboard-home';
 
 type Filtro = 'ativo' | 'pausado' | 'todos';
@@ -78,7 +79,8 @@ export function ClientesLista({ clients, mes }: { clients: ClientCard[]; mes: st
                   <span className="small muted" style={{ display: 'block' }}>{sel.lista?.saude.motivo}</span>
                 </span></div>
               </div>
-              <div className="row" style={{ marginTop: 16 }}>
+              <div className="row" style={{ marginTop: 16, flexWrap: 'wrap', gap: 8 }}>
+                <IniciarConversa clientId={sel.id} clientName={sel.name} novas={sel.novasConversa ?? 0} />
                 <Link className="btn sm line" href={`/dashboard/relatorios/${sel.id}`}><Icon name="doc" />Relatórios</Link>
                 <Link className="btn sm" href={`/dashboard/clientes/${sel.id}`}><Icon name="eye" />Abrir cliente</Link>
               </div>

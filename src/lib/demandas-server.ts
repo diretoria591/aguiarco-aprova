@@ -136,7 +136,7 @@ export async function loadConcluidas(supabase: SupabaseClient, today: string, si
  */
 async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { createdBy?: string; open?: boolean; done?: string }): Promise<{ rows: DemandaRow[]; error: string | null }> {
   const since = new Date(Date.now() - 183 * 86400e3).toISOString();
-  const ALT = 'id, nome, status, created_at, created_by_name, sent_at, forward_note, publish_date, clients(name), posts(title), alteracao_etapas(id, ordem, name, profile_id, due_date, status, done_at)';
+  const ALT = 'id, client_id, created_by, nome, status, created_at, created_by_name, sent_at, forward_note, publish_date, clients(name), posts(title), alteracao_etapas(id, ordem, name, profile_id, due_date, status, done_at)';
   // filtro comum: quem pediu + recentes, ou só os abertos
   const q = (table: string, sel: string, open: string[], dateCol = 'updated_at') => {
     let x = supabase.from(table).select(sel);
@@ -163,7 +163,7 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
   for (const p of rot.data ?? []) {
     const t = tipoOf(p.tipo);
     rows.push({
-      kind: 'roteiro', id: p.id, paraIds: p.profile_id ? [p.profile_id] : [], pedidoPor: p.created_by_name, tipo: TIPOS[t].label, title: pedidoTitle({ ...p, tipo: t, clients: one(p.clients as Cli) }),
+      kind: 'roteiro', id: p.id, paraIds: p.profile_id ? [p.profile_id] : [], pedidoPor: p.created_by_name, pedidoPorId: p.created_by ?? null, clientId: p.client_id ?? null, tipo: TIPOS[t].label, title: pedidoTitle({ ...p, tipo: t, clients: one(p.clients as Cli) }),
       cliente: one(p.clients as Cli)?.name ?? 'Interno', para: (p.assignee_name || 'Equipe') + (p.depois?.designer_name ? ` → ${p.depois.designer_name}` : ''), due: p.due_date,
       entregue: p.delivered_at, criado: p.created_at,
       estado: estado(p.status === 'fazendo', p.status === 'revisao', ['enviado', 'concluido'].includes(p.status)),
@@ -179,7 +179,7 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
     rows.push({
       kind: 'alteracao', id: a.id,
       // concluídas: quem fez (todas as etapas feitas) · abertas: de quem é a vez
-      paraIds: o.done ? [...new Set(etapas.filter((e) => e.done_at && e.profile_id).map((e) => e.profile_id!))] : vez?.profile_id ? [vez.profile_id] : [], pedidoPor: a.created_by_name, tipo: 'Alteração', title: [one(a.clients as Cli)?.name, (a.nome as string | null)?.trim() || one(a.posts as unknown as { title: string } | null)?.title].filter(Boolean).join(' · '),
+      paraIds: o.done ? [...new Set(etapas.filter((e) => e.done_at && e.profile_id).map((e) => e.profile_id!))] : vez?.profile_id ? [vez.profile_id] : [], pedidoPor: a.created_by_name, pedidoPorId: a.created_by ?? null, clientId: a.client_id ?? null, tipo: 'Alteração', title: [one(a.clients as Cli)?.name, (a.nome as string | null)?.trim() || one(a.posts as unknown as { title: string } | null)?.title].filter(Boolean).join(' · '),
       cliente: one(a.clients as Cli)?.name ?? 'Cliente', para: etapas.map((e) => e.name).join(' → ') || 'Equipe',
       due: (a.status === 'fazendo' ? vez?.due_date : last?.due_date) ?? null, entregue: a.status === 'fazendo' ? null : doneAt, criado: a.created_at,
       estado: estado(a.status === 'fazendo', a.status === 'revisao', a.status === 'enviada'),
@@ -189,7 +189,7 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
   }
   for (const d of des.data ?? []) {
     rows.push({
-      kind: 'design', id: d.id, paraIds: d.profile_id ? [d.profile_id] : [], pedidoPor: d.created_by_name, tipo: `Arte · ${formatosLabel(d)}`, title: designTitle({ ...d, clients: one(d.clients as Cli) }),
+      kind: 'design', id: d.id, paraIds: d.profile_id ? [d.profile_id] : [], pedidoPor: d.created_by_name, pedidoPorId: d.created_by ?? null, clientId: d.client_id ?? null, tipo: `Arte · ${formatosLabel(d)}`, title: designTitle({ ...d, clients: one(d.clients as Cli) }),
       cliente: one(d.clients as Cli)?.name ?? 'Cliente', para: d.designer_name || 'Design', due: d.due_date, entregue: d.delivered_at, criado: d.created_at,
       estado: estado(['aguardando', 'fazendo'].includes(d.status), d.status === 'revisao', d.status === 'entregue'),
       status: d.status === 'aguardando' ? `Na fila de ${d.designer_name}` : d.status === 'fazendo' ? `${d.designer_name} está fazendo` : d.status === 'revisao' ? 'Arte pronta · falta conferir' : d.status === 'entregue' ? (d.post_id ? 'Com o cliente' : d.passado_para ? 'Passada adiante' : 'Entregue · falta mandar ao cliente') : 'Cancelada',
@@ -198,7 +198,7 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
   }
   for (const p of pla.data ?? []) {
     rows.push({
-      kind: 'planejamento', id: p.id, paraIds: p.profile_id ? [p.profile_id] : [], pedidoPor: p.created_by_name, tipo: 'Planejamento', title: `${one(p.clients as Cli)?.name ?? 'Cliente'} · ${planTitle(p)}`,
+      kind: 'planejamento', id: p.id, paraIds: p.profile_id ? [p.profile_id] : [], pedidoPor: p.created_by_name, pedidoPorId: p.created_by ?? null, clientId: p.client_id ?? null, tipo: 'Planejamento', title: `${one(p.clients as Cli)?.name ?? 'Cliente'} · ${planTitle(p)}`,
       cliente: one(p.clients as Cli)?.name ?? 'Cliente', para: p.assignee_name || 'Estrategista', due: p.due_date, entregue: p.delivered_at, criado: p.created_at,
       estado: estado(['fazendo', 'entregue'].includes(p.status), false, p.status === 'concluido'),
       status: p.status === 'fazendo' ? `Com ${p.assignee_name}` : p.status === 'entregue' ? 'Entregue · falta apresentar' : p.status === 'concluido' ? 'Concluído' : 'Cancelado',
@@ -208,7 +208,7 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
   for (const p of per.data ?? []) {
     const itens = (p.itens ?? []) as PerfilItem[];
     rows.push({
-      kind: 'perfil', id: p.id, paraIds: p.profile_id ? [p.profile_id] : [], pedidoPor: p.created_by_name, tipo: isAgendamento({ itens }) ? 'Agendamento' : 'Perfil', title: perfilTitle({ ...p, clients: one(p.clients as Cli) }),
+      kind: 'perfil', id: p.id, paraIds: p.profile_id ? [p.profile_id] : [], pedidoPor: p.created_by_name, pedidoPorId: p.created_by ?? null, clientId: p.client_id ?? null, tipo: isAgendamento({ itens }) ? 'Agendamento' : 'Perfil', title: perfilTitle({ ...p, clients: one(p.clients as Cli) }),
       cliente: perfilCliente({ ...p, clients: one(p.clients as Cli) }), para: p.assignee_name || 'Equipe', due: p.due_date, entregue: p.delivered_at, criado: p.created_at,
       estado: estado(p.status === 'fazendo', p.status === 'revisao', p.status === 'concluido'),
       status: p.status === 'fazendo' ? `Com ${p.assignee_name} · ${itens.filter((i) => i.feito).length} de ${itens.length} feitos` : p.status === 'revisao' ? 'Feito · falta conferir' : p.status === 'concluido' ? 'Concluído' : 'Cancelado',
@@ -217,7 +217,7 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
   }
   for (const t of tar.data ?? []) {
     rows.push({
-      kind: 'tarefa', id: t.id, paraIds: t.profile_id ? [t.profile_id] : [], pedidoPor: t.created_by_name, tipo: t.origem === 'reuniao' ? 'Tarefa · reunião' : t.origem === 'evento' ? 'Tarefa · evento' : 'Tarefa',
+      kind: 'tarefa', id: t.id, paraIds: t.profile_id ? [t.profile_id] : [], pedidoPor: t.created_by_name, pedidoPorId: t.created_by ?? null, clientId: t.client_id ?? null, tipo: t.origem === 'reuniao' ? 'Tarefa · reunião' : t.origem === 'evento' ? 'Tarefa · evento' : 'Tarefa',
       title: [one(t.clients as Cli)?.name, t.titulo].filter(Boolean).join(' · '),
       cliente: one(t.clients as Cli)?.name ?? 'Interno', para: t.assignee_name || 'Equipe', due: t.due_date, entregue: t.delivered_at, criado: t.created_at,
       estado: estado(t.status === 'fazendo', false, t.status === 'concluido'),

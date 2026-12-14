@@ -11,7 +11,8 @@ import { DashboardHome, type ClientCard } from './dashboard-home';
 export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
-  await requireSection('clientes');
+  const viewer = await requireSection('clientes');
+  const meId = viewer.real.id;
   const sp = await searchParams;
   const now = currentMonth();
   // mês mostrado: o atual (vira sozinho no dia 1) ou outro escolhido nas setas
@@ -32,6 +33,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     // responsável (estrategista) de cada cliente, para a lista
     supabase.from('profiles').select('id, name, nickname'),
   ]);
+  // bate-papo geral de cada cliente: mensagens que a pessoa ainda não leu
+  const { data: msgs } = await supabase.from('cliente_mensagens').select('client_id, author_id, read_by')
+    .gte('created_at', new Date(Date.now() - 90 * 86400e3).toISOString()).neq('author_id', meId);
+  const novas = new Map<string, number>();
+  for (const m of (msgs ?? []) as { client_id: string; author_id: string | null; read_by: string[] | null }[]) {
+    if (!(m.read_by ?? []).includes(meId)) novas.set(m.client_id, (novas.get(m.client_id) ?? 0) + 1);
+  }
   const nomes = new Map(((profsRes.data ?? []) as { id: string; name: string | null; nickname: string | null }[]).map((p) => [p.id, writerName({ name: p.name || 'Equipe', nickname: p.nickname })]));
   const progress = monthProgress(month, todayYMD());
 
@@ -66,7 +74,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         lastAccess: c.last_accessed_at,
       }),
     };
-    return { ...c, counts, cover: cover?.file_url ?? null, openBefore, lista };
+    return { ...c, counts, cover: cover?.file_url ?? null, openBefore, lista, novasConversa: novas.get(c.id) ?? 0 };
   });
 
   return (

@@ -11,12 +11,15 @@ import { ClientForm } from '@/components/admin/client-form';
 import { LiveRefresh } from '@/components/admin/live-refresh';
 import { useMe } from '@/components/admin/me';
 import { ClientesLista } from '@/components/admin/clientes-lista';
+import { IniciarConversa } from '@/components/admin/cliente-conversa';
 import type { Saude } from '@/lib/saude-cliente';
 
 export type ClientCard = Client & {
   counts: Counts; cover: string | null; openBefore: number;
   /** lista de clientes: responsável, posts aguardando, total do mês e saúde */
   lista?: { responsavel: string; aguardando: number; totalMes: number; saude: Saude };
+  /** mensagens gerais do cliente que a pessoa ainda não leu */
+  novasConversa?: number;
 };
 
 /** Conteúdos que valem para o mês (reprovado não conta). */
@@ -111,7 +114,8 @@ export function DashboardHome({ clients, recent, error, month, now }: { clients:
           </div>
           <div className="clients">
             {clients.map((c) => (
-              <Link key={c.id} className="card ccard" href={`/dashboard/clientes/${c.id}`}>
+              <div key={c.id} className="card ccard ccard-wrap">
+              <Link className="ccard-link" href={`/dashboard/clientes/${c.id}`}>
                 <div className="cover" style={c.cover ? { backgroundImage: `url("${c.cover}")` } : undefined}>
                   <Mono name={c.name} logo={c.logo_url} />
                 </div>
@@ -143,6 +147,8 @@ export function DashboardHome({ clients, recent, error, month, now }: { clients:
                   </div>
                 </div>
               </Link>
+                <div className="ccard-acoes"><IniciarConversa clientId={c.id} clientName={c.name} novas={c.novasConversa ?? 0} /></div>
+              </div>
             ))}
             {!ro && (
               <button className="card ccard add" onClick={() => setNewOpen(true)}>

@@ -27,6 +27,9 @@ export type DemandaRow = {
   paraIds?: string[];
   /** quem pediu */
   pedidoPor?: string;
+  /** id de quem pediu e do cliente (conversa pelo card do cliente) */
+  pedidoPorId?: string | null;
+  clientId?: string | null;
 };
 
 export type Comentario = { id: string; author_id: string | null; author_name: string; body: string; created_at: string };
