@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { firstName, fmtAgo, greet, monthName } from '@/lib/format';
+import { Linkify } from '@/components/linkify';
 import { Icon } from '@/components/icon';
 import { useMe } from './me';
 import { SECTIONS } from '@/lib/sections';
@@ -698,7 +699,7 @@ function RadarBanner({ items, name, viewing }: { items: RadarItem[]; name: strin
           {items.map((i) => (
             <li key={i.id}>
               <b>{i.titulo}</b>{i.ciente_n > 0 ? <small className="muted"> · voltou para o radar</small> : null}{i.repetir_mes_dia ? <small className="muted"> · todo dia {i.repetir_mes_dia}</small> : null}{!i.repetir_mes_dia && i.repetir_dias ? <small className="muted"> · {i.repetir_dia != null && i.repetir_dias === 7 ? ['todo domingo', 'toda segunda', 'toda terça', 'toda quarta', 'toda quinta', 'toda sexta', 'todo sábado'][i.repetir_dia] : `volta a cada ${i.repetir_dias} dias`}</small> : null}
-              {i.detalhe && <div className="small" style={{ whiteSpace: 'pre-wrap' }}>{i.detalhe}</div>}
+              {i.detalhe && <div className="small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={i.detalhe} /></div>}
               <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
                 <button className="btn sm line" disabled={viewing || busy === i.id} onClick={() => marcar(i.id, false)}><Icon name="eye" />Tô ciente, estou vendo</button>
                 <button className="btn sm" disabled={viewing || busy === i.id} onClick={() => marcar(i.id, true)}><Icon name="check" />{i.feito_label || 'Resolvido'}</button>
