@@ -137,6 +137,8 @@ export type ReportStats = {
   avgApprovalHours: number | null;
 };
 
+const DIARIOS = new Set<string>(['stories', 'destaque']);
+
 export function reportStats(posts: ReportPost[], revisionLimit?: number | null): ReportStats {
   const limit = revisionLimit ?? DEFAULT_REVISION_LIMIT;
   const external = posts.filter((p) => p.external);
@@ -158,7 +160,8 @@ export function reportStats(posts: ReportPost[], revisionLimit?: number | null):
     .filter((h) => h >= 0);
   return {
     total: all.length,
-    published: approved.filter((p) => p.scheduled_at).length + external.length,
+    // a quantidade do contrato é de feed: stories e destaques (diários) ficam só na lista por formato
+    published: approved.filter((p) => p.scheduled_at && !DIARIOS.has(p.format)).length + external.filter((p) => !DIARIOS.has(p.format)).length,
     external: external.length,
     waitingSchedule: approved.filter((p) => !p.scheduled_at).length,
     inProgress: posts.filter((p) => p.status === 'pending' || p.status === 'adjustment_requested' || p.status === 'interno').length,

@@ -5,6 +5,8 @@ import { entregaStatus, monthProgress, type EntregaRow } from './entregas';
 import { monthRange, reportMonth } from './relatorio';
 
 const VIDEO = new Set(['reels', 'video']);
+/** Stories e destaques são diários: não contam na meta do contrato (que é de feed). */
+const FORA_DA_META = new Set(['stories', 'destaque']);
 const ORDER = { atrasado: 0, atencao: 1, acima: 2, em_dia: 3, sem_meta: 4 } as const;
 
 type C = {
@@ -34,7 +36,7 @@ export async function loadEntregas(supabase: SupabaseClient, supervisorId: strin
   const acc = new Map<string, { delivered: number; videos: number; inProgress: number }>();
   const add = (id: string) => acc.get(id) ?? acc.set(id, { delivered: 0, videos: 0, inProgress: 0 }).get(id)!;
   for (const p of (postsRes.data ?? []) as { client_id: string; status: string; format: string; scheduled_date: string | null; sent_at: string }[]) {
-    if (reportMonth(p) !== month) continue;
+    if (reportMonth(p) !== month || FORA_DA_META.has(p.format)) continue;
     const a = add(p.client_id);
     if (p.status === 'approved') { a.delivered++; if (VIDEO.has(p.format)) a.videos++; }
     else if (p.status === 'pending' || p.status === 'adjustment_requested' || p.status === 'interno') a.inProgress++;
@@ -47,6 +49,7 @@ export async function loadEntregas(supabase: SupabaseClient, supervisorId: strin
     extras.set(m.client_id, [...(extras.get(m.client_id) ?? []), m]);
   }
   for (const e of (extRes.data ?? []) as { client_id: string; format: string }[]) {
+    if (FORA_DA_META.has(e.format)) continue;
     const a = add(e.client_id);
     a.delivered++;
     if (VIDEO.has(e.format)) a.videos++;
