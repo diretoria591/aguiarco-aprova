@@ -18,18 +18,21 @@ $$;
 create or replace function public.limite_dia_guard()
 returns trigger language plpgsql set search_path = public as $$
 declare
-  mx int; n int; nome text;
+  mx int; n int; nome text; cli uuid;
 begin
   if session_user <> 'postgres' or coalesce(current_setting('aprova.urgente', true), '') = 'on' then return new; end if;
   if new.profile_id is null or new.due_date is null or new.due_date < (now() at time zone 'America/Sao_Paulo')::date then return new; end if;
   if tg_table_name = 'tarefas' then
     if new.origem = 'rotina' then return new; end if;
   end if;
-  if tg_table_name = 'alteracao_etapas' and exists (
-    select 1 from alteracao_etapas e join alteracoes a on a.id = e.alteracao_id
-     where e.profile_id = new.profile_id and e.due_date = new.due_date and e.status in ('aguardando', 'fazendo') and a.status = 'fazendo'
-       and a.client_id = (select client_id from alteracoes where id = new.alteracao_id)) then
-    return new;
+  -- (o new de outras tabelas não tem alteracao_id: lê pelo jsonb, senão o plpgsql quebra)
+  if tg_table_name = 'alteracao_etapas' then
+    execute 'select client_id from public.alteracoes where id = $1' into cli using (to_jsonb(new)->>'alteracao_id')::uuid;
+    if cli is not null and exists (
+      select 1 from alteracao_etapas e join alteracoes a on a.id = e.alteracao_id
+       where e.profile_id = new.profile_id and e.due_date = new.due_date and e.status in ('aguardando', 'fazendo') and a.status = 'fazendo' and a.client_id = cli) then
+      return new;
+    end if;
   end if;
   select max_por_dia, coalesce(nullif(nickname, ''), split_part(name, ' ', 1)) into mx, nome from profiles where id = new.profile_id;
   if mx is null then return new; end if;
