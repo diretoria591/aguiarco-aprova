@@ -146,7 +146,7 @@ export function ReportView({ client, month, posts, report, prevMetrics, error }:
         </header>
 
         <section className="rp-kpis">
-          <Kpi n={stats.published} l={`publicado${stats.published === 1 ? '' : 's'} e agendado${stats.published === 1 ? '' : 's'}`} />
+          <Kpi n={stats.published} l={`post${stats.published === 1 ? '' : 's'} no feed publicado${stats.published === 1 ? '' : 's'} e agendado${stats.published === 1 ? '' : 's'}`} />
           <Kpi n={stats.approved ? `${stats.firstTry}/${stats.approved}` : '—'} l={stats.external ? 'aprovados sem alteração (no Aprova)' : 'aprovados sem alteração'} />
           <Kpi n={fmtHours(stats.avgApprovalHours)} l="tempo médio até a aprovação" />
           <Kpi n={stats.roundsUsed} l={`rodada${stats.roundsUsed === 1 ? '' : 's'} de alteração${stats.extraRounds ? ` (${stats.extraRounds} extra${stats.extraRounds > 1 ? 's' : ''})` : ''}`} />
