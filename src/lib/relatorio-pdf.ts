@@ -12,6 +12,10 @@ const MAX_PIXELS = 15_000_000;
 // (sempre no começo de um bloco: o título de uma seção nunca fica sozinho no pé da folha)
 const BREAKS = '.rp-cover, .rp-kpis, .rp-chips, .rp-sec, .rp-metric, .rp-post, .rp-mini-item, .rp-foot';
 
+// o armazenamento do Supabase já libera a cópia das imagens
+const SEM_PROXY = /\.supabase\.co$/i;
+const sameOrigin = (src: string) => { try { return new URL(src).origin === location.origin; } catch { return false; } };
+
 export async function gerarRelatorioPdf(article: HTMLElement, fileName: string) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas-pro'), import('jspdf')]);
 
@@ -20,6 +24,13 @@ export async function gerarRelatorioPdf(article: HTMLElement, fileName: string) 
   clone.style.width = `${WIDTH}px`;
   document.body.appendChild(clone);
   try {
+    // capas de fora (Aprova Job…) não deixam copiar a imagem: passam pelo Aprova (/api/relatorios/imagem)
+    for (const img of clone.querySelectorAll('img')) {
+      const src = img.currentSrc || img.src;
+      if (!/^https:/i.test(src) || sameOrigin(src) || SEM_PROXY.test(new URL(src).hostname)) continue;
+      img.removeAttribute('srcset');
+      img.src = `/api/relatorios/imagem?u=${encodeURIComponent(src)}`;
+    }
     await Promise.all([...clone.querySelectorAll('img')].map((img) =>
       img.complete ? Promise.resolve() : new Promise<void>((ok) => { img.onload = img.onerror = () => ok(); })));
     if (document.fonts?.ready) await document.fonts.ready;
