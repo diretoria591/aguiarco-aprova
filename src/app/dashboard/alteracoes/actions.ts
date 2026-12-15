@@ -407,3 +407,54 @@ export async function listDoers(): Promise<Doer[]> {
   if (!u?.reviewer) return [];
   return loadDoers(await createClient());
 }
+
+/** Pedir a alteração para a editora de vídeos (Letícia): entra no painel de edição dela com a tarja "Foi pedida alteração".
+ *  Quando ela entrega, quem pediu recebe "Subir alteração" com o link para subir a versão nova no post. */
+export async function pedirAlteracaoEditora(input: { postId: string; editoraId: string; due: string; note?: string }): Promise<Result> {
+  const u = await me();
+  if (!u?.reviewer) return { ok: false, error: 'Só a Kim e o João encaminham alterações.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.due ?? '')) return { ok: false, error: 'Escolha o prazo.' };
+  const supabase = await createClient();
+  const { data: post } = await supabase.from('posts').select('*, comments(*), post_media(*), clients(name)').eq('id', input.postId).maybeSingle();
+  if (!post) return { ok: false, error: 'Conteúdo não encontrado.' };
+  const { data: ed } = await supabase.from('editoras').select('id, nome').eq('id', input.editoraId).maybeSingle();
+  if (!ed) return { ok: false, error: 'Editora não encontrada.' };
+  const { count: emAlt } = await supabase.from('alteracoes').select('id', { count: 'exact', head: true })
+    .eq('post_id', input.postId).in('status', ['fazendo', 'revisao']);
+  if (emAlt) return { ok: false, error: 'Esse pedido já foi encaminhado para a equipe.' };
+  const { count: comEla } = await supabase.from('editora_pedidos').select('id', { count: 'exact', head: true })
+    .eq('alteracao_post_id', input.postId).neq('status', 'entregue');
+  if (comEla) return { ok: false, error: `Essa alteração já está com a ${String(ed.nome).split(' ')[0]}.` };
+
+  const internal = post.status === 'interno';
+  const ask = internal ? null : [...((post.comments ?? []) as { author_role: string; kind: string; created_at: string; content: string }[])]
+    .filter((c) => c.author_role === 'client' && c.kind === 'adjustment').sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  const pedido = internal ? String(post.internal_request ?? '') : ask?.content ?? '';
+  const obs = String(input.note ?? '').trim().slice(0, 1500);
+  const texto = [pedido && `${internal ? 'Pedido da equipe' : 'O cliente pediu'}: ${pedido}`, obs && `Observação: ${obs}`].filter(Boolean).join('\n\n').slice(0, 4000) || 'Alteração no vídeo.';
+  const media = [...((post.post_media ?? []) as PostMedia[])].sort((a, b) => a.order_index - b.order_index);
+  const video = media.find((m) => m.file_type?.startsWith('video')) ?? media[0];
+  const cliente = (post.clients as { name: string } | null)?.name ?? '';
+  const now = new Date().toISOString();
+
+  // vídeo que ela mesma editou: reabre o pedido dela (não conta como edição nova)
+  const { data: dela } = await supabase.from('editora_pedidos').select('id, alteracao_n').eq('editora_id', ed.id).eq('post_id', input.postId).eq('status', 'entregue').maybeSingle();
+  const campos = {
+    status: 'pedido', prazo: input.due, entregue_em: null, alteracao_pedido: texto, alteracao_em: now, alteracao_por: u.name,
+    alteracao_post_id: input.postId, criado_por: u.id, criado_por_nome: u.name, updated_at: now,
+  };
+  const { error } = dela
+    ? await supabase.from('editora_pedidos').update({ ...campos, alteracao_n: (dela.alteracao_n ?? 0) + 1 }).eq('id', dela.id)
+    : await supabase.from('editora_pedidos').insert({
+      ...campos, editora_id: ed.id, cliente, client_id: post.client_id, titulo: `Alteração · ${post.title}`.slice(0, 200),
+      briefing: `Alteração no post "${post.title}"${cliente ? ` de ${cliente}` : ''}. O vídeo atual está no link do material.`, material_link: video?.file_url ?? '', alteracao_n: 1,
+    });
+  if (error) return { ok: false, error: error.message };
+  if (dela) await supabase.from('tarefas').update({ status: 'cancelado', updated_at: now }).eq('editora_pedido_id', dela.id).eq('status', 'fazendo');
+  await supabase.from('activity_logs').insert({
+    client_id: post.client_id, post_id: post.id, type: 'alteracao_encaminhada', actor: u.name,
+    action_text: `${u.name} pediu a alteração de ${post.title} para ${ed.nome} (edição)`,
+  });
+  refresh();
+  return { ok: true };
+}
