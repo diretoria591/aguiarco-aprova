@@ -16,6 +16,8 @@ export type EdicaoPedido = {
   alteracao_pedido?: string; alteracao_em?: string | null; alteracao_n?: number; alteracao_por?: string;
   /** pergunta para a editora responder na página dela; pergunta_mes: a resposta é o mês (YYYY-MM) do vídeo */
   pergunta?: string; pergunta_mes?: boolean; resposta?: string; respondido_em?: string | null;
+  /** alteração de post: 'pendente' = ela ainda precisa confirmar que editou o vídeo; 'ok' = confirmado */
+  autoria?: string;
 };
 export type EdicoesData = { nome: string; valor: number; envio_direto?: string[]; clientes: string[]; entregas: EdicaoEntrega[]; pedidos?: EdicaoPedido[] };
 

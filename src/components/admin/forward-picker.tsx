@@ -21,6 +21,16 @@ export function ForwardPicker({ postId, publish, doers, editoras = [], today, on
   // editora de vídeos (não é da equipe do Aprova): o pedido vai para o painel de edição dela
   const [ed, setEd] = useState<{ id: string; nome: string } | null>(null);
   const [dueEd, setDueEd] = useState('');
+  // a editora só altera vídeo que ela editou: o sistema sabe quando o vídeo veio de um pedido dela; senão, pergunta
+  const [dela, setDela] = useState(false);
+  const [editouSim, setEditouSim] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!editoras.length) return;
+    let vivo = true;
+    createClient().from('editora_pedidos').select('id').eq('post_id', postId).eq('status', 'entregue').limit(1)
+      .then(({ data }) => { if (vivo) setDela(!!data?.length); });
+    return () => { vivo = false; };
+  }, [postId, editoras.length]);
   const [b, setB] = useState<string | null>(null);
   const [dueA, setDueA] = useState('');
   const [dueB, setDueB] = useState('');
@@ -44,7 +54,7 @@ export function ForwardPicker({ postId, publish, doers, editoras = [], today, on
   const suggest = (d: Doer, after: string) => nextFreeDay(carga, d.id, d.days, after);
 
   function pickEd(e: { id: string; nome: string }) {
-    setEd(e); setA(null); setB(null); setDueB('');
+    setEd(e); setA(null); setB(null); setDueB(''); setEditouSim(null);
     const sug = addDays(today, 2);
     setDueEd(publish && sug >= publish ? today : sug);
   }
@@ -52,7 +62,7 @@ export function ForwardPicker({ postId, publish, doers, editoras = [], today, on
     if (!ed) return;
     if (!dueEd) return toast('Escolha o prazo.', 'err');
     setBusy(true);
-    const r = await pedirAlteracaoEditora({ postId, editoraId: ed.id, due: dueEd, note: obs });
+    const r = await pedirAlteracaoEditora({ postId, editoraId: ed.id, due: dueEd, note: obs, editadoPorEla: dela || editouSim === true });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast(`Pedido de alteração enviado para o painel da ${ed.nome.split(' ')[0]}`);
@@ -167,13 +177,25 @@ export function ForwardPicker({ postId, publish, doers, editoras = [], today, on
         </div>
       )}
 
-      {ed && (
+      {ed && !dela && (
+        <div className="alt-warn" role="group" aria-label="Confirmar quem editou">
+          <b className="t"><Icon name="alert" /> Esse vídeo foi editado pela {ed.nome.split(' ')[0]}?</b>
+          <p className="small" style={{ margin: '4px 0 8px' }}>Ela só faz alteração nos vídeos que ela mesma editou (a alteração não conta como edição nova).</p>
+          <div className="row">
+            <button type="button" className={`btn sm${editouSim === true ? '' : ' line'}`} onClick={() => setEditouSim(true)}>Sim, foi ela</button>
+            <button type="button" className={`btn sm${editouSim === false ? ' danger' : ' line'}`} onClick={() => setEditouSim(false)}>Não</button>
+          </div>
+          {editouSim === false && <p className="small" style={{ margin: '8px 0 0' }}>Então escolha outra pessoa da equipe acima.</p>}
+          {editouSim === true && <p className="small" style={{ margin: '8px 0 0' }}>Ela também confirma no painel dela antes de começar.</p>}
+        </div>
+      )}
+      {ed && (dela || editouSim === true) && (
         <>
           <div className="field" style={{ margin: 0 }}>
             <label htmlFor={`obs-ed-${postId}`}>Observação para a {ed.nome.split(' ')[0]} <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
             <textarea id={`obs-ed-${postId}`} className="textarea" rows={2} value={obs} onChange={(e) => setObs(e.target.value)}
               placeholder="Ex.: cortar o começo até ela falar “oi, gente” e trocar a música." />
-            <span className="hint">O pedido do cliente já vai junto. Aparece no painel de edição dela.</span>
+            <span className="hint">{dela ? `✓ Este vídeo foi editado pela ${ed.nome.split(' ')[0]}. ` : ''}O pedido do cliente já vai junto. Aparece no painel de edição dela.</span>
           </div>
           <div className="row">
             <button type="button" className="btn" disabled={busy} onClick={goEd}><Icon name="play" />Pedir alteração para a {ed.nome.split(' ')[0]}</button>

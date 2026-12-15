@@ -96,6 +96,16 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
     toast(p.pergunta_mes ? `Pronto! A edição ficou em ${monthLabel(r).split(' ')[0].toLowerCase()}.` : 'Resposta enviada. Obrigada!');
     await reload();
   }
+  // alteração de um post: ela confirma se editou o vídeo (se não, volta para a equipe escolher outra pessoa)
+  async function autoria(p: EdicaoPedido, sim: boolean) {
+    if (!sim && !(await confirm({ title: 'Não foi você que editou?', text: `A alteração de “${p.titulo.replace(/^Alteração · /, '')}” sai da sua lista e volta para a equipe escolher outra pessoa.`, okLabel: 'Não editei este vídeo' }))) return;
+    setBusy(true);
+    const { error } = await edicoesSupabase().rpc('editora_pedido_autoria', { p_token: token, p_id: p.id, p_sim: sim });
+    setBusy(false);
+    if (error) return toast(errMsg(error), 'err');
+    toast(sim ? 'Combinado! Pode fazer a alteração.' : 'Pronto, avisamos a equipe.');
+    await reload();
+  }
   const respostaLabel = (p: EdicaoPedido) => (p.pergunta_mes && /^\d{4}-\d{2}$/.test(p.resposta ?? '') ? monthLabel(p.resposta!) : p.resposta ?? '');
 
   async function desfazer(p: EdicaoPedido) {
@@ -207,7 +217,18 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
                   </div>
                 )}
                 {p.briefing && <p className="small" style={{ margin: '10px 0 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={p.briefing} /></p>}
-                <div className="row" style={{ marginTop: 12, gap: 8, flexWrap: 'wrap' }}>
+                {p.autoria === 'pendente' && (
+                  <div className="ed-perg" style={{ marginTop: 10 }}>
+                    <b>❓ {firstName(data.nome)}, esse vídeo foi editado por você?</b>
+                    <div className="small" style={{ marginTop: 4 }}>Abra o material para conferir. Se foi você, a alteração não conta como edição nova.</div>
+                    <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                      <button type="button" className="btn sm" disabled={busy} onClick={() => autoria(p, true)}>Sim, fui eu</button>
+                      <button type="button" className="btn sm line" disabled={busy} onClick={() => autoria(p, false)}>Não editei</button>
+                      {p.material_link && <a className="btn sm ghost" href={p.material_link} target="_blank" rel="noreferrer"><Icon name="ext" />Abrir material</a>}
+                    </div>
+                  </div>
+                )}
+                {p.autoria !== 'pendente' && <div className="row" style={{ marginTop: 12, gap: 8, flexWrap: 'wrap' }}>
                   {p.material_link && <a className="btn sm ghost" href={p.material_link} target="_blank" rel="noreferrer"><Icon name="ext" />Abrir material</a>}
                   {p.status === 'pedido' && <button className="btn sm line" disabled={busy} onClick={() => mudar(p, 'editando')}><Icon name="pen" />Comecei a editar</button>}
                   {p.status !== 'entregue' && entregar !== p.id && <button className="btn sm" disabled={busy} onClick={() => { setEntregar(p.id); setLinkPedido(''); }}><Icon name="check" />Entregar</button>}
@@ -215,7 +236,7 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
                   {p.status === 'entregue' && p.entregue_em && Date.now() - new Date(p.entregue_em).getTime() < SETE_DIAS && (
                     <button className="btn sm ghost" disabled={busy} onClick={() => desfazer(p)}>Desfazer entrega</button>
                   )}
-                </div>
+                </div>}
                 {entregar === p.id && (
                   <div className="field" style={{ marginTop: 12, marginBottom: 0 }}>
                     <label htmlFor={`ent-${p.id}`}>Link do vídeo editado</label>

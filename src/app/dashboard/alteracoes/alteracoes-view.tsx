@@ -20,7 +20,7 @@ import { TextoGrifo } from '@/components/texto-grifo';
 
 export type Aba = 'encaminhar' | 'equipe' | 'revisar';
 type AltRow = Alteracao & { posts: Post & { publish_at?: string | null }; clients: Client };
-type Pedido = { post: Post & { publish_at?: string | null }; client: Client; ask: { content: string; author_name: string; created_at: string } | null; publish: string | null; internal?: boolean; editora?: { nome: string; prazo: string | null; status: string } | null };
+type Pedido = { post: Post & { publish_at?: string | null }; client: Client; ask: { content: string; author_name: string; created_at: string } | null; publish: string | null; internal?: boolean; editora?: { nome: string; prazo: string | null; status: string; autoria?: string } | null; editoraNao?: string | null };
 type Editora = { id: string; nome: string };
 
 const ABAS: { key: Aba; label: string; hint: string }[] = [
@@ -202,10 +202,18 @@ function PedidoCard({ p, doers, editoras, today }: { p: Pedido; doers: Doer[]; e
             <p className="small muted alt-pick">
               <Icon name="play" /> Pedido de alteração no painel de edição da <b>{p.editora.nome.split(' ')[0]}</b>
               {p.editora.prazo ? <> · prazo <b>{dayLabel(p.editora.prazo)}</b></> : null}
-              {p.editora.status === 'editando' ? ' · ela já está editando' : ''}.
+              {p.editora.status === 'editando' ? ' · ela já está editando' : ''}{p.editora.autoria === 'pendente' ? ' · esperando ela confirmar que editou este vídeo' : ''}.
               {' '}Quando ela entregar, você recebe a demanda “Subir alteração” com o link do vídeo.
             </p>
-          ) : <ForwardPicker postId={p.post.id} publish={p.publish} doers={doers} editoras={editoras} today={today} />}
+          ) : <>
+            {p.editoraNao && (
+              <p className="small alt-pick" style={{ color: 'var(--late)' }}>
+                <Icon name="alert" /> A <b>{p.editoraNao.split(' ')[0]}</b> disse que não editou este vídeo. Escolha outra pessoa da equipe.
+              </p>
+            )}
+            <ForwardPicker postId={p.post.id} publish={p.publish} doers={doers}
+              editoras={p.editoraNao ? editoras.filter((e) => e.nome !== p.editoraNao) : editoras} today={today} />
+          </>}
         </div>
       </div>
       {agendar && (
