@@ -11,10 +11,10 @@ type Cli = { id: string; name: string; drive_url?: string | null; contact_name?:
 
 /** Os clientes que cada pessoa agenda (quem pega "o resto" fica com os que ninguém pegou). */
 function clientesQueAgenda(p: Prof, todos: Prof[], ativos: Cli[]): Cli[] {
-  if (p.agenda_clientes?.length) return ativos.filter((c) => p.agenda_clientes!.includes(c.id));
-  if (!p.agenda_resto) return [];
-  const deOutros = new Set(todos.filter((x) => x.does_scheduling).flatMap((x) => x.agenda_clientes ?? []));
-  return ativos.filter((c) => !deOutros.has(c.id));
+  // os da lista dela + (se pega o resto) os que não estão na lista de ninguém
+  const meus = new Set(p.agenda_clientes ?? []);
+  const deOutros = new Set(todos.filter((x) => x.does_scheduling && x.id !== p.id).flatMap((x) => x.agenda_clientes ?? []));
+  return ativos.filter((c) => meus.has(c.id) || (!!p.agenda_resto && !deOutros.has(c.id)));
 }
 
 /** Chamado a cada 10 minutos: cria as tarefas das rotinas de hoje, a partir da hora de cada uma. */
