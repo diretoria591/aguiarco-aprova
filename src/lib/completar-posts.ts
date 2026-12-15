@@ -4,6 +4,7 @@ import { currentMonth, monthName, nowHM, todayYMD } from './format';
 import { writerName, type DepoisDesign } from './pedidos-roteiro';
 import { teamMail } from './team-mail';
 import { loadEntregas } from './entregas-server';
+import { soVideos } from './entregas';
 import { proximoDia } from './automaticas';
 import { diaSemana } from './rotinas';
 
@@ -74,7 +75,8 @@ export async function completarPosts(supabase: SupabaseClient, hoje = todayYMD()
   const out: string[] = [];
   for (const r of rows) {
     const meta = r.metaMin ?? 0;
-    if (!meta) continue;
+    // contrato só de vídeos (JAH): falta de Reels não vira pedido de copy + arte de feed
+    if (!meta || soVideos({ meta_posts_min: r.metaMin, meta_posts_max: r.metaMax, meta_videos_min: r.videosMin })) continue;
     const tem = r.delivered + r.inProgress + (aCaminho.get(r.id) ?? 0);
     const falta = meta - tem;
     if (falta <= 0 || ocupado.has(r.id)) continue;

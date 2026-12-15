@@ -2,7 +2,7 @@ import { requireSection } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { countStatuses } from '@/lib/constants';
 import { addMonths, currentMonth, planMonth, todayYMD } from '@/lib/format';
-import { entregaStatus, monthProgress } from '@/lib/entregas';
+import { contaNaMeta, entregaStatus, monthProgress } from '@/lib/entregas';
 import { saudeCliente } from '@/lib/saude-cliente';
 import { writerName } from '@/lib/pedidos-roteiro';
 import type { ActivityLog, Client, PostStatus } from '@/lib/types';
@@ -22,7 +22,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     supabase.from('clients').select('*').order('name'),
     supabase
       .from('posts')
-      .select('client_id,status,sent_at,scheduled_date,post_media(file_url,file_type,order_index)')
+      .select('client_id,status,format,sent_at,scheduled_date,post_media(file_url,file_type,order_index)')
       .order('sent_at', { ascending: false }),
     supabase
       .from('activity_logs')
@@ -43,7 +43,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const nomes = new Map(((profsRes.data ?? []) as { id: string; name: string | null; nickname: string | null }[]).map((p) => [p.id, writerName({ name: p.name || 'Equipe', nickname: p.nickname })]));
   const progress = monthProgress(month, todayYMD());
 
-  type Row = { client_id: string; status: PostStatus; sent_at: string; scheduled_date: string | null; post_media: { file_url: string; file_type: string; order_index: number }[] };
+  type Row = { client_id: string; status: PostStatus; format: string; sent_at: string; scheduled_date: string | null; post_media: { file_url: string; file_type: string; order_index: number }[] };
   const posts = (postsRes.data ?? []) as Row[];
 
   const clients: ClientCard[] = ((clientsRes.data ?? []) as Client[]).map((c) => {
@@ -60,8 +60,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     const counts = countStatuses(mine);
     // lista de clientes: saúde (só com o que já existe) e dados da ficha
     const pendentes = all.filter((p) => p.status === 'pending');
-    const totalMes = counts.pendente + counts.ajustes + counts.aprovado;
-    const ritmo = entregaStatus({ metaMin: c.meta_posts_min ?? null, metaMax: c.meta_posts_max ?? null, delivered: counts.aprovado, inProgress: counts.pendente + counts.ajustes }, progress);
+    // na meta só entra o que o contrato conta (sem stories; contrato só de vídeos: só Reels)
+    const cm = countStatuses(mine.filter((p) => contaNaMeta(c, p.format)));
+    const totalMes = cm.pendente + cm.ajustes + cm.aprovado;
+    const ritmo = entregaStatus({ metaMin: c.meta_posts_min ?? null, metaMax: c.meta_posts_max ?? null, delivered: cm.aprovado, inProgress: cm.pendente + cm.ajustes }, progress);
     const lista = {
       responsavel: c.strategist_id ? nomes.get(c.strategist_id) ?? '' : '',
       aguardando: pendentes.length,

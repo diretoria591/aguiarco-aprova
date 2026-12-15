@@ -57,3 +57,13 @@ export const STATUS_INFO: Record<EntregaStatus, { label: string; cls: string }> 
 
 export const metaText = (min: number | null, max: number | null) =>
   !min && !max ? '—' : !min ? `até ${max}` : max && max !== min ? `${min} a ${max}` : String(min);
+
+const VIDEO_FMT = new Set(['reels', 'video']);
+/** Stories e destaques são diários: não contam na meta do contrato (que é de feed). */
+const FORA_DA_META_FMT = new Set(['stories', 'destaque']);
+type MetaCli = { meta_posts_min?: number | null; meta_posts_max?: number | null; meta_videos_min?: number | null };
+/** Contrato só de vídeos (ex.: JAH, 12 Reels): total de posts = número de vídeos. */
+export const soVideos = (c: MetaCli) => !!c.meta_videos_min && c.meta_posts_min === c.meta_videos_min && (c.meta_posts_max == null || c.meta_posts_max === c.meta_videos_min);
+/** O conteúdo conta na meta do mês do cliente? */
+export const contaNaMeta = (c: MetaCli, format: string | null | undefined) =>
+  !FORA_DA_META_FMT.has(format ?? '') && (!soVideos(c) || VIDEO_FMT.has(format ?? ''));
