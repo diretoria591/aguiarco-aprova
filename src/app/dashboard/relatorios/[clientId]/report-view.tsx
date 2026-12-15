@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { TYPES } from '@/lib/constants';
 import { addMonths, fmtDate, fmtDay, monthLabel } from '@/lib/format';
 import {
   METRICS, variacao, coverOf, fmtHours, formatLabel, reportStats, type MetricKey, type PostMark, type Relatorio, type ReportPost,
 } from '@/lib/relatorio';
+import { gerarRelatorioPdf } from '@/lib/relatorio-pdf';
 import { Icon } from '@/components/icon';
 import { Mono, useUI } from '@/components/ui';
 import { useMe } from '@/components/admin/me';
@@ -41,6 +42,8 @@ export function ReportView({ client, month, posts, report, prevMetrics, error }:
   const [status, setStatus] = useState(report?.status ?? 'rascunho');
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [making, setMaking] = useState(false);
+  const articleRef = useRef<HTMLElement>(null);
   const label = monthLabel(month);
   const shown = posts.filter((p) => p.status === 'approved');
   const filledMetrics = METRICS.filter((m) => (metrics[m.key] ?? '').trim());
@@ -90,12 +93,24 @@ export function ReportView({ client, month, posts, report, prevMetrics, error }:
     }
   }
 
+  /** Salva o que mudou e baixa o PDF (gerado aqui mesmo, também no celular). Se falhar, abre a impressão. */
   async function pdf() {
     if (dirty && !(await save())) return;
-    const prev = document.title;
-    document.title = `Relatório ${client.name} · ${label}`;
-    window.print();
-    document.title = prev;
+    const name = `Relatório ${client.name} · ${label}`;
+    if (!articleRef.current) return;
+    setMaking(true);
+    try {
+      await gerarRelatorioPdf(articleRef.current, `${name.replace(/[\\/:*?"<>|]/g, '-')}.pdf`);
+      toast('PDF do relatório baixado');
+    } catch (e) {
+      toast(`Não deu para gerar o PDF (${e instanceof Error ? e.message : 'erro'}). Abrindo a impressão: escolha “Salvar como PDF”.`, 'err');
+      const prev = document.title;
+      document.title = name;
+      window.print();
+      document.title = prev;
+    } finally {
+      setMaking(false);
+    }
   }
 
   const setText = (k: keyof Texts) => (v: string) => { setTexts((t) => ({ ...t, [k]: v })); setDirty(true); };
@@ -120,7 +135,7 @@ export function ReportView({ client, month, posts, report, prevMetrics, error }:
         {status === 'pronto'
           ? <button className="btn line sm" disabled={busy} onClick={() => save('rascunho')}>Voltar para rascunho</button>
           : <button className="btn line sm" disabled={busy} onClick={() => save('pronto')}><Icon name="check" />Marcar como pronto</button>}
-        <button className="btn sm" disabled={busy} onClick={pdf}><Icon name="download" />Baixar PDF</button>
+        <button className="btn sm" disabled={busy || making} onClick={pdf}><Icon name="download" />{making ? 'Gerando PDF…' : 'Baixar PDF'}</button>
       </div>
       <SlidesNote report={report} status={status} onRedo={async () => {
         const { error: err } = await createClient().from('relatorios').update({ slides_url: '', slides_at: null })
@@ -129,11 +144,11 @@ export function ReportView({ client, month, posts, report, prevMetrics, error }:
       }} />
       {error && <div className="card empty no-print" style={{ marginBottom: 16 }}><p style={{ margin: 0 }}>Algo não carregou: {error}</p></div>}
       <p className="small muted no-print" style={{ margin: '0 0 16px', maxWidth: 820 }}>
-        Edite os textos e os números direto na página. No PDF, campos vazios não aparecem. Para salvar o PDF, escolha
-        &quot;Salvar como PDF&quot; na janela de impressão.
+        Edite os textos e os números direto na página. Depois, toque em <b>Baixar PDF</b>: o arquivo sai pronto para
+        enviar ao cliente, também pelo celular. No PDF, campos vazios não aparecem.
       </p>
 
-      <article className="rp">
+      <article className="rp" ref={articleRef}>
         <header className="rp-cover">
           <div className="rp-brand">Aguiar<b>&amp;co</b><span>Relatório mensal</span></div>
           <div className="rp-client">
@@ -289,6 +304,9 @@ function SlidesNote({ report, status, onRedo }: { report: Relatorio | null; stat
         <Icon name="layers" />
         <span className="small" style={{ flex: 1 }}>Apresentação editável (Google Slides) gerada a partir deste relatório.</span>
         <a className="btn sm" href={report.slides_url} target="_blank" rel="noopener noreferrer"><Icon name="ext" />Abrir apresentação</a>
+        {slidesPdf(report.slides_url) && (
+          <a className="btn line sm" href={slidesPdf(report.slides_url)!} target="_blank" rel="noopener noreferrer"><Icon name="download" />PDF da apresentação</a>
+        )}
         <button className="btn line sm" onClick={onRedo}>Gerar de novo</button>
       </div>
     );
@@ -300,6 +318,12 @@ function SlidesNote({ report, status, onRedo }: { report: Relatorio | null; stat
         : 'Ao marcar como pronto, a apresentação editável (Google Slides) é gerada até o fim do dia e chega por e-mail.'}
     </p>
   );
+}
+
+/** Link que baixa a apresentação do Google Slides em PDF (precisa estar logado no Google com acesso a ela). */
+function slidesPdf(url: string) {
+  const id = url.match(/\/presentation\/d\/([\w-]+)/)?.[1];
+  return id ? `https://docs.google.com/presentation/d/${id}/export/pdf` : null;
 }
 
 /** Abre o Google Agenda com a reunião de planejamento já preenchida. */

@@ -731,6 +731,18 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
   .rp-grid{grid-template-columns:1fr 1fr} .rp-mini{grid-template-columns:repeat(3,1fr)}
   .rp-cover,.rp-sec{padding-left:18px;padding-right:18px} .rp-chips{padding:14px 18px 0}
 }
+/* Cópia do relatório para gerar o PDF (fora da tela, sempre no layout de computador) */
+.rp.rp-pdf{position:fixed;left:-10000px;top:0;max-width:none;border:0;border-radius:0;box-shadow:none;overflow:visible}
+.rp-pdf .no-print,.rp-pdf .print-hide{display:none !important}
+.rp-pdf .print-only{display:block !important}
+.rp-pdf .rp-kpis{grid-template-columns:repeat(4,1fr) !important}
+.rp-pdf .rp-kpi{border-right:1px solid var(--line) !important;border-bottom:0 !important}
+.rp-pdf .rp-kpi:last-child{border-right:0 !important}
+.rp-pdf .rp-metrics{grid-template-columns:repeat(4,1fr) !important}
+.rp-pdf .rp-grid{grid-template-columns:repeat(3,1fr) !important}
+.rp-pdf .rp-mini{grid-template-columns:repeat(5,1fr) !important}
+.rp-pdf .rp-cover,.rp-pdf .rp-sec{padding-left:32px !important;padding-right:32px !important}
+.rp-pdf .rp-chips{padding:14px 32px 0 !important}
 @media print{
   @page{size:A4;margin:12mm}
   html,body{background:#fff !important}
