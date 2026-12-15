@@ -133,7 +133,7 @@ export function DashboardHome({ clients, recent, error, month, now }: { clients:
                   {c.client_type !== 'pontual' && (monthTotal(c.counts) > 0 || c.meta_posts_min) ? (
                     <div className="small muted" style={{ margin: '-4px 0 8px' }}>
                       {monthTotal(c.counts)} conteúdo{monthTotal(c.counts) === 1 ? '' : 's'} em {mes}
-                      {c.meta_posts_min ? <> · meta {c.meta_posts_min}{c.meta_posts_max && c.meta_posts_max !== c.meta_posts_min ? ` a ${c.meta_posts_max}` : ''}</> : null}
+                      {c.meta_posts_min ? <> · {c.lista?.totalMes ?? 0} na meta de {c.meta_posts_min}{c.meta_posts_max && c.meta_posts_max !== c.meta_posts_min ? ` a ${c.meta_posts_max}` : ''}</> : null}
                     </div>
                   ) : null}
                   {c.openBefore > 0 && (

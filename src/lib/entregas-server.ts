@@ -1,12 +1,10 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { todayYMD } from './format';
-import { entregaStatus, monthProgress, type EntregaRow } from './entregas';
+import { contaNaMeta, entregaStatus, monthProgress, type EntregaRow } from './entregas';
 import { monthRange, reportMonth } from './relatorio';
 
 const VIDEO = new Set(['reels', 'video']);
-/** Stories e destaques são diários: não contam na meta do contrato (que é de feed). */
-const FORA_DA_META = new Set(['stories', 'destaque']);
 const ORDER = { atrasado: 0, atencao: 1, acima: 2, em_dia: 3, sem_meta: 4 } as const;
 
 type C = {
@@ -33,11 +31,9 @@ export async function loadEntregas(supabase: SupabaseClient, supervisorId: strin
   const error = clientsRes.error ?? postsRes.error ?? extRes.error;
   const names = new Map(((profRes.data ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
 
-  // contrato só de vídeos (ex.: JAH, 12 Reels): meta de posts = meta de vídeos, então só Reels/vídeos contam
-  const soVideos = new Set(((clientsRes.data ?? []) as C[])
-    .filter((c) => c.meta_videos_min && c.meta_posts_min === c.meta_videos_min && (c.meta_posts_max == null || c.meta_posts_max === c.meta_videos_min))
-    .map((c) => c.id));
-  const conta = (clientId: string, format: string) => !FORA_DA_META.has(format) && (!soVideos.has(clientId) || VIDEO.has(format));
+  const cli = new Map(((clientsRes.data ?? []) as C[]).map((c) => [c.id, c]));
+  // stories/destaques não contam; contrato só de vídeos (JAH) conta só Reels
+  const conta = (clientId: string, format: string) => contaNaMeta(cli.get(clientId) ?? {}, format);
   const acc = new Map<string, { delivered: number; videos: number; inProgress: number }>();
   const add = (id: string) => acc.get(id) ?? acc.set(id, { delivered: 0, videos: 0, inProgress: 0 }).get(id)!;
   for (const p of (postsRes.data ?? []) as { client_id: string; status: string; format: string; scheduled_date: string | null; sent_at: string }[]) {
