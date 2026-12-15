@@ -1,7 +1,7 @@
 /* Rotinas: tarefas que o Aprova cria sozinho (repost diário, overview semanal, destaques a cada 15 dias, Drive e sazonais dia sim, dia não, TikTok a cada 10 dias úteis). Sem banco. */
 import { addDays } from './alteracoes';
 
-export type RotinaTipo = 'repost' | 'overview' | 'destaques' | 'drive' | 'sazonais' | 'material' | 'tiktok' | 'tiktok_drive' | 'comentarios' | 'comentarios_2' | 'marcacoes';
+export type RotinaTipo = 'repost' | 'overview' | 'destaques' | 'drive' | 'sazonais' | 'material' | 'material_direcionar' | 'tiktok' | 'tiktok_drive' | 'comentarios' | 'comentarios_2' | 'marcacoes';
 export type RotinaFreq = 'diaria' | 'semanal' | 'quinzenal' | 'dias_uteis';
 export type Rotina = {
   id: string; tipo: RotinaTipo; profile_id: string; freq: RotinaFreq;
@@ -114,6 +114,17 @@ export function textoRotina(r: Pick<Rotina, 'tipo' | 'hora' | 'aviso'>, o: { pes
         `Oi, ${o.pessoa}! Toda segunda, no começo do expediente, pergunte para ${o.cliente ?? 'o cliente'} como foi o fim de semana e se tem material novo (vídeo, foto) da semana passada ou do fim de semana, para entrar na nossa grade de conteúdos.`,
         'A mensagem está pronta logo abaixo (dá para mudar antes). Toque em "Enviar no WhatsApp" e, depois de mandar, clique em Feito.',
         'Se o cliente mandar material, coloque na pasta do Drive dele e avise a Renata.',
+      ].join('\n\n'),
+    };
+  }
+  if (r.tipo === 'material_direcionar') {
+    return {
+      titulo: `Direcionar o material novo da semana · ${o.clientes.join(', ')}`,
+      descricao: [
+        `Oi, ${o.pessoa}! Ontem (segunda) você perguntou aos clientes se tinham material novo. Hoje é o dia de transformar o que eles mandaram em conteúdo, para nada se perder.`,
+        `Clientes:\n${lista(o.clientes)}`,
+        'O que fazer, em cada cliente que mandou material:\n1. Veja o que chegou (fotos, vídeos, novidades do fim de semana). Ex.: a Vivi mandou material novo; a Ellen foi a uma festa e foi maquiada pelo Pedro.\n2. Se você consegue montar (stories, post simples, legenda), monte você mesma e direcione a arte para a Carol.\n3. Se precisa de roteiro ou copy mais elaborada, direcione para a Renata. Se a Renata estiver com muita demanda, passe para a Carol.\n4. Salve o material na pasta do Drive do cliente.',
+        'Anote na conversa desta demanda o que chegou de cada cliente e para quem foi. Se nenhum cliente mandou nada, escreva "Nada novo" e clique em Feito.',
       ].join('\n\n'),
     };
   }
