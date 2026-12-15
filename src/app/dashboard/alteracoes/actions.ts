@@ -410,7 +410,7 @@ export async function listDoers(): Promise<Doer[]> {
 
 /** Pedir a alteração para a editora de vídeos (Letícia): entra no painel de edição dela com a tarja "Foi pedida alteração".
  *  Quando ela entrega, quem pediu recebe "Subir alteração" com o link para subir a versão nova no post. */
-export async function pedirAlteracaoEditora(input: { postId: string; editoraId: string; due: string; note?: string }): Promise<Result> {
+export async function pedirAlteracaoEditora(input: { postId: string; editoraId: string; due: string; note?: string; editadoPorEla?: boolean }): Promise<Result> {
   const u = await me();
   if (!u?.reviewer) return { ok: false, error: 'Só a Kim e o João encaminham alterações.' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.due ?? '')) return { ok: false, error: 'Escolha o prazo.' };
@@ -439,15 +439,17 @@ export async function pedirAlteracaoEditora(input: { postId: string; editoraId: 
 
   // vídeo que ela mesma editou: reabre o pedido dela. Alteração nunca conta como edição paga (ver editora_pedido_status)
   const { data: dela } = await supabase.from('editora_pedidos').select('id, alteracao_n').eq('editora_id', ed.id).eq('post_id', input.postId).eq('status', 'entregue').maybeSingle();
+  // a editora só faz alteração em vídeo que ela editou: quem pede confirma; se o sistema não sabe, ela confirma no painel
+  if (!dela && !input.editadoPorEla) return { ok: false, error: `A ${String(ed.nome).split(' ')[0]} só faz alteração nos vídeos que ela editou. Escolha outra pessoa da equipe.` };
   const campos = {
     status: 'pedido', prazo: input.due, entregue_em: null, alteracao_pedido: texto, alteracao_em: now, alteracao_por: u.name,
     alteracao_post_id: input.postId, criado_por: u.id, criado_por_nome: u.name, updated_at: now,
   };
   const { error } = dela
-    ? await supabase.from('editora_pedidos').update({ ...campos, alteracao_n: (dela.alteracao_n ?? 0) + 1 }).eq('id', dela.id)
+    ? await supabase.from('editora_pedidos').update({ ...campos, autoria: 'ok', alteracao_n: (dela.alteracao_n ?? 0) + 1 }).eq('id', dela.id)
     : await supabase.from('editora_pedidos').insert({
       ...campos, editora_id: ed.id, cliente, client_id: post.client_id, titulo: `Alteração · ${post.title}`.slice(0, 200),
-      briefing: `Alteração no post "${post.title}"${cliente ? ` de ${cliente}` : ''}. O vídeo atual está no link do material.`, material_link: video?.file_url ?? '', alteracao_n: 1,
+      autoria: 'pendente', briefing: `Alteração no post "${post.title}"${cliente ? ` de ${cliente}` : ''}. O vídeo atual está no link do material.`, material_link: video?.file_url ?? '', alteracao_n: 1,
     });
   if (error) return { ok: false, error: error.message };
   if (dela) await supabase.from('tarefas').update({ status: 'cancelado', updated_at: now }).eq('editora_pedido_id', dela.id).eq('status', 'fazendo');
