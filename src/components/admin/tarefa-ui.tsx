@@ -15,6 +15,7 @@ import { safePath, uploadFile } from '@/lib/upload';
 import { diasUteis } from '@/lib/rotinas';
 import { MAX_UPLOAD_MB } from '@/lib/constants';
 import { PedirEdicao, type Editora } from '@/components/admin/edicoes-ui';
+import { pedirAlteracaoEdicao } from '@/app/dashboard/demandas/edicoes-actions';
 import { EnviarDesign } from '@/components/admin/design-ui';
 import { UploadForm } from '@/components/admin/upload-form';
 import type { Designer } from '@/lib/design';
@@ -34,6 +35,8 @@ export type Tarefa = {
   /** 'direcionar_edicao': botões para pedir a edição; 'enviar_cliente': enviar o vídeo para o cliente aprovar */
   acao?: string | null;
   link?: string | null;
+  /** vídeo que veio de um pedido de edição (Letícia): dá para pedir alteração para ela */
+  editora_pedido_id?: string | null;
   /** o que foi feito (escrito ao concluir) */
   resultado?: string | null;
   /** legenda e capa feitas pela social (vídeo para enviar ao cliente) */
@@ -225,6 +228,22 @@ function EnviarCliente({ t, ctx, today, temCliente, onEnviar }: { t: Tarefa; ctx
   const [quem, setQuem] = useState(socials[0]?.id ?? '');
   const [prazo, setPrazo] = useState(diasUteis(today, 1));
   const [obs, setObs] = useState('');
+  // pedir alteração para a editora: o pedido volta para o painel dela e esta demanda sai (vem outra quando ela reentregar)
+  const editora = ctx?.editora ? ctx.editora.nome.split(' ')[0] : 'editora';
+  const [alt, setAlt] = useState(false);
+  const [altTexto, setAltTexto] = useState('');
+  const [altPrazo, setAltPrazo] = useState(diasUteis(today, 1));
+  async function pedirAlt() {
+    if (!t.editora_pedido_id) return;
+    if (!altTexto.trim()) return toast('Escreva o que precisa alterar.', 'err');
+    setBusy(true);
+    const r = await pedirAlteracaoEdicao(t.editora_pedido_id, altTexto, altPrazo);
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast(`Alteração pedida. Voltou para a ${editora} editar; quando ela reentregar, você recebe de novo.`);
+    setAlt(false); setAltTexto('');
+    router.refresh();
+  }
   async function ligar(id: string) {
     if (!id) return;
     setBusy(true);
@@ -278,7 +297,18 @@ function EnviarCliente({ t, ctx, today, temCliente, onEnviar }: { t: Tarefa; ctx
           {t.legenda && <p className="small" style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{t.legenda}</p>}
         </div>
       )}
-      {passar ? (
+      {alt ? (
+        <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
+          <b className="small">Pedir alteração para a {editora}</b>
+          <textarea className="textarea" rows={3} value={altTexto} autoFocus onChange={(e) => setAltTexto(e.target.value)} placeholder="O que precisa mudar no vídeo? Ex.: cortar o começo, trocar a música…" />
+          <label className="small">Prazo <input className="input" type="date" value={altPrazo} min={today} onChange={(e) => setAltPrazo(e.target.value)} /></label>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn sm" disabled={busy} onClick={pedirAlt}><Icon name="send" />{busy ? 'Enviando…' : `Pedir para a ${editora}`}</button>
+            <button className="btn sm ghost" disabled={busy} onClick={() => setAlt(false)}>Voltar</button>
+          </div>
+          <span className="small muted">O vídeo volta para o painel dela com a tarja “Foi pedida alteração”. A alteração não conta como edição nova.</span>
+        </div>
+      ) : passar ? (
         <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
           <b className="small">Passar para a social fazer a legenda e a capa</b>
           {socials.length ? (
@@ -296,6 +326,7 @@ function EnviarCliente({ t, ctx, today, temCliente, onEnviar }: { t: Tarefa; ctx
       ) : (
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           {temCliente && <button className="btn sm" onClick={onEnviar}><Icon name="upload" />Enviar para o cliente aprovar</button>}
+          {t.editora_pedido_id && <button className="btn sm line" onClick={() => setAlt(true)}><Icon name="pen" />Pedir alteração para a {editora}</button>}
           {!!socials.length && <button className="btn sm line" onClick={() => setPassar(true)}><Icon name="pen" />{t.social ? 'Pedir de novo legenda e capa' : 'Passar para a social (legenda e capa)'}</button>}
           {!(t.social && !t.social.feito) && <button className="btn sm ghost" disabled={busy} onClick={semEnviar}>Concluir sem enviar</button>}
         </div>
