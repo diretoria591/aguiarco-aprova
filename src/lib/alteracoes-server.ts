@@ -6,7 +6,27 @@ import { publishDateOf, type Alteracao, type Doer } from './alteracoes';
 export type AltPost = Post & { publish_at?: string | null };
 export type AltRow = Alteracao & { posts: AltPost; clients: Client };
 /** Pedido que ainda não foi encaminhado: do cliente ou da equipe (antes de enviar, `internal`). */
-export type Pedido = { post: AltPost; client: Client; ask: Comment | null; publish: string | null; internal: boolean };
+export type Pedido = { post: AltPost; client: Client; ask: Comment | null; publish: string | null; internal: boolean; editora?: EditoraAlt | null };
+/** Alteração pedida para a editora de vídeos (ainda não entregue). */
+export type EditoraAlt = { nome: string; prazo: string | null; status: string };
+export type Editora = { id: string; nome: string };
+
+export async function loadEditoras(supabase: SupabaseClient): Promise<Editora[]> {
+  const { data } = await supabase.from('editoras').select('id, nome').order('nome');
+  return (data ?? []) as Editora[];
+}
+
+/** Posts com alteração aberta na editora de vídeos: post_id → quem e o prazo. */
+async function editoraAbertas(supabase: SupabaseClient) {
+  const { data } = await supabase.from('editora_pedidos').select('alteracao_post_id, prazo, status, editoras(nome)')
+    .not('alteracao_post_id', 'is', null).neq('status', 'entregue');
+  const m = new Map<string, EditoraAlt>();
+  for (const r of (data ?? []) as { alteracao_post_id: string; prazo: string | null; status: string; editoras: { nome: string } | { nome: string }[] | null }[]) {
+    const e = Array.isArray(r.editoras) ? r.editoras[0] : r.editoras;
+    m.set(r.alteracao_post_id, { nome: e?.nome ?? 'Editora', prazo: r.prazo, status: r.status });
+  }
+  return m;
+}
 
 /** Pedido feito pela equipe ao cadastrar o material, no formato de um comentário. */
 const internalAsk = (p: Post): Comment | null => (p.internal_request ? {
@@ -29,9 +49,10 @@ const ALT_SELECT = '*, alteracao_etapas(*), alteracao_media(*), posts(*, post_me
 
 /** Pedidos para encaminhar + alterações abertas (com a equipe e para revisar). */
 export async function loadBoard(supabase: SupabaseClient) {
-  const [{ data: posts, error: e1 }, { data: alts, error: e2 }] = await Promise.all([
+  const [{ data: posts, error: e1 }, { data: alts, error: e2 }, comEditora] = await Promise.all([
     supabase.from('posts').select('*, post_media(*), comments(*), clients(*)').in('status', ['adjustment_requested', 'interno']).order('decided_at', { ascending: false }),
     supabase.from('alteracoes').select(ALT_SELECT).in('status', ['fazendo', 'revisao']).order('created_at'),
+    editoraAbertas(supabase),
   ]);
   const open = (alts ?? []) as AltRow[];
   const busy = new Set(open.map((a) => a.post_id));
@@ -39,7 +60,7 @@ export async function loadBoard(supabase: SupabaseClient) {
     .filter((p) => !busy.has(p.id))
     .map(({ clients, ...p }) => {
       const internal = p.status === 'interno';
-      return { post: p as AltPost, client: clients, ask: internal ? internalAsk(p) : lastAsk(p), publish: publishDateOf(p), internal };
+      return { post: p as AltPost, client: clients, ask: internal ? internalAsk(p) : lastAsk(p), publish: publishDateOf(p), internal, editora: comEditora.get(p.id) ?? null };
     });
   return {
     pedidos,
@@ -77,16 +98,18 @@ export async function loadAltCounts(supabase: SupabaseClient, profileId: string,
     const lista = toList(data);
     return { encaminhar: 0, revisar: 0, minhas: lista.length, lista };
   }
-  const [m, posts, open, rev] = await Promise.all([
+  const [m, posts, open, rev, comEditora] = await Promise.all([
     mineQ,
     supabase.from('posts').select('id').in('status', ['adjustment_requested', 'interno']),
     supabase.from('alteracoes').select('post_id').in('status', ['fazendo', 'revisao']),
     supabase.from('alteracoes').select('id', { count: 'exact', head: true }).eq('status', 'revisao'),
+    editoraAbertas(supabase),
   ]);
   const busy = new Set((open.data ?? []).map((a) => a.post_id as string));
   const lista = toList(m.data);
   return {
-    encaminhar: (posts.data ?? []).filter((p) => !busy.has(p.id as string)).length,
+    // os que estão com a editora de vídeos já foram encaminhados
+    encaminhar: (posts.data ?? []).filter((p) => !busy.has(p.id as string) && !comEditora.has(p.id as string)).length,
     revisar: rev.count ?? 0,
     minhas: lista.length,
     lista,

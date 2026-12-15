@@ -8,16 +8,19 @@ import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { DayStrip } from '@/components/admin/alteracoes-ui';
 import { addDays, dayLabel, doerName, dueWarnings, worksOn, type Doer, type DueWarning } from '@/lib/alteracoes';
-import { forwardAlteracao } from '@/app/dashboard/alteracoes/actions';
+import { forwardAlteracao, pedirAlteracaoEditora } from '@/app/dashboard/alteracoes/actions';
 import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
 import { cargaParaAlteracao, diaCheio } from '@/lib/carga';
 
 /** Escolher quem faz a alteração (1ª pessoa e, se quiser, a 2ª) e o prazo de cada uma. */
 
-export function ForwardPicker({ postId, publish, doers, today, onDone }: { postId: string; publish: string | null; doers: Doer[]; today: string; onDone?: () => void }) {
+export function ForwardPicker({ postId, publish, doers, editoras = [], today, onDone }: { postId: string; publish: string | null; doers: Doer[]; editoras?: { id: string; nome: string }[]; today: string; onDone?: () => void }) {
   const router = useRouter();
   const { toast } = useUI();
   const [a, setA] = useState<string | null>(null);
+  // editora de vídeos (não é da equipe do Aprova): o pedido vai para o painel de edição dela
+  const [ed, setEd] = useState<{ id: string; nome: string } | null>(null);
+  const [dueEd, setDueEd] = useState('');
   const [b, setB] = useState<string | null>(null);
   const [dueA, setDueA] = useState('');
   const [dueB, setDueB] = useState('');
@@ -40,7 +43,24 @@ export function ForwardPicker({ postId, publish, doers, today, onDone }: { postI
   const cheioB = !!pb && diaCheio(carga, pb.id, dueB);
   const suggest = (d: Doer, after: string) => nextFreeDay(carga, d.id, d.days, after);
 
+  function pickEd(e: { id: string; nome: string }) {
+    setEd(e); setA(null); setB(null); setDueB('');
+    const sug = addDays(today, 2);
+    setDueEd(publish && sug >= publish ? today : sug);
+  }
+  async function goEd() {
+    if (!ed) return;
+    if (!dueEd) return toast('Escolha o prazo.', 'err');
+    setBusy(true);
+    const r = await pedirAlteracaoEditora({ postId, editoraId: ed.id, due: dueEd, note: obs });
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast(`Pedido de alteração enviado para o painel da ${ed.nome.split(' ')[0]}`);
+    router.refresh();
+    onDone?.();
+  }
   function pickA(id: string) {
+    setEd(null);
     const d = doers.find((x) => x.id === id)!;
     const due = suggest(d, today);
     setA(id); setDueA(due); setUrgente(false);
@@ -98,7 +118,19 @@ export function ForwardPicker({ postId, publish, doers, today, onDone }: { postI
               <b>{doerName(d)}{a === d.id ? ' ✓' : ''}</b>{d.job && <span>{d.job}</span>}
             </button>
           ))}
+          {editoras.map((e) => (
+            <button key={e.id} type="button" className={`person${ed?.id === e.id ? ' on' : ''}`} onClick={() => pickEd(e)} aria-pressed={ed?.id === e.id}>
+              <b>{e.nome.split(' ')[0]}{ed?.id === e.id ? ' ✓' : ''}</b><span>Edição de vídeo</span>
+            </button>
+          ))}
         </div>
+        {ed && (
+          <div className="alt-due">
+            <label htmlFor={`due-ed-${postId}`}>Prazo da {ed.nome.split(' ')[0]}</label>
+            <input id={`due-ed-${postId}`} className="input" type="date" value={dueEd} min={today} onChange={(e) => setDueEd(e.target.value)} />
+            {publish && dueEd && dueEd >= publish && <span className="hint">Atenção: o prazo é no dia da publicação ou depois ({dayLabel(publish)}).</span>}
+          </div>
+        )}
         {pa && (
           <div className="alt-due">
             <label htmlFor={`due-a-${postId}`}>Prazo de {doerName(pa)}</label>
@@ -133,6 +165,21 @@ export function ForwardPicker({ postId, publish, doers, today, onDone }: { postI
             </div>
           )}
         </div>
+      )}
+
+      {ed && (
+        <>
+          <div className="field" style={{ margin: 0 }}>
+            <label htmlFor={`obs-ed-${postId}`}>Observação para a {ed.nome.split(' ')[0]} <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
+            <textarea id={`obs-ed-${postId}`} className="textarea" rows={2} value={obs} onChange={(e) => setObs(e.target.value)}
+              placeholder="Ex.: cortar o começo até ela falar “oi, gente” e trocar a música." />
+            <span className="hint">O pedido do cliente já vai junto. Aparece no painel de edição dela.</span>
+          </div>
+          <div className="row">
+            <button type="button" className="btn" disabled={busy} onClick={goEd}><Icon name="play" />Pedir alteração para a {ed.nome.split(' ')[0]}</button>
+            <span className="small muted">Entra no painel de edição dela. Quando ela entregar, você recebe a demanda “Subir alteração” com o link.</span>
+          </div>
+        </>
       )}
 
       {pa && (

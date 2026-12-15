@@ -20,7 +20,8 @@ import { TextoGrifo } from '@/components/texto-grifo';
 
 export type Aba = 'encaminhar' | 'equipe' | 'revisar';
 type AltRow = Alteracao & { posts: Post & { publish_at?: string | null }; clients: Client };
-type Pedido = { post: Post & { publish_at?: string | null }; client: Client; ask: { content: string; author_name: string; created_at: string } | null; publish: string | null; internal?: boolean };
+type Pedido = { post: Post & { publish_at?: string | null }; client: Client; ask: { content: string; author_name: string; created_at: string } | null; publish: string | null; internal?: boolean; editora?: { nome: string; prazo: string | null; status: string } | null };
+type Editora = { id: string; nome: string };
 
 const ABAS: { key: Aba; label: string; hint: string }[] = [
   { key: 'encaminhar', label: 'Para encaminhar', hint: 'Pedidos do cliente (e os da equipe, antes de enviar) esperando você escolher quem faz.' },
@@ -28,8 +29,8 @@ const ABAS: { key: Aba; label: string; hint: string }[] = [
   { key: 'revisar', label: 'Para revisar', hint: 'A equipe terminou: confira e envie ao cliente.' },
 ];
 
-export function AlteracoesView({ aba, cliente, board, doers, today, counts }: {
-  aba: Aba; cliente: string | null; today: string; doers: Doer[];
+export function AlteracoesView({ aba, cliente, board, doers, editoras = [], today, counts }: {
+  aba: Aba; cliente: string | null; today: string; doers: Doer[]; editoras?: Editora[];
   board: { pedidos: Pedido[]; fazendo: AltRow[]; revisao: AltRow[]; error: string | null };
   counts: Record<Aba, number>;
 }) {
@@ -80,7 +81,7 @@ export function AlteracoesView({ aba, cliente, board, doers, today, counts }: {
 
       <div className="alt-list">
         {aba === 'encaminhar' && board.pedidos.filter((p) => p.client.id === current).map((p) => (
-          <PedidoCard key={p.post.id} p={p} doers={doers} today={today} />
+          <PedidoCard key={p.post.id} p={p} doers={doers} editoras={editoras} today={today} />
         ))}
         {aba === 'equipe' && board.fazendo.filter((a) => a.client_id === current).map((a) => (
           <EquipeCard key={a.id} a={a} today={today} />
@@ -133,7 +134,7 @@ function PostHead({ post, status }: { post: Post; status: React.ReactNode }) {
 
 /* ---------- Para encaminhar ---------- */
 
-function PedidoCard({ p, doers, today }: { p: Pedido; doers: Doer[]; today: string }) {
+function PedidoCard({ p, doers, editoras, today }: { p: Pedido; doers: Doer[]; editoras: Editora[]; today: string }) {
   const router = useRouter();
   const { toast, confirm } = useUI();
   const [mine, setMine] = useState(false);
@@ -173,7 +174,7 @@ function PedidoCard({ p, doers, today }: { p: Pedido; doers: Doer[]; today: stri
       <div className="alt-row">
         <CoverThumb post={p.post} />
         <div className="alt-body">
-          <PostHead post={p.post} status={p.internal ? <span className="status ajustes">Pedido da equipe · o cliente não vê</span> : <span className="status pendente">Escolher quem faz</span>} />
+          <PostHead post={p.post} status={p.editora ? <span className="status ajustes">Com a {p.editora.nome.split(' ')[0]} · edição</span> : p.internal ? <span className="status ajustes">Pedido da equipe · o cliente não vê</span> : <span className="status pendente">Escolher quem faz</span>} />
           <div className="small muted">
             {p.ask ? <>Pedido {fmtDate(p.ask.created_at)} por {p.ask.author_name}</> : p.internal ? <>Cadastrado {fmtDate(p.post.created_at)}</> : null}
             {p.publish ? <> · Publicação <b>{dayLabel(p.publish, true)}</b></> : <> · Sem data de publicação</>}
@@ -197,7 +198,14 @@ function PedidoCard({ p, doers, today }: { p: Pedido; doers: Doer[]; today: stri
               <span className="small muted">Você mesma fez a alteração? Suba a versão nova e escolha: reenviar para o cliente aprovar ou já validar e mandar para agendar.</span>
             </div>
           </>}
-          <ForwardPicker postId={p.post.id} publish={p.publish} doers={doers} today={today} />
+          {p.editora ? (
+            <p className="small muted alt-pick">
+              <Icon name="play" /> Pedido de alteração no painel de edição da <b>{p.editora.nome.split(' ')[0]}</b>
+              {p.editora.prazo ? <> · prazo <b>{dayLabel(p.editora.prazo)}</b></> : null}
+              {p.editora.status === 'editando' ? ' · ela já está editando' : ''}.
+              {' '}Quando ela entregar, você recebe a demanda “Subir alteração” com o link do vídeo.
+            </p>
+          ) : <ForwardPicker postId={p.post.id} publish={p.publish} doers={doers} editoras={editoras} today={today} />}
         </div>
       </div>
       {agendar && (
