@@ -437,7 +437,7 @@ export async function pedirAlteracaoEditora(input: { postId: string; editoraId: 
   const cliente = (post.clients as { name: string } | null)?.name ?? '';
   const now = new Date().toISOString();
 
-  // vídeo que ela mesma editou: reabre o pedido dela (não conta como edição nova)
+  // vídeo que ela mesma editou: reabre o pedido dela. Alteração nunca conta como edição paga (ver editora_pedido_status)
   const { data: dela } = await supabase.from('editora_pedidos').select('id, alteracao_n').eq('editora_id', ed.id).eq('post_id', input.postId).eq('status', 'entregue').maybeSingle();
   const campos = {
     status: 'pedido', prazo: input.due, entregue_em: null, alteracao_pedido: texto, alteracao_em: now, alteracao_por: u.name,
