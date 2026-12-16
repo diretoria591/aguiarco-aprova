@@ -75,7 +75,7 @@ export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, a
           <div><b>⏰ Atrasada: {PONTOS.atrasada}</b>Entregou depois do prazo. <b>✨ Sem retrabalho: +{PONTOS.semRetrabalho} a mais</b>Não voltou para ajuste. O total do mês nunca fica abaixo de zero.</div>
           <div><b>🚫 Não conta</b>Só pontua o que foi entregue e <i>marcado como concluído</i> pela Kim ou pelo João. O que ainda não foi entregue, ou ainda não foi conferido, não conta.</div>
         </div>
-        <p className="small muted" style={{ margin: '10px 0 0' }}>Contam textos, artes, alterações, perfil, planejamento, relatórios e tarefas, pelo mês do prazo. Agendamento e rotinas não contam. Para concorrer ao prêmio, são pelo menos {MIN_ENTREGAS} entregas concluídas no mês.</p>
+        <p className="small muted" style={{ margin: '10px 0 0' }}>Contam textos, artes, alterações, perfil, planejamento, relatórios e tarefas, pelo mês do prazo. Agendamento, rotinas e tarefas de postar (stories, TikTok…) não contam. Demanda que chegou para você já no dia do prazo ou atrasada (alguém passou) tem prazo até o seu próximo dia de entrega. Para concorrer ao prêmio, são pelo menos {MIN_ENTREGAS} entregas concluídas no mês.</p>
         </details>
         {ganhadoras.length > 0 && (
           <div className="rk-gan">
@@ -142,7 +142,7 @@ function ComoFez({ l, itens, meId, onClose }: { l: RankLinha; itens: Detalhe[]; 
           {itens.map((i) => (
             <li key={i.id}>
               <span className="rk-it-t">{i.titulo}{i.retrabalho ? <span className="small muted"> · voltou para ajuste</span> : <span className="small muted"> · sem retrabalho</span>}</span>
-              <span className="small muted" suppressHydrationWarning>prazo {dayLabel(i.due)}{i.entregue ? ` · entregue ${dayLabel(i.entregue)}` : ''}</span>
+              <span className="small muted" suppressHydrationWarning>prazo {dayLabel(i.due)}{i.prazo ? ` · recebeu atrasada, valeu até ${dayLabel(i.prazo)}` : ''}{i.entregue ? ` · entregue ${dayLabel(i.entregue)}` : ''}</span>
               <span className={`status ${SIT[i.sit].cls}`}>{SIT[i.sit].label} · {valor(i) > 0 ? '+' : ''}{valor(i)}</span>
             </li>
           ))}
