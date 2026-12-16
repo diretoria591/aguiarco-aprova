@@ -6,7 +6,11 @@ export const EDICOES_TOKEN_RE = /^[A-Za-z0-9_-]{32,128}$/;
 export type EdicaoEntrega = {
   id: string; cliente: string; video: string; link: string;
   valor: number; entregue_em: string; created_at: string;
+  /** 'captacao' = gravação de conteúdo que ela fez (link = pasta do material); padrão: edição */
+  tipo?: 'edicao' | 'captacao';
 };
+/** Vídeos (e captações) que a editora entregou: para a Kim/João localizarem no quadro. */
+export type VideosEditora = { nome: string; itens: { id: string; cliente: string; video: string; link: string; tipo: string; entregue_em: string }[] };
 export type EdicaoStatus = 'pedido' | 'editando' | 'entregue';
 export type EdicaoPedido = {
   id: string; cliente: string; titulo: string; briefing: string; material_link: string;
@@ -19,7 +23,7 @@ export type EdicaoPedido = {
   /** alteração de post: 'pendente' = ela ainda precisa confirmar que editou o vídeo; 'ok' = confirmado */
   autoria?: string;
 };
-export type EdicoesData = { nome: string; valor: number; envio_direto?: string[]; clientes: string[]; entregas: EdicaoEntrega[]; pedidos?: EdicaoPedido[] };
+export type EdicoesData = { nome: string; valor: number; valor_captacao?: number | null; envio_direto?: string[]; clientes: string[]; entregas: EdicaoEntrega[]; pedidos?: EdicaoPedido[] };
 
 export const EDICAO_STATUS: Record<EdicaoStatus, { label: string; cls: string }> = {
   pedido: { label: 'Na fila', cls: 'pendente' },

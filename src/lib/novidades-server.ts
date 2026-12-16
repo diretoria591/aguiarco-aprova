@@ -120,7 +120,7 @@ export async function loadNovidades(supabase: SupabaseClient, profileId: string,
   const since = new Date(Date.now() - DIAS * 86400e3).toISOString();
   const [me, eds, nums, rels, reus] = await Promise.all([
     supabase.from('profiles').select('novidades_visto_em').eq('id', profileId).maybeSingle(),
-    supabase.from('editora_entregas').select('id, cliente, video, link, created_at, editoras(nome)').gte('created_at', since).order('created_at', { ascending: false }).limit(40),
+    supabase.from('editora_entregas').select('id, cliente, video, link, tipo, created_at, editoras(nome)').gte('created_at', since).order('created_at', { ascending: false }).limit(40),
     supabase.from('relatorios').select('id, client_id, ref_month, metrics_by, metrics_at, clients(name)').gte('metrics_at', since).limit(200),
     supabase.from('relatorios').select('id, client_id, ref_month, reviewed_by, reviewed_at, clients(name)').eq('status', 'pronto').gte('reviewed_at', since).limit(100),
     supabase.from('relatorios').select('id, client_id, ref_month, reuniao_marcada_por, reuniao_marcada_em, clients(name)').gte('reuniao_marcada_em', since).limit(100),
@@ -128,9 +128,9 @@ export async function loadNovidades(supabase: SupabaseClient, profileId: string,
   const items: Novidade[] = [];
   type Cli = { name: string };
 
-  for (const e of (eds.data ?? []) as { id: string; cliente: string; video: string; link: string; created_at: string; editoras: { nome: string } | { nome: string }[] | null }[]) {
+  for (const e of (eds.data ?? []) as { id: string; cliente: string; video: string; link: string; tipo?: string; created_at: string; editoras: { nome: string } | { nome: string }[] | null }[]) {
     const quem = firstName(one(e.editoras)?.nome ?? 'A editora');
-    items.push({ id: `ed-${e.id}`, quando: e.created_at, texto: `${quem} entregou um vídeo: ${e.cliente} · ${e.video}`, href: e.link, externo: true });
+    items.push({ id: `ed-${e.id}`, quando: e.created_at, texto: e.tipo === 'captacao' ? `${quem} registrou uma captação: ${e.cliente}${e.video ? ` · ${e.video}` : ''}` : `${quem} entregou um vídeo: ${e.cliente} · ${e.video}`, href: e.link, externo: true });
   }
 
   // números: a social media preenche vários de uma vez, então junta por pessoa, mês e dia

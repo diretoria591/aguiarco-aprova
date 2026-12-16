@@ -29,7 +29,7 @@ import { dayLabel } from '@/lib/alteracoes';
 import type { AgendarGrupo, RelatorioDemanda } from '@/lib/rotina-server';
 import { fmtDate, monthName, ymdOf } from '@/lib/format';
 import { EdicoesPedidas, PedirEdicao, type Editora } from '@/components/admin/edicoes-ui';
-import type { EdicaoPedido } from '@/lib/edicoes';
+import type { EdicaoPedido, VideosEditora } from '@/lib/edicoes';
 import type { Client } from '@/lib/types';
 import { TarefaItem, type Tarefa, type TarefaCtx } from '@/components/admin/tarefa-ui';
 
@@ -59,7 +59,7 @@ const NOVAS: { key: NovaKey; icon: IconName; title: string; sub: string; reviewe
 ];
 const TEXTO_TIPOS: Record<'texto' | 'roteiro' | 'stories', PedidoTipo[]> = { texto: ['copy', 'legenda', 'texto'], roteiro: ['roteiro'], stories: ['stories'] };
 
-export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe, cores, drives, achou = true, quadro, quadroRows, concluidas, edicoes }: {
+export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer, pedi, nova, novo, conferir, equipe, cores, drives, achou = true, quadro, quadroRows, concluidas, edicoes, videosEditora }: {
   aba: HubAba; abas: HubAba[]; reviewer: boolean; meId: string; today: string; children?: ReactNode;
   /** cor de cada cliente */
   cores?: CoresClientes;
@@ -76,6 +76,8 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
   quadro?: QuadroCard[];
   /** demandas abertas completas do quadro (abrem ao clicar) */
   quadroRows?: DemandaRow[];
+  /** vídeos entregues pela editora (aba dela no quadro, só Kim e João) */
+  videosEditora?: VideosEditora | null;
   /** entregues nos últimos `dias` dias */
   concluidas?: { rows: DemandaRow[]; dias: number; team: { id: string; name: string }[]; error: string | null };
   /** editora de vídeos (Letícia) e os pedidos de edição (só Kim e João) */
@@ -165,7 +167,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
 
       {aba === 'conferir' && conferir && <Conferir c={conferir} today={today} meId={meId} />}
 
-      {aba === 'quadro' && quadro && <Quadro cards={quadro} rows={quadroRows} today={today} cores={cores} equipe={reviewer} meId={meId} />}
+      {aba === 'quadro' && quadro && <Quadro cards={quadro} rows={quadroRows} today={today} cores={cores} equipe={reviewer} meId={meId} videosEditora={videosEditora} />}
 
       {aba === 'concluidas' && concluidas && <Concluidas c={concluidas} reviewer={reviewer} today={today} cores={cores} />}
 

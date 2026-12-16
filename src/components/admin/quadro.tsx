@@ -12,6 +12,10 @@ import { fmtDate } from '@/lib/format';
 import { FEITO_DIAS, type QuadroCard } from '@/lib/quadro';
 import type { CoresClientes } from '@/lib/cliente-cor';
 import { Avatar } from '@/components/admin/foto';
+import type { VideosEditora } from '@/lib/edicoes';
+
+const EDITORA = '__editora';
+const diaMes = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 
 const primeiro = (n: string) => n.trim().split(/\s+/)[0] || n;
 /** chave do cartão ("d:id") → chave da demanda ("design:id") */
@@ -53,12 +57,14 @@ function fimProximaSemana(today: string) {
 /**
  * Quadro da equipe (só leitura), por prazo: vencido, hoje, amanhã, até a próxima semana e depois; com filtro por pessoa.
  */
-export function Quadro({ cards, rows = [], today, cores, equipe = true, meId }: {
+export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, videosEditora }: {
   cards: QuadroCard[]; today: string; cores?: CoresClientes;
   /** demandas abertas completas: abrem ao clicar no cartão */
   rows?: DemandaRow[];
   /** false: quadro só da pessoa (sem escolher quem) */ equipe?: boolean;
   /** quem está vendo: a demanda dela abre pronta para trabalhar */ meId?: string;
+  /** vídeos que a editora (Letícia) entregou: ela não recebe demandas aqui, mas tem a aba dela para localizar os vídeos */
+  videosEditora?: VideosEditora | null;
 }) {
   const router = useRouter();
   const [who, setWho] = useState('');
@@ -102,8 +108,32 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId }: 
         {pessoas.map(([id, nome]) => (
           <button key={id} type="button" className={`chip-opt${who === id ? ' on' : ''}`} onClick={() => setWho(who === id ? '' : id)}>{primeiro(nome)}</button>
         ))}
+        {videosEditora && (
+          <button type="button" className={`chip-opt${who === EDITORA ? ' on' : ''}`} onClick={() => setWho(who === EDITORA ? '' : EDITORA)}>{primeiro(videosEditora.nome)}</button>
+        )}
       </div>}
-      <div className="quadro quadro-prazo">
+      {who === EDITORA && videosEditora ? (
+        <div className="card">
+          <div style={{ padding: '14px 18px 0' }}>
+            <b>Vídeos que a {primeiro(videosEditora.nome)} entregou</b>
+            <div className="small muted">Últimos 90 dias, do mais recente para o mais antigo. Ela não recebe demandas por aqui: os pedidos de edição ficam em “Que eu pedi”.</div>
+          </div>
+          {!videosEditora.itens.length && <p className="small muted" style={{ padding: '10px 18px' }}>Nada entregue nos últimos 90 dias.</p>}
+          <div className="ed-lista">
+            {videosEditora.itens.map((v) => (
+              <div key={v.id} className="ed-item">
+                <div className="ed-info">
+                  <b>{v.cliente}</b>{v.tipo === 'captacao' && <span className="role-tag">Captação</span>}
+                  <div className="muted small">{diaMes(v.entregue_em)}{v.video ? ` · ${v.video}` : ''}</div>
+                </div>
+                <div className="ed-acoes">
+                  <a className="btn sm line" href={v.link} target="_blank" rel="noreferrer"><Icon name={v.tipo === 'captacao' ? 'ext' : 'play'} />{v.tipo === 'captacao' ? 'Abrir pasta' : 'Ver vídeo'}</a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : <div className="quadro quadro-prazo">
         {cols.map((col) => {
           const list = col.list;
           return (
@@ -146,8 +176,8 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId }: 
             </section>
           );
         })}
-      </div>
-      {(fora.revisao > 0 || fora.feito > 0) && (
+      </div>}
+      {who !== EDITORA && (fora.revisao > 0 || fora.feito > 0) && (
         <p className="small muted" style={{ margin: '12px 2px 0' }}>
           {[fora.revisao && `${fora.revisao} em revisão`, fora.feito && `${fora.feito} feita${fora.feito === 1 ? '' : 's'} nos últimos ${FEITO_DIAS} dias`].filter(Boolean).join(' · ')}
         </p>
