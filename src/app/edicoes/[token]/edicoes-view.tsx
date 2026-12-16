@@ -86,7 +86,9 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
   const [linkPedido, setLinkPedido] = useState('');
   const [verEntregues, setVerEntregues] = useState(false);
   const pedidos = data.pedidos ?? [];
-  const abertos = pedidos.filter((p) => p.status !== 'entregue');
+  // para fazer: por urgência (prazo mais próximo primeiro; atrasados no topo; sem prazo no fim)
+  const abertos = pedidos.filter((p) => p.status !== 'entregue')
+    .sort((a, b) => (a.prazo ?? '9999').localeCompare(b.prazo ?? '9999') || a.created_at.localeCompare(b.created_at));
   // entregues: o mais recente primeiro
   const feitos = pedidos.filter((p) => p.status === 'entregue').sort((a, b) => (b.entregue_em ?? '').localeCompare(a.entregue_em ?? ''));
   const hoje = todayYMD();
