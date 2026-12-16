@@ -138,7 +138,7 @@ export async function fecharRanking(supabase: SupabaseClient) {
     tag: 'RANKING', subject: p.id === g.id ? `Você ganhou o ranking de ${nomeMes}! 🏆` : `Ranking de ${nomeMes}: a ganhadora é a ${g.nome}`,
     lead: p.id === g.id ? `Parabéns! Você foi a que mais se destacou em ${nomeMes}: foi quem mais pontuou: entregou no prazo (e antes!) e sem retrabalho. O presente vem com todo carinho da Kim. 🎁`
       : `O ranking de ${nomeMes} fechou e a ganhadora é a ${g.nome}. O ranking de ${mesNome(hoje.slice(0, 7))} já começou: bora!`,
-    extra: lista, button: 'Abrir o ranking', path: '/dashboard/ranking', foot: 'No ranking: antes do prazo +15, no dia +10, atrasada −5 e sem retrabalho +5 a mais (só o que foi concluído).', key: `ranking-${mes}-${p.id}`,
+    extra: lista, button: 'Abrir o ranking', path: '/dashboard/ranking', foot: 'No ranking: antes do prazo +15, no dia +10, atrasada −5 e sem retrabalho +5 a mais (só o que foi concluído). O mês fecha no último dia: entrega feita a partir do dia 1º não conta para o mês anterior.', key: `ranking-${mes}-${p.id}`,
   }).catch(() => null)));
   return `${mes}: ${g?.nome ?? 'sem ganhadora'}`;
 }

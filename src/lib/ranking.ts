@@ -5,7 +5,9 @@
  * O total do mês não fica abaixo de zero.
  * O que está aberto (no prazo ou atrasado) e o que foi entregue mas ainda espera conferir não aparece e não pontua.
  * Demanda que a pessoa recebeu no dia do prazo ou depois (passada por alguém, já atrasada) tem prazo até o próximo dia de entrega dela.
- * Conta a demanda no mês do prazo. Agendamento, rotinas e tarefas de postar (stories, TikTok…) não contam. Dia 5 fecha o mês anterior e sai a ganhadora.
+ * Conta a demanda no mês do prazo. Agendamento, rotinas e tarefas de postar (stories, TikTok…) não contam.
+ * O mês fecha no último dia: o que for entregue a partir do dia 1º do mês seguinte não pontua mais (nem lá, nem cá).
+ * A conferência da Kim/João pode sair depois (até o dia 5), mas a entrega precisa ser do mês. Dia 5 sai a ganhadora.
  */
 /** Mínimo de entregas concluídas no mês para concorrer ao prêmio. */
 export const MIN_ENTREGAS = 5;
@@ -35,8 +37,13 @@ export type RankLinha = {
 const situacao = (i: RankItem): 'antes' | 'prazo' | 'atrasada' =>
   i.prazo ? (i.entregue! <= i.prazo ? 'prazo' : 'atrasada') : i.entregue! < i.due ? 'antes' : i.entregue === i.due ? 'prazo' : 'atrasada';
 
-/** Só o que já pontua: entregue e concluído, com prazo no mês. */
-const pontuam = (itens: RankItem[], id: string, mes: string) => itens.filter((i) => i.profile_id === id && i.due.slice(0, 7) === mes && !!i.entregue && !i.conferir);
+/** Último dia do mês ("2026-12" → "2026-12-31"). */
+export const fimDoMes = (mes: string) => `${mes}-${String(new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`;
+/** Só o que já pontua: entregue (até o último dia do mês) e concluído, com prazo no mês. */
+const pontuam = (itens: RankItem[], id: string, mes: string) => {
+  const fim = fimDoMes(mes);
+  return itens.filter((i) => i.profile_id === id && i.due.slice(0, 7) === mes && !!i.entregue && i.entregue <= fim && !i.conferir);
+};
 
 export function calcular(pessoas: RankPessoa[], itens: RankItem[], mes: string, _hoje?: string): RankLinha[] {
   const linhas = pessoas.map((p): RankLinha => {

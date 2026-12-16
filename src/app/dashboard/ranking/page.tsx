@@ -27,7 +27,7 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
   // a Kim, quem revisa (João) e as participantes
   const pode = v.real.owner || v.view.sections.includes('alteracoes') || pessoas.some((p) => p.id === v.view.id);
   if (!pode) redirect('/dashboard/demandas');
-  // mês fechado: conta como estava no dia 5 (o que ficou aberto conta como atrasado)
+  // mês fechado: só conta o que foi entregue até o último dia do mês (a conferência pode sair até o dia 5)
   const hoje = mes < atual ? `${addMonths(mes, 1)}-05` : todayYMD();
   const linhas = calcular(pessoas, itens, mes, hoje);
   const detalhes: Record<string, Detalhe[]> = Object.fromEntries(pessoas.map((p) => [p.id, detalhar(p, itens, mes, hoje)]));
