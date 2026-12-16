@@ -3,7 +3,7 @@
 import { Linkify } from '@/components/linkify';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { RoteirosLive } from '@/components/admin/roteiros-live';
@@ -107,13 +107,19 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
   const [busy, setBusy] = useState(false);
   const set = (i: number, patch: Partial<RoteiroItem>) => setItens((all) => all.map((x, k) => (k === i ? { ...x, ...patch } : x)));
   const total = filledItems(itens).length || (p.doc_url ? 1 : 0);
+  // esteira: a arte já foi para a designer quando o texto foi entregue → aqui é só conferir o texto
+  const comArte = !!p.depois?.design_id;
+  useEffect(() => {
+    if (comArte) designsDoPedido(p.id).then(setDesigns, () => setDesigns([]));
+  }, [comArte, p.id]);
+  const arte = designs[0] ?? (comArte && p.depois ? { id: p.depois.design_id!, designer: p.depois.designer_name, status: 'aguardando', due: p.depois.due_date } : null);
 
   async function done() {
     setBusy(true);
     const r = await concluirPedido({ id: p.id, itens });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
-    toast('Marcado como recebido');
+    toast(comArte && arte ? `Conferido. A arte segue com ${arte.designer}.` : 'Marcado como recebido');
     router.refresh();
   }
   async function send() {
@@ -190,6 +196,12 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
             <TextoGrifo value={back} onChange={setBack} autoFocus />
           </div>
         )}
+        {comArte && arte && back === null && (
+          <div className="alt-hand">
+            <b><Icon name="check" /> A arte já está com {arte.designer}</b>{arte.due ? ` (prazo ${dayLabel(arte.due, true)})` : ''}. Ela faz a partir deste documento.
+            Aqui é só conferir o texto: clique em <b>Conferido</b> (ou peça ajuste para {p.assignee_name || 'a pessoa'}).
+          </div>
+        )}
         {passar && (
           <div className="alt-ask" style={{ display: 'grid', gap: 10 }}>
             <b>Passar para outra pessoa continuar</b>
@@ -218,6 +230,12 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
             <>
               <button className="btn" disabled={busy || !passar.profileId || !passar.due || !passar.note.trim()} onClick={enviarPassar}><Icon name="send" />Passar para {equipe?.find((w) => w.id === passar.profileId)?.nome ?? 'a pessoa'}</button>
               <button className="btn ghost" onClick={() => setPassar(null)}>Voltar</button>
+            </>
+          ) : back === null && comArte ? (
+            <>
+              <button className="btn" disabled={busy} onClick={done}><Icon name="check" />Conferido</button>
+              <button className="btn line" disabled={busy} onClick={() => setBack('')}>Pedir ajuste</button>
+              <CancelBtn id={p.id} />
             </>
           ) : back === null ? (
             <>
