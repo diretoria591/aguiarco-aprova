@@ -1670,3 +1670,5 @@ mark.grifo{background:#FFE58A;color:inherit;font-weight:600;padding:0 3px;border
 .sc-rep-why{color:var(--late)}
 .pstories-alerta{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;margin:0 0 12px;padding:12px 14px;border-radius:12px;background:#fdecea;border:1px solid #f2c2be;color:#9b2c22;font:inherit;font-size:14px;line-height:1.45;cursor:pointer}
 .pstories-alerta svg{flex:none;width:18px;height:18px;margin-top:1px}
+/* bate-papo da edição: mensagens da editora com um tom diferente */
+.conv-msg.ed-dela{background:var(--sand-3);border-color:var(--sand)}

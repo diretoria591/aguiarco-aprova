@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { EdicaoChat } from './edicao-chat';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/icon';
 import { Linkify } from '@/components/linkify';
@@ -100,6 +101,11 @@ export function EdicoesPedidas({ editora, pedidos, today }: { editora: Editora; 
   const { toast, confirm } = useUI();
   const nome = firstName(editora.nome);
   const [verEntregues, setVerEntregues] = useState(false);
+  // veio do aviso de mensagem (?conversa=edicao:<id>) de um vídeo já entregue: abre a aba Entregues
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get('conversa') ?? '';
+    if (c.startsWith('edicao:') && pedidos.some((p) => p.id === c.slice(7) && p.status === 'entregue')) setVerEntregues(true);
+  }, [pedidos]);
   const abertos = pedidos.filter((p) => p.status !== 'entregue');
   const entregues = pedidos.filter((p) => p.status === 'entregue');
   const lista = verEntregues ? entregues : abertos;
@@ -173,6 +179,7 @@ export function EdicoesPedidas({ editora, pedidos, today }: { editora: Editora; 
                   </div>
                 )}
                 {p.briefing && <div className="small" style={{ marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={p.briefing} /></div>}
+                <EdicaoChat pedidoId={p.id} editora={editora.nome} />
                 {alt === p.id && (
                   <div className="field" style={{ marginTop: 10, marginBottom: 0 }}>
                     <label htmlFor={`alt-${p.id}`}>O que precisa alterar</label>

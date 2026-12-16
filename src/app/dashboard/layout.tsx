@@ -166,7 +166,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   ]);
   const novidades = novidades0 ? { ...novidades0, conversas } : conversas.length ? { items: [], visto: null, conversas } : null;
   // aviso no topo: mensagens esperando resposta (some quando a pessoa abre a conversa)
-  const responder = await loadParaResponder(supabase, view.id, conversas).catch(() => []);
+  const responder = await loadParaResponder(supabase, view.id, conversas, !!view.owner).catch(() => []);
   // lembrete cordial para quem está com atraso: quanto tem para entregar hoje (as de hoje + as atrasadas)
   const organizacao = view.owner ? null : await loadCargaHoje(supabase, view.id, todayYMD()).then(textoOrganizacao, () => null);
 

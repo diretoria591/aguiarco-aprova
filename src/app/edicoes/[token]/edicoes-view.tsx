@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { addMonths, currentMonth, firstName, monthLabel, todayYMD } from '@/lib/format';
 import { EDICAO_STATUS, EDICOES_TOKEN_RE, brl, edicoesSupabase, type EdicoesData, type EdicaoEntrega, type EdicaoPedido } from '@/lib/edicoes';
 import { Icon } from '@/components/icon';
@@ -10,6 +10,7 @@ import { errMsg } from '@/components/admin/client-form';
 
 const fmtDia = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 const SETE_DIAS = 7 * 24 * 3600 * 1000;
+const fmtQuando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
 export function EdicoesView({ token, initial }: { token: string; initial: EdicoesData }) {
   const { toast, confirm } = useUI();
@@ -106,6 +107,47 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
     toast(sim ? 'Combinado! Pode fazer a alteração.' : 'Pronto, avisamos a equipe.');
     await reload();
   }
+  // bate-papo de cada pedido com a equipe
+  type Msg = { id: string; pedido_id: string; de: 'editora' | 'equipe'; autor_nome: string; body: string; lida: boolean; created_at: string };
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [chatAberto, setChatAberto] = useState<string | null>(null);
+  const [chatTexto, setChatTexto] = useState('');
+  async function carregarChat() {
+    if (!EDICOES_TOKEN_RE.test(token)) return;
+    const { data: d } = await edicoesSupabase().rpc('editora_chat', { p_token: token });
+    if (Array.isArray(d)) setMsgs(d as Msg[]);
+  }
+  useEffect(() => {
+    void carregarChat();
+    // confere de tempos em tempos (a equipe pode responder com a página aberta)
+    const t = setInterval(() => { if (document.visibilityState === 'visible') void carregarChat(); }, 60000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+  const novasDe = (id: string) => msgs.filter((m) => m.pedido_id === id && m.de === 'equipe' && !m.lida).length;
+  const novasTotal = msgs.filter((m) => m.de === 'equipe' && !m.lida).length;
+  async function abrirChat(p: EdicaoPedido) {
+    if (chatAberto === p.id) return setChatAberto(null);
+    setChatAberto(p.id); setChatTexto('');
+    if (novasDe(p.id)) {
+      await edicoesSupabase().rpc('editora_chat_lida', { p_token: token, p_pedido: p.id });
+      setMsgs((all) => all.map((m) => (m.pedido_id === p.id && m.de === 'equipe' ? { ...m, lida: true } : m)));
+    }
+  }
+  async function enviarMsg(p: EdicaoPedido) {
+    if (!chatTexto.trim()) return;
+    setBusy(true);
+    const { error } = await edicoesSupabase().rpc('editora_chat_enviar', { p_token: token, p_pedido: p.id, p_body: chatTexto.trim() });
+    setBusy(false);
+    if (error) return toast(errMsg(error), 'err');
+    setChatTexto('');
+    toast('Mensagem enviada para a equipe.');
+    // avisa por e-mail quem pediu a edição
+    void fetch('/api/edicoes/mensagem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, pedidoId: p.id }) }).catch(() => null);
+    await carregarChat();
+  }
+  const fimChat = useRef<HTMLDivElement>(null);
+  useEffect(() => { fimChat.current?.scrollIntoView({ block: 'nearest' }); }, [msgs, chatAberto]);
   const respostaLabel = (p: EdicaoPedido) => (p.pergunta_mes && /^\d{4}-\d{2}$/.test(p.resposta ?? '') ? monthLabel(p.resposta!) : p.resposta ?? '');
 
   async function desfazer(p: EdicaoPedido) {
@@ -143,6 +185,12 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
         </div>
 
         <h2 className="rt-h2">Pedidos para <b>editar</b></h2>
+        {novasTotal > 0 && (
+          <div className="msg-banner" role="alert">
+            <div className="msg-banner-head"><Icon name="chat" /><b>{novasTotal === 1 ? 'Você tem 1 mensagem nova da equipe' : `Você tem ${novasTotal} mensagens novas da equipe`}</b></div>
+            <p className="small" style={{ margin: 0 }}>Abra o <b>Bate-papo</b> do pedido (marcado em vermelho) para ler e responder.</p>
+          </div>
+        )}
         {enviarDireto && (
           <div className="ed-direto ed-direto-big" role="alert">
             <b>Entregue! ✅ Agora envie o vídeo para {enviarDireto.cliente} aprovar.</b>
@@ -249,6 +297,28 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
                     <span className="hint">{p.alteracao_em ? 'É uma alteração: o link novo substitui o da entrega anterior.' : `Ao entregar, a edição entra sozinha nas suas entregas do mês (${brl(data.valor)}).`}</span>
                   </div>
                 )}
+                <div className="conv" style={{ marginTop: 10 }}>
+                  <button type="button" className={`btn sm line conv-btn${novasDe(p.id) ? ' tem' : ''}`} aria-expanded={chatAberto === p.id} onClick={() => abrirChat(p)}>
+                    <Icon name="chat" />Bate-papo com a equipe
+                    {(() => { const n = novasDe(p.id); const t = msgs.filter((m) => m.pedido_id === p.id).length; return n ? <span className="conv-n" aria-label={`${n} nova${n > 1 ? 's' : ''}`}>{n}</span> : t ? <span className="muted small"> ({t})</span> : null; })()}
+                  </button>
+                  {chatAberto === p.id && (
+                    <div className="conv-box">
+                      {!msgs.some((m) => m.pedido_id === p.id) && <p className="small muted" style={{ margin: 0 }}>Nenhuma mensagem ainda. Mande uma dúvida ou observação sobre este vídeo (ex.: “Não achei o material do final, tem outro corte?”).</p>}
+                      {msgs.filter((m) => m.pedido_id === p.id).map((m) => (
+                        <div key={m.id} className={`conv-msg${m.de === 'editora' ? ' ed-dela' : ''}`}>
+                          <div className="conv-who"><b>{m.de === 'editora' ? 'Você' : m.autor_nome || 'Equipe'}</b> · {fmtQuando(m.created_at)}</div>
+                          <div className="conv-body">{m.body}</div>
+                        </div>
+                      ))}
+                      <div ref={fimChat} />
+                      <div className="conv-new">
+                        <textarea className="textarea" rows={2} value={chatTexto} maxLength={2000} onChange={(e) => setChatTexto(e.target.value)} placeholder="Escreva sua mensagem ou observação…" />
+                        <button type="button" className="btn sm" disabled={busy || !chatTexto.trim()} onClick={() => enviarMsg(p)}><Icon name="send" />{busy ? 'Enviando…' : 'Enviar'}</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })}

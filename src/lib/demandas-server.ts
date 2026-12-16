@@ -254,7 +254,7 @@ export async function loadSubiCounts(supabase: SupabaseClient, me: string) {
 
 /** Mensagens para responder (aviso no topo): demandas com mensagem nova + bate-papo geral dos clientes endereçado à pessoa. */
 export type ParaResponder = { key: string; titulo: string; autor: string; texto: string; quando: string; novas: number; href: string };
-export async function loadParaResponder(supabase: SupabaseClient, me: string, conversas: BatePapo[]): Promise<ParaResponder[]> {
+export async function loadParaResponder(supabase: SupabaseClient, me: string, conversas: BatePapo[], dono = false): Promise<ParaResponder[]> {
   const out: ParaResponder[] = conversas.filter((c) => c.novas > 0);
   const { data } = await supabase.from('cliente_mensagens').select('client_id, author_name, body, created_at, read_by, clients(name)')
     .contains('para_ids', [me]).neq('author_id', me).gte('created_at', new Date(Date.now() - 60 * 86400e3).toISOString())
@@ -267,6 +267,22 @@ export async function loadParaResponder(supabase: SupabaseClient, me: string, co
     grupos.set(m.client_id, {
       key: `cliente:${m.client_id}`, titulo: `${one(m.clients)?.name ?? 'Cliente'} · mensagem geral`, autor: m.author_name || 'Equipe',
       texto: m.body.length > 140 ? `${m.body.slice(0, 140).trimEnd()}…` : m.body, quando: m.created_at, novas: 1, href: `/dashboard?conversa=${m.client_id}`,
+    });
+  }
+  // mensagens da editora (Letícia) nos pedidos de edição: para quem pediu e para a direção
+  let q = supabase.from('editora_mensagens').select('pedido_id, autor_nome, body, created_at, editora_pedidos!inner(cliente, titulo, criado_por)')
+    .eq('de', 'editora').eq('lida', false).order('created_at', { ascending: false }).limit(50);
+  if (!dono) q = q.eq('editora_pedidos.criado_por', me);
+  const { data: ed } = await q;
+  for (const m of (ed ?? []) as unknown as { pedido_id: string; autor_nome: string; body: string; created_at: string; editora_pedidos: { cliente: string; titulo: string } | { cliente: string; titulo: string }[] }[]) {
+    const k = `edicao:${m.pedido_id}`;
+    const g = grupos.get(k);
+    if (g) { g.novas++; continue; }
+    const p = one(m.editora_pedidos);
+    grupos.set(k, {
+      key: k, titulo: `Edição · ${p?.cliente ?? ''} · ${p?.titulo ?? ''}`, autor: m.autor_nome || 'Editora',
+      texto: m.body.length > 140 ? `${m.body.slice(0, 140).trimEnd()}…` : m.body, quando: m.created_at, novas: 1,
+      href: `/dashboard/demandas?aba=pedi&conversa=edicao:${m.pedido_id}`,
     });
   }
   return [...out, ...grupos.values()].sort((a, b) => b.quando.localeCompare(a.quando));
