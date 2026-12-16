@@ -53,15 +53,16 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   }
   const { real, view } = viewer;
   // só a dona escolhe "Ver como": lista da equipe para o seletor
-  const team = real.owner
-    ? ((await supabase.from('profiles').select('id,name,role').order('name')).data ?? []) as { id: string; name: string; role: TeamRole | null }[]
-    : null;
-
   // quantos posts aprovados esperam agendamento (número na aba Agendamento)
-  // quem agenda conta só o que é dela (mesma divisão da aba Agendamento)
-  const [{ data: fila }, { data: agsRows }] = await Promise.all([
+  // demandas fixas: cria os pedidos de roteiro do mês (uma vez por mês, sem duplicar)
+  // tudo de uma vez (cada busca é uma ida ao Supabase; em sequência, a página demorava)
+  const [team, { data: fila }, { data: agsRows }] = await Promise.all([
+    real.owner
+      ? supabase.from('profiles').select('id,name,role').order('name').then((r) => (r.data ?? []) as { id: string; name: string; role: TeamRole | null }[])
+      : Promise.resolve(null),
     supabase.from('posts').select('client_id, format').eq('status', 'approved').is('scheduled_at', null).eq('is_roteiro', false),
     supabase.from('profiles').select('*').eq('does_scheduling', true),
+    ensureFixos(supabase),
   ]);
   const ags = toAgendadores((agsRows ?? []) as Parameters<typeof toAgendadores>[0]);
   const soMinhas = !view.owner && !view.sections.includes('alteracoes') && ags.some((a) => a.id === view.id);
@@ -69,8 +70,6 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     .filter((p) => !soMinhas || quemAgenda(p, ags).includes(view.id)).length;
   const role = view.role;
   // quantos clientes estão para cobrar (número na aba Cobrar hoje); quem só agenda não vê a aba
-  // demandas fixas: cria os pedidos de roteiro do mês (uma vez por mês, sem duplicar)
-  await ensureFixos(supabase);
   const [cobrarCount, tasks, pautas, entregas, altCounts, doer, rotCounts, feedback, designCounts, planCounts, subiCounts, naoLidas, perfilCounts, rotina] = await Promise.all([
     view.sections.includes('cobrar') ? Promise.all([loadCobrar(supabase), loadCobrarReuniao(supabase).catch(() => [])]).then(([r, e]) => r.items.length + e.length) : 0,
     loadMonthTasks(supabase, view.owner ? null : view.id),
@@ -128,92 +127,87 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     total: entregas.rows.length,
   } : null;
 
-  // tutorial do Ponto: no primeiro acesso de quem bate ponto (não abre no "Ver como")
-  const pontoTutorial = view.id === real.id && !real.owner && real.sections.includes('ponto')
-    && await supabase.from('profiles').select('tutorial_ponto_at').eq('id', real.id).maybeSingle()
-      .then((r) => !r.error && !!r.data && !(r.data as { tutorial_ponto_at: string | null }).tutorial_ponto_at);
-
-  // números que a social media atualizou para os clientes da estrategista (aviso verde no topo)
-  const numerosNovos = view.sections.includes('relatorios') && !view.owner
-    ? await loadNumerosNovos(supabase, view.id, view.name).catch(() => null) : null;
-
-  // lembretes sazonais: no mês anterior, aviso no topo para quem planeja (ex.: em dezembro, o que vem em janeiro)
-  const proxMes = addMonths(currentMonth(), 1);
-  const lembretes = view.sections.includes('lembretes') && !view.owner
-    ? await supabase.from('lembretes').select('title, theme').eq('ref_month', proxMes).order('sort_order')
-      .then((r) => (r.data?.length ? { month: proxMes, items: r.data as { title: string; theme: string }[] } : null), () => null)
-    : null;
-
-  // sininho da dona: vídeo da editora, números, relatório e reunião entregues
-  // sininho: a Kim vê as novidades e o que espera conferir; o João (revisa) vê o que espera conferir
-  // estrategista (quem faz relatórios): números chegaram e apresentação pronta, como no e-mail, até resolver
+  // o resto dos avisos: tudo ao mesmo tempo (antes era uma busca depois da outra)
   const revisa = view.sections.includes('alteracoes');
   const estrategista = !view.owner && view.sections.includes('relatorios');
-  // todo mundo tem o sininho: as tarefas de hoje (e atrasadas) aparecem em "Para você"
-  // Kim e João: na entrada, o que a equipe concluiu nas últimas 72 horas (em ordem), para nada passar sem ver
-  const concluidas72 = reviewerView
-    ? await loadConcluidas(supabase, todayYMD(), new Date(Date.now() - 72 * 3600e3).toISOString())
-      .then((r) => r.rows.slice(0, 60).map((x) => ({
-        key: `${x.kind}:${x.id}`, quando: x.entregue!, quem: x.para, cliente: x.cliente, tipo: x.tipo, status: x.status, conferir: x.estado === 'conferir',
-        titulo: x.title.startsWith(x.cliente) ? x.title.slice(x.cliente.length).replace(/^ · /, '') || x.title : x.title,
-        href: x.kind === 'alteracao' ? '/dashboard/alteracoes' : `/dashboard/demandas?aba=fazer&abrir=${x.kind}:${x.id}`,
-      })), () => [])
-    : [];
-  // aba Bate-papo do sininho: mensagens que chegaram nas demandas (tarefas, roteiros, artes…)
-  const [novidades0, conversas] = await Promise.all([
+  const proxMes = addMonths(currentMonth(), 1);
+  const rankingIdsP = Promise.resolve(supabase.from('profiles').select('id').eq('ranking', true)
+    .then((r) => ((r.data ?? []) as { id: string }[]).map((p) => p.id), () => [] as string[]));
+  const conversasP = loadBatePapo(supabase, view.id).catch(() => []);
+  const [pontoTutorial, numerosNovos, lembretes, concluidas72, novidades0, conversas, responder, organizacao, rankingIds, radar, rankingAviso, bitrixAviso, tour, fotos, feedbacks] = await Promise.all([
+    // tutorial do Ponto: no primeiro acesso de quem bate ponto (não abre no "Ver como")
+    view.id === real.id && !real.owner && real.sections.includes('ponto')
+      ? supabase.from('profiles').select('tutorial_ponto_at').eq('id', real.id).maybeSingle()
+        .then((r) => !r.error && !!r.data && !(r.data as { tutorial_ponto_at: string | null }).tutorial_ponto_at)
+      : Promise.resolve(false),
+    // números que a social media atualizou para os clientes da estrategista (aviso verde no topo)
+    view.sections.includes('relatorios') && !view.owner
+      ? loadNumerosNovos(supabase, view.id, view.name).catch(() => null) : Promise.resolve(null),
+    // lembretes sazonais: no mês anterior, aviso no topo para quem planeja (ex.: em dezembro, o que vem em janeiro)
+    view.sections.includes('lembretes') && !view.owner
+      ? supabase.from('lembretes').select('title, theme').eq('ref_month', proxMes).order('sort_order')
+        .then((r) => (r.data?.length ? { month: proxMes, items: r.data as { title: string; theme: string }[] } : null), () => null)
+      : Promise.resolve(null),
+    // Kim e João: na entrada, o que a equipe concluiu nas últimas 72 horas (em ordem), para nada passar sem ver
+    reviewerView
+      ? loadConcluidas(supabase, todayYMD(), new Date(Date.now() - 72 * 3600e3).toISOString())
+        .then((r) => r.rows.slice(0, 60).map((x) => ({
+          key: `${x.kind}:${x.id}`, quando: x.entregue!, quem: x.para, cliente: x.cliente, tipo: x.tipo, status: x.status, conferir: x.estado === 'conferir',
+          titulo: x.title.startsWith(x.cliente) ? x.title.slice(x.cliente.length).replace(/^ · /, '') || x.title : x.title,
+          href: x.kind === 'alteracao' ? '/dashboard/alteracoes' : `/dashboard/demandas?aba=fazer&abrir=${x.kind}:${x.id}`,
+        })), () => [])
+      : Promise.resolve([]),
+    // sininho: novidades (Kim, João, estrategista) e a aba Bate-papo (mensagens nas demandas)
     loadNovidades(supabase, view.id, view.name, !!view.owner, revisa, estrategista).catch(() => null),
-    loadBatePapo(supabase, view.id).catch(() => []),
+    conversasP,
+    // aviso no topo: mensagens esperando resposta (some quando a pessoa abre a conversa)
+    conversasP.then((c) => loadParaResponder(supabase, view.id, c)).catch(() => []),
+    // lembrete cordial para quem está com atraso: quanto tem para entregar hoje (as de hoje + as atrasadas)
+    view.owner ? Promise.resolve(null) : loadCargaHoje(supabase, view.id, todayYMD()).then(textoOrganizacao, () => null),
+    // ranking: quem participa (o link no menu)
+    rankingIdsP,
+    // radar: avisos fixos (não são demanda) até a pessoa marcar como resolvido
+    supabase.from('radar').select('id, titulo, detalhe, ciente_n, created_by_name, feito_label, repetir_dias, repetir_dia, repetir_mes_dia').eq('profile_id', view.id).eq('status', 'aberto')
+      .lte('mostrar_em', todayYMD()).order('created_at')
+      .then((r) => (r.data ?? []) as { id: string; titulo: string; detalhe: string; ciente_n: number; created_by_name: string; feito_label: string; repetir_dias: number | null; repetir_dia: number | null; repetir_mes_dia: number | null }[], () => []),
+    // aviso do ranking no "Bom dia"
+    rankingIdsP.then((ids) => (ids.includes(view.id) ? loadRankingAviso(supabase, view.id) : null)).catch(() => null),
+    // uma vez só, em dezembro: lançar o que foi entregue pelo Bitrix
+    rankingIdsP.then((ids) => ids.includes(view.id) && currentMonth() === '2026-12'
+      && supabase.from('profiles').select('bitrix_ok_em').eq('id', view.id).maybeSingle()
+        .then((r) => !r.error && !(r.data as { bitrix_ok_em: string | null } | null)?.bitrix_ok_em, () => false)),
+    // mini tutorial das novidades (uma vez por pessoa; não abre no "Ver como")
+    view.id === real.id ? (async (): Promise<TourInfo | null> => {
+      const [{ data: me }, rots, autos, ids] = await Promise.all([
+        supabase.from('profiles').select('tour_visto, writes_roteiros, does_design').eq('id', real.id).maybeSingle(),
+        supabase.from('rotinas').select('tipo').eq('profile_id', real.id).eq('ativo', true),
+        supabase.from('auto_demandas').select('id', { count: 'exact', head: true }).eq('profile_id', real.id),
+        rankingIdsP,
+      ]);
+      const p = me as { tour_visto: string | null; writes_roteiros: boolean | null; does_design: boolean | null } | null;
+      if (!p || p.tour_visto === TOUR_VERSAO) return null;
+      const rotinas = [...new Set(((rots.data ?? []) as { tipo: string }[]).map((r) => r.tipo))];
+      // já viu o tutorial de dezembro: só o que entrou depois
+      if (p.tour_visto === TOUR_ANTERIOR) return { passos: ['conversa'], rotinas };
+      const passos: TourInfo['passos'] = ['demandas', 'foto'];
+      if (ids.includes(real.id)) passos.push('ranking');
+      if (rotinas.length) passos.push('rotinas');
+      if (p.writes_roteiros || (autos.count ?? 0) > 0) passos.push('textos');
+      if (!real.owner) passos.push('semana');
+      if (!real.owner && view.sections.includes('alteracoes')) passos.push('delegar');
+      if (real.owner) passos.push('delegar', 'dona');
+      passos.push('conversa');
+      return { passos, rotinas };
+    })().catch(() => null) : Promise.resolve(null),
+    // fotos da equipe (cartões das demandas e topo)
+    supabase.from('profiles').select('id, avatar_url').not('avatar_url', 'is', null)
+      .then((r) => Object.fromEntries(((r.data ?? []) as { id: string; avatar_url: string | null }[]).filter((p) => p.avatar_url).map((p) => [p.id, p.avatar_url!])), () => ({} as Record<string, string>)),
+    // feedback que os clientes deixaram no fim da área de aprovação (para quem está envolvido)
+    loadFeedbacks(supabase, view.id).catch(() => []),
   ]);
   const novidades = novidades0 ? { ...novidades0, conversas } : conversas.length ? { items: [], visto: null, conversas } : null;
-  // aviso no topo: mensagens esperando resposta (some quando a pessoa abre a conversa)
-  const responder = await loadParaResponder(supabase, view.id, conversas, !!view.owner).catch(() => []);
-  // lembrete cordial para quem está com atraso: quanto tem para entregar hoje (as de hoje + as atrasadas)
-  const organizacao = view.owner ? null : await loadCargaHoje(supabase, view.id, todayYMD()).then(textoOrganizacao, () => null);
-
-  // ranking: quem participa (o link no menu) e o aviso da pessoa no "Bom dia"
-  const rankingIds = await supabase.from('profiles').select('id').eq('ranking', true)
-    .then((r) => ((r.data ?? []) as { id: string }[]).map((p) => p.id), () => [] as string[]);
-  // radar: avisos fixos (não são demanda) até a pessoa marcar como resolvido
-  const radar = await supabase.from('radar').select('id, titulo, detalhe, ciente_n, created_by_name, feito_label, repetir_dias, repetir_dia, repetir_mes_dia').eq('profile_id', view.id).eq('status', 'aberto')
-    .lte('mostrar_em', todayYMD()).order('created_at')
-    .then((r) => (r.data ?? []) as { id: string; titulo: string; detalhe: string; ciente_n: number; created_by_name: string; feito_label: string; repetir_dias: number | null; repetir_dia: number | null; repetir_mes_dia: number | null }[], () => []);
-  const rankingAviso = rankingIds.includes(view.id) ? await loadRankingAviso(supabase, view.id).catch(() => null) : null;
   // Kim e quem revisa (João) acompanham o ranking; as participantes veem o delas
   const rankingNav = !!view.owner || view.sections.includes('alteracoes') || rankingIds.includes(view.id);
-  // uma vez só, em dezembro: lançar o que foi entregue pelo Bitrix
-  const bitrixAviso = rankingIds.includes(view.id) && currentMonth() === '2026-12'
-    && await supabase.from('profiles').select('bitrix_ok_em').eq('id', view.id).maybeSingle()
-      .then((r) => !r.error && !(r.data as { bitrix_ok_em: string | null } | null)?.bitrix_ok_em, () => false);
-
-  // mini tutorial das novidades (uma vez por pessoa; não abre no "Ver como")
-  const tour = view.id === real.id ? await (async (): Promise<TourInfo | null> => {
-    const [{ data: me }, rots, autos] = await Promise.all([
-      supabase.from('profiles').select('tour_visto, writes_roteiros, does_design').eq('id', real.id).maybeSingle(),
-      supabase.from('rotinas').select('tipo').eq('profile_id', real.id).eq('ativo', true),
-      supabase.from('auto_demandas').select('id', { count: 'exact', head: true }).eq('profile_id', real.id),
-    ]);
-    const p = me as { tour_visto: string | null; writes_roteiros: boolean | null; does_design: boolean | null } | null;
-    if (!p || p.tour_visto === TOUR_VERSAO) return null;
-    const rotinas = [...new Set(((rots.data ?? []) as { tipo: string }[]).map((r) => r.tipo))];
-    // já viu o tutorial de dezembro: só o que entrou depois
-    if (p.tour_visto === TOUR_ANTERIOR) return { passos: ['conversa'], rotinas };
-    const passos: TourInfo['passos'] = ['demandas', 'foto'];
-    if (rankingIds.includes(real.id)) passos.push('ranking');
-    if (rotinas.length) passos.push('rotinas');
-    if (p.writes_roteiros || (autos.count ?? 0) > 0) passos.push('textos');
-    if (!real.owner) passos.push('semana');
-    if (!real.owner && view.sections.includes('alteracoes')) passos.push('delegar');
-    if (real.owner) passos.push('delegar', 'dona');
-    passos.push('conversa');
-    return { passos, rotinas };
-  })().catch(() => null) : null;
-
-  // fotos da equipe (cartões das demandas e topo)
-  const fotos = await supabase.from('profiles').select('id, avatar_url').not('avatar_url', 'is', null)
-    .then((r) => Object.fromEntries(((r.data ?? []) as { id: string; avatar_url: string | null }[]).filter((p) => p.avatar_url).map((p) => [p.id, p.avatar_url!])), () => ({} as Record<string, string>));
-
-  // feedback que os clientes deixaram no fim da área de aprovação (para quem está envolvido)
-  const feedbacks = await loadFeedbacks(supabase, view.id).catch(() => []);
 
   return (
     <MeProvider me={{ id: real.id, name: real.name, email: real.email, role, owner: real.owner, sections: view.sections, viewingAs: view.id !== real.id ? { id: view.id, name: view.name } : undefined }}>

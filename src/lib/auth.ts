@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from './supabase/server';
@@ -26,7 +27,8 @@ function asProfile(p: Row, fallback = ''): ViewerProfile {
 }
 
 /** Pessoa logada e, para a dona com "Ver como" ligado, a visão de outra pessoa da equipe. */
-export async function currentViewer(): Promise<Viewer | null> {
+/** Uma vez por requisição: o layout e a página reaproveitam o mesmo resultado (cada chamada ao login custa uma ida ao Supabase). */
+export const currentViewer = cache(async (): Promise<Viewer | null> => {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
@@ -38,7 +40,7 @@ export async function currentViewer(): Promise<Viewer | null> {
   if (!target || target === real.id) return { real, view: real };
   const { data: other } = await supabase.from('profiles').select('*').eq('id', target).maybeSingle();
   return { real, view: other ? asProfile(other as Row) : real };
-}
+});
 
 /** Função de quem está sendo visto (team quando a coluna ainda não existe). */
 export async function currentRole(): Promise<TeamRole | null> {
