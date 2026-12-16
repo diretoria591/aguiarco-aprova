@@ -106,7 +106,9 @@ export function EdicoesPedidas({ editora, pedidos, today }: { editora: Editora; 
     const c = new URLSearchParams(window.location.search).get('conversa') ?? '';
     if (c.startsWith('edicao:') && pedidos.some((p) => p.id === c.slice(7) && p.status === 'entregue')) setVerEntregues(true);
   }, [pedidos]);
-  const abertos = pedidos.filter((p) => p.status !== 'entregue');
+  // para fazer: por urgência (prazo mais próximo primeiro; atrasados no topo; sem prazo no fim)
+  const abertos = pedidos.filter((p) => p.status !== 'entregue')
+    .sort((a, b) => (a.prazo ?? '9999').localeCompare(b.prazo ?? '9999') || a.created_at.localeCompare(b.created_at));
   // entregues: o mais recente primeiro
   const entregues = pedidos.filter((p) => p.status === 'entregue').sort((a, b) => (b.entregue_em ?? '').localeCompare(a.entregue_em ?? ''));
   const lista = verEntregues ? entregues : abertos;
