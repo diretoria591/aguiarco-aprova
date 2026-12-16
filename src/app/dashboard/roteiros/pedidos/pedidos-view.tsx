@@ -9,12 +9,13 @@ import { useUI } from '@/components/ui';
 import { RoteirosLive } from '@/components/admin/roteiros-live';
 import { addMonths, fmtDate, monthLabel } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
+import { DESIGN_STATUS, type DesignStatus } from '@/lib/design';
 import { TIPOS, filledItems, fixoPeriod, pedidoTitle, periodoLabel, qtdTipo, soDoc, tipoOf, writerName, type PedidoRoteiro, type RoteiroFixo, type RoteiroItem, type Writer } from '@/lib/pedidos-roteiro';
 import { useMe } from '@/components/admin/me';
 import { PedirTexto } from '@/components/admin/pedir-texto';
 import { Conversa } from '@/components/admin/conversa';
 import { EditarBtn } from '@/components/admin/editar-demanda';
-import { cancelPedido, concluirPedido, deleteFixo, equipeParaPassar, passarPedido, saveFixo, sendBackPedido, sendPedidoToClient } from './actions';
+import { cancelPedido, concluirPedido, deleteFixo, designsDoPedido, equipeParaPassar, passarPedido, type DesignLigado, saveFixo, sendBackPedido, sendPedidoToClient } from './actions';
 import { TextoGrifo } from '@/components/texto-grifo';
 
 export type PedidosAba = 'pedir' | 'revisar' | 'equipe' | 'enviados' | 'fixos';
@@ -93,6 +94,8 @@ function Head({ p, status }: { p: PedidoRoteiro; status: React.ReactNode }) {
 
 /* ---------- Revisar ---------- */
 
+const designStatus = (s: string) => (DESIGN_STATUS[s as DesignStatus] ?? s).toLowerCase();
+
 export function RevisarCard({ p }: { p: PedidoRoteiro }) {
   const router = useRouter();
   const { toast, confirm } = useUI();
@@ -100,6 +103,7 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
   const [back, setBack] = useState<string | null>(null);
   const [passar, setPassar] = useState<{ profileId: string; due: string; note: string } | null>(null);
   const [equipe, setEquipe] = useState<{ id: string; nome: string }[] | null>(null);
+  const [designs, setDesigns] = useState<DesignLigado[]>([]);
   const [busy, setBusy] = useState(false);
   const set = (i: number, patch: Partial<RoteiroItem>) => setItens((all) => all.map((x, k) => (k === i ? { ...x, ...patch } : x)));
   const total = filledItems(itens).length || (p.doc_url ? 1 : 0);
@@ -141,10 +145,20 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
 
   async function abrirPassar() {
     setPassar({ profileId: '', due: '', note: '' });
+    designsDoPedido(p.id).then(setDesigns, () => setDesigns([]));
     if (!equipe) setEquipe((await equipeParaPassar()).filter((w) => w.id !== p.profile_id));
   }
   async function enviarPassar() {
     if (!passar) return;
+    if (designs.length) {
+      const d = designs[0];
+      const ok = await confirm({
+        title: 'Já tem design para esta demanda',
+        text: `A arte já está com ${d.designer} (${designStatus(d.status)}${d.due ? `, prazo ${dayLabel(d.due, true)}` : ''}). Passar mesmo assim cria outra demanda. Se for para fazer a arte, não precisa passar.`,
+        okLabel: 'Passar mesmo assim',
+      });
+      if (!ok) return;
+    }
     setBusy(true);
     const r = await passarPedido({ id: p.id, ...passar, itens });
     setBusy(false);
@@ -180,6 +194,11 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
           <div className="alt-ask" style={{ display: 'grid', gap: 10 }}>
             <b>Passar para outra pessoa continuar</b>
             <span className="small muted">A entrega de {p.assignee_name || 'quem fez'} fica concluída e a outra pessoa recebe o texto e o Doc para continuar editando.</span>
+            {designs.map((d) => (
+              <div key={d.id} className="alt-hand" style={{ borderColor: 'var(--warn, #c77700)' }}>
+                <b><Icon name="alert" /> Já tem design para esta demanda:</b> a arte está com {d.designer} ({designStatus(d.status)}{d.due ? `, prazo ${dayLabel(d.due, true)}` : ''}). Se for para fazer a arte, não precisa passar.
+              </div>
+            ))}
             <div className="field" style={{ margin: 0 }}><label>Quem continua</label>
               <select className="input" value={passar.profileId} onChange={(e) => setPassar({ ...passar, profileId: e.target.value })}>
                 <option value="">{equipe ? 'Escolha' : 'Carregando…'}</option>

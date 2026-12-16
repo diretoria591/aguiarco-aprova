@@ -302,6 +302,20 @@ export async function equipeParaPassar(): Promise<{ id: string; nome: string }[]
   return equipeToda(await createClient());
 }
 
+export type DesignLigado = { id: string; designer: string; status: string; due: string | null };
+/** Pedidos de design que já existem para este texto (criados pela esteira ou a partir dele): para avisar antes de passar a arte para outra pessoa e duplicar. */
+export async function designsDoPedido(id: string): Promise<DesignLigado[]> {
+  const u = await me();
+  if (!u) return [];
+  const supabase = await createClient();
+  const cur = await loadPedido(supabase, id);
+  if (!cur) return [];
+  const ids = [cur.depois?.design_id].filter((x): x is string => !!x);
+  const filtro = ids.length ? `pedido_id.eq.${cur.id},id.in.(${ids.join(',')})` : `pedido_id.eq.${cur.id}`;
+  const { data } = await supabase.from('design_pedidos').select('id, designer_name, status, due_date').or(filtro).neq('status', 'cancelado');
+  return (data ?? []).map((d) => ({ id: d.id, designer: d.designer_name || 'a designer', status: d.status, due: d.due_date }));
+}
+
 /**
  * Passar para outra pessoa continuar: a entrega de quem fez fica concluída (conta para ela)
  * e abre um pedido novo para a outra pessoa, já com o texto e o Doc, para continuar editando.
