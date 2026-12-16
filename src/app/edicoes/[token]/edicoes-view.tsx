@@ -29,6 +29,7 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
   const [capDesc, setCapDesc] = useState('');
   const [capPasta, setCapPasta] = useState('');
   const [capDia, setCapDia] = useState(todayYMD());
+  const [capValor, setCapValor] = useState('');
   const capNome = capCliente === OUTRO ? capOutro.trim() : capCliente.trim();
 
   async function reload() {
@@ -54,13 +55,15 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
   async function registrarCaptacao() {
     if (!capNome) return toast(capCliente === OUTRO ? 'Escreva o nome do cliente.' : 'Escolha o cliente.', 'err');
     if (!/^https?:\/\//i.test(capPasta.trim())) return toast('Cole o link da pasta (começa com https://).', 'err');
+    const valor = Number(capValor.includes(',') ? capValor.replace(/\./g, '').replace(',', '.') : capValor);
+    if (!(valor > 0)) return toast('Coloque o valor da captação.', 'err');
     setBusy(true);
     const { error } = await edicoesSupabase().rpc('editora_captacao_add', {
-      p_token: token, p_cliente: capNome, p_descricao: capDesc.trim(), p_pasta: capPasta.trim(), p_data: capDia || null,
+      p_token: token, p_cliente: capNome, p_descricao: capDesc.trim(), p_pasta: capPasta.trim(), p_data: capDia || null, p_valor: valor,
     });
     setBusy(false);
     if (error) return toast(errMsg(error), 'err');
-    setCapDesc(''); setCapPasta(''); setCapDia(todayYMD());
+    setCapDesc(''); setCapPasta(''); setCapDia(todayYMD()); setCapValor('');
     toast('Captação registrada. Obrigada!');
     await reload();
   }
@@ -397,9 +400,12 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
           </div>
           <div className="field"><label htmlFor="cap-dia">Data da captação</label>
             <input id="cap-dia" className="input" type="date" value={capDia} max={todayYMD()} onChange={(e) => setCapDia(e.target.value)} />
-            <span className="hint">{data.valor_captacao != null ? `Cada captação: ${brl(data.valor_captacao)}.` : 'O valor da captação ainda vai ser definido pela Kim.'}</span>
           </div>
-          <button className="btn block" disabled={busy || data.valor_captacao == null} onClick={registrarCaptacao}>{busy ? 'Enviando…' : 'Registrar captação'}</button>
+          <div className="field"><label htmlFor="cap-valor">Valor desta captação (R$)</label>
+            <input id="cap-valor" className="input" inputMode="decimal" value={capValor} maxLength={12} onChange={(e) => setCapValor(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="Ex.: 150,00" />
+            <span className="hint">Soma no valor que você recebe no mês.</span>
+          </div>
+          <button className="btn block" disabled={busy} onClick={registrarCaptacao}>{busy ? 'Enviando…' : 'Registrar captação'}</button>
         </div>
 
         <h2 className="rt-h2">Minhas <b>entregas</b></h2>

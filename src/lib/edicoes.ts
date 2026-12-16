@@ -9,6 +9,8 @@ export type EdicaoEntrega = {
   /** 'captacao' = gravação de conteúdo que ela fez (link = pasta do material); padrão: edição */
   tipo?: 'edicao' | 'captacao';
 };
+/** Vídeos (e captações) que a editora entregou: para a Kim/João localizarem no quadro. */
+export type VideosEditora = { nome: string; itens: { id: string; cliente: string; video: string; link: string; tipo: string; entregue_em: string }[] };
 export type EdicaoStatus = 'pedido' | 'editando' | 'entregue';
 export type EdicaoPedido = {
   id: string; cliente: string; titulo: string; briefing: string; material_link: string;

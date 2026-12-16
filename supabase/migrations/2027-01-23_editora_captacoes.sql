@@ -1,4 +1,4 @@
--- Aguiar&Co Aprova · Letícia: captações de conteúdo no mês (gravações que ela fez), com valor e pasta da entrega.
+-- Aguiar&Co Aprova · Letícia: captações de conteúdo no mês (gravações que ela fez), com o valor que ela informa e a pasta da entrega.
 -- Ficam em editora_entregas (tipo 'captacao') e somam no total do mês dela.
 alter table public.editora_entregas add column if not exists tipo text not null default 'edicao';
 alter table public.editora_entregas drop constraint if exists editora_entregas_tipo_check;
@@ -41,8 +41,9 @@ begin
 end;
 $function$;
 
--- Registrar uma captação: cliente, o que gravou, data e link da pasta com o material.
-create or replace function public.editora_captacao_add(p_token text, p_cliente text, p_descricao text, p_pasta text, p_data date)
+-- Registrar uma captação: cliente, o que gravou, data, link da pasta e o valor (ela mesma informa).
+drop function if exists public.editora_captacao_add(text, text, text, text, date);
+create or replace function public.editora_captacao_add(p_token text, p_cliente text, p_descricao text, p_pasta text, p_data date, p_valor numeric)
  returns void
  language plpgsql
  security definer
@@ -53,15 +54,15 @@ declare
   hoje date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
   e := public._editora(p_token);
-  if e.valor_captacao is null then raise exception 'O valor da captação ainda não foi definido. Fale com a Kim.'; end if;
   if coalesce(trim(p_cliente), '') = '' then raise exception 'Escolha o cliente.'; end if;
   if coalesce(trim(p_pasta), '') !~* '^https?://' then raise exception 'Cole o link da pasta (começa com https://).'; end if;
+  if p_valor is null or p_valor <= 0 or p_valor > 10000 then raise exception 'Confira o valor da captação.'; end if;
   if p_data is not null and (p_data > hoje or p_data < hoje - 120) then raise exception 'Confira a data da captação.'; end if;
   insert into public.editora_entregas (editora_id, cliente, video, link, valor, entregue_em, tipo)
   values (e.id, left(trim(p_cliente), 120), left(trim(coalesce(p_descricao, '')), 200), left(trim(p_pasta), 1000),
-          e.valor_captacao, coalesce(p_data, hoje), 'captacao');
+          round(p_valor, 2), coalesce(p_data, hoje), 'captacao');
 end;
 $function$;
 
 grant execute on function public.editora_get(text) to anon, authenticated;
-grant execute on function public.editora_captacao_add(text, text, text, text, date) to anon, authenticated;
+grant execute on function public.editora_captacao_add(text, text, text, text, date, numeric) to anon, authenticated;

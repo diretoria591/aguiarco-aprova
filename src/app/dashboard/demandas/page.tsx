@@ -18,12 +18,22 @@ import { loadQuadro } from '@/lib/quadro-server';
 import { perfilCliente } from '@/lib/perfil';
 import { DemandasHub, type HubAba } from './hub';
 import { agruparAgendar, loadRotina } from '@/lib/rotina-server';
-import type { EdicaoPedido } from '@/lib/edicoes';
+import type { EdicaoPedido, VideosEditora } from '@/lib/edicoes';
 import type { Editora } from '@/components/admin/edicoes-ui';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Tarefa } from '@/components/admin/tarefa-ui';
 
 /** Editora de vídeos (Letícia) e os pedidos de edição: abertos e entregues nos últimos 60 dias. Só Kim e João. */
+/** Vídeos que a editora (Letícia) entregou nos últimos 90 dias: aba dela no quadro (Kim e João). */
+async function loadVideosEditora(supabase: SupabaseClient): Promise<VideosEditora | null> {
+  const { data: ed } = await supabase.from('editoras').select('id, nome').order('created_at').limit(1).maybeSingle();
+  if (!ed) return null;
+  const desde = new Date(Date.now() - 90 * 86400e3).toISOString().slice(0, 10);
+  const { data } = await supabase.from('editora_entregas').select('id, cliente, video, link, tipo, entregue_em, created_at')
+    .eq('editora_id', ed.id).gte('entregue_em', desde).order('entregue_em', { ascending: false }).order('created_at', { ascending: false }).limit(300);
+  return { nome: (ed as { nome: string }).nome, itens: (data ?? []) as VideosEditora['itens'] };
+}
+
 async function loadEdicoes(supabase: SupabaseClient, comPedidos: boolean, soDe?: string): Promise<{ editora: Editora; pedidos: EdicaoPedido[] } | null> {
   const { data: ed, error } = await supabase.from('editoras').select('id, nome, token').order('created_at').limit(1).maybeSingle();
   if (error || !ed) return null;
@@ -201,10 +211,11 @@ export default async function DemandasPage({ searchParams }: { searchParams: Pro
 
   /* ---------- Quadro da equipe (só leitura) ---------- */
   if (aba === 'quadro') {
-    const [cards, abertas] = await Promise.all([loadQuadro(supabase, me, reviewer, today), loadEquipeAbertas(supabase, today)]);
+    const [cards, abertas, videos] = await Promise.all([loadQuadro(supabase, me, reviewer, today), loadEquipeAbertas(supabase, today),
+      reviewer ? loadVideosEditora(supabase) : Promise.resolve(null)]);
     const ids = new Set(cards.map((c) => c.key.split(':')[1]));
     return <DemandasHub aba={aba} abas={abas} reviewer={reviewer} meId={me} today={today} cores={cores} drives={drives} quadro={cards}
-      quadroRows={abertas.rows.filter((r) => ids.has(r.id))} />;
+      quadroRows={abertas.rows.filter((r) => ids.has(r.id))} videosEditora={videos} />;
   }
 
   /* ---------- Concluídas ---------- */
