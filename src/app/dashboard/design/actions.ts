@@ -9,10 +9,7 @@ import { dayLabel } from '@/lib/alteracoes';
 import { firstName } from '@/lib/format';
 import { writerName, type PedidoRoteiro } from '@/lib/pedidos-roteiro';
 import { FORMATOS, designTitle, formatoOf, formatosLabel, limparFormatos, type DesignFormato, type DesignPedido } from '@/lib/design';
-import convert from 'heic-convert';
-import { MEDIA_BUCKET } from '@/lib/supabase/env';
-import { MAX_UPLOAD_MB } from '@/lib/constants';
-import { downloadDriveFile, listFolder } from '@/lib/drive';
+import { baixarArte, criarPostComArte } from '@/lib/drive-post';
 import { DESIGN_SELECT, normDesign } from '@/lib/design-server';
 import { checkCarga } from '@/lib/carga-server';
 import type { Client } from '@/lib/types';
@@ -341,13 +338,6 @@ export async function clienteCompleto(id: string): Promise<Client | null> {
 }
 
 /** Pasta ou arquivo do Drive no link da arte. */
-function driveRefDe(url: string): { pasta: string } | { arquivo: string } | null {
-  const pasta = url.match(/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([\w-]{10,})/);
-  if (pasta) return { pasta: pasta[1] };
-  const arq = url.match(/drive\.google\.com\/file\/d\/([\w-]{10,})/) ?? url.match(/drive\.google\.com\/(?:open|uc)\?(?:.*&)?id=([\w-]{10,})/);
-  return arq ? { arquivo: arq[1] } : null;
-}
-
 /**
  * Envio em um clique: pega a arte do Drive (pasta ou arquivo), cria o post com a data de publicação
  * e a legenda que já veio pronta, manda para o cliente aprovar e deixa a arte entregue e ligada ao post.
@@ -365,54 +355,16 @@ export async function enviarArteDireto(id: string, recado = ''): Promise<Result 
     const { data: cli } = await supabase.from('clients').select('id, name, aprovacao_interna').eq('id', d.client_id).maybeSingle();
     if (!cli) return { ok: false, error: 'Cliente não encontrado.' };
     if (cli.aprovacao_interna) return { ok: false, error: `${cli.name} tem aprovação interna. Use “Enviar manualmente”.` };
-    const ref = driveRefDe(d.arte_url ?? '');
-    if (!ref) return { ok: false, error: 'O link da arte não é do Google Drive (Canva precisa baixar). Use “Enviar manualmente”.' };
-    const ids = 'pasta' in ref ? (await listFolder(ref.pasta)).map((f) => f.id) : [ref.arquivo];
-    if (!ids.length) return { ok: false, error: 'A pasta da arte está vazia ou não está aberta para quem tem o link.' };
-    if (ids.length > 20) return { ok: false, error: 'A pasta tem arquivos demais (mais de 20). Use “Enviar manualmente”.' };
+    const baixou = await baixarArte(d.arte_url ?? '');
+    if (!baixou.ok) return baixou;
 
-    // baixa tudo antes de criar o post: se algum falhar, nada fica pela metade
-    const arquivos: { buf: Uint8Array; name: string; type: string; ext: string }[] = [];
-    for (const fid of ids) {
-      const f = await downloadDriveFile(fid, MAX_UPLOAD_MB * 1024 * 1024);
-      let { buf, name, type } = f;
-      let ext = f.ext || type.split('/')[1] || 'bin';
-      if (/^image\/hei[cf]$/.test(type) || ext === 'heic' || ext === 'heif') {
-        buf = new Uint8Array(await convert({ buffer: buf, format: 'JPEG', quality: 0.9 }));
-        type = 'image/jpeg'; ext = 'jpg'; name = name.replace(/\.(heic|heif)$/i, '.jpg');
-      }
-      if (!/^(image|video)\//.test(type)) return { ok: false, error: `“${name}” não é foto nem vídeo. Use “Enviar manualmente”.` };
-      arquivos.push({ buf, name, type, ext: ext.toLowerCase() });
-    }
-
-    let format = FORMATOS[formatoOf(d.formato)].post;
-    if (arquivos.length > 1 && !['carrossel', 'stories', 'destaque'].includes(format)) format = 'carrossel';
     const leg = await legendaDaArte(id);
     const title = `${formatosLabel(d)}${d.origem ? ` · ${d.origem.split(' · ').slice(1).join(' · ')}` : ''}`.slice(0, 200);
-    const recadoLimpo = recado.trim().slice(0, 1000);
-    const { data: post, error } = await supabase.from('posts').insert({
-      client_id: d.client_id, title, format, caption: leg.caption, scheduled_date: d.publish_date, created_by: u.id,
-      ...(recadoLimpo ? { recado_cliente: recadoLimpo } : {}),
-    }).select('id').single();
-    if (error) throw error;
-
-    const paths: string[] = [];
-    try {
-      const rows = [];
-      for (const [i, f] of arquivos.entries()) {
-        const path = `posts/${post.id}/${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}.${f.ext}`;
-        const { error: e1 } = await supabase.storage.from(MEDIA_BUCKET).upload(path, f.buf, { contentType: f.type, cacheControl: '31536000', upsert: false });
-        if (e1) throw new Error(`Não consegui guardar “${f.name}”: ${e1.message}`);
-        paths.push(path);
-        rows.push({ post_id: post.id, file_url: supabase.storage.from(MEDIA_BUCKET).getPublicUrl(path).data.publicUrl, storage_path: path, file_type: f.type, file_name: f.name.slice(0, 500), order_index: i });
-      }
-      const { error: e2 } = await supabase.from('post_media').insert(rows);
-      if (e2) throw e2;
-    } catch (e) {
-      if (paths.length) await supabase.storage.from(MEDIA_BUCKET).remove(paths).catch(() => {});
-      await supabase.from('posts').delete().eq('id', post.id);
-      throw e;
-    }
+    const postId = await criarPostComArte(supabase, {
+      clientId: d.client_id, title, format: FORMATOS[formatoOf(d.formato)].post, caption: leg.caption, date: d.publish_date,
+      createdBy: u.id, recado, arquivos: baixou.arquivos,
+    });
+    const post = { id: postId };
 
     await supabase.from('activity_logs').insert({ client_id: d.client_id, post_id: post.id, type: 'enviado', actor: u.name, action_text: `${u.name} enviou ${title}` });
     const now = new Date().toISOString();

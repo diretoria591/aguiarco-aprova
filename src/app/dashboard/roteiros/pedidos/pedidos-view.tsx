@@ -113,13 +113,19 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
     router.refresh();
   }
   async function send() {
-    const ok = await confirm({ title: `Enviar ${qtdTipo(total, p.tipo)} para ${p.clients?.name ?? 'o cliente'}?`, text: 'Cada um vira um material de texto no link de aprovação do cliente.', okLabel: 'Enviar' });
+    const cheios = filledItems(itens);
+    const unico = (cheios.length === 1 ? cheios[0].content : cheios.length ? '' : p.doc_url ?? '').trim();
+    const arte = /^https?:\/\/drive\.google\.com\/\S+$/i.test(unico);
+    const ok = await confirm(arte
+      ? { title: `Enviar a arte para ${p.clients?.name ?? 'o cliente'}?`, text: 'O Aprova baixa a arte do Drive e manda como post (com as imagens) no link de aprovação do cliente.', okLabel: 'Enviar' }
+      : { title: `Enviar ${qtdTipo(total, p.tipo)} para ${p.clients?.name ?? 'o cliente'}?`, text: 'Cada um vira um material de texto no link de aprovação do cliente.', okLabel: 'Enviar' });
     if (!ok) return;
     setBusy(true);
     const r = await sendPedidoToClient({ id: p.id, itens });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
     toast('Enviado para o cliente aprovar');
+    if (r.warning) toast(r.warning);
     router.refresh();
   }
   async function sendBack() {

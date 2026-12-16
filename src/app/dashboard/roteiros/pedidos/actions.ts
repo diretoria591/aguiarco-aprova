@@ -17,6 +17,8 @@ import { limparFormatos, type DesignFormato } from '@/lib/design';
 import { DESIGN_SELECT, normDesign } from '@/lib/design-server';
 import { notifyDesigner } from '@/lib/design-mail';
 import { equipeToda } from '@/lib/equipe-server';
+import { baixarArte, criarPostComArte, driveRefDe } from '@/lib/drive-post';
+import { enviarArteDireto } from '@/app/dashboard/design/actions';
 
 type Result = { ok: true; warning?: string } | { ok: false; error: string };
 type Supa = Awaited<ReturnType<typeof createClient>>;
@@ -368,6 +370,60 @@ export async function concluirPedido(input: { id: string; itens?: RoteiroItem[] 
   } catch (e) { return fail(e); }
 }
 
+/** Link de arte (pasta ou arquivo do Drive) que alguém entregou no lugar do texto, quando a entrega é só isso. */
+function linkDeArte(p: Pick<PedidoRoteiro, 'doc_url' | 'itens'>, itensIn?: RoteiroItem[]) {
+  const itens = filledItems(itensIn?.length ? itensIn : p.itens ?? []);
+  if (itens.length > 1) return null;
+  const link = (itens[0]?.content ?? p.doc_url ?? '').trim();
+  return /^https?:\/\/\S+$/i.test(link) && driveRefDe(link) ? link : null;
+}
+
+/**
+ * A arte (ex.: "passar para a Brenda fazer a arte") entregue aqui vai como post de verdade, com as imagens,
+ * e não como texto. Se a mesma arte já está numa demanda de Design, usa ela (e não manda duas vezes).
+ */
+async function enviarSeForArte(supabase: Supa, u: Me, p: PedidoRoteiro, itensIn?: RoteiroItem[]): Promise<Result | null> {
+  const link = linkDeArte(p, itensIn);
+  if (!link || !p.client_id) return null;
+  const now = new Date().toISOString();
+  const concluir = (postIds: string[], nota: string) => supabase.from('roteiro_pedidos').update({
+    status: postIds.length ? 'enviado' : 'concluido', ...(postIds.length ? { sent_at: now, post_ids: postIds } : { done_at: now }),
+    sent_by: u.name, updated_at: now, entrega_note: [p.entrega_note, nota].filter(Boolean).join(' · ').slice(0, 2000),
+  }).eq('id', p.id);
+
+  // mesma arte já numa demanda de Design (de qualquer cliente: evita mandar duas vezes)
+  const { data: designs } = await supabase.from('design_pedidos').select('id, post_id, client_id')
+    .eq('arte_url', link).neq('status', 'cancelado').order('post_id', { nullsFirst: false }).limit(5);
+  const lista = (designs ?? []) as { id: string; post_id: string | null; client_id: string | null }[];
+  const d = lista.find((x) => x.post_id) ?? lista.find((x) => x.client_id === p.client_id);
+  if (d?.post_id) {
+    await concluir([], 'A arte já tinha ido para o cliente pela demanda de Design.');
+    refresh();
+    return { ok: true, warning: 'Essa arte já tinha sido enviada pela demanda de Design: não mandei de novo, só marquei como recebida.' };
+  }
+  if (d) {
+    const r = await enviarArteDireto(d.id);
+    if (!r.ok) return r;
+    await concluir(r.postId ? [r.postId] : [], 'Enviada pela demanda de Design.');
+    refresh();
+    return r;
+  }
+
+  const baixou = await baixarArte(link, 'Baixe e suba pelo upload.');
+  if (!baixou.ok) return baixou;
+  const video = baixou.arquivos.every((f) => f.type.startsWith('video/'));
+  const format = baixou.arquivos.length > 1 ? 'carrossel' : video ? 'reels' : 'arte';
+  const title = (p.nome || pedidoTitle(p)).replace(/^⚠️\s*Prioridade\s*·\s*/u, '').trim() || 'Arte';
+  const postId = await criarPostComArte(supabase, {
+    clientId: p.client_id, title, format, caption: '', date: null, createdBy: u.id, arquivos: baixou.arquivos,
+  });
+  await supabase.from('activity_logs').insert({ client_id: p.client_id, post_id: postId, type: 'enviado', actor: u.name, action_text: `${u.name} enviou ${title}` });
+  await concluir([postId], '');
+  refresh();
+  revalidatePath(`/dashboard/clientes/${p.client_id}`);
+  return { ok: true, warning: 'Foi como arte, sem legenda e sem data: se precisar, complete no post.' };
+}
+
 /**
  * "Enviar para o cliente": cada texto vira um material de texto no link de aprovação do cliente
  * (marcado como pedido de texto: não entra em Agendamento, termômetro nem relatórios).
@@ -381,6 +437,8 @@ export async function sendPedidoToClient(input: { id: string; itens: RoteiroItem
     if (!p) return { ok: false, error: 'Pedido não encontrado.' };
     if (p.status !== 'revisao') return { ok: false, error: 'Este pedido não está em revisão.' };
     if (!p.client_id) return { ok: false, error: 'Este pedido não é de um cliente: marque como recebido.' };
+    const arte = await enviarSeForArte(supabase, u, p, input.itens);
+    if (arte) return arte;
     const t = TIPOS[tipoOf(p.tipo)];
     let itens = filledItems(input.itens?.length ? input.itens : p.itens)
       .map((i) => ({ title: i.title.trim().slice(0, 200), content: i.content.slice(0, 20000) }));
