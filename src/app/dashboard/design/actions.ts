@@ -6,7 +6,7 @@ import { currentViewer } from '@/lib/auth';
 import { teamMail } from '@/lib/team-mail';
 import { notifyDesigner } from '@/lib/design-mail';
 import { dayLabel } from '@/lib/alteracoes';
-import { firstName } from '@/lib/format';
+import { firstName, todayYMD } from '@/lib/format';
 import { writerName, type PedidoRoteiro } from '@/lib/pedidos-roteiro';
 import { FORMATOS, designTitle, formatoOf, formatosLabel, limparFormatos, type DesignFormato, type DesignPedido } from '@/lib/design';
 import { baixarArte, criarPostComArte } from '@/lib/drive-post';
@@ -208,7 +208,8 @@ export async function passarDesign(input: { id: string; profileId: string; due: 
     if (!cur || cur.status !== 'revisao') return { ok: false, error: 'Esta arte não está esperando conferência.' };
     if (!canConfer(u, cur)) return { ok: false, error: 'Só quem pediu a arte (ou a Kim e o João) confere.' };
     if (input.profileId === cur.profile_id) return { ok: false, error: 'Para a mesma pessoa, use “Pedir ajuste”.' };
-    if (cur.publish_date && input.due > cur.publish_date) return { ok: false, error: `O prazo fica depois da publicação (${dayLabel(cur.publish_date, true)}).` };
+    // se a publicação já passou (o cliente pediu alteração depois), o prazo novo pode ficar depois dela
+    if (cur.publish_date && cur.publish_date >= todayYMD() && input.due > cur.publish_date) return { ok: false, error: `O prazo fica depois da publicação (${dayLabel(cur.publish_date, true)}).` };
     const pessoa = (await equipeToda(supabase)).find((w) => w.id === input.profileId);
     if (!pessoa) return { ok: false, error: 'Escolha alguém da lista.' };
     const nome = pessoa.nome;
