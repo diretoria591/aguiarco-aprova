@@ -23,6 +23,13 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
   const [link, setLink] = useState('');
   const [dia, setDia] = useState(todayYMD());
   const [busy, setBusy] = useState(false);
+  // captação de conteúdo (gravação): cliente, o que gravou, data e pasta da entrega
+  const [capCliente, setCapCliente] = useState('');
+  const [capOutro, setCapOutro] = useState('');
+  const [capDesc, setCapDesc] = useState('');
+  const [capPasta, setCapPasta] = useState('');
+  const [capDia, setCapDia] = useState(todayYMD());
+  const capNome = capCliente === OUTRO ? capOutro.trim() : capCliente.trim();
 
   async function reload() {
     if (!EDICOES_TOKEN_RE.test(token)) return;
@@ -44,16 +51,30 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
     await reload();
   }
 
+  async function registrarCaptacao() {
+    if (!capNome) return toast(capCliente === OUTRO ? 'Escreva o nome do cliente.' : 'Escolha o cliente.', 'err');
+    if (!/^https?:\/\//i.test(capPasta.trim())) return toast('Cole o link da pasta (começa com https://).', 'err');
+    setBusy(true);
+    const { error } = await edicoesSupabase().rpc('editora_captacao_add', {
+      p_token: token, p_cliente: capNome, p_descricao: capDesc.trim(), p_pasta: capPasta.trim(), p_data: capDia || null,
+    });
+    setBusy(false);
+    if (error) return toast(errMsg(error), 'err');
+    setCapDesc(''); setCapPasta(''); setCapDia(todayYMD());
+    toast('Captação registrada. Obrigada!');
+    await reload();
+  }
+
   async function apagar(e: EdicaoEntrega) {
     const ok = await confirm({
-      title: <>Apagar <b>esta edição</b>?</>,
+      title: <>Apagar <b>{e.tipo === 'captacao' ? 'esta captação' : 'esta edição'}</b>?</>,
       text: `${e.cliente}${e.video ? ` · ${e.video}` : ''} (${fmtDia(e.entregue_em)})`,
       okLabel: 'Apagar', danger: true,
     });
     if (!ok) return;
     const { error } = await edicoesSupabase().rpc('editora_del', { p_token: token, p_id: e.id });
     if (error) return toast(errMsg(error), 'err');
-    toast('Edição apagada.');
+    toast(e.tipo === 'captacao' ? 'Captação apagada.' : 'Edição apagada.');
     await reload();
   }
 
@@ -63,7 +84,8 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
   const [verEntregues, setVerEntregues] = useState(false);
   const pedidos = data.pedidos ?? [];
   const abertos = pedidos.filter((p) => p.status !== 'entregue');
-  const feitos = pedidos.filter((p) => p.status === 'entregue');
+  // entregues: o mais recente primeiro
+  const feitos = pedidos.filter((p) => p.status === 'entregue').sort((a, b) => (b.entregue_em ?? '').localeCompare(a.entregue_em ?? ''));
   const hoje = todayYMD();
   // clientes que ela mesma envia para aprovar (tem contato direto)
   const direto = (cli: string) => (data.envio_direto ?? []).some((d) => d.trim().toLowerCase() === cli.trim().toLowerCase());
@@ -168,6 +190,8 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
   const agora = currentMonth();
   const doMes = meses.find(([k]) => k === agora)?.[1] ?? [];
   const totalMes = doMes.reduce((s, e) => s + Number(e.valor), 0);
+  const edMes = doMes.filter((e) => e.tipo !== 'captacao').length;
+  const capMes = doMes.length - edMes;
 
   return (
     <>
@@ -180,8 +204,8 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
       <main className="pmain">
         <div className="rt-hero">
           <div className="s">Oi, {firstName(data.nome)}! Em {monthLabel(agora).split(' ')[0].toLowerCase()} você já entregou</div>
-          <div className="big">{doMes.length}</div>
-          <div className="s">{doMes.length === 1 ? 'edição' : 'edições'} · <b>{brl(totalMes)}</b> a receber</div>
+          <div className="big">{edMes}</div>
+          <div className="s">{edMes === 1 ? 'edição' : 'edições'}{capMes ? <> + {capMes} {capMes === 1 ? 'captação' : 'captações'}</> : null} · <b>{brl(totalMes)}</b> a receber</div>
         </div>
 
         <h2 className="rt-h2">Pedidos para <b>editar</b></h2>
@@ -351,26 +375,55 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
           <button className="btn block" disabled={busy} onClick={enviar}>{busy ? 'Enviando…' : 'Registrar edição'}</button>
         </div>
 
+        <h2 className="rt-h2">Captações de <b>conteúdo</b></h2>
+        <p className="muted small" style={{ margin: '-6px 0 10px' }}>Marque aqui cada gravação que você fez no mês. Ela soma no valor que você recebe.</p>
+        <div className="card rt-pad">
+          <div className="field"><label htmlFor="cap-cli">Cliente</label>
+            <select id="cap-cli" className="input" value={capCliente} onChange={(e) => setCapCliente(e.target.value)}>
+              <option value="">Escolha o cliente…</option>
+              {data.clientes.map((c) => <option key={c} value={c}>{c}</option>)}
+              <option value={OUTRO}>Outro cliente (escrever o nome)</option>
+            </select>
+            {capCliente === OUTRO && (
+              <input className="input" value={capOutro} maxLength={120} autoFocus aria-label="Nome do cliente"
+                onChange={(e) => setCapOutro(e.target.value)} placeholder="Nome do cliente" />
+            )}
+          </div>
+          <div className="field"><label htmlFor="cap-desc">O que você gravou? <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
+            <input id="cap-desc" className="input" value={capDesc} maxLength={200} onChange={(e) => setCapDesc(e.target.value)} placeholder="Ex.: bastidores do evento, 3 Reels de procedimento" />
+          </div>
+          <div className="field"><label htmlFor="cap-pasta">Link da pasta com o material</label>
+            <input id="cap-pasta" className="input" type="url" inputMode="url" value={capPasta} maxLength={1000} onChange={(e) => setCapPasta(e.target.value)} placeholder="https://drive.google.com/drive/folders/…" />
+          </div>
+          <div className="field"><label htmlFor="cap-dia">Data da captação</label>
+            <input id="cap-dia" className="input" type="date" value={capDia} max={todayYMD()} onChange={(e) => setCapDia(e.target.value)} />
+            <span className="hint">{data.valor_captacao != null ? `Cada captação: ${brl(data.valor_captacao)}.` : 'O valor da captação ainda vai ser definido pela Kim.'}</span>
+          </div>
+          <button className="btn block" disabled={busy || data.valor_captacao == null} onClick={registrarCaptacao}>{busy ? 'Enviando…' : 'Registrar captação'}</button>
+        </div>
+
         <h2 className="rt-h2">Minhas <b>entregas</b></h2>
         {meses.length === 0 && <div className="card empty"><h3>Nenhuma edição <b>ainda</b></h3><p>As edições que você registrar aparecem aqui, separadas por mês.</p></div>}
         <div className="rt-stack">
           {meses.map(([k, lista]) => {
             const total = lista.reduce((s, e) => s + Number(e.valor), 0);
+            const nCap = lista.filter((e) => e.tipo === 'captacao').length;
+            const nEd = lista.length - nCap;
             return (
               <details key={k} className="card ed-mes" open={k === agora || k === meses[0][0]}>
                 <summary>
                   <span className="ed-mes-t">{monthLabel(k)}{k === agora && <span className="ed-atual">atual</span>}</span>
-                  <span className="ed-mes-n">{lista.length} {lista.length === 1 ? 'edição' : 'edições'} · <b>{brl(total)}</b></span>
+                  <span className="ed-mes-n">{nEd} {nEd === 1 ? 'edição' : 'edições'}{nCap ? ` + ${nCap} ${nCap === 1 ? 'captação' : 'captações'}` : ''} · <b>{brl(total)}</b></span>
                 </summary>
                 <div className="ed-lista">
                   {lista.map((e) => (
                     <div key={e.id} className="ed-item">
                       <div className="ed-info">
-                        <b>{e.cliente}</b>
+                        <b>{e.cliente}</b>{e.tipo === 'captacao' && <span className="role-tag" style={{ marginLeft: 6 }}>Captação</span>}
                         <div className="muted small">{fmtDia(e.entregue_em)}{e.video ? ` · ${e.video}` : ''} · {brl(e.valor)}</div>
                       </div>
                       <div className="ed-acoes">
-                        <a className="rt-link" href={e.link} target="_blank" rel="noreferrer">Ver vídeo</a>
+                        <a className="rt-link" href={e.link} target="_blank" rel="noreferrer">{e.tipo === 'captacao' ? 'Abrir pasta' : 'Ver vídeo'}</a>
                         {Date.now() - new Date(e.created_at).getTime() < SETE_DIAS && (
                           <button className="btn line sm" aria-label="Apagar" title="Apagar" onClick={() => apagar(e)}><Icon name="trash" /></button>
                         )}
