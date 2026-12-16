@@ -4,7 +4,8 @@
  * - Não voltou para ajuste (sem retrabalho): +5 a mais.
  * O total do mês não fica abaixo de zero.
  * O que está aberto (no prazo ou atrasado) e o que foi entregue mas ainda espera conferir não aparece e não pontua.
- * Conta a demanda no mês do prazo. Agendamento e rotinas não contam. Dia 5 fecha o mês anterior e sai a ganhadora.
+ * Demanda que a pessoa recebeu no dia do prazo ou depois (passada por alguém, já atrasada) tem prazo até o próximo dia de entrega dela.
+ * Conta a demanda no mês do prazo. Agendamento, rotinas e tarefas de postar (stories, TikTok…) não contam. Dia 5 fecha o mês anterior e sai a ganhadora.
  */
 /** Mínimo de entregas concluídas no mês para concorrer ao prêmio. */
 export const MIN_ENTREGAS = 5;
@@ -13,7 +14,7 @@ export const AVISO_DIAS = 3;
 /** Pontos de cada entrega concluída. */
 export const PONTOS = { antes: 15, noDia: 10, atrasada: -5, semRetrabalho: 5 } as const;
 
-export type RankItem = { id: string; profile_id: string; titulo: string; due: string; entregue: string | null; retrabalho: boolean; /** entregue, mas ainda falta conferir e marcar como concluída: não conta */ conferir?: boolean };
+export type RankItem = { id: string; profile_id: string; titulo: string; due: string; entregue: string | null; retrabalho: boolean; /** prazo que vale para ela, quando recebeu já no prazo ou atrasada */ prazo?: string; /** entregue, mas ainda falta conferir e marcar como concluída: não conta */ conferir?: boolean };
 export type RankPessoa = { id: string; nome: string; dias: number[]; foto?: string | null; max?: number | null };
 export type RankLinha = {
   id: string; nome: string; foto?: string | null;
@@ -30,14 +31,18 @@ export type RankLinha = {
   posicao: number; elegivel: boolean;
 };
 
+/** Recebida no dia do prazo ou depois: entregar até o novo prazo conta como no dia (não dá para entregar "antes"). */
+const situacao = (i: RankItem): 'antes' | 'prazo' | 'atrasada' =>
+  i.prazo ? (i.entregue! <= i.prazo ? 'prazo' : 'atrasada') : i.entregue! < i.due ? 'antes' : i.entregue === i.due ? 'prazo' : 'atrasada';
+
 /** Só o que já pontua: entregue e concluído, com prazo no mês. */
 const pontuam = (itens: RankItem[], id: string, mes: string) => itens.filter((i) => i.profile_id === id && i.due.slice(0, 7) === mes && !!i.entregue && !i.conferir);
 
 export function calcular(pessoas: RankPessoa[], itens: RankItem[], mes: string, _hoje?: string): RankLinha[] {
   const linhas = pessoas.map((p): RankLinha => {
     const meus = pontuam(itens, p.id, mes);
-    const antes = meus.filter((i) => i.entregue! < i.due).length;
-    const noDia = meus.filter((i) => i.entregue === i.due).length;
+    const antes = meus.filter((i) => situacao(i) === 'antes').length;
+    const noDia = meus.filter((i) => situacao(i) === 'prazo').length;
     const atrasadas = meus.length - antes - noDia;
     const semRetrabalho = meus.filter((i) => !i.retrabalho).length;
     const bruto = antes * PONTOS.antes + noDia * PONTOS.noDia + atrasadas * PONTOS.atrasada + semRetrabalho * PONTOS.semRetrabalho;
@@ -81,6 +86,6 @@ export type Detalhe = RankItem & { sit: DetalheSit };
 /** Como a pessoa fez os pontos: só as demandas que pontuaram (mais recentes primeiro). */
 export function detalhar(p: RankPessoa, itens: RankItem[], mes: string, _hoje?: string): Detalhe[] {
   return pontuam(itens, p.id, mes)
-    .map((i): Detalhe => ({ ...i, sit: i.entregue! < i.due ? 'antes' : i.entregue === i.due ? 'prazo' : 'atrasada' }))
+    .map((i): Detalhe => ({ ...i, sit: situacao(i) }))
     .sort((a, b) => b.entregue!.localeCompare(a.entregue!));
 }
