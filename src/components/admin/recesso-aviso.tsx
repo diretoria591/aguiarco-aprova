@@ -39,7 +39,8 @@ export function RecessoAviso({ name }: { name: string }) {
       <ul className="recesso-lista">
         {hoje <= NATAL && <li>🎄 <b>Natal:</b> não trabalhamos no dia <b>{dm(NATAL)}</b>. Na véspera ({dm('2026-12-24')}) trabalhamos normalmente.</li>}
         <li>🏖️ <b>Recesso:</b> de <b>{dm(RECESSO_INI)} a {dm(RECESSO_FIM)}</b>. Voltamos na terça, <b>{dm(VOLTA)}</b>.</li>
-        <li>💪 Até lá, bora deixar tudo entregue e em dia!</li>
+        <li>🌿 A partir da semana que vem, os nossos clientes também começam a entrar em recesso, então as coisas vão ficando mais tranquilas.</li>
+        <li>💪 Se todo mundo se ajudar, a gente termina tudo antes do Natal!</li>
       </ul>
     </section>
   );
