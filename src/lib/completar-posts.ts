@@ -17,7 +17,7 @@ import { diaSemana } from './rotinas';
  */
 
 /** Dias sem a equipe (recesso e Natal): não sobe nada. */
-const PAUSAS = [{ ini: '2026-12-24', fim: '2026-12-25' }, { ini: '2027-01-01', fim: '2027-01-07' }];
+const PAUSAS = [{ ini: '2026-12-24', fim: '2026-12-25' }, { ini: '2027-01-01', fim: '2027-01-11' }];
 const HORA = '09:00';
 const dm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 
