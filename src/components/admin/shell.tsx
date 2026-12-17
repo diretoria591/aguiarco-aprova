@@ -14,6 +14,7 @@ import { Sino } from './novidades';
 import { FotoPerfil, useFotos } from './foto';
 import { RankingBanner } from './ranking-banner';
 import { BitrixAviso } from './bitrix-aviso';
+import { RecessoAviso } from './recesso-aviso';
 import { NovidadesTour, type TourInfo } from './novidades-tour';
 import type { RankingAviso } from '@/lib/ranking-server';
 import type { Novidades } from '@/lib/novidades-server';
@@ -254,6 +255,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
             <button className="btn sm line" onClick={() => viewAs('')}>Voltar para a minha visão</button>
           </div>
         )}
+        <RecessoAviso name={firstName(me.viewingAs?.name ?? me.name)} />
         {/* concluídas da equipe (Kim e João, na entrada) primeiro: o aviso de mensagens não pode escondê-las */}
         {path === home && <Concluidas72 items={concluidas72} />}
         {organizacao && <OrganizacaoBanner data={organizacao} name={firstName(me.viewingAs?.name ?? me.name)} />}
