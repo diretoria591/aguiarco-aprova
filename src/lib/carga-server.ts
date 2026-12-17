@@ -16,7 +16,7 @@ export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promis
   if (!list.length) return { max: {}, dias: {} };
   const today = todayYMD();
   type R = { profile_id: string; due_date: string | null };
-  const [profs, alts, peds, arts, plans, perfis, esteira, tars] = await Promise.all([
+  const [profs, alts, peds, arts, plans, perfis, esteira, tars, legAuto] = await Promise.all([
     supabase.from('profiles').select('id, max_por_dia, delivery_days, backup_id').in('id', list),
     supabase.from('alteracao_etapas').select('profile_id, due_date, alteracoes!inner(status, client_id)')
       .in('profile_id', list).neq('status', 'cancelado').gte('due_date', today),
@@ -28,6 +28,8 @@ export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promis
     supabase.from('roteiro_pedidos').select('depois').in('status', ['fazendo', 'revisao']).not('depois', 'is', null),
     // tarefas (reuniões, sazonais, enviar ao cliente…); as rotinas fixas do dia (repost, revisão) não contam
     supabase.from('tarefas').select('profile_id, due_date').in('profile_id', list).neq('status', 'cancelado').neq('origem', 'rotina').gte('due_date', today),
+    // legendas a caminho: a edição do vídeo ainda não foi entregue, mas a legenda já tem pessoa e prazo (automático)
+    supabase.from('design_pedidos').select('depois').in('status', ['aguardando', 'fazendo']).not('depois', 'is', null),
   ]);
   const max: Carga['max'] = {};
   const trab: NonNullable<Carga['trab']> = {};
@@ -46,6 +48,10 @@ export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promis
   const aCaminho = ((esteira.data ?? []) as { depois: { profile_id?: string; due_date?: string; design_id?: string | null } | null }[])
     .map((x) => x.depois).filter((d) => !!d && !d.design_id && !!d.profile_id && list.includes(d.profile_id) && !!d.due_date && d.due_date >= today)
     .map((d) => ({ profile_id: d!.profile_id!, due_date: d!.due_date! }));
+  for (const x of (legAuto.data ?? []) as { depois: { profile_id?: string; due_date?: string; legenda_id?: string | null } | null }[]) {
+    const d = x.depois;
+    if (d && !d.legenda_id && d.profile_id && list.includes(d.profile_id) && d.due_date && d.due_date >= today) aCaminho.push({ profile_id: d.profile_id, due_date: d.due_date });
+  }
   // alterações: as do mesmo cliente no mesmo dia contam como 1
   const alt: NonNullable<Carga['alt']> = {};
   for (const r of (alts.data ?? []) as unknown as (R & { alteracoes: { client_id: string | null } | { client_id: string | null }[] | null })[]) {

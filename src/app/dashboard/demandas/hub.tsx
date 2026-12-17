@@ -23,7 +23,7 @@ import { BuscaDemandas } from '@/components/admin/busca-demandas';
 import { DriveProvider, type DrivesClientes } from '@/components/admin/cliente-drive';
 import { DemandaCompacta } from '@/components/admin/demanda-compacta';
 import { DesignStatusTag } from '@/components/admin/design-ui';
-import { designTitle } from '@/lib/design';
+import { defaultDesigner, designTitle, designerName } from '@/lib/design';
 import { colunaOf, dataApresentacao, planTitle } from '@/lib/planejamento';
 import { dayLabel } from '@/lib/alteracoes';
 import type { AgendarGrupo, RelatorioDemanda } from '@/lib/rotina-server';
@@ -46,12 +46,13 @@ const ABAS: Record<HubAba, { label: string; icon: IconName; hint: string }> = {
 };
 
 type C = { id: string; name: string };
-type NovaKey = 'texto' | 'roteiro' | 'stories' | 'design' | 'edicao' | 'perfil' | 'agendamento' | 'planejamento';
+type NovaKey = 'texto' | 'roteiro' | 'stories' | 'design' | 'edicao_equipe' | 'edicao' | 'perfil' | 'agendamento' | 'planejamento';
 const NOVAS: { key: NovaKey; icon: IconName; title: string; sub: string; reviewer?: boolean; editora?: boolean }[] = [
   { key: 'texto', icon: 'text', title: 'Pedido de texto', sub: 'copy, legenda ou texto' },
   { key: 'roteiro', icon: 'video', title: 'Roteiro de vídeo', sub: 'roteiros do mês ou avulsos' },
   { key: 'stories', icon: 'layers', title: 'Direcionamento de stories', sub: 'sequência com objetivo e período' },
   { key: 'design', icon: 'image', title: 'Pedido de design', sub: 'arte de feed, carrossel, capa ou story' },
+  { key: 'edicao_equipe', icon: 'play', title: 'Pedir edição de vídeo para a equipe', sub: 'vídeo + capa, com legenda automática' },
   { key: 'edicao', icon: 'play', title: 'Pedir vídeo para a Letícia', sub: 'edição de vídeo (Reels, TikTok)', reviewer: true, editora: true },
   { key: 'perfil', icon: 'users', title: 'Alteração no perfil', sub: 'foto, bio, link, fixar post' },
   { key: 'agendamento', icon: 'calendar', title: 'Pedido de agendamento', sub: 'agendar ou repostar conteúdos (ex.: no TikTok)' },
@@ -235,8 +236,12 @@ function Concluidas({ c, reviewer, today, cores }: { c: NonNullable<Parameters<t
 function Nova({ nova, reviewer, meId, today, novo, editora }: {
   nova: NonNullable<Parameters<typeof DemandasHub>[0]['nova']>; reviewer: boolean; meId: string; today: string; novo: string | null; editora: Editora | null;
 }) {
+  // edição de vídeo pela equipe: a Brenda já vem marcada
+  const brenda = defaultDesigner(nova.designers);
   const list = NOVAS.filter((n) => (!n.reviewer || reviewer) && (!n.editora || !!editora))
-    .map((n) => (n.key === 'edicao' && editora ? { ...n, title: `Pedir vídeo para a ${editora.nome.split(' ')[0]}` } : n));
+    .filter((n) => n.key !== 'edicao_equipe' || nova.designers.length > 0)
+    .map((n) => (n.key === 'edicao' && editora ? { ...n, title: `Pedir vídeo para a ${editora.nome.split(' ')[0]}` }
+      : n.key === 'edicao_equipe' && brenda ? { ...n, title: `Pedir edição para a ${designerName(brenda)}` } : n));
   const [sel, setSel] = useState<NovaKey | null>(list.some((n) => n.key === novo) ? (novo as NovaKey) : null);
   const cur = list.find((n) => n.key === sel) ?? null;
   const done = () => setSel(null);
@@ -257,6 +262,8 @@ function Nova({ nova, reviewer, meId, today, novo, editora }: {
             <PedirTexto key={cur.key} tipos={TEXTO_TIPOS[cur.key]} writers={nova.writers} clients={nova.clients} today={today} month={nova.month} meId={meId} peer={!reviewer} onDone={done} designers={nova.designers} />
           )}
           {cur.key === 'design' && <EnviarDesign clients={nova.clients} designers={nova.designers} today={today} onDone={done} />}
+          {cur.key === 'edicao_equipe' && <EnviarDesign key="edicao_equipe" clients={nova.clients} designers={nova.designers} today={today} onDone={done}
+            video={{ clientId: null, material: '', designerId: brenda?.id ?? null }} writers={nova.writers} />}
           {cur.key === 'edicao' && editora && <PedirEdicao editora={editora} clients={nova.clients} today={today} onDone={done} />}
           {cur.key === 'perfil' && <PedirPerfil doers={nova.doers} clients={nova.clients} today={today} onDone={done} />}
           {cur.key === 'agendamento' && <PedirAgendamento doers={nova.doers.some((d) => d.agenda) ? nova.doers.filter((d) => d.agenda) : nova.doers} clients={nova.clients} today={today} onDone={done} />}

@@ -21,6 +21,7 @@ import { clienteCompleto, clientesParaEnvio, legendaDaArte } from '@/app/dashboa
 import { Modal } from '@/components/ui';
 import { approveDesign, enviarArteDireto, cancelDesign, createDesign, deliverDesign, designersParaPassar, linkDesignPost, passarDesign, sendBackDesign, startDesign } from '@/app/dashboard/design/actions';
 import { TextoGrifo } from '@/components/texto-grifo';
+import { writerName, type Writer } from '@/lib/pedidos-roteiro';
 
 type Res = { ok: true; warning?: string } | { ok: false; error: string };
 
@@ -28,7 +29,7 @@ type Res = { ok: true; warning?: string } | { ok: false; error: string };
  * Enviar para design: a partir de uma demanda de texto entregue (com o link do Google Doc).
  * O cliente e o link do Doc vão junto, sozinhos.
  */
-export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', clients = [], designers, today: hoje, onDone, depoisDe = null, video = null }: {
+export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', clients = [], designers, today: hoje, onDone, depoisDe = null, video = null, writers = [] }: {
   /** sem pedidoId: pedido de arte direto (escolhe o cliente; link do texto opcional) */
   pedidoId?: string | null; clientName?: string; docUrl?: string; clients?: { id: string; name: string }[];
   designers: Designer[]; today: string; onDone?: () => void;
@@ -36,6 +37,8 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
   depoisDe?: string | null;
   /** edição de vídeo (ex.: Brenda): formato fixo "Edição de vídeo", com o cliente e o link do material já preenchidos */
   video?: { clientId: string | null; material: string; designerId?: string | null; nome?: string; obs?: string } | null;
+  /** edição de vídeo: quem pode escrever a legenda automática (Carol, Duda…) */
+  writers?: Writer[];
 }) {
   // a sugestão de prazo começa depois da legenda (se já tem legenda pedida)
   const today = depoisDe && depoisDe > hoje ? depoisDe : hoje;
@@ -60,6 +63,20 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
   const carga = useCarga(designers.map((d) => d.id));
   const [urgente, setUrgente] = useState(false);
   const cheio = !!w && diaCheio(carga, w.id, due);
+  // automático (edição de vídeo): quando o vídeo for entregue, a legenda vai sozinha para quem for escolhido
+  const legPeople = video ? writers.filter((x) => x.id !== who) : [];
+  const cargaLeg = useCarga(legPeople.map((x) => x.id));
+  const [auto, setAuto] = useState(false);
+  const [legWho, setLegWho] = useState<string | null>(null);
+  const [legDue, setLegDue] = useState('');
+  const [legUrgente, setLegUrgente] = useState(false);
+  const lw = legPeople.find((x) => x.id === legWho) ?? null;
+  const legCheio = auto && !!lw && diaCheio(cargaLeg, lw.id, legDue);
+  function pickLeg(id: string) {
+    setLegWho(id); setLegUrgente(false);
+    const x = legPeople.find((y) => y.id === id);
+    if (x) setLegDue(nextFreeDay(cargaLeg, x.id, x.days, due || today));
+  }
 
   function suggest(d: Designer | null, pub: string) {
     setUrgente(false);
@@ -78,11 +95,19 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
     if (due > publish) return toast('O prazo da arte fica depois da publicação.', 'err');
     if (depoisDe && due <= depoisDe) return toast(`O prazo da arte precisa ser depois do prazo da legenda (${dayLabel(depoisDe)}).`, 'err');
     if (cheio && !urgente) return toast(`${w ? designerName(w) : 'A designer'} já está com o dia cheio. Escolha outro dia ou marque “Muito urgente”.`, 'err');
+    if (auto) {
+      if (!lw) return toast('Escolha quem escreve a legenda.', 'err');
+      if (!legDue) return toast('Escolha o prazo da legenda.', 'err');
+      if (legDue <= due) return toast(`O prazo da legenda precisa ser depois do prazo da edição (${dayLabel(due)}).`, 'err');
+      if (legDue > publish) return toast('O prazo da legenda fica depois da publicação.', 'err');
+      if (legCheio && !legUrgente) return toast(`${writerName(lw)} já está com o dia cheio. Escolha outro dia ou marque “Muito urgente”.`, 'err');
+    }
     setBusy(true);
-    const r = await createDesign({ nome: nomeDemanda, pedidoId, clientId: direto ? clientId : null, docUrl: direto ? doc : undefined, profileId: who, formatos, publishDate: publish, due, referencias: refs, observacoes: obs, urgente });
+    const r = await createDesign({ nome: nomeDemanda, pedidoId, clientId: direto ? clientId : null, docUrl: direto ? doc : undefined, profileId: who, formatos, publishDate: publish, due, referencias: refs, observacoes: obs, urgente,
+      legenda: auto && lw ? { profileId: lw.id, due: legDue, urgente: legUrgente } : null });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
-    toast(`Enviado para ${w ? designerName(w) : 'a designer'} · prazo ${dayLabel(due)}`);
+    toast(`Enviado para ${w ? designerName(w) : 'a designer'} · prazo ${dayLabel(due)}${auto && lw ? ` · legenda automática com ${writerName(lw)}` : ''}`);
     if (r.warning) toast(r.warning, 'err');
     router.refresh();
     onDone?.();
@@ -136,6 +161,17 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
           })}
         </div>
       </div>}
+      {video && (
+        <div className="field"><label>O que entregar</label>
+          <div className="chips">
+            <button type="button" aria-pressed className="chip-opt on" disabled><Icon name="check" />{FORMATOS.video.label}</button>
+            <button type="button" aria-pressed={formatos.includes('capa_reels')} className={`chip-opt${formatos.includes('capa_reels') ? ' on' : ''}`}
+              onClick={() => setFormatos(formatos.includes('capa_reels') ? ['video'] : ['capa_reels', 'video'])}>
+              {formatos.includes('capa_reels') && <Icon name="check" />}+ {FORMATOS.capa_reels.label}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="row2">
         <div className="field"><label>Data de publicação</label>
           <input className="input" type="date" value={publish} min={today} onChange={(e) => { setPublish(e.target.value); suggest(w, e.target.value); }} />
@@ -156,8 +192,36 @@ export function EnviarDesign({ pedidoId = null, clientName = '', docUrl = '', cl
       <div className="field"><label>Observações (opcional)</label>
         <textarea className="textarea" rows={2} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: usar as fotos novas da pasta de dezembro." />
       </div>
+      {video && legPeople.length > 0 && (
+        <div className="alt-ask" style={{ display: 'grid', gap: 10, marginBottom: 14 }}>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: 'pointer' }}>
+            <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} style={{ marginTop: 3 }} />
+            <span><b>Automático: legenda depois da edição</b><br />
+              <span className="small muted">Quando {w ? designerName(w) : 'a pessoa'} entregar o vídeo, a legenda vai sozinha para quem você escolher, com o link do vídeo. A legenda volta para você e entra pronta no envio ao cliente.</span></span>
+          </label>
+          {auto && (
+            <>
+              <div className="field" style={{ margin: 0 }}><label>Quem escreve a legenda</label>
+                <div className="alt-people">
+                  {legPeople.map((x) => (
+                    <button key={x.id} type="button" className={`person${legWho === x.id ? ' on' : ''}`} onClick={() => pickLeg(x.id)}>
+                      <b>{writerName(x)}</b><span>{x.hours || 'entrega nos dias marcados'}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="field" style={{ margin: 0 }}><label>Prazo da legenda</label>
+                <input className="input" type="date" value={legDue} min={due || today} max={publish || undefined} onChange={(e) => { setLegDue(e.target.value); setLegUrgente(false); }} />
+                {legDue && due && legDue <= due && <span className="hint" style={{ color: 'var(--late)' }}>Precisa ser depois do prazo da edição ({dayLabel(due)}).</span>}
+                {lw && <CargaAviso who={writerName(lw)} id={lw.id} due={legDue} carga={cargaLeg} urgente={legUrgente} setUrgente={setLegUrgente}
+                  livre={legDue ? nextFreeDay(cargaLeg, lw.id, lw.days, legDue) : undefined} onLivre={() => setLegDue(nextFreeDay(cargaLeg, lw.id, lw.days, legDue))} />}
+              </div>
+            </>
+          )}
+        </div>
+      )}
       <button className="btn" disabled={busy || (cheio && !urgente) || (!!depoisDe && !!due && due <= depoisDe)} onClick={submit}><Icon name="send" />{busy ? 'Enviando…' : `Enviar para ${w ? designerName(w) : 'design'}`}</button>
-      <p className="small muted" style={{ margin: '8px 0 0' }}>{video ? 'Quando o vídeo ficar pronto, volta para você conferir e enviar para o cliente aprovar.' : 'Quando a arte ficar pronta, volta para você conferir e chega no seu e-mail.'}</p>
+      <p className="small muted" style={{ margin: '8px 0 0' }}>{video ? `Cai como demanda de ${w ? designerName(w) : 'quem edita'}. Quando o vídeo ficar pronto, volta para você conferir e enviar para o cliente aprovar.` : 'Quando a arte ficar pronta, volta para você conferir e chega no seu e-mail.'}</p>
     </div>
   );
 }
@@ -281,6 +345,11 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
           <DesignStatusTag d={d} today={today} />
         </div>
         {open && d.back_note && <div className="alt-back"><b>Ajuste pedido:</b> <Linkify text={d.back_note} /></div>}
+        {d.depois && d.status !== 'cancelado' && (
+          <div className="alt-hand">{d.depois.legenda_id
+            ? <>📝 A legenda foi para <b>{d.depois.assignee_name}</b> (prazo {dayLabel(d.depois.due_date)}).</>
+            : <>⚙️ <b>Automático:</b> quando o vídeo for entregue, a legenda vai sozinha para <b>{d.depois.assignee_name}</b> (prazo {dayLabel(d.depois.due_date)}).</>}</div>
+        )}
         <div className="row" style={{ gap: 14 }}>
           {d.doc_url && <a className="small" href={d.doc_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Abrir o texto (Google Doc)</a>}
           {d.arte_url && <a className="small" href={d.arte_url} target="_blank" rel="noopener noreferrer"><Icon name="image" /> Abrir a arte</a>}
