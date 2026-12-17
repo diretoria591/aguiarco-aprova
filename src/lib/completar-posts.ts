@@ -16,8 +16,8 @@ import { diaSemana } from './rotinas';
  * ou entregue e ainda não subida no Aprova): isso ainda vai virar post. Na sexta seguinte confere de novo.
  */
 
-/** Dias sem a equipe (recesso e Natal): não sobe nada. */
-const PAUSAS = [{ ini: '2026-12-24', fim: '2026-12-25' }, { ini: '2027-01-01', fim: '2027-01-11' }];
+/** Dias sem a equipe (Natal e recesso; na véspera de Natal trabalha): não sobe nada. */
+const PAUSAS = [{ ini: '2026-12-25', fim: '2026-12-25' }, { ini: '2027-01-01', fim: '2027-01-10' }];
 const HORA = '09:00';
 const dm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 

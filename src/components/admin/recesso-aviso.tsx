@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react';
 
-/** Recesso de fim de ano: a equipe não trabalha no Natal (25/12) e fica de recesso de 01/01 a 11/01. */
+/** Recesso de fim de ano: a equipe não trabalha no Natal (25/12) e fica de recesso de 01/01 a 10/01 (volta segunda, 11/01). */
 const NATAL = '2026-12-25';
 const RECESSO_INI = '2027-01-01';
-const RECESSO_FIM = '2027-01-11';
-const VOLTA = '2027-01-12';
+const RECESSO_FIM = '2027-01-10';
+const VOLTA = '2027-01-11';
 /** aparece a partir daqui até a véspera do recesso */
 const MOSTRAR_DE = '2026-12-17';
 
@@ -38,7 +38,7 @@ export function RecessoAviso({ name }: { name: string }) {
       </div>
       <ul className="recesso-lista">
         {hoje <= NATAL && <li>🎄 <b>Natal:</b> não trabalhamos no dia <b>{dm(NATAL)}</b>. Na véspera ({dm('2026-12-24')}) trabalhamos normalmente.</li>}
-        <li>🏖️ <b>Recesso:</b> de <b>{dm(RECESSO_INI)} a {dm(RECESSO_FIM)}</b>. Voltamos na terça, <b>{dm(VOLTA)}</b>.</li>
+        <li>🏖️ <b>Recesso:</b> de <b>{dm(RECESSO_INI)} a {dm(RECESSO_FIM)}</b>. Voltamos na segunda, <b>{dm(VOLTA)}</b>.</li>
         <li>🌿 A partir da semana que vem, os nossos clientes também começam a entrar em recesso, então as coisas vão ficando mais tranquilas.</li>
         <li>💪 Se todo mundo se ajudar, a gente termina tudo antes do Natal!</li>
       </ul>
