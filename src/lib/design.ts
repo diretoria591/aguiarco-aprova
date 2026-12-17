@@ -37,6 +37,9 @@ export const DESIGN_STATUS: Record<DesignStatus, string> = {
 /** Dias úteis entre o prazo da arte e a publicação (conferir + cliente aprovar). */
 export const FOLGA_PUBLICACAO = 3;
 
+/** Legenda que sai sozinha quando a edição de vídeo for entregue (legenda_id: o pedido criado). */
+export type DepoisLegenda = { profile_id: string; assignee_name: string; due_date: string; urgente?: boolean; legenda_id: string | null };
+
 export interface DesignPedido {
   /** nome que quem pediu deu (opcional) */
   nome?: string;
@@ -60,6 +63,8 @@ export interface DesignPedido {
   post_id: string | null;
   /** passada para outra designer continuar: a demanda nova */
   passado_para?: string | null;
+  /** edição automática: quando o vídeo for entregue, a legenda vai sozinha para esta pessoa */
+  depois?: DepoisLegenda | null;
   created_by: string | null;
   created_by_name: string;
   created_at: string;

@@ -8,7 +8,7 @@ import { notifyDesigner } from '@/lib/design-mail';
 import { dayLabel } from '@/lib/alteracoes';
 import { firstName, todayYMD } from '@/lib/format';
 import { writerName, type PedidoRoteiro } from '@/lib/pedidos-roteiro';
-import { FORMATOS, designTitle, formatoOf, formatosLabel, limparFormatos, type DesignFormato, type DesignPedido } from '@/lib/design';
+import { FORMATOS, designTitle, formatoOf, formatosLabel, limparFormatos, type DepoisLegenda, type DesignFormato, type DesignPedido } from '@/lib/design';
 import { baixarArte, criarPostComArte } from '@/lib/drive-post';
 import { DESIGN_SELECT, normDesign } from '@/lib/design-server';
 import { checkCarga } from '@/lib/carga-server';
@@ -56,6 +56,8 @@ export async function createDesign(input: {
   referencias: string; observacoes: string;
   /** "Muito urgente": libera o dia em que a designer já está no limite */
   urgente?: boolean;
+  /** edição automática: quando o vídeo for entregue, a legenda vai sozinha para esta pessoa */
+  legenda?: { profileId: string; due: string; urgente?: boolean } | null;
 }): Promise<Result> {
   const u = await me();
   if (!u) return { ok: false, error: 'Faça login de novo.' };
@@ -96,10 +98,26 @@ export async function createDesign(input: {
     if (!prof || !(prof as { does_design?: boolean }).does_design) return { ok: false, error: 'Escolha uma designer da lista.' };
     const cheio = await checkCarga(supabase, [{ profileId: input.profileId, due: input.due, name: writerName(prof as { name: string; nickname: string | null }) }], !!input.urgente);
     if (cheio) return { ok: false, error: cheio };
+    // automático: a legenda fica guardada e vai para a pessoa quando o vídeo for entregue
+    let depois: DepoisLegenda | null = null;
+    if (input.legenda) {
+      const l = input.legenda;
+      if (!l.profileId) return { ok: false, error: 'Escolha quem escreve a legenda.' };
+      if (!YMD.test(l.due ?? '')) return { ok: false, error: 'Escolha o prazo da legenda.' };
+      if (l.due <= input.due) return { ok: false, error: `O prazo da legenda precisa ser depois do prazo da edição (${dayLabel(input.due, true)}).` };
+      if (l.due > publish) return { ok: false, error: 'O prazo da legenda fica depois da publicação.' };
+      const { data: lp } = await supabase.from('profiles').select('name, nickname').eq('id', l.profileId).maybeSingle();
+      if (!lp) return { ok: false, error: 'Escolha alguém da lista para a legenda.' };
+      const nomeLeg = writerName(lp as { name: string; nickname: string | null });
+      const cheioLeg = await checkCarga(supabase, [{ profileId: l.profileId, due: l.due, name: nomeLeg }], !!l.urgente);
+      if (cheioLeg) return { ok: false, error: cheioLeg };
+      depois = { profile_id: l.profileId, assignee_name: nomeLeg, due_date: l.due, urgente: !!l.urgente, legenda_id: null };
+    }
     const { data, error } = await supabase.from('design_pedidos').insert({
       ...origem,
+      ...(depois ? { depois } : {}),
       profile_id: input.profileId, designer_name: writerName(prof as { name: string; nickname: string | null }),
-      nome: String(input.nome ?? '').trim().slice(0, 120), formato: formatos[0], formatos, publish_date: publish, due_date: input.due,
+      nome: String(input.nome ?? '').trim().slice(0, 120), formato: formatos.includes('video') ? 'video' : formatos[0], formatos, publish_date: publish, due_date: input.due,
       referencias: input.referencias.trim().slice(0, 4000), observacoes: input.observacoes.trim().slice(0, 4000),
       created_by: u.id, created_by_name: u.name,
     }).select(DESIGN_SELECT).single();
@@ -150,10 +168,14 @@ export async function deliverDesign(input: { id: string; arteUrl: string; note: 
     const { error } = await supabase.from('design_pedidos').update(values).eq('id', input.id);
     if (error) throw error;
     let warning: string | undefined;
+    // automático: o vídeo foi entregue, a legenda vai sozinha para quem foi escolhido
+    if (input.deliver && cur.depois && !cur.depois.legenda_id) {
+      warning = await soltarLegenda(supabase, { ...cur, ...values }, cur.depois, u.name);
+    }
     if (input.deliver) {
       const d = { ...cur, ...values };
       const what = designTitle(d);
-      warning = await teamMail(supabase, cur.created_by, {
+      const w2 = await teamMail(supabase, cur.created_by, {
         tag: 'ARTE PARA CONFERIR',
         subject: `Arte pronta: ${what} (${cur.designer_name || 'design'})`,
         lead: `${cur.designer_name || 'A designer'} entregou a arte de ${what}.${cur.due_date ? ` O prazo era ${dayLabel(cur.due_date, true)}.` : ''}`,
@@ -162,10 +184,41 @@ export async function deliverDesign(input: { id: string; arteUrl: string; note: 
         foot: 'Confira e marque como entregue, ou peça ajuste. Depois, envie para o cliente aprovar.',
         key: `design-${cur.id}-entregue`,
       });
+      warning = [warning, w2].filter(Boolean).join(' ') || undefined;
     }
     refresh();
     return { ok: true, warning };
   } catch (e) { return fail(e); }
+}
+
+/**
+ * Edição automática: o vídeo foi entregue, então abre o pedido de legenda para quem foi escolhido
+ * (com o link do vídeo). A legenda volta para quem pediu a edição e entra pronta no envio ao cliente.
+ */
+async function soltarLegenda(supabase: Supa, d: DesignPedido, l: DepoisLegenda, by: string): Promise<string | undefined> {
+  try {
+    const titulo = designTitle(d);
+    const { data, error } = await supabase.from('roteiro_pedidos').insert({
+      nome: (d.nome ?? '').trim().slice(0, 120), tipo: 'legenda', client_id: d.client_id, profile_id: l.profile_id, assignee_name: l.assignee_name,
+      quantidade: 1, ref_month: l.due_date.slice(0, 7), due_date: l.due_date,
+      briefing: [`Escrever a legenda do vídeo que ${d.designer_name || 'a equipe'} editou (${titulo}).`, `Vídeo editado: ${d.arte_url}`,
+        d.observacoes ? `Como foi pedida a edição: ${d.observacoes}` : ''].filter(Boolean).join('\n\n').slice(0, 4000),
+      material: '', peer: true, created_by: d.created_by, created_by_name: d.created_by_name || by,
+    }).select('id').single();
+    if (error) throw error;
+    await supabase.from('design_pedidos').update({ depois: { ...l, legenda_id: data.id } }).eq('id', d.id);
+    return await teamMail(supabase, l.profile_id, {
+      tag: 'NOVA LEGENDA',
+      subject: `Legenda para escrever: ${titulo}`,
+      lead: `${d.designer_name || 'A equipe'} entregou a edição do vídeo e a legenda é sua. Prazo: ${dayLabel(l.due_date, true)}.`,
+      extra: `Vídeo: ${d.arte_url}`,
+      button: 'Abrir a demanda', path: '/dashboard/demandas',
+      foot: 'Escreva a legenda e marque como entregue.',
+      key: `legenda-auto-${d.id}`,
+    });
+  } catch (e) {
+    return `O vídeo foi entregue, mas a legenda não foi para ${l.assignee_name}: ${e instanceof Error ? e.message : String(e)}. Peça a legenda em Nova demanda.`;
+  }
 }
 
 /** Quem pediu (Renata), Kim ou João: arte conferida → entregue. */
@@ -221,6 +274,8 @@ export async function passarDesign(input: { id: string; profileId: string; due: 
       profile_id: input.profileId, designer_name: nome, nome: cur.nome ?? '',
       formato: cur.formato, formatos: cur.formatos?.length ? cur.formatos : [cur.formato], publish_date: cur.publish_date, due_date: input.due,
       referencias: cur.referencias,
+      // a legenda automática que ainda não saiu continua esperando a entrega da pessoa nova
+      ...(cur.depois && !cur.depois.legenda_id ? { depois: cur.depois } : {}),
       observacoes: [`Continuar a arte que ${quem} entregou: ${input.note.trim()}`, cur.arte_url ? `Arte: ${cur.arte_url}` : '', cur.observacoes].filter(Boolean).join('\n\n').slice(0, 4000),
       created_by: cur.created_by, created_by_name: cur.created_by_name,
     }).select(DESIGN_SELECT).single();
@@ -308,10 +363,12 @@ export async function legendaDaArte(id: string): Promise<{ caption: string; pend
   if (!u) return { caption: '', pendente: null };
   try {
     const supabase = await createClient();
-    const { data: d } = await supabase.from('design_pedidos').select('pedido_id').eq('id', id).maybeSingle();
-    if (!d?.pedido_id) return { caption: '', pendente: null };
-    const { data } = await supabase.from('roteiro_pedidos').select('status, itens, doc_url, assignee_name')
-      .eq('origem_id', d.pedido_id).eq('tipo', 'legenda').neq('status', 'cancelado').order('created_at', { ascending: false });
+    const { data: d } = await supabase.from('design_pedidos').select('pedido_id, depois').eq('id', id).maybeSingle();
+    // edição automática: a legenda que saiu quando o vídeo foi entregue
+    const legId = (d?.depois as DepoisLegenda | null)?.legenda_id ?? null;
+    if (!d?.pedido_id && !legId) return { caption: '', pendente: null };
+    const q = supabase.from('roteiro_pedidos').select('status, itens, doc_url, assignee_name').neq('status', 'cancelado').order('created_at', { ascending: false });
+    const { data } = legId ? await q.eq('id', legId) : await q.eq('origem_id', d!.pedido_id).eq('tipo', 'legenda');
     const rows = (data ?? []) as { status: string; itens: { title: string; content: string }[] | null; doc_url: string; assignee_name: string }[];
     const pronta = rows.find((r) => r.status !== 'fazendo');
     if (!pronta) return { caption: '', pendente: rows[0] ? rows[0].assignee_name || 'a equipe' : null };
