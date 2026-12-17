@@ -99,7 +99,7 @@ export function PedidosTexto({ rows, asked, today, month, meId, writers, clients
           <h2>Pedidos que eu fiz{chegou ? ` · ${chegou} chegou${chegou > 1 ? 'aram' : ''}` : ''}</h2>
           <div className="alt-list">{asked.map((p) => (
             <DemandaCompacta key={p.id} cliente={p.clients?.name ?? 'Interno'} tipo={TIPOS[tipoOf(p.tipo)].label} titulo={semCliente(pedidoTitle(p))} cores={cores}
-              status={p.status === 'revisao' ? <span className="status aprovado">Chegou</span> : <DueStatus p={p} today={today} />}>
+              status={p.status === 'revisao' ? <span className="status aprovado">Chegou</span> : pronto(p) ? <span className="status aprovado">{p.status === 'enviado' ? 'Enviado' : 'Concluído'}</span> : <DueStatus p={p} today={today} />}>
               <PedidoFeitoCard p={p} today={today} />
             </DemandaCompacta>
           ))}</div>
@@ -108,6 +108,9 @@ export function PedidosTexto({ rows, asked, today, month, meId, writers, clients
     </>
   );
 }
+
+/** Já entregue e fechado (concluído ou enviado ao cliente): mostra o que foi entregue, sem prazo. */
+const pronto = (p: PedidoRoteiro) => p.status === 'concluido' || p.status === 'enviado';
 
 /** Título sem o nome do cliente (o cliente já aparece na bolinha colorida). */
 export const semCliente = (t: string) => t.split(' · ').slice(1).join(' · ') || t;
@@ -230,6 +233,8 @@ function PedidoFeitoCard({ p, today }: { p: PedidoRoteiro; today: string }) {
   const [back, setBack] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const chegou = p.status === 'revisao';
+  // o que foi entregue aparece também depois de concluído (aberto pelo quadro ou pelas Concluídas)
+  const entregue = chegou || pronto(p);
   const itens = filledItems(p.itens);
 
   async function run(fn: () => Promise<{ ok: true; warning?: string } | { ok: false; error: string }>, msg: string) {
@@ -258,11 +263,13 @@ function PedidoFeitoCard({ p, today }: { p: PedidoRoteiro; today: string }) {
             <div className="alt-title">{pedidoTitle(p)}</div>
             <div className="small muted">{TIPOS[tipoOf(p.tipo)].label} · faz: <b>{p.assignee_name}</b></div>
           </div>
-          {chegou ? <span className="status aprovado">Chegou {fmtDate(p.delivered_at)}</span> : <DueStatus p={p} today={today} />}
+          {chegou ? <span className="status aprovado">Chegou {fmtDate(p.delivered_at)}</span>
+            : pronto(p) ? <span className="status aprovado">{p.status === 'enviado' ? 'Enviado' : 'Concluído'}{p.done_at || p.delivered_at ? ` ${fmtDate(p.done_at ?? p.delivered_at)}` : ''}</span>
+            : <DueStatus p={p} today={today} />}
         </div>
-        {chegou && p.entrega_note && <div className="alt-hand"><b>{p.assignee_name}:</b> {p.entrega_note}</div>}
-        {chegou && p.doc_url && <div className="small"><a href={p.doc_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Abrir documento</a></div>}
-        {chegou && itens.map((it, i) => (
+        {entregue && p.entrega_note && <div className="alt-hand"><b>{p.assignee_name}:</b> {p.entrega_note}</div>}
+        {entregue && p.doc_url && <div className="small"><a href={p.doc_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Abrir documento</a></div>}
+        {entregue && itens.map((it, i) => (
           <div key={i} className="rp-item">
             <div className="rp-head"><b style={{ color: 'var(--ink)' }}>{it.title || `${TIPOS[tipoOf(p.tipo)].item} ${i + 1}`}</b>
               <button className="btn sm ghost" onClick={() => copy(it.content)}><Icon name="copy" />Copiar</button></div>
@@ -288,7 +295,7 @@ function PedidoFeitoCard({ p, today }: { p: PedidoRoteiro; today: string }) {
             </>
           )}
           {back === null && <EditarBtn kind="roteiro" id={p.id} />}
-          {back === null && <button className="btn sm ghost" onClick={cancel}><Icon name="trash" />Cancelar pedido</button>}
+          {back === null && !pronto(p) && <button className="btn sm ghost" onClick={cancel}><Icon name="trash" />Cancelar pedido</button>}
         </div>
         <Conversa kind="roteiro" id={p.id} label={`Bate-papo com ${(p.assignee_name || 'quem faz').split(' ')[0]}`} />
       </div>
