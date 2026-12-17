@@ -5,9 +5,10 @@ import { todayYMD } from './format';
 import { cargaParaAlteracao, type Carga } from './carga';
 
 /**
- * Entregas abertas de cada pessoa por dia (a partir de hoje): etapas de alteração aguardando ou fazendo
- * (de alterações em andamento), pedidos de texto fazendo, artes aguardando ou fazendo, planejamentos, alterações no perfil
- * e tarefas (menos as rotinas) fazendo. A mesma conta está no banco (public.carga_dia), para quem grava direto lá.
+ * Demandas de cada pessoa por dia (a partir de hoje): etapas de alteração, pedidos de texto, artes, planejamentos,
+ * alterações no perfil e tarefas (menos as rotinas). Conta também o que já foi entregue adiantado: se a pessoa
+ * adiantou tudo de terça, terça continua cheia (o dia era dela). Só não contam as canceladas e as artes passadas
+ * para outra pessoa (a nova conta para quem recebeu). A mesma conta está no banco (public.carga_dia), para quem grava direto lá.
  * Nunca derruba a tela: tabela que ainda não existe conta zero.
  */
 export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promise<Carga> {
@@ -18,15 +19,15 @@ export async function loadCarga(supabase: SupabaseClient, ids: string[]): Promis
   const [profs, alts, peds, arts, plans, perfis, esteira, tars] = await Promise.all([
     supabase.from('profiles').select('id, max_por_dia, delivery_days, backup_id').in('id', list),
     supabase.from('alteracao_etapas').select('profile_id, due_date, alteracoes!inner(status, client_id)')
-      .in('profile_id', list).in('status', ['aguardando', 'fazendo']).eq('alteracoes.status', 'fazendo').gte('due_date', today),
-    supabase.from('roteiro_pedidos').select('profile_id, due_date').in('profile_id', list).eq('status', 'fazendo').gte('due_date', today),
-    supabase.from('design_pedidos').select('profile_id, due_date').in('profile_id', list).in('status', ['aguardando', 'fazendo']).gte('due_date', today),
-    supabase.from('planejamentos').select('profile_id, due_date').in('profile_id', list).eq('status', 'fazendo').gte('due_date', today),
-    supabase.from('perfil_pedidos').select('profile_id, due_date').in('profile_id', list).eq('status', 'fazendo').gte('due_date', today),
+      .in('profile_id', list).neq('status', 'cancelado').gte('due_date', today),
+    supabase.from('roteiro_pedidos').select('profile_id, due_date').in('profile_id', list).neq('status', 'cancelado').gte('due_date', today),
+    supabase.from('design_pedidos').select('profile_id, due_date').in('profile_id', list).neq('status', 'cancelado').is('passado_para', null).gte('due_date', today),
+    supabase.from('planejamentos').select('profile_id, due_date').in('profile_id', list).neq('status', 'cancelado').gte('due_date', today),
+    supabase.from('perfil_pedidos').select('profile_id, due_date').in('profile_id', list).neq('status', 'cancelado').gte('due_date', today),
     // artes a caminho: o texto ainda não foi entregue, mas a arte já tem pessoa e prazo (esteira)
     supabase.from('roteiro_pedidos').select('depois').in('status', ['fazendo', 'revisao']).not('depois', 'is', null),
     // tarefas (reuniões, sazonais, enviar ao cliente…); as rotinas fixas do dia (repost, revisão) não contam
-    supabase.from('tarefas').select('profile_id, due_date').in('profile_id', list).eq('status', 'fazendo').neq('origem', 'rotina').gte('due_date', today),
+    supabase.from('tarefas').select('profile_id, due_date').in('profile_id', list).neq('status', 'cancelado').neq('origem', 'rotina').gte('due_date', today),
   ]);
   const max: Carga['max'] = {};
   const trab: NonNullable<Carga['trab']> = {};
