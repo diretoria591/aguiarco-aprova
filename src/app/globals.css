@@ -1673,3 +1673,17 @@ mark.grifo{background:#FFE58A;color:inherit;font-weight:600;padding:0 3px;border
 .pstories-alerta svg{flex:none;width:18px;height:18px;margin-top:1px}
 /* bate-papo da edição: mensagens da editora com um tom diferente */
 .conv-msg.ed-dela{background:var(--sand-3);border-color:var(--sand)}
+
+/* Recesso de fim de ano: contagem grande para a equipe */
+.recesso{max-width:1240px;margin:14px auto 0;padding:20px 22px;border-radius:var(--r-md, 16px);color:#fff;
+  background:linear-gradient(135deg,#7A5A47 0%,#B07A5A 55%,#E1A86B 100%);box-shadow:0 10px 30px rgba(122,90,71,.25)}
+.recesso-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.recesso-eyebrow{font-size:18px;font-weight:600;line-height:1.3}
+.recesso-x{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:999px;width:30px;height:30px;cursor:pointer;flex:none;font-size:14px}
+.recesso-x:hover{background:rgba(255,255,255,.3)}
+.recesso-conta{display:flex;align-items:baseline;gap:12px;margin:8px 0 10px;flex-wrap:wrap}
+.recesso-n{font-size:72px;font-weight:700;line-height:1;letter-spacing:-.02em}
+.recesso-txt{font-size:24px;font-weight:600}
+.recesso-lista{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:15px}
+.recesso-lista b{font-weight:700}
+@media (max-width:600px){.recesso-n{font-size:56px}.recesso-txt{font-size:20px}.recesso-eyebrow{font-size:16px}}
