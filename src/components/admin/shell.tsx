@@ -457,7 +457,9 @@ function RevisarBanner({ items, name }: { items: Novidades['items']; name: strin
   );
 }
 
-export type Concluida72 = { key: string; quando: string; quem: string; cliente: string; tipo: string; titulo: string; status: string; conferir: boolean; href: string };
+export type Concluida72 = { key: string; quando: string; quem: string; cliente: string; tipo: string; titulo: string; status: string; conferir: boolean; href: string;
+  /** automático: o próximo passo já foi sozinho para outra pessoa */
+  auto?: string | null };
 
 /**
  * Kim e João, na entrada: tudo o que a equipe concluiu nas últimas 72 horas, do mais recente para o mais antigo.
@@ -479,7 +481,8 @@ function Concluidas72({ items }: { items: Concluida72[] }) {
           <li key={i.key}>
             <Link href={i.href} className="c72-item">
               <span className="c72-quando" suppressHydrationWarning>{hora(i.quando)}</span>
-              <span className="c72-o-que"><b>{i.quem}</b> concluiu <b>{i.titulo}</b><small className="muted"> · {i.cliente} · {i.tipo}</small></span>
+              <span className="c72-o-que"><b>{i.quem}</b> concluiu <b>{i.titulo}</b><small className="muted"> · {i.cliente} · {i.tipo}</small>
+                {i.auto && <small className="c72-auto">⚙️ Automático: {i.auto}. Não precisa pedir de novo.</small>}</span>
               <span className={`status ${i.conferir ? 'alt-rev' : /falta/i.test(i.status) ? 'atraso' : 'aprovado'}`}>{i.status}</span>
             </Link>
           </li>

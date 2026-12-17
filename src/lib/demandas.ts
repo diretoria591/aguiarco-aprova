@@ -30,6 +30,8 @@ export type DemandaRow = {
   /** id de quem pediu e do cliente (conversa pelo card do cliente) */
   pedidoPorId?: string | null;
   clientId?: string | null;
+  /** automático: o próximo passo já foi sozinho para outra pessoa ("a arte já foi para a Carol"); não precisa pedir de novo */
+  auto?: string;
 };
 
 export type Comentario = { id: string; author_id: string | null; author_name: string; body: string; created_at: string };

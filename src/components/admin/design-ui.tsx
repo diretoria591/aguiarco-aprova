@@ -347,7 +347,7 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
         {open && d.back_note && <div className="alt-back"><b>Ajuste pedido:</b> <Linkify text={d.back_note} /></div>}
         {d.depois && d.status !== 'cancelado' && (
           <div className="alt-hand">{d.depois.legenda_id
-            ? <>📝 A legenda foi para <b>{d.depois.assignee_name}</b> (prazo {dayLabel(d.depois.due_date)}).</>
+            ? <>⚙️ <b>Automático:</b> a legenda já foi para <b>{d.depois.assignee_name}</b>. Não precisa pedir de novo.</>
             : <>⚙️ <b>Automático:</b> quando o vídeo for entregue, a legenda vai sozinha para <b>{d.depois.assignee_name}</b> (prazo {dayLabel(d.depois.due_date)}).</>}</div>
         )}
         <div className="row" style={{ gap: 14 }}>

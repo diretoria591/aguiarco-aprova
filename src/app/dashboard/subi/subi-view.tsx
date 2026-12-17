@@ -142,6 +142,7 @@ export function DemandaRowCard({ r, today, reviewer, showPedidoPor = false, core
               {r.late ? `Atrasada · era ${dayLabel(r.due)}` : r.status}
             </span>
           </div>
+          {r.auto && <div className="alt-hand">⚙️ <b>Automático:</b> {r.auto}. Não precisa pedir de novo.</div>}
           <div className="subi-meta">
             <span>Para: <b>{r.para}</b></span>
             {r.due && <span>Prazo: <b style={r.late ? { color: 'var(--late)' } : undefined}>{dayLabel(r.due, true)}</b>{r.due === today && r.estado === 'aberta' ? ' (hoje)' : ''}</span>}

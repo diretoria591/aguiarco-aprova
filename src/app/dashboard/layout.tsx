@@ -152,7 +152,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     reviewerView
       ? loadConcluidas(supabase, todayYMD(), new Date(Date.now() - 72 * 3600e3).toISOString())
         .then((r) => r.rows.slice(0, 60).map((x) => ({
-          key: `${x.kind}:${x.id}`, quando: x.entregue!, quem: x.para, cliente: x.cliente, tipo: x.tipo, status: x.status, conferir: x.estado === 'conferir',
+          key: `${x.kind}:${x.id}`, quando: x.entregue!, quem: x.para, cliente: x.cliente, tipo: x.tipo, status: x.status, conferir: x.estado === 'conferir', auto: x.auto ?? null,
           titulo: x.title.startsWith(x.cliente) ? x.title.slice(x.cliente.length).replace(/^ · /, '') || x.title : x.title,
           href: x.kind === 'alteracao' ? '/dashboard/alteracoes' : `/dashboard/demandas?aba=fazer&abrir=${x.kind}:${x.id}`,
         })), () => [])
