@@ -169,6 +169,7 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
       estado: estado(p.status === 'fazendo', p.status === 'revisao', ['enviado', 'concluido'].includes(p.status)),
       status: p.status === 'fazendo' ? `Com ${p.assignee_name || 'a equipe'}${p.depois?.designer_name ? ` · depois arte com ${p.depois.designer_name}` : ''}` : p.status === 'revisao' ? 'Entregue · falta conferir' : p.status === 'enviado' ? 'Enviado ao cliente' : p.status === 'concluido' ? 'Concluído' : 'Cancelado',
       late: p.status === 'fazendo' && isLate(p.due_date, today),
+      ...(p.status !== 'fazendo' && p.depois?.design_id && p.depois?.designer_name ? { auto: `a arte já foi para ${p.depois.designer_name}` } : {}),
     });
   }
   for (const a of alt.data ?? []) {
@@ -194,6 +195,7 @@ async function loadDemandaRows(supabase: SupabaseClient, today: string, o: { cre
       estado: estado(['aguardando', 'fazendo'].includes(d.status), d.status === 'revisao', d.status === 'entregue'),
       status: d.status === 'aguardando' ? `Na fila de ${d.designer_name}` : d.status === 'fazendo' ? `${d.designer_name} está fazendo` : d.status === 'revisao' ? 'Arte pronta · falta conferir' : d.status === 'entregue' ? (d.post_id ? 'Com o cliente' : d.passado_para ? 'Passada adiante' : 'Entregue · falta mandar ao cliente') : 'Cancelada',
       late: ['aguardando', 'fazendo'].includes(d.status) && isLate(d.due_date, today),
+      ...(d.depois?.legenda_id && d.depois?.assignee_name ? { auto: `a legenda já foi para ${d.depois.assignee_name}` } : {}),
     });
   }
   for (const p of pla.data ?? []) {
