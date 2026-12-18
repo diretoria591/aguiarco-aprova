@@ -69,6 +69,8 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
 }) {
   const router = useRouter();
   const [who, setWho] = useState('');
+  /** quadro da pessoa: o que é para mais pra frente fica desfocado até ela pedir para ver (para focar no agora) */
+  const [verDepois, setVerDepois] = useState(false);
   const [sel, setSel] = useState<QuadroCard | null>(null);
   /** demanda minha: abre ela sozinha, pronta para trabalhar (no quadro da equipe, a dos outros abre aqui mesmo para ver) */
   const minha = (c: QuadroCard) => !equipe || (!!meId && c.quemId === meId);
@@ -112,14 +114,14 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
   const amanha = addDays(today, 1);
   const fimProx = fimProximaSemana(today);
   const fora = { revisao: shown.filter((c) => c.col === 'revisao').length, feito: shown.filter((c) => c.col === 'feito').length };
-  type Col = { key: string; label: string; list: QuadroCard[]; vazio: string; hot?: boolean };
+  type Col = { key: string; label: string; list: QuadroCard[]; vazio: string; hot?: boolean; foco?: boolean };
   // só por prazo (o "por andamento" confundia)
   const cols: Col[] = [
     { key: 'vencido', label: 'Vencido', list: abertos.filter((c) => !!c.due && c.due < today), vazio: 'Nada vencido. 👏', hot: true },
     { key: 'hoje', label: 'Vence hoje', list: abertos.filter((c) => c.due === today), vazio: 'Nada para hoje.' },
     { key: 'amanha', label: 'Vence amanhã', list: abertos.filter((c) => c.due === amanha), vazio: 'Nada para amanhã.' },
     { key: 'semana', label: 'Até a próxima semana', list: abertos.filter((c) => !!c.due && c.due > amanha && c.due <= fimProx), vazio: 'Nada por aqui.' },
-    { key: 'depois', label: 'Mais para frente', list: abertos.filter((c) => !c.due || c.due > fimProx), vazio: 'Nada por aqui.' },
+    { key: 'depois', label: 'Mais para frente', list: abertos.filter((c) => !c.due || c.due > fimProx), vazio: 'Nada por aqui.', foco: !equipe },
   ];
   return (
     <>
@@ -170,11 +172,8 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
       ) : <div className="quadro quadro-prazo">
         {cols.map((col) => {
           const list = col.list;
-          return (
-            <section key={col.key} className={`quadro-col${col.hot ? ' hot' : ''}`} aria-label={col.label}>
-              <h3><span>{col.label}</span><span className="cnt">{list.length}</span></h3>
-              {!list.length && <p className="small muted" style={{ margin: '4px 6px' }}>{col.vazio}</p>}
-              {juntar(list).map((g) => {
+          const borrado = !!col.foco && !verDepois && list.length > 0;
+          const cartoes = juntar(list).map((g) => {
                 if (g.length > 1) {
                   const c = g[0];
                   const late = g.some((x) => x.late);
@@ -209,7 +208,28 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
                   {botao(() => abrir(c))}
                 </article>
                 );
-              })}
+              });
+          return (
+            <section key={col.key} className={`quadro-col${col.hot ? ' hot' : ''}${borrado ? ' foco' : ''}`} aria-label={col.label}>
+              <h3><span>{col.label}</span><span className="cnt">{list.length}</span></h3>
+              {!list.length && <p className="small muted" style={{ margin: '4px 6px' }}>{col.vazio}</p>}
+              {borrado ? (
+                <>
+                  <div className="quadro-foco-msg">
+                    <b>🌿 Não se preocupe com isso agora.</b>
+                    <span>Isso é para mais pra frente. Foque nas demandas de hoje e da semana: entregando bem o agora, o resto chega no tempo certo. 💛</span>
+                    <button type="button" className="btn sm line" onClick={() => setVerDepois(true)}><Icon name="eye" />Ver mesmo assim (para adiantar)</button>
+                  </div>
+                  <div className="quadro-borrado" aria-hidden="true" inert>{cartoes}</div>
+                </>
+              ) : (
+                <>
+                  {cartoes}
+                  {col.foco && verDepois && list.length > 0 && (
+                    <button type="button" className="btn sm ghost" style={{ marginTop: 6 }} onClick={() => setVerDepois(false)}>Esconder de novo</button>
+                  )}
+                </>
+              )}
             </section>
           );
         })}
