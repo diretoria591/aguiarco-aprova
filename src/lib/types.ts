@@ -13,6 +13,8 @@ export interface Client {
   aprovacao_interna?: boolean;
   /** quem faz a demanda envia direto para o cliente aprovar */
   envio_direto?: boolean;
+  /** como entregar o roteiro deste cliente (ex.: guia do mês de um documento) */
+  roteiro_entrega?: string | null;
   name: string;
   logo_url: string | null;
   logo_path: string | null;

@@ -9,7 +9,7 @@ import { useUI } from '@/components/ui';
 import { EnviarLegenda, PedirTexto, type PedirClient } from '@/components/admin/pedir-texto';
 import { fmtDate } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
-import { TIPOS, filledItems, materialEhLink, pedidoTitle, periodoLabel, soDoc, tipoOf, type PedidoRoteiro, type Writer } from '@/lib/pedidos-roteiro';
+import { TIPOS, filledItems, materialEhLink, pedidoTitle, periodoLabel, roteiroAutonomo, soDoc, tipoOf, type PedidoRoteiro, type Writer } from '@/lib/pedidos-roteiro';
 import { DesignCard, DesignStatusTag, EnviarDesign } from '@/components/admin/design-ui';
 import { DemandaCompacta } from '@/components/admin/demanda-compacta';
 import type { CoresClientes } from '@/lib/cliente-cor';
@@ -66,7 +66,7 @@ export function PedidosTexto({ rows, asked, today, month, meId, writers, clients
         <section className="rp-section">
           <h2>Para escrever{vez ? ` · ${vez}` : ''}</h2>
           <div className="alt-list">{rows.map((p) => (
-            <DemandaCompacta key={p.id} alvo={`roteiro:${p.id}`} cliente={p.clients?.name ?? 'Interno'} tipo={TIPOS[tipoOf(p.tipo)].label} titulo={semCliente(pedidoTitle(p))} cores={cores}
+            <DemandaCompacta key={p.id} alvo={`roteiro:${p.id}`} cliente={p.clients?.name ?? 'Interno'} tipo={`${TIPOS[tipoOf(p.tipo)].label}${roteiroAutonomo(p) ? ' · autônoma' : ''}`} titulo={semCliente(pedidoTitle(p))} cores={cores}
               aberta={p.status === 'fazendo' && !!p.back_note} status={p.status === 'fazendo' ? <DueStatus p={p} today={today} /> : <span className="status alt-rev">Entregue</span>}>
               <EscreverCard p={p} today={today} meId={meId} design={design} ligadas={ligadas(p.id)} writers={writers} />
             </DemandaCompacta>
@@ -152,11 +152,11 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
     const r = await savePedido({ id: p.id, itens, docUrl: doc, note, deliver });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
-    toast(deliver ? `Entregue para ${backTo}` : 'Rascunho salvo');
+    toast(deliver ? (roteiroAutonomo(p) && !p.peer ? 'Roteiro entregue. Agora envie para o cliente.' : `Entregue para ${backTo}`) : 'Rascunho salvo');
     if (r.warning) toast(r.warning, 'err');
     if (deliver) setOpen(false);
     router.refresh();
-    if (deliver) await avisoEnviarCliente(confirm, r.enviarCliente);
+    if (deliver) await avisoEnviarCliente(confirm, r.enviarCliente, r.entrega);
   }
 
   return (
@@ -171,6 +171,12 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
             : p.status === 'revisao' ? <span className="status alt-rev">{p.peer ? `Com ${p.created_by_name || 'quem pediu'}` : 'Em revisão'} · entregue {fmtDate(p.delivered_at)}</span>
             : <span className="status aprovado">{p.status === 'enviado' ? 'Enviado ao cliente' : 'Concluído'} · entregue {fmtDate(p.delivered_at)}</span>}
         </div>
+        {roteiroAutonomo(p) && (
+          <div className="alt-ask autonoma">
+            <b>📤 Demanda autônoma:</b> quando terminar, você mesma envia o roteiro direto para {p.clients?.name ?? 'o cliente'} aprovar. Não precisa esperar a Kim ou o João. <b>Se não enviar para o cliente aprovar, a demanda não é considerada concluída.</b>
+            {p.clients?.roteiro_entrega?.trim() && <div style={{ marginTop: 6, whiteSpace: 'pre-wrap' }}><b>Como entregar para {p.clients.name}:</b> <Linkify text={p.clients.roteiro_entrega} /></div>}
+          </div>
+        )}
         {doing && p.back_note && <div className="alt-back"><b>Ajuste pedido:</b> <Linkify text={p.back_note} /></div>}
         {doing && lerGrupo(p) && (
           <div className="alerta-grupo" role="alert"><b>⚠️ Atenção: leia o grupo com o cliente</b> antes de começar. Lá estão os pedidos, as datas e as novidades do cliente que precisam entrar.</div>
