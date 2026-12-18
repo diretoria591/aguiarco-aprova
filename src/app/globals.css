@@ -1691,3 +1691,6 @@ mark.grifo{background:#FFE58A;color:inherit;font-weight:600;padding:0 3px;border
 .recesso-lista{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:15px}
 .recesso-lista b{font-weight:700}
 @media (max-width:600px){.recesso-n{font-size:56px}.recesso-txt{font-size:20px}.recesso-eyebrow{font-size:16px}}
+
+/* feedback mensal da Kim (topo do Aprova) */
+.task-banner.fb-mensal{background:#F4ECFB;border-color:#DCC8EE;border-left:6px solid #8E5BB8}

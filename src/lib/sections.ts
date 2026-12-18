@@ -23,6 +23,8 @@ export const SECTIONS = [
   { key: 'equipe', label: 'Equipe', href: '/dashboard/equipe' },
 ] as const;
 export type SectionKey = (typeof SECTIONS)[number]['key'];
+/** Abas desligadas para todo mundo (as páginas continuam no código, mas ninguém acessa). Roteiros dos videomakers: não pegou. */
+export const DESLIGADAS: SectionKey[] = ['roteiros'];
 export const ALL_SECTIONS = SECTIONS.map((s) => s.key) as SectionKey[];
 
 /** Abas de quem ainda não tem permissões marcadas, pela função. */
@@ -34,9 +36,9 @@ export function defaultSections(role: TeamRole): SectionKey[] {
 
 /** A dona vê tudo; os outros, o que foi marcado (ou o padrão da função). Equipe é só da dona. */
 export function allowedSections(p: { owner?: boolean; sections?: string[] | null; role: TeamRole }): SectionKey[] {
-  if (p.owner) return ALL_SECTIONS;
+  if (p.owner) return ALL_SECTIONS.filter((k) => !DESLIGADAS.includes(k));
   const list = (p.sections ?? defaultSections(p.role)).filter((k): k is SectionKey => (ALL_SECTIONS as string[]).includes(k));
-  return list.filter((k) => k !== 'equipe');
+  return list.filter((k) => k !== 'equipe' && !DESLIGADAS.includes(k));
 }
 
 export const sectionHref = (k: SectionKey) => SECTIONS.find((s) => s.key === k)!.href;

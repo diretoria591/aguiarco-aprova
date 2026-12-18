@@ -32,7 +32,7 @@ export async function loadDesempenho(supabase: SupabaseClient, month: string) {
   const reportDue = `${month}-${REPORT_DAY}`;
   const numbersDue = `${month}-${NUMBERS_DAY}`;
 
-  const [profs, sched, notified, etapas, etapasOpen, pedidos, pedidosOpen, clients, prevPosts, reps, queue, last] = await Promise.all([
+  const [profs, sched, notified, etapas, etapasOpen, pedidos, pedidosOpen, clients, prevPosts, reps, queue, last, designs, designsOpen, tarefas, tarefasOpen] = await Promise.all([
     supabase.from('profiles').select('id, name, nickname, email, job, role, owner, delivery_days').order('name'),
     supabase.from('posts').select('scheduled_by, approved_at, scheduled_at, publish_at, scheduled_date').gte('scheduled_at', fromIso).lt('scheduled_at', toIso).not('scheduled_by', 'is', null),
     supabase.from('posts').select('client_notified_by').gte('client_notified_at', fromIso).lt('client_notified_at', toIso).not('client_notified_by', 'is', null),
@@ -46,8 +46,16 @@ export async function loadDesempenho(supabase: SupabaseClient, month: string) {
     supabase.from('posts').select('id', { count: 'exact', head: true }).eq('status', 'approved').eq('is_roteiro', false).is('scheduled_at', null)
       .lt('approved_at', new Date(Date.now() - QUEUE_DAYS * 86400e3).toISOString()),
     supabase.from('feedbacks').select('profile_id, created_at, tone, seen_at, sent_by_name').order('created_at', { ascending: false }).limit(200),
+    // artes e vídeos (design): entregues no mês; os passados para outra pessoa contam para quem entregou
+    supabase.from('design_pedidos').select('profile_id, due_date, delivered_at').eq('status', 'entregue').is('passado_para', null)
+      .gte('delivered_at', fromIso).lt('delivered_at', toIso),
+    current ? supabase.from('design_pedidos').select('profile_id, nome, clients(name)').in('status', ['aguardando', 'fazendo']).is('passado_para', null).lt('due_date', today) : Promise.resolve({ data: [] }),
+    // demandas avulsas (sem as rotinas)
+    supabase.from('tarefas').select('profile_id, due_date, delivered_at').eq('status', 'concluido').is('rotina_id', null)
+      .gte('delivered_at', fromIso).lt('delivered_at', toIso),
+    current ? supabase.from('tarefas').select('profile_id, titulo, clients(name)').eq('status', 'fazendo').is('rotina_id', null).lt('due_date', today) : Promise.resolve({ data: [] }),
   ]);
-  const error = profs.error?.message ?? sched.error?.message ?? etapas.error?.message ?? pedidos.error?.message ?? null;
+  const error = profs.error?.message ?? sched.error?.message ?? etapas.error?.message ?? pedidos.error?.message ?? designs.error?.message ?? tarefas.error?.message ?? null;
   const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
 
   const team = ((profs.data ?? []) as Prof[]).filter((p) => !p.owner);
@@ -126,6 +134,25 @@ export async function loadDesempenho(supabase: SupabaseClient, month: string) {
         unit: (n) => plural(n, 'pedido de texto', 'pedidos de texto'),
       });
     }
+
+    // artes e vídeos / demandas avulsas: entregues até o prazo; abertas com prazo vencido contam como atrasadas
+    type Ent = { profile_id: string | null; due_date: string | null; delivered_at: string };
+    type Aberta = { profile_id: string | null; nome?: string; titulo?: string; clients: { name: string } | { name: string }[] | null };
+    const entregas = (rows: unknown[] | null, open: unknown[] | null, key: 'design' | 'demandas', label: string, done: (n: number) => string, unit: (n: number) => string) => {
+      const ent = ((rows ?? []) as Ent[]).filter((x) => x.profile_id === p.id);
+      const abertas = ((open ?? []) as Aberta[]).filter((x) => x.profile_id === p.id);
+      if (!ent.length && !abertas.length) return;
+      const ok = ent.filter((x) => !x.due_date || ymdOf(x.delivered_at) <= x.due_date).length;
+      areas.push({
+        key, label, done: done(ent.length), onTime: ok, late: ent.length - ok, openLate: abertas.length,
+        openList: abertas.map((x) => [one(x.clients)?.name, x.nome ?? x.titulo].filter(Boolean).join(' · ')),
+        unit,
+      });
+    };
+    entregas(designs.data, (designsOpen as { data: unknown[] | null }).data, 'design', 'Artes e vídeos',
+      (n) => `entregou ${plural(n, 'arte/vídeo', 'artes/vídeos')}`, (n) => plural(n, 'arte', 'artes'));
+    entregas(tarefas.data, (tarefasOpen as { data: unknown[] | null }).data, 'demandas', 'Demandas',
+      (n) => `concluiu ${plural(n, 'demanda', 'demandas')}`, (n) => plural(n, 'demanda', 'demandas'));
 
     // relatórios do mês anterior (estrategista)
     const mineClients = clientRows.filter((c) => c.strategist_id === p.id && c.client_type !== 'pontual' && withContent.has(c.id));

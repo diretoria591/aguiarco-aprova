@@ -11,7 +11,7 @@ import { Modal, useUI } from '@/components/ui';
 import { useMe } from '@/components/admin/me';
 import { Avatar } from '@/components/admin/foto';
 import { addMember, removeMember } from './actions';
-import { SECTIONS, allowedSections } from '@/lib/sections';
+import { DESLIGADAS, SECTIONS, allowedSections } from '@/lib/sections';
 import { WEEKDAYS } from '@/lib/alteracoes';
 
 export function TeamView({ team, clients = [], canManage }: { team: Profile[]; clients?: { id: string; name: string }[]; canManage: boolean }) {
@@ -78,7 +78,7 @@ export function TeamView({ team, clients = [], canManage }: { team: Profile[]; c
               {isAdmin && !u.owner && (
                 <div className="perm-row" role="group" aria-label={`O que ${u.name} vê`}>
                   <span className="small muted">Vê:</span>
-                  {SECTIONS.filter((x) => x.key !== 'equipe').map((x) => {
+                  {SECTIONS.filter((x) => x.key !== 'equipe' && !DESLIGADAS.includes(x.key)).map((x) => {
                     const on = allowedSections({ owner: u.owner, sections: u.sections, role: u.role ?? 'team' }).includes(x.key);
                     return <button key={x.key} className={on ? 'on' : ''} onClick={() => toggleSection(u, x.key)} aria-pressed={on}>{x.label}</button>;
                   })}
