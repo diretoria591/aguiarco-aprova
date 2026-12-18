@@ -74,3 +74,38 @@ export async function pedirAlteracaoEdicao(id: string, texto: string, prazo: str
     return { ok: true };
   } catch (e) { return fail(e); }
 }
+
+/**
+ * Pedir alteração a partir da lista "Vídeos que a editora entregou" (Quadro).
+ * Se o vídeo veio de um pedido, usa o pedido; se ela lançou a entrega sozinha, cria o pedido de alteração ligado a essa entrega
+ * (ao reentregar, só troca o link da entrega: não conta como edição nova).
+ */
+export async function pedirAlteracaoVideo(entregaId: string, texto: string, prazo: string): Promise<Result> {
+  const v = await currentViewer();
+  if (!v) return { ok: false, error: 'Faça login de novo.' };
+  if (!(v.real.owner || v.real.sections.includes('alteracoes'))) return { ok: false, error: 'Só a Kim e o João pedem alteração.' };
+  const t = (texto ?? '').trim().slice(0, 4000);
+  if (!t) return { ok: false, error: 'Escreva o que precisa alterar.' };
+  if (!YMD.test(prazo ?? '')) return { ok: false, error: 'Escolha o prazo.' };
+  try {
+    const supabase = await createClient();
+    const { data: ent } = await supabase.from('editora_entregas').select('id, editora_id, cliente, video, link, tipo').eq('id', String(entregaId)).maybeSingle();
+    if (!ent) return { ok: false, error: 'Vídeo não encontrado.' };
+    if (ent.tipo === 'captacao') return { ok: false, error: 'Captação não tem alteração de edição.' };
+    const { data: ped } = await supabase.from('editora_pedidos').select('id, status').eq('entrega_id', ent.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (ped) {
+      if (ped.status !== 'entregue') return { ok: false, error: 'Este vídeo já está com ela para alterar.' };
+      return await pedirAlteracaoEdicao(ped.id, t, prazo);
+    }
+    const { data: c } = await supabase.from('clients').select('id').ilike('name', ent.cliente).limit(1).maybeSingle();
+    const now = new Date().toISOString();
+    const { error } = await supabase.from('editora_pedidos').insert({
+      editora_id: ent.editora_id, cliente: ent.cliente, client_id: c?.id ?? null, titulo: (ent.video || 'Vídeo').slice(0, 200), briefing: '',
+      material_link: ent.link, prazo, criado_por: v.real.id, criado_por_nome: v.real.name, entrega_id: ent.id, entrega_link: ent.link,
+      alteracao_pedido: t, alteracao_em: now, alteracao_n: 1, alteracao_por: v.real.name,
+    });
+    if (error) throw error;
+    revalidatePath('/dashboard/demandas');
+    return { ok: true };
+  } catch (e) { return fail(e); }
+}
