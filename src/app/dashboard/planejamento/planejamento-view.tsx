@@ -257,6 +257,14 @@ export function PlanCard({ p, today, meId, reviewer }: { p: Planejamento; today:
           </>
         )}
 
+        {/* depois de entregue: o briefing continua à mão, recolhido */}
+        {col !== 'fazer' && p.briefing && (
+          <details className="alt-ask">
+            <summary style={{ cursor: 'pointer' }}><b>Ver o briefing</b>{p.created_by_name ? <span className="muted"> · pedido por {p.created_by_name}</span> : null}</summary>
+            <div style={{ marginTop: 6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={p.briefing} /></div>
+          </details>
+        )}
+
         {/* 2. Apresentar ao cliente */}
         {col === 'apresentar' && (
           <>
