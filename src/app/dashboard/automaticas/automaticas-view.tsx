@@ -31,6 +31,7 @@ export function AutomaticasView({ hoje, carga, autos, ciclos, clientes, escritor
       <p className="muted" style={{ margin: '0 0 6px', maxWidth: 820 }}>
           Configuração (só para você e o João). Para a equipe, as demandas aparecem normalmente em Demandas, com briefing. Todo mês o Aprova sobe sozinho os <b>calendários de conteúdo</b> ({nCal} clientes) e os <b>roteiros</b> ({nRot} clientes), com os prazos
           espalhados pelos dias de entrega de cada pessoa. Os <b>roteiros vêm um mês antes</b>: o cliente grava e a Renata coloca os vídeos no calendário. Quando o calendário é entregue (com o link), vai sozinho para a designer fazer as artes.
+          {' '}<b>Regra de todo mês:</b> no dia 1º sobe o calendário do mês seguinte; copies na 1ª semana, artes na 2ª, e por volta do dia 15 vai para o cliente, com tempo para alterações e agendamento.
       </p>
 
       <h2 style={{ fontSize: 16, margin: '18px 0 8px' }}>Cronograma</h2>
