@@ -154,11 +154,12 @@ function RascunhoCard({ r, meId, equipe, clientes }: { r: Rascunho; meId: string
     if (res.info) toast(res.info, 'err');
     router.refresh();
   }
-  async function descartar() {
+  async function descartar(concluido = false) {
     setBusy(true);
-    const res = await descartarRascunho(r.id);
+    const res = await descartarRascunho(r.id, concluido);
     setBusy(false);
     if (!res.ok) return toast(res.error, 'err');
+    if (concluido) toast('Marcado como concluído.');
     router.refresh();
   }
   async function voltar() {
@@ -170,8 +171,8 @@ function RascunhoCard({ r, meId, equipe, clientes }: { r: Rascunho; meId: string
   if (!pendente) {
     return (
       <div className="ed-item" style={{ borderBottom: 0, padding: 0 }}>
-        <div className="ed-info"><b>{r.titulo}</b><div className="small muted">[{r.nome_google}] · {r.status === 'aprovado' ? `virou tarefa · ${r.revisado_por}` : `descartado · ${r.revisado_por}`}</div></div>
-        {r.status === 'descartado' && <button className="btn sm ghost" onClick={voltar}>Voltar para revisar</button>}
+        <div className="ed-info"><b>{r.titulo}</b><div className="small muted">[{r.nome_google}] · {r.status === 'aprovado' ? `virou tarefa · ${r.revisado_por}` : r.status === 'concluido' ? `✅ já concluído · ${r.revisado_por}` : `descartado · ${r.revisado_por}`}</div></div>
+        {(r.status === 'descartado' || r.status === 'concluido') && <button className="btn sm ghost" onClick={voltar}>Voltar para revisar</button>}
       </div>
     );
   }
@@ -209,7 +210,8 @@ function RascunhoCard({ r, meId, equipe, clientes }: { r: Rascunho; meId: string
       </div>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <button className="btn sm" disabled={busy || (cheio && !urgente)} onClick={aprovar}><Icon name="check" />Aprovar e criar tarefa</button>
-        <button className="btn sm ghost" disabled={busy} onClick={descartar}><Icon name="x" />Descartar</button>
+        <button className="btn sm line" disabled={busy} onClick={() => descartar(true)}><Icon name="check" />Concluído</button>
+        <button className="btn sm ghost" disabled={busy} onClick={() => descartar()}><Icon name="x" />Descartar</button>
       </div>
     </div>
   );

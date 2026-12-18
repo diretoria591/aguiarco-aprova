@@ -7,7 +7,7 @@ export type NotaGemini = { titulo: string; resumo: string; etapas: Etapa[] };
 export type Rascunho = {
   id: string; nota_id: string; ordem: number; nome_google: string; titulo: string; descricao: string;
   profile_id: string | null; client_id: string | null; due_date: string | null;
-  status: 'pendente' | 'aprovado' | 'descartado'; revisado_por: string; created_at: string;
+  status: 'pendente' | 'aprovado' | 'descartado' | 'concluido'; revisado_por: string; created_at: string;
   reuniao_notas?: { titulo: string; recebido_em: string } | null;
 };
 

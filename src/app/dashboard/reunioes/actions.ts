@@ -67,11 +67,12 @@ export async function aprovarRascunho(input: { id: string; titulo: string; descr
   } catch (e) { return fail(e); }
 }
 
-export async function descartarRascunho(id: string): Promise<Result> {
+export async function descartarRascunho(id: string, concluido = false): Promise<Result> {
   const u = await revisor(id);
   if (!u) return { ok: false, error: NAO };
   const supabase = await createClient();
-  const { error } = await supabase.from('reuniao_rascunhos').update({ status: 'descartado', revisado_por: u.name, revisado_em: new Date().toISOString() }).eq('id', id).eq('status', 'pendente');
+  // concluído: já foi feito, sai da lista sem virar tarefa
+  const { error } = await supabase.from('reuniao_rascunhos').update({ status: concluido ? 'concluido' : 'descartado', revisado_por: u.name, revisado_em: new Date().toISOString() }).eq('id', id).eq('status', 'pendente');
   if (error) return fail(error);
   refresh();
   return { ok: true };
@@ -82,7 +83,7 @@ export async function voltarRascunho(id: string): Promise<Result> {
   const u = await revisor(id);
   if (!u) return { ok: false, error: NAO };
   const supabase = await createClient();
-  const { error } = await supabase.from('reuniao_rascunhos').update({ status: 'pendente', revisado_por: '', revisado_em: null }).eq('id', id).eq('status', 'descartado');
+  const { error } = await supabase.from('reuniao_rascunhos').update({ status: 'pendente', revisado_por: '', revisado_em: null }).eq('id', id).in('status', ['descartado', 'concluido']);
   if (error) return fail(error);
   refresh();
   return { ok: true };
