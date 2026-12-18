@@ -115,12 +115,13 @@ export async function pedidosDoCliente(supabase: SupabaseClient, clientIds: stri
   const desde = new Date(`${hoje}T12:00:00Z`);
   desde.setUTCDate(desde.getUTCDate() - 45);
   const { data, error } = await supabase.from('comments')
-    .select('kind, content, created_at, posts!inner(client_id, title)')
+    .select('kind, content, created_at, post_id, posts!inner(client_id, title)')
     .eq('author_role', 'client').in('kind', ['adjustment', 'rejection'])
     .in('posts.client_id', clientIds).gte('created_at', desde.toISOString())
     .order('created_at', { ascending: false }).limit(500);
   if (error) throw error;
-  type Row = { kind: string; content: string; posts: { client_id: string; title: string } | { client_id: string; title: string }[] };
+  type Row = { kind: string; content: string; post_id: string; posts: { client_id: string; title: string } | { client_id: string; title: string }[] };
+  const site = (process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '')).replace(/\/$/, '');
   const corta = (t: string, n: number) => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > n ? `${x.slice(0, n - 1)}…` : x; };
   const rows = ((data ?? []) as Row[]).map((r) => ({ ...r, post: Array.isArray(r.posts) ? r.posts[0] : r.posts })).filter((r) => r.post && r.content?.trim());
   rows.sort((a, b) => Number(b.kind === 'rejection') - Number(a.kind === 'rejection'));
@@ -128,7 +129,7 @@ export async function pedidosDoCliente(supabase: SupabaseClient, clientIds: stri
     const l = out.get(r.post.client_id) ?? [];
     if (l.length >= 8) continue;
     const txt = corta(r.content.replace(/^Reprovado:\s*/i, ''), 180);
-    l.push(`${corta(r.post.title || 'Post', 60)} → ${r.kind === 'rejection' ? `Reprovado: ${txt}` : txt}`);
+    l.push(`${corta(r.post.title || 'Post', 60)} → ${r.kind === 'rejection' ? `Reprovado: ${txt}` : txt}${site ? ` ${site}/dashboard/post/${r.post_id}` : ''}`);
     out.set(r.post.client_id, l);
   }
   return out;
