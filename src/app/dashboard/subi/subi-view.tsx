@@ -8,7 +8,7 @@ import { EditarBtn } from '@/components/admin/editar-demanda';
 import { fmtDate } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
 import type { DemandaRow } from '@/lib/demandas';
-import { cardCor, normNome, type CoresClientes } from '@/lib/cliente-cor';
+import { cardCor, ehEuropa, normNome, type CoresClientes } from '@/lib/cliente-cor';
 import { ClienteChips, ClientePill, MesNav, type ClienteOpcao } from '@/components/admin/filtros-demanda';
 
 type Filtro = 'andamento' | 'conferir' | 'concluidas' | 'todas';
@@ -131,11 +131,11 @@ export function SubiView({ rows: todas0, error, today, reviewer, bare = false, c
 /** Uma demanda na lista: tipo, título, para quem, prazo, entrega, editar, abrir e mensagens. */
 export function DemandaRowCard({ r, today, reviewer, showPedidoPor = false, cores }: { r: DemandaRow; today: string; reviewer: boolean; showPedidoPor?: boolean; cores?: CoresClientes }) {
   return (
-      <section className={`card alt-card subi-row cli-cor${r.estado === 'concluida' || r.estado === 'cancelada' ? ' quiet' : ''}`} style={cardCor(r.cliente, cores)}>
+      <section className={`card alt-card subi-row cli-cor${r.estado === 'concluida' || r.estado === 'cancelada' ? ' quiet' : ''}${ehEuropa(r.cliente, cores) ? ' europa' : ''}`} style={cardCor(r.cliente, cores)}>
         <div className="alt-body">
           <div className="alt-head">
             <div style={{ minWidth: 0 }}>
-              <div className="dem-mini-top" style={{ marginBottom: 4 }}><ClientePill nome={r.cliente} cores={cores} /><span className="subi-tag">{r.tipo}</span></div>
+              <div className="dem-mini-top" style={{ marginBottom: 4 }}><ClientePill nome={r.cliente} cores={cores} />{ehEuropa(r.cliente, cores) && <span className="eu-selo">⭐ Europa · prioridade</span>}<span className="subi-tag">{r.tipo}</span></div>
               <div className="alt-title">{r.title.startsWith(r.cliente) ? r.title.slice(r.cliente.length).replace(/^ · /, '') || r.title : r.title}</div>
             </div>
             <span className={`status ${r.late ? 'atraso' : r.estado === 'conferir' ? 'alt-rev' : r.estado === 'concluida' ? 'aprovado' : r.estado === 'cancelada' ? '' : 'ajustes'}`}>

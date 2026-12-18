@@ -22,6 +22,10 @@ export const PALETA: CorCliente[] = [
   { bar: '#C79BC2', bg: '#F4E7F2', fg: '#7D3F76' }, // ameixa
 ];
 
+/** Clientes da Europa: dourado em tudo (e prioridade, por causa do fuso). No mapa de cores vêm como EUROPA. */
+export const EUROPA = -1;
+export const OURO: CorCliente = { bar: '#C9A227', bg: '#FBF1CC', fg: '#7A5C00' };
+
 export const normNome = (s: string | null | undefined) => (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 /** Mapa nome do cliente (sem acento, minúsculo) → posição na paleta. */
@@ -31,6 +35,7 @@ export function corCliente(nome: string | null | undefined, cores?: CoresCliente
   const n = normNome(nome);
   if (!n) return { bar: '#D6D1CC', bg: '#F0EDEA', fg: '#555250' };
   const fixa = cores?.[n];
+  if (fixa === EUROPA) return OURO;
   if (fixa != null) return PALETA[fixa % PALETA.length];
   let h = 0;
   for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
@@ -39,3 +44,6 @@ export function corCliente(nome: string | null | undefined, cores?: CoresCliente
 
 /** Estilo do card: faixa colorida na lateral (classe "cli-cor"). */
 export const cardCor = (nome: string | null | undefined, cores?: CoresClientes) => ({ ['--cli' as string]: corCliente(nome, cores).bar });
+
+/** Cliente da Europa (dourado e prioridade). */
+export const ehEuropa = (nome: string | null | undefined, cores?: CoresClientes) => cores?.[normNome(nome)] === EUROPA;
