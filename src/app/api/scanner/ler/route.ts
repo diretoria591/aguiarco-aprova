@@ -1,3 +1,4 @@
+import { dayLabel } from '@/lib/alteracoes';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { DriveError, fetchDocMarkdown, listFolder } from '@/lib/drive';
@@ -35,9 +36,10 @@ export async function POST(req: NextRequest) {
     const titles = r.posts.map((p) => p.title);
     const { data: existing } = await supabase.from('posts').select('id, title, status').eq('client_id', clientId).in('title', titles);
     const motivos = await motivosReprovados(supabase, (existing ?? []).filter((e) => e.status === 'rejected').map((e) => e.id));
+    const onde = await ondeEsta(supabase, (existing ?? []).filter((e) => e.status !== 'rejected'));
     for (const p of r.posts) {
       const hit = (existing ?? []).find((e) => e.title === p.title && e.status !== 'rejected');
-      if (hit) { p.state = 'dup'; p.why = 'Já está no Aprova'; continue; }
+      if (hit) { p.state = 'dup'; p.why = `Já está no Aprova · ${onde.get(hit.id)}`; continue; }
       const rej = (existing ?? []).find((e) => e.title === p.title && e.status === 'rejected');
       if (rej) p.reprovado = { titulo: rej.title, motivo: motivos.get(rej.id) ?? '' };
     }
@@ -89,6 +91,7 @@ export async function POST(req: NextRequest) {
       .from('posts').select('id, title, format, scheduled_date, status')
       .eq('client_id', clientId).in('scheduled_date', dates);
     const motivos = await motivosReprovados(supabase, (existing ?? []).filter((e) => e.status === 'rejected').map((e) => e.id));
+    const onde = await ondeEsta(supabase, (existing ?? []).filter((e) => e.status !== 'rejected'));
     for (const p of result.posts) {
       const mesmo = (e: { scheduled_date: string | null; format: string }) => e.scheduled_date === p.date && e.format === p.format;
       const hit = (existing ?? []).find((e) => mesmo(e) && e.status !== 'rejected');
@@ -96,11 +99,36 @@ export async function POST(req: NextRequest) {
       const rej = hit ? null : (existing ?? []).filter((e) => mesmo(e) && e.status === 'rejected').pop();
       if (rej) p.reprovado = { titulo: rej.title, motivo: motivos.get(rej.id) ?? '' };
       if (p.state === 'gone') continue;
-      if (hit) { p.state = 'dup'; p.why = `Já está no Aprova: “${hit.title}”`; }
+      if (hit) { p.state = 'dup'; p.why = `Já está no Aprova · ${onde.get(hit.id)}: “${hit.title}”`; }
     }
   }
 
   return NextResponse.json({ docId, ...result, ate, later });
+}
+
+/**
+ * Onde está o post que já existe, para achar fácil: com a equipe (alteração com quem, e o prazo),
+ * esperando o cliente aprovar, o cliente pediu ajuste, aprovado.
+ */
+async function ondeEsta(supabase: Awaited<ReturnType<typeof createClient>>, posts: { id: string; status: string }[]) {
+  const m = new Map<string, string>();
+  if (!posts.length) return m;
+  const { data } = await supabase.from('alteracoes').select('post_id, alteracao_etapas(name, status, due_date, ordem)')
+    .in('post_id', posts.map((p) => p.id)).eq('status', 'fazendo');
+  const comQuem = new Map<string, string>();
+  for (const a of (data ?? []) as { post_id: string; alteracao_etapas: { name: string; status: string; due_date: string | null; ordem: number }[] | null }[]) {
+    const etapas = [...(a.alteracao_etapas ?? [])].sort((x, y) => x.ordem - y.ordem);
+    const vez = etapas.find((e) => e.status === 'fazendo') ?? etapas.find((e) => e.status === 'aguardando');
+    if (vez) comQuem.set(a.post_id, `com ${vez.name} (alteração${vez.due_date ? `, prazo ${dayLabel(vez.due_date)}` : ''})`);
+  }
+  for (const p of posts) {
+    const q = comQuem.get(p.id);
+    m.set(p.id, p.status === 'interno' ? `com a equipe${q ? `: ${q}` : ''} · veja em Alterações`
+      : p.status === 'pending' ? 'esperando o cliente aprovar'
+      : p.status === 'adjustment_requested' ? `o cliente pediu ajuste${q ? `: ${q}` : ''}`
+      : p.status === 'approved' ? 'aprovado pelo cliente' : 'no Aprova');
+  }
+  return m;
 }
 
 /** Motivo que o cliente deu ao reprovar (ou ao pedir a alteração que acabou declinada): o último comentário dele. */
