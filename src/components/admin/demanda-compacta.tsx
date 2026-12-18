@@ -6,6 +6,7 @@ import { ClientePill } from '@/components/admin/filtros-demanda';
 import { cardCor, ehEuropa, type CoresClientes } from '@/lib/cliente-cor';
 import { DriveBtn } from '@/components/admin/cliente-drive';
 import { useNaoLidas } from '@/components/admin/conversa';
+import { copyText, useUI } from '@/components/ui';
 
 /**
  * Demanda resumida (cor do cliente, tipo, título curto, prazo e "Abrir demanda").
@@ -45,6 +46,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
             <button type="button" className="btn sm ghost" onClick={() => setOpen(false)}><Icon name="x" />Recolher</button>
           </span>
         </div>
+        {eu && <AvisoEuropa />}
         {children}
       </div>
     );
@@ -61,5 +63,27 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
         <button type="button" className="btn sm" onClick={() => setOpen(true)}><Icon name="eye" />Abrir demanda</button>
       </div>
     </section>
+  );
+}
+
+const PROMPT_EUROPA = 'Escreva este texto como um nativo escreveria, com expressões e jeito de falar naturais de quem mora lá (não é tradução ao pé da letra). '
+  + 'Se for em inglês, use inglês britânico (UK). Se for em espanhol, use o espanhol da Espanha (castelhano peninsular), não o da América Latina.';
+
+/** Cliente da Europa: texto como nativo (inglês britânico, espanhol da Espanha). Fica fixo dentro de toda demanda dele. */
+function AvisoEuropa() {
+  const { toast } = useUI();
+  return (
+    <div className="eu-aviso">
+      <b>⭐ Cliente da Europa: texto escrito como nativo</b>
+      <span>
+        Ao pedir para o ChatGPT, não peça só “escreva em espanhol/inglês”. Peça para escrever <b>como um nativo fala</b>.
+        Inglês: <b>britânico (UK)</b>. Espanhol: <b>da Espanha</b> (castelhano peninsular), não o da América Latina.
+      </span>
+      <div>
+        <button type="button" className="btn sm line" onClick={async () => toast((await copyText(PROMPT_EUROPA)) ? 'Instrução copiada. Cole no ChatGPT junto com o texto.' : 'Não deu para copiar.')}>
+          <Icon name="copy" />Copiar instrução para o ChatGPT
+        </button>
+      </div>
+    </div>
   );
 }
