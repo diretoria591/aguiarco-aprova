@@ -8,6 +8,8 @@ export type Rascunho = {
   id: string; nota_id: string; ordem: number; nome_google: string; titulo: string; descricao: string;
   profile_id: string | null; client_id: string | null; due_date: string | null;
   status: 'pendente' | 'aprovado' | 'descartado' | 'concluido'; revisado_por: string; created_at: string;
+  /** dia em que foi concluído (quando marcado como "Concluído") */
+  concluido_em?: string | null;
   reuniao_notas?: { titulo: string; recebido_em: string } | null;
 };
 

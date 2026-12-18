@@ -1,5 +1,6 @@
 'use server';
 
+import { todayYMD } from '@/lib/format';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { currentViewer } from '@/lib/auth';
@@ -67,12 +68,13 @@ export async function aprovarRascunho(input: { id: string; titulo: string; descr
   } catch (e) { return fail(e); }
 }
 
-export async function descartarRascunho(id: string, concluido = false): Promise<Result> {
+export async function descartarRascunho(id: string, concluido = false, quando = ''): Promise<Result> {
   const u = await revisor(id);
   if (!u) return { ok: false, error: NAO };
   const supabase = await createClient();
   // concluído: já foi feito, sai da lista sem virar tarefa
-  const { error } = await supabase.from('reuniao_rascunhos').update({ status: concluido ? 'concluido' : 'descartado', revisado_por: u.name, revisado_em: new Date().toISOString() }).eq('id', id).eq('status', 'pendente');
+  const { error } = await supabase.from('reuniao_rascunhos').update({ status: concluido ? 'concluido' : 'descartado', revisado_por: u.name, revisado_em: new Date().toISOString(),
+    ...(concluido ? { concluido_em: /^\d{4}-\d{2}-\d{2}$/.test(quando) ? quando : todayYMD() } : {}) }).eq('id', id).eq('status', 'pendente');
   if (error) return fail(error);
   refresh();
   return { ok: true };
@@ -83,7 +85,7 @@ export async function voltarRascunho(id: string): Promise<Result> {
   const u = await revisor(id);
   if (!u) return { ok: false, error: NAO };
   const supabase = await createClient();
-  const { error } = await supabase.from('reuniao_rascunhos').update({ status: 'pendente', revisado_por: '', revisado_em: null }).eq('id', id).in('status', ['descartado', 'concluido']);
+  const { error } = await supabase.from('reuniao_rascunhos').update({ status: 'pendente', revisado_por: '', revisado_em: null, concluido_em: null }).eq('id', id).in('status', ['descartado', 'concluido']);
   if (error) return fail(error);
   refresh();
   return { ok: true };
