@@ -1,5 +1,6 @@
 'use client';
 
+import { avisoEnviarCliente } from '@/components/admin/enviar-cliente-aviso';
 import { useMe } from '@/components/admin/me';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -55,7 +56,7 @@ const OBS_TIKTOK = 'Edição bem simples, no formato do TikTok: texto na tela (e
 /** Tarefa aberta pelo quadro: o que fazer, prazo, quem pediu, conversa e o botão Feito. */
 export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string; cores?: CoresClientes; ctx?: TarefaCtx | null }) {
   const router = useRouter();
-  const { toast } = useUI();
+  const { toast, confirm } = useUI();
   const [busy, setBusy] = useState(false);
   const late = !!t.due_date && t.due_date < today;
   const [avisar, setAvisar] = useState(false);
@@ -97,6 +98,7 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
     // destaques: na hora, a mensagem pronta para o cliente
     if (t.msg_cliente && !material) return setAvisar(true);
     router.refresh();
+    await avisoEnviarCliente(confirm, r.enviarCliente);
   }
   const fone = (t.clients?.whatsapp ?? '').replace(/\D/g, '');
   const fechar = () => { setAvisar(false); router.refresh(); };

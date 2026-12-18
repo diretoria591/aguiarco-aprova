@@ -6,6 +6,7 @@ import { currentViewer } from '@/lib/auth';
 import { teamMail } from '@/lib/team-mail';
 import { diasUteis } from '@/lib/rotinas';
 import { todayYMD } from '@/lib/format';
+import { envioDireto } from '@/lib/envio-direto';
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 const URL_OK = /^https?:\/\/\S+$/i;
@@ -16,13 +17,13 @@ type Result = { ok: true } | { ok: false; error: string };
  * Quem faz (ou Kim e João) marca a tarefa como feita. `nota` registra como terminou (ex.: "Sem vídeos novos").
  * `link`: o que foi entregue (ex.: o documento dos sazonais). Os sazonais entregues seguem para a Renata direcionar a edição.
  */
-export async function concluirTarefa(id: string, feita = true, nota = '', link = '', resultado = ''): Promise<Result> {
+export async function concluirTarefa(id: string, feita = true, nota = '', link = '', resultado = ''): Promise<Result & { enviarCliente?: string }> {
   const v = await currentViewer();
   if (!v) return { ok: false, error: 'Faça login de novo.' };
   const l = link.trim();
   if (l && !URL_OK.test(l)) return { ok: false, error: 'O link precisa começar com https://.' };
   const supabase = await createClient();
-  const { data: t } = await supabase.from('tarefas').select('profile_id, status, rotina_id, rotinas(tipo, client_ids)').eq('id', id).maybeSingle();
+  const { data: t } = await supabase.from('tarefas').select('profile_id, status, rotina_id, client_id, rotinas(tipo, client_ids)').eq('id', id).maybeSingle();
   if (!t) return { ok: false, error: 'Tarefa não encontrada.' };
   const reviewer = v.real.owner || v.real.sections.includes('alteracoes');
   if (t.profile_id !== v.real.id && !reviewer) return { ok: false, error: 'Só quem faz a tarefa marca como feita.' };
@@ -35,7 +36,8 @@ export async function concluirTarefa(id: string, feita = true, nota = '', link =
     await paraRenata(supabase, { de: v.real, clientIds: rot.client_ids ?? [], link: l }).catch(() => null);
   }
   revalidatePath('/dashboard', 'layout');
-  return { ok: true };
+  // cliente em que quem faz envia direto: lembrar de enviar (rotinas têm a mensagem própria)
+  return { ok: true, enviarCliente: feita && !nota && !t.rotina_id ? await envioDireto(supabase, t.client_id as string | null) : undefined };
 }
 
 /** Sazonais entregues pela Duda → demanda para quem confere os vídeos do cliente no Drive (Renata) direcionar a edição. */

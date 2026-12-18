@@ -11,6 +11,8 @@ export interface Client {
   aviso_agendar?: string | null;
   /** outra agência faz os posts e a Aguiar&Co aprova: no envio, "Já aprovado pela Aguiar&Co" vem marcado */
   aprovacao_interna?: boolean;
+  /** quem faz a demanda envia direto para o cliente aprovar */
+  envio_direto?: boolean;
   name: string;
   logo_url: string | null;
   logo_path: string | null;

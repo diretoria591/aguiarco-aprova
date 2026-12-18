@@ -1,5 +1,6 @@
 'use client';
 
+import { avisoEnviarCliente } from '@/components/admin/enviar-cliente-aviso';
 import { Linkify } from '@/components/linkify';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -126,7 +127,7 @@ function DueStatus({ p, today }: { p: PedidoRoteiro; today: string }) {
 
 function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { p: PedidoRoteiro; today: string; meId?: string; design?: DesignData; ligadas?: DesignPedido[]; writers?: Writer[] }) {
   const router = useRouter();
-  const { toast } = useUI();
+  const { toast, confirm } = useUI();
   const t = TIPOS[tipoOf(p.tipo)];
   const doing = p.status === 'fazendo';
   const [open, setOpen] = useState(false);
@@ -155,6 +156,7 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
     if (r.warning) toast(r.warning, 'err');
     if (deliver) setOpen(false);
     router.refresh();
+    if (deliver) await avisoEnviarCliente(confirm, r.enviarCliente);
   }
 
   return (
