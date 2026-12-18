@@ -29,7 +29,7 @@ export function pedacos(texto: string): Pedaco[] {
   return out;
 }
 
-export const rotuloLink = (url: string) => (/drive\.google\.com|docs\.google\.com/.test(url) ? 'Abrir no Drive' : url);
+export const rotuloLink = (url: string) => (/drive\.google\.com|docs\.google\.com/.test(url) ? 'Abrir no Drive' : /\/dashboard\/post\/[0-9a-f-]{36}$/i.test(url) ? 'Ver o post' : url);
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
