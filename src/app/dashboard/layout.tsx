@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { AdminShell } from '@/components/admin/shell';
+import { AdminShell, type ShellFeedbackMensal } from '@/components/admin/shell';
 import { MeProvider } from '@/components/admin/me';
 import { FotosProvider } from '@/components/admin/foto';
 import { ConfigWarning } from '@/components/config-warning';
@@ -11,7 +11,7 @@ import { loadMonthTasks } from '@/lib/month-tasks';
 import { currentViewer } from '@/lib/auth';
 import { loadPendingPautas } from '@/lib/pautas-pending';
 import { loadEntregas } from '@/lib/entregas-server';
-import { addMonths, currentMonth, todayYMD } from '@/lib/format';
+import { addMonths, currentMonth, firstName, todayYMD } from '@/lib/format';
 import { loadAltCounts } from '@/lib/alteracoes-server';
 import { ensureFixos, loadPedidoCounts } from '@/lib/pedidos-roteiro-server';
 import { loadUnseenFeedback } from '@/lib/desempenho-server';
@@ -134,7 +134,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const rankingIdsP = Promise.resolve(supabase.from('profiles').select('id').eq('ranking', true)
     .then((r) => ((r.data ?? []) as { id: string }[]).map((p) => p.id), () => [] as string[]));
   const conversasP = loadBatePapo(supabase, view.id).catch(() => []);
-  const [pontoTutorial, numerosNovos, lembretes, concluidas72, novidades0, conversas, responder, organizacao, rankingIds, radar, rankingAviso, bitrixAviso, tour, fotos, feedbacks, videosProntos] = await Promise.all([
+  const [pontoTutorial, numerosNovos, lembretes, concluidas72, novidades0, conversas, responder, organizacao, rankingIds, radar, rankingAviso, bitrixAviso, tour, fotos, feedbacks, videosProntos, fbMensal, fbRevisar] = await Promise.all([
     // tutorial do Ponto: no primeiro acesso de quem bate ponto (não abre no "Ver como")
     view.id === real.id && !real.owner && real.sections.includes('ponto')
       ? supabase.from('profiles').select('tutorial_ponto_at').eq('id', real.id).maybeSingle()
@@ -208,6 +208,17 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     supabase.from('tarefas').select('id, titulo').eq('profile_id', view.id).eq('status', 'fazendo').not('editora_pedido_id', 'is', null)
       .order('created_at').limit(20)
       .then((r) => (r.data ?? []) as { id: string; titulo: string }[], () => [] as { id: string; titulo: string }[]),
+    // feedback mensal da Kim que a pessoa ainda não marcou como lido
+    supabase.from('feedback_mensal').select('id, titulo, detalhe, created_by_name, rodada, historico').eq('profile_id', view.id).eq('status', 'acompanhando')
+      .is('ciente_em', null).order('created_at')
+      .then((r) => (r.data ?? []) as ShellFeedbackMensal[], () => [] as ShellFeedbackMensal[]),
+    // Kim (dona, na própria visão): feedbacks que chegaram na data de conferir se melhorou
+    real.owner && view.id === real.id
+      ? supabase.from('feedback_mensal').select('id, titulo, profile_id, profiles!feedback_mensal_profile_id_fkey(name, nickname)').eq('status', 'acompanhando')
+        .lte('revisar_em', todayYMD()).order('revisar_em')
+        .then((r) => ((r.data ?? []) as { id: string; titulo: string; profiles: { name: string; nickname: string | null } | { name: string; nickname: string | null }[] | null }[])
+          .map((x) => { const p = Array.isArray(x.profiles) ? x.profiles[0] : x.profiles; return { id: x.id, titulo: x.titulo, quem: (p?.nickname || '').trim() || firstName(p?.name ?? '') || 'Equipe' }; }), () => [])
+      : Promise.resolve([] as { id: string; titulo: string; quem: string }[]),
   ]);
   const novidades = novidades0 ? { ...novidades0, conversas } : conversas.length ? { items: [], visto: null, conversas } : null;
   // Kim e quem revisa (João) acompanham o ranking; as participantes veem o delas
@@ -223,7 +234,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           tutorial: !!doer.does_changes && !doer.tutorial_demandas_at && view.id === real.id,
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
-        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} concluidas72={concluidas72} rankingAviso={rankingAviso} radar={radar} responder={responder} organizacao={organizacao} rankingNav={rankingNav} bitrixAviso={bitrixAviso} tour={tour} videosProntos={videosProntos}
+        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} concluidas72={concluidas72} rankingAviso={rankingAviso} radar={radar} responder={responder} organizacao={organizacao} rankingNav={rankingNav} bitrixAviso={bitrixAviso} tour={tour} videosProntos={videosProntos} fbMensal={fbMensal} fbRevisar={fbRevisar}
         extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length + tarefasN, reunioes: rascunhosN }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
       </FotosProvider>

@@ -23,6 +23,7 @@ import { addDays, dayLabel } from '@/lib/alteracoes';
 import { todayYMD } from '@/lib/format';
 import { markFeedbackSeen } from '@/app/dashboard/desempenho/actions';
 import { radarMarcar } from '@/app/dashboard/radar-actions';
+import { fbCiente } from '@/app/dashboard/feedback-mensal-actions';
 
 /** Tarefas do começo do mês (vêm de lib/month-tasks, no servidor). */
 export type ShellTasks = { day: number; month: string; numbersMissing: number; reportsTotal: number; reportsReady: number } | null;
@@ -55,6 +56,7 @@ export type ShellAlt = {
   roteiros?: { escrever: number; revisar: number; recebidos: number; atrasados: { who: string; what: string }[]; lista: { client: string; due: string | null }[] };
 };
 
+export type ShellFeedbackMensal = { id: string; titulo: string; detalhe: string; created_by_name: string; rodada: number; historico: { resultado: string; nota: string }[] };
 export type ShellFeedback = { id: string; message: string; tone: string; sent_by_name: string; created_at: string; ref_month: string } | null;
 
 /** Artes: fila da designer, para conferir (quem pediu) e atrasadas (Kim e João). */
@@ -72,7 +74,7 @@ export type ShellExtra = {
   reunioes?: number;
 } | null;
 
-export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], responder = [], organizacao = null, rankingNav = false, bitrixAviso = false, tour = null, concluidas72 = [], videosProntos = [] }: {
+export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], responder = [], organizacao = null, rankingNav = false, bitrixAviso = false, tour = null, concluidas72 = [], videosProntos = [], fbMensal = [], fbRevisar = [] }: {
   lembretes?: { month: string; items: { title: string; theme: string }[] } | null;
   /** reuniões com sugestões de demanda esperando revisão */
   reunioes?: { id: string; titulo: string; n: number }[];
@@ -98,6 +100,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   concluidas72?: Concluida72[];
   /** vídeos que a editora entregou e esperam esta pessoa (enviar ao cliente ou subir a alteração) */
   videosProntos?: { id: string; titulo: string }[];
+  fbMensal?: ShellFeedbackMensal[]; fbRevisar?: { id: string; titulo: string; quem: string }[];
   feedbacks?: { id: string; client_id: string; cliente: string; author: string; body: string; at: string }[];
   children: ReactNode; queueCount?: number; cobrarCount?: number; tasks?: ShellTasks; team?: TeamOption[] | null; pautas?: ShellPauta[]; entregas?: ShellEntregas; alt?: ShellAlt | null;
 }) {
@@ -129,6 +132,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
     : path.startsWith('/dashboard/ideias') ? 'ideias'
     : path.startsWith('/dashboard/numeros') ? 'numeros'
     : path.startsWith('/dashboard/ranking') ? 'ranking'
+    : path.startsWith('/dashboard/radar') ? 'radar'
     : path.startsWith('/dashboard/rodadas') ? 'rodadas' : 'clientes';
   const allowed = new Set(me.sections ?? []);
   const can = (k: string) => allowed.has(k);
@@ -259,6 +263,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
         )}
         <RecessoAviso name={firstName(me.viewingAs?.name ?? me.name)} />
         <VideosProntos items={videosProntos} name={firstName(me.viewingAs?.name ?? me.name)} />
+        <FeedbackMensalBanner items={fbMensal} name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
+        {section !== 'radar' && <FeedbackRevisarBanner items={fbRevisar} name={firstName(me.name)} />}
         {/* concluídas da equipe (Kim e João, na entrada) primeiro: o aviso de mensagens não pode escondê-las */}
         {path === home && <Concluidas72 items={concluidas72} />}
         {organizacao && <OrganizacaoBanner data={organizacao} name={firstName(me.viewingAs?.name ?? me.name)} />}
@@ -461,6 +467,60 @@ function RevisarBanner({ items, name }: { items: Novidades['items']; name: strin
 }
 
 /** Vídeo pronto da editora esperando a pessoa: aviso bem visível no topo de todas as telas até ela resolver. */
+/** Feedback mensal da Kim: fica no topo até a pessoa marcar que leu. */
+function FeedbackMensalBanner({ items, name, viewing }: { items: ShellFeedbackMensal[]; name: string; viewing: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [erro, setErro] = useState('');
+  if (!items.length) return null;
+  async function li(id: string) {
+    setBusy(id); setErro('');
+    const r = await fbCiente(id);
+    setBusy(null);
+    if (!r.ok) return setErro(r.error);
+    router.refresh();
+  }
+  return (
+    <div className="task-banner hello-banner fb-mensal" role="alert">
+      <span>
+        <b>{name}, {items.length === 1 ? 'um feedback' : `${items.length} feedbacks`} para você:</b> é para melhorar a partir de agora. No mês que vem a gente confere junto.
+        <ul className="rev-lista" style={{ display: 'grid', gap: 10 }}>
+          {items.map((i) => {
+            const ult = i.historico?.[i.historico.length - 1];
+            return (
+              <li key={i.id}>
+                <b>{i.titulo}</b>{i.created_by_name ? <small className="muted"> · {firstName(i.created_by_name)}</small> : null}
+                {i.rodada > 1 && <div className="small" style={{ color: '#B4541B' }}>Ainda não melhorou no último mês.{ult?.nota ? ` ${ult.nota}` : ''}</div>}
+                {i.detalhe && <div className="small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={i.detalhe} /></div>}
+                <div style={{ marginTop: 6 }}>
+                  <button className="btn sm" disabled={viewing || busy === i.id} onClick={() => li(i.id)}><Icon name="check" />Entendi, vou ajustar</button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {erro && <small style={{ color: '#B4541B' }}>{erro}</small>}
+      </span>
+    </div>
+  );
+}
+
+/** Kim: chegou a data de ver se o feedback deu resultado. */
+function FeedbackRevisarBanner({ items, name }: { items: { id: string; titulo: string; quem: string }[]; name: string }) {
+  if (!items.length) return null;
+  return (
+    <div className="task-banner hello-banner fb-mensal">
+      <span>
+        <b>{name}, hora de ver se melhorou:</b>
+        <ul className="rev-lista">
+          {items.map((i) => <li key={i.id}><b>{i.quem}</b> · {i.titulo}</li>)}
+        </ul>
+      </span>
+      <div className="hello-actions"><Link className="btn sm" href="/dashboard/radar#feedback">Conferir</Link></div>
+    </div>
+  );
+}
+
 function VideosProntos({ items, name }: { items: { id: string; titulo: string }[]; name: string }) {
   if (!items.length) return null;
   const um = items.length === 1;

@@ -8,7 +8,7 @@ export const TONE_LABEL: Record<Tone, string> = {
 
 /** Uma frente de trabalho (agendamento, alterações…): quantas no prazo, atrasadas e atrasadas agora. */
 export type Area = {
-  key: 'agendamento' | 'alteracoes' | 'textos' | 'relatorios' | 'numeros';
+  key: 'agendamento' | 'alteracoes' | 'textos' | 'design' | 'demandas' | 'relatorios' | 'numeros';
   label: string;
   /** "agendou 28 posts" */
   done: string;
