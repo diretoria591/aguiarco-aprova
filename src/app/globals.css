@@ -1706,7 +1706,7 @@ mark.grifo{background:#FFE58A;color:inherit;font-weight:600;padding:0 3px;border
 .quadro-card.europa.late{background:linear-gradient(180deg,#F6D3DA,#FBEAEE);border:2px solid #C9A227;box-shadow:inset 4px 0 0 #8E1B3A}
 .quadro-card.europa.late .atrasado{color:#8E1B3A;font-weight:700}
 /* ícone dentro de título sem tamanho próprio (ex.: "Meu Gmail" em Reuniões) */
-h1>svg,h2>svg,h3>svg{width:1em;height:1em;vertical-align:-.125em;flex:none}
+h1>svg,h2>svg,h3>svg,p>svg,li>svg,span.small>svg,small>svg{width:1em;height:1em;vertical-align:-.125em;flex:none}
 /* Aguardando retorno (demanda parada esperando alguém responder) */
 .espera-selo{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;color:#5B4A1E;background:#F3EBD6;border:1px solid #E2D3A8;border-radius:999px;padding:3px 9px;white-space:nowrap}
 .espera-barra{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px dashed var(--line,#ddd);border-radius:12px}
