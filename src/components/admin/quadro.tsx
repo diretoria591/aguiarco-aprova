@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Modal } from '@/components/ui';
+import { Modal, useUI } from '@/components/ui';
+import { pedirAlteracaoVideo } from '@/app/dashboard/demandas/edicoes-actions';
 import { Icon } from '@/components/icon';
 import { DemandaRowCard } from '@/app/dashboard/subi/subi-view';
 import type { DemandaRow } from '@/lib/demandas';
@@ -80,6 +81,21 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
   );
   /** grupo de alterações aberto (mesmo cliente, mesma pessoa, mesma coluna) */
   const [grupo, setGrupo] = useState<QuadroCard[] | null>(null);
+  // vídeos da editora: pedir alteração (volta para a fila dela com a tarja "Foi pedida alteração")
+  const { toast } = useUI();
+  const [altVideo, setAltVideo] = useState<string | null>(null);
+  const [altTexto, setAltTexto] = useState('');
+  const [altPrazo, setAltPrazo] = useState(addDays(today, 1));
+  const [altBusy, setAltBusy] = useState(false);
+  async function enviarAltVideo(id: string) {
+    setAltBusy(true);
+    const r = await pedirAlteracaoVideo(id, altTexto, altPrazo);
+    setAltBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast(`Alteração pedida. Voltou para a ${primeiro(videosEditora?.nome ?? 'editora')} editar.`);
+    setAltVideo(null); setAltTexto('');
+    router.refresh();
+  }
   const byKey = new Map(rows.map((r) => [`${r.kind}:${r.id}`, r]));
   const selRow = sel ? byKey.get(rowKey(sel.key)) : undefined;
   const pessoas = [...new Map(cards.filter((c) => c.quemId).map((c) => [c.quemId!, c.quem])).entries()]
@@ -133,7 +149,20 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
                 </div>
                 <div className="ed-acoes">
                   <a className="btn sm line" href={v.link} target="_blank" rel="noreferrer"><Icon name={v.tipo === 'captacao' ? 'ext' : 'play'} />{v.tipo === 'captacao' ? 'Abrir pasta' : 'Ver vídeo'}</a>
+                  {v.tipo !== 'captacao' && altVideo !== v.id && <button type="button" className="btn sm line" onClick={() => { setAltVideo(v.id); setAltTexto(''); setAltPrazo(addDays(today, 1)); }}><Icon name="edit" />Solicitar alteração</button>}
                 </div>
+                {altVideo === v.id && (
+                  <div className="ed-alt-form" style={{ flexBasis: '100%', display: 'grid', gap: 8, marginTop: 8 }}>
+                    <label className="small" htmlFor={`altv-${v.id}`}><b>O que a {primeiro(videosEditora.nome)} precisa alterar?</b></label>
+                    <textarea id={`altv-${v.id}`} className="textarea" rows={3} autoFocus value={altTexto} onChange={(e) => setAltTexto(e.target.value)} placeholder="Ex.: tirar o trecho dos 0:12 aos 0:18, colocar legenda, trocar a música…" />
+                    <div className="row" style={{ alignItems: 'center' }}>
+                      <label className="small" htmlFor={`altvp-${v.id}`}>Prazo</label>
+                      <input id={`altvp-${v.id}`} className="input" type="date" min={today} value={altPrazo} onChange={(e) => setAltPrazo(e.target.value)} style={{ maxWidth: 180 }} />
+                      <button type="button" className="btn sm" disabled={altBusy || !altTexto.trim()} onClick={() => enviarAltVideo(v.id)}><Icon name="send" />{altBusy ? 'Enviando…' : `Mandar para a ${primeiro(videosEditora.nome)}`}</button>
+                      <button type="button" className="btn sm ghost" onClick={() => setAltVideo(null)}>Cancelar</button>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
