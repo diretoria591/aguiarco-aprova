@@ -1723,3 +1723,10 @@ h1>svg,h2>svg,h3>svg,p>svg,li>svg,span.small>svg,small>svg{width:1em;height:1em;
 .boleto-info{flex:1;min-width:200px}
 .boleto-valor{font-weight:700;font-size:17px;white-space:nowrap}
 .boleto-acoes{display:flex;gap:6px;flex-wrap:wrap}
+
+/* Meu quadro: o que é para mais pra frente fica desfocado (foco no agora) */
+.quadro-col.foco{position:relative}
+.quadro-foco-msg{display:grid;gap:8px;background:var(--sand);border:1px dashed var(--line);border-radius:var(--r);padding:12px;margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--ink)}
+.quadro-foco-msg span{color:var(--muted)}
+.quadro-foco-msg .btn{justify-self:start}
+.quadro-borrado{filter:blur(5px);opacity:.55;pointer-events:none;user-select:none;max-height:420px;overflow:hidden}
