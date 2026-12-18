@@ -173,7 +173,7 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
         </div>
         {roteiroAutonomo(p) && (
           <div className="alt-ask autonoma">
-            <b>📤 Demanda autônoma:</b> quando terminar, você mesma envia o roteiro direto para {p.clients?.name ?? 'o cliente'} aprovar. Não precisa esperar a Kim ou o João.
+            <b>📤 Demanda autônoma:</b> quando terminar, você mesma envia o roteiro direto para {p.clients?.name ?? 'o cliente'} aprovar. Não precisa esperar a Kim ou o João. <b>Se não enviar para o cliente aprovar, a demanda não é considerada concluída.</b>
             {p.clients?.roteiro_entrega?.trim() && <div style={{ marginTop: 6, whiteSpace: 'pre-wrap' }}><b>Como entregar para {p.clients.name}:</b> <Linkify text={p.clients.roteiro_entrega} /></div>}
           </div>
         )}
