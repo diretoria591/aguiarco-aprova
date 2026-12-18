@@ -1,5 +1,6 @@
 'use client';
 
+import { avisoEnviarCliente } from '@/components/admin/enviar-cliente-aviso';
 import { Linkify } from '@/components/linkify';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -322,6 +323,7 @@ export function DesignCard({ d, today, meId, reviewer, client, showDesigner }: {
     if (r.warning) toast(r.warning, 'err');
     setBack(null);
     router.refresh();
+    await avisoEnviarCliente(confirm, (r as { enviarCliente?: string }).enviarCliente);
     return true;
   }
   async function cancel() {

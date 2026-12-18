@@ -1,5 +1,6 @@
 'use server';
 
+import { envioDireto } from '@/lib/envio-direto';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { assuntoUrgente, vaiParaResumo } from '@/lib/email-politica';
@@ -20,7 +21,7 @@ import { equipeToda } from '@/lib/equipe-server';
 import { baixarArte, criarPostComArte, driveRefDe } from '@/lib/drive-post';
 import { enviarArteDireto } from '@/app/dashboard/design/actions';
 
-type Result = { ok: true; warning?: string } | { ok: false; error: string };
+type Result = { ok: true; warning?: string; enviarCliente?: string } | { ok: false; error: string };
 type Supa = Awaited<ReturnType<typeof createClient>>;
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -271,7 +272,7 @@ export async function savePedido(input: { id: string; itens: RoteiroItem[]; docU
     let warning = input.deliver ? await notifyRequester(supabase, { ...cur, ...values }) : undefined;
     if (esteira) warning = (await soltarArte(supabase, { ...cur, doc_url: doc }, esteira, u.name)) ?? warning;
     refresh();
-    return { ok: true, warning };
+    return { ok: true, warning, enviarCliente: input.deliver ? await envioDireto(supabase, cur.client_id) : undefined };
   } catch (e) { return fail(e); }
 }
 

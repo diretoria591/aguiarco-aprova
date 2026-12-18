@@ -1,5 +1,6 @@
 'use server';
 
+import { envioDireto } from '@/lib/envio-direto';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { currentViewer } from '@/lib/auth';
@@ -15,7 +16,7 @@ import { checkCarga } from '@/lib/carga-server';
 import type { Client } from '@/lib/types';
 import { equipeToda } from '@/lib/equipe-server';
 
-type Result = { ok: true; warning?: string } | { ok: false; error: string };
+type Result = { ok: true; warning?: string; enviarCliente?: string } | { ok: false; error: string };
 type Supa = Awaited<ReturnType<typeof createClient>>;
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const URL_OK = /^https?:\/\/\S+$/i;
@@ -187,7 +188,7 @@ export async function deliverDesign(input: { id: string; arteUrl: string; note: 
       warning = [warning, w2].filter(Boolean).join(' ') || undefined;
     }
     refresh();
-    return { ok: true, warning };
+    return { ok: true, warning, enviarCliente: input.deliver ? await envioDireto(supabase, cur.client_id) : undefined };
   } catch (e) { return fail(e); }
 }
 

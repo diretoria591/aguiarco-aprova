@@ -80,6 +80,7 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
       collab_ig: f.collab_ig?.trim() ? normalizeIg(f.collab_ig) : null,
       aviso_agendar: (f.aviso_agendar || '').trim() || null,
       aprovacao_interna: f.aprovacao_interna === 'on',
+      envio_direto: f.envio_direto === 'on',
       segment,
       revision_limit: Math.min(20, Math.max(0, Math.round(Number(f.revision_limit)) || 0)),
       ...(clientType ? { client_type: clientType } : {}),
@@ -381,6 +382,10 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
         <label className="sc-conf" style={{ alignItems: 'flex-start' }}>
           <input type="checkbox" name="aprovacao_interna" defaultChecked={!!client?.aprovacao_interna} />
           <span>Aprovação pela Aguiar&Co <span className="muted">(outra agência faz os posts e nós aprovamos: no envio, “Já aprovado pela Aguiar&Co” vem marcado, menos em vídeos; o cliente só vê no link)</span></span>
+        </label>
+        <label className="sc-conf" style={{ alignItems: 'flex-start' }}>
+          <input type="checkbox" name="envio_direto" defaultChecked={!!client?.envio_direto} />
+          <span>A equipe envia direto para o cliente aprovar <span className="muted">(quem faz a demanda fala direto com o cliente: ao concluir, o Aprova avisa “Está concluído? Então envie para o cliente aprovar”)</span></span>
         </label>
         <div className="field">
           <label htmlFor="cf-aviso-ag">Aviso para quem agenda <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
