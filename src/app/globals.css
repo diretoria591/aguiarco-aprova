@@ -1705,3 +1705,5 @@ mark.grifo{background:#FFE58A;color:inherit;font-weight:600;padding:0 3px;border
 .quadro-card.europa>.eu-selo{align-self:flex-start}
 .quadro-card.europa.late{background:linear-gradient(180deg,#F6D3DA,#FBEAEE);border:2px solid #C9A227;box-shadow:inset 4px 0 0 #8E1B3A}
 .quadro-card.europa.late .atrasado{color:#8E1B3A;font-weight:700}
+/* ícone dentro de título sem tamanho próprio (ex.: "Meu Gmail" em Reuniões) */
+h1>svg,h2>svg,h3>svg{width:1em;height:1em;vertical-align:-.125em;flex:none}

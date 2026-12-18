@@ -1,5 +1,6 @@
 'use client';
 
+import { todayYMD } from '@/lib/format';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/icon';
@@ -139,6 +140,8 @@ function RascunhoCard({ r, meId, equipe, clientes }: { r: Rascunho; meId: string
   const [due, setDue] = useState(r.due_date ?? '');
   const [lembrar, setLembrar] = useState(!r.profile_id);
   const [busy, setBusy] = useState(false);
+  // "Concluído": escolher o dia (vem hoje)
+  const [quando, setQuando] = useState<string | null>(null);
   const pendente = r.status === 'pendente';
   // limite de demandas por dia de quem vai fazer
   const carga = useCarga(equipe.map((p) => p.id));
@@ -156,10 +159,10 @@ function RascunhoCard({ r, meId, equipe, clientes }: { r: Rascunho; meId: string
   }
   async function descartar(concluido = false) {
     setBusy(true);
-    const res = await descartarRascunho(r.id, concluido);
+    const res = await descartarRascunho(r.id, concluido, quando ?? '');
     setBusy(false);
     if (!res.ok) return toast(res.error, 'err');
-    if (concluido) toast('Marcado como concluído.');
+    if (concluido) { toast('Marcado como concluído.'); setQuando(null); }
     router.refresh();
   }
   async function voltar() {
@@ -171,7 +174,7 @@ function RascunhoCard({ r, meId, equipe, clientes }: { r: Rascunho; meId: string
   if (!pendente) {
     return (
       <div className="ed-item" style={{ borderBottom: 0, padding: 0 }}>
-        <div className="ed-info"><b>{r.titulo}</b><div className="small muted">[{r.nome_google}] · {r.status === 'aprovado' ? `virou tarefa · ${r.revisado_por}` : r.status === 'concluido' ? `✅ já concluído · ${r.revisado_por}` : `descartado · ${r.revisado_por}`}</div></div>
+        <div className="ed-info"><b>{r.titulo}</b><div className="small muted">[{r.nome_google}] · {r.status === 'aprovado' ? `virou tarefa · ${r.revisado_por}` : r.status === 'concluido' ? `✅ concluído${r.concluido_em ? ` em ${r.concluido_em.slice(8, 10)}/${r.concluido_em.slice(5, 7)}` : ''} · ${r.revisado_por}` : `descartado · ${r.revisado_por}`}</div></div>
         {(r.status === 'descartado' || r.status === 'concluido') && <button className="btn sm ghost" onClick={voltar}>Voltar para revisar</button>}
       </div>
     );
@@ -210,8 +213,19 @@ function RascunhoCard({ r, meId, equipe, clientes }: { r: Rascunho; meId: string
       </div>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <button className="btn sm" disabled={busy || (cheio && !urgente)} onClick={aprovar}><Icon name="check" />Aprovar e criar tarefa</button>
-        <button className="btn sm line" disabled={busy} onClick={() => descartar(true)}><Icon name="check" />Concluído</button>
-        <button className="btn sm ghost" disabled={busy} onClick={() => descartar()}><Icon name="x" />Descartar</button>
+        {quando == null ? (
+          <>
+            <button className="btn sm line" disabled={busy} onClick={() => setQuando(todayYMD())}><Icon name="check" />Concluído</button>
+            <button className="btn sm ghost" disabled={busy} onClick={() => descartar()}><Icon name="x" />Descartar</button>
+          </>
+        ) : (
+          <span className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+            <label className="small" htmlFor={`cq-${r.id}`}>Concluído em</label>
+            <input id={`cq-${r.id}`} className="input" type="date" style={{ width: 'auto' }} max={todayYMD()} value={quando} onChange={(e) => setQuando(e.target.value)} />
+            <button className="btn sm" disabled={busy || !quando} onClick={() => descartar(true)}><Icon name="check" />Confirmar</button>
+            <button className="btn sm ghost" disabled={busy} onClick={() => setQuando(null)}>Voltar</button>
+          </span>
+        )}
       </div>
     </div>
   );
