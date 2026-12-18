@@ -10,7 +10,7 @@ import { ClientePill } from '@/components/admin/filtros-demanda';
 import { addDays, dayLabel } from '@/lib/alteracoes';
 import { fmtDate } from '@/lib/format';
 import { FEITO_DIAS, type QuadroCard } from '@/lib/quadro';
-import type { CoresClientes } from '@/lib/cliente-cor';
+import { ehEuropa, type CoresClientes } from '@/lib/cliente-cor';
 import { Avatar } from '@/components/admin/foto';
 import type { VideosEditora } from '@/lib/edicoes';
 
@@ -85,7 +85,12 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
   const pessoas = [...new Map(cards.filter((c) => c.quemId).map((c) => [c.quemId!, c.quem])).entries()]
     .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
   const shown = cards.filter((c) => !who || c.quemId === who);
-  const porPrazo = (a: QuadroCard, b: QuadroCard) => Number(b.late) - Number(a.late) || (a.due ?? '9').localeCompare(b.due ?? '9');
+  // ordem de prioridade em cada coluna: Europa (fuso) → marcadas como prioridade → atrasadas → prazo
+  const eu = (c: QuadroCard) => ehEuropa(c.cliente, cores);
+  const prio = (c: QuadroCard) => /prioridade/i.test(c.titulo);
+  const porPrazo = (a: QuadroCard, b: QuadroCard) => Number(eu(b)) - Number(eu(a)) || Number(prio(b)) - Number(prio(a))
+    || Number(b.late) - Number(a.late) || (a.due ?? '9').localeCompare(b.due ?? '9');
+  const seloEu = <span className="eu-selo">⭐ Prioridade Europa</span>;
   // por prazo: só o que ainda está para fazer (a fazer + fazendo)
   const abertos = shown.filter((c) => c.col === 'afazer' || c.col === 'fazendo').sort(porPrazo);
   const amanha = addDays(today, 1);
@@ -147,8 +152,9 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
                   const due = g.map((x) => x.due).filter((d): d is string => !!d).sort()[0] ?? null;
                   const p = prazo({ ...c, due, late }, today);
                   return (
-                    <article key={`g:${c.key}`} className={`quadro-card clicavel${late ? ' late' : ''}`} role="button" tabIndex={0}
+                    <article key={`g:${c.key}`} className={`quadro-card clicavel${late ? ' late' : ''}${eu(c) ? ' europa' : ''}`} role="button" tabIndex={0}
                       title="Abrir as alterações" onClick={() => abrirGrupo(g)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrirGrupo(g); } }}>
+                      {eu(c) && seloEu}
                       <b>Alterações {c.cliente} · {g.length} conteúdos</b>
                       <div className="quadro-tags"><ClientePill nome={c.cliente} cores={cores} /><span className="small muted">Alterações</span></div>
                       <div className="quadro-meta">
@@ -161,8 +167,9 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
                 }
                 const c = g[0];
                 return (
-                <article key={c.key} className={`quadro-card clicavel${c.late ? ' late' : ''}`} role="button" tabIndex={0}
+                <article key={c.key} className={`quadro-card clicavel${c.late ? ' late' : ''}${eu(c) ? ' europa' : ''}`} role="button" tabIndex={0}
                   title="Abrir a demanda" onClick={() => abrir(c)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrir(c); } }}>
+                  {eu(c) && seloEu}
                   <b>{c.titulo}</b>
                   <div className="quadro-tags"><ClientePill nome={c.cliente} cores={cores} /><span className="small muted">{c.tipo}</span></div>
                   <div className="quadro-meta">

@@ -1700,3 +1700,8 @@ mark.grifo{background:#FFE58A;color:inherit;font-weight:600;padding:0 3px;border
 .card.europa,.dem-wrap.europa>.card{background:linear-gradient(180deg,#FFFBEA,#fff 60%);box-shadow:0 0 0 1px #E8CF7A inset}
 .eu-selo{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:#7A5C00;background:linear-gradient(90deg,#F6E3A1,#E9C766);border-radius:999px;padding:3px 9px;white-space:nowrap}
 .eu-aviso{display:grid;gap:6px;background:#FBF1CC;border:1px solid #E8CF7A;border-left:5px solid #C9A227;border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.5;color:#4A3B00}
+/* quadro: Europa em dourado; vencido da Europa num vermelho diferente (vinho com borda dourada) */
+.quadro-card.europa{background:linear-gradient(180deg,#FFF6D8,#FFFDF5);border:1.5px solid #D9B648}
+.quadro-card.europa>.eu-selo{align-self:flex-start}
+.quadro-card.europa.late{background:linear-gradient(180deg,#F6D3DA,#FBEAEE);border:2px solid #C9A227;box-shadow:inset 4px 0 0 #8E1B3A}
+.quadro-card.europa.late .atrasado{color:#8E1B3A;font-weight:700}
