@@ -25,6 +25,7 @@ import { todayYMD } from '@/lib/format';
 import { markFeedbackSeen } from '@/app/dashboard/desempenho/actions';
 import { radarMarcar } from '@/app/dashboard/radar-actions';
 import { fbCiente } from '@/app/dashboard/feedback-mensal-actions';
+import { resolverConversa } from '@/app/dashboard/subi/actions';
 
 /** Tarefas do começo do mês (vêm de lib/month-tasks, no servidor). */
 export type ShellTasks = { day: number; month: string; numbersMissing: number; reportsTotal: number; reportsReady: number } | null;
@@ -822,6 +823,19 @@ function RadarBanner({ items, name, viewing }: { items: RadarItem[]; name: strin
 function MensagensBanner({ items, name }: { items: import('@/lib/demandas-server').ParaResponder[]; name: string }) {
   // compacto (uma linha): a lista só abre no "Ver"
   const [aberto, setAberto] = useState(false);
+  const [feitas, setFeitas] = useState<string[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const router = useRouter();
+  const viewing = !!useMe().viewingAs;
+  async function resolver(key: string) {
+    setBusy(key);
+    const r = await resolverConversa(key);
+    setBusy(null);
+    if (!r.ok) return alert(r.error);
+    setFeitas((f) => [...f, key]);
+    router.refresh();
+  }
+  items = items.filter((i) => !feitas.includes(i.key));
   if (!items.length) return null;
   const total = items.reduce((n, i) => n + i.novas, 0);
   return (
@@ -836,7 +850,10 @@ function MensagensBanner({ items, name }: { items: import('@/lib/demandas-server
             <span className="msg-banner-txt"><b>{i.autor}</b> · {i.titulo}{i.novas > 1 ? <small> ({i.novas} novas)</small> : null}<span className="small">“{i.texto}”</span></span>
             {/* navegação completa: a página abre do zero já com a conversa certa aberta
                 (com Link, clicar estando na mesma página não abria nada e deixava a tela num estado misturado) */}
-            <a className="btn sm" href={i.href}><Icon name="send" />Responder</a>
+            <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <a className="btn sm" href={i.href}><Icon name="send" />Responder</a>
+              <button type="button" className="btn sm line" disabled={viewing || busy === i.key} title="Não precisa responder: marca como lida e avisa quem perguntou que está concluído" onClick={() => resolver(i.key)}><Icon name="check" />Já resolvido</button>
+            </span>
           </li>
         ))}
       </ul>
