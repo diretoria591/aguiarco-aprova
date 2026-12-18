@@ -19,6 +19,7 @@ import { agruparAgendar, loadRotina } from './rotina-server';
  */
 
 import { FEITO_DIAS, type QuadroCard, type QuadroCol } from './quadro';
+import { textoEspera } from './espera';
 const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
 type Cli = { name: string } | { name: string }[] | null;
 const semCliente = (t: string) => t.split(' · ').slice(1).join(' · ') || t;
@@ -27,9 +28,12 @@ const semCliente = (t: string) => t.split(' · ').slice(1).join(' · ') || t;
 export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer: boolean, today: string): Promise<QuadroCard[]> {
   const since = new Date(Date.now() - FEITO_DIAS * 86400e3).toISOString();
   const late = (d: string | null | undefined) => !!d && d < today;
+  // "aguardando retorno": mostra de quem e não pinta de atrasada
+  const esp = (x: { aguardando_de?: string | null; aguardando_desde?: string | null } | null | undefined) =>
+    x?.aguardando_de ? { espera: textoEspera({ de: x.aguardando_de, desde: x.aguardando_desde ?? null, cobrado: null, titulo: '', cliente: '' }, today) } : {};
   const [rot, alt, des, pla, per, tar] = await Promise.all([
     supabase.from('roteiro_pedidos').select('*, clients(name)').or(`status.in.(fazendo,revisao),and(status.in.(enviado,concluido),updated_at.gte.${since})`),
-    supabase.from('alteracoes').select('id, nome, status, sent_at, created_by, clients(name), posts(title), alteracao_etapas(ordem, name, profile_id, due_date, status, done_at)')
+    supabase.from('alteracoes').select('id, nome, status, sent_at, created_by, clients(name), posts(title), alteracao_etapas(ordem, name, profile_id, due_date, status, done_at, aguardando_de, aguardando_desde)')
       .or(`status.in.(fazendo,revisao),and(status.eq.enviada,sent_at.gte.${since})`),
     supabase.from('design_pedidos').select('*, clients(name)').or(`status.in.(aguardando,fazendo,revisao),and(status.eq.entregue,updated_at.gte.${since})`),
     supabase.from('planejamentos').select('*, clients(name)').or(`status.in.(fazendo,entregue),and(status.eq.concluido,updated_at.gte.${since})`),
@@ -44,13 +48,13 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
     const col: QuadroCol = p.status === 'fazendo' ? (comecou ? 'fazendo' : 'afazer') : p.status === 'revisao' ? 'revisao' : 'feito';
     cards.push({
       key: `r:${p.id}`, col, tipo: TIPOS[t].label, titulo: semCliente(pedidoTitle({ ...p, tipo: t, clients: one(p.clients as Cli) })),
-      cliente: one(p.clients as Cli)?.name ?? 'Interno', due: p.due_date, late: p.status === 'fazendo' && late(p.due_date),
+      cliente: one(p.clients as Cli)?.name ?? 'Interno', due: p.due_date, late: p.status === 'fazendo' && !p.aguardando_de && late(p.due_date), ...(p.status === 'fazendo' ? esp(p) : {}),
       feitoEm: col === 'feito' ? (p.done_at ?? p.sent_at ?? p.updated_at) : null,
       quem: p.assignee_name || 'Equipe', quemId: p.profile_id, pedidoPorId: p.created_by,
     });
   }
   for (const a of alt.data ?? []) {
-    const etapas = ((a.alteracao_etapas ?? []) as { ordem: number; name: string; profile_id: string | null; due_date: string | null; status: string; done_at: string | null }[]).sort((x, y) => x.ordem - y.ordem);
+    const etapas = ((a.alteracao_etapas ?? []) as { ordem: number; name: string; profile_id: string | null; due_date: string | null; status: string; done_at: string | null; aguardando_de: string | null; aguardando_desde: string | null }[]).sort((x, y) => x.ordem - y.ordem);
     const vez = etapas.find((e) => e.status === 'fazendo');
     const ultima = etapas[etapas.length - 1];
     const quemE = a.status === 'fazendo' ? vez : ultima;
@@ -58,7 +62,7 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
     const col: QuadroCol = a.status === 'fazendo' ? 'fazendo' : a.status === 'revisao' ? 'revisao' : 'feito';
     cards.push({
       key: `a:${a.id}`, col, tipo: 'Alteração', titulo: (a.nome as string | null)?.trim() || one(a.posts as unknown as { title: string } | null)?.title || 'Alteração',
-      cliente: one(a.clients as Cli)?.name ?? 'Cliente', due: quemE?.due_date ?? null, late: a.status === 'fazendo' && late(vez?.due_date),
+      cliente: one(a.clients as Cli)?.name ?? 'Cliente', due: quemE?.due_date ?? null, late: a.status === 'fazendo' && !vez?.aguardando_de && late(vez?.due_date), ...(a.status === 'fazendo' ? esp(vez) : {}),
       feitoEm: col === 'feito' ? a.sent_at : null,
       quem: quemE?.name || 'Equipe', quemId: quemE?.profile_id ?? null, pedidoPorId: a.created_by,
     });
@@ -67,7 +71,7 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
     const col: QuadroCol = d.status === 'aguardando' ? 'afazer' : d.status === 'fazendo' ? 'fazendo' : d.status === 'revisao' ? 'revisao' : 'feito';
     cards.push({
       key: `d:${d.id}`, col, tipo: `Arte · ${formatosLabel(d)}`, titulo: semCliente(designTitle({ ...d, clients: one(d.clients as Cli) })),
-      cliente: one(d.clients as Cli)?.name ?? 'Cliente', due: d.due_date, late: ['aguardando', 'fazendo'].includes(d.status) && late(d.due_date),
+      cliente: one(d.clients as Cli)?.name ?? 'Cliente', due: d.due_date, late: ['aguardando', 'fazendo'].includes(d.status) && !d.aguardando_de && late(d.due_date), ...(['aguardando', 'fazendo'].includes(d.status) ? esp(d) : {}),
       feitoEm: col === 'feito' ? (d.done_at ?? d.updated_at) : null,
       quem: d.designer_name || 'Design', quemId: d.profile_id, pedidoPorId: d.created_by,
     });
@@ -95,7 +99,7 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
     const col: QuadroCol = t.status === 'fazendo' ? 'afazer' : 'feito';
     cards.push({
       key: `t:${t.id}`, col, tipo: 'Tarefa', titulo: t.status === 'concluido' && t.nota ? `${t.titulo} · ${String(t.nota).toLowerCase()}` : t.titulo, cliente: one(t.clients as Cli)?.name ?? 'Interno',
-      due: t.due_date, late: t.status === 'fazendo' && late(t.due_date), feitoEm: col === 'feito' ? t.delivered_at : null,
+      due: t.due_date, late: t.status === 'fazendo' && !t.aguardando_de && late(t.due_date), ...(t.status === 'fazendo' ? esp(t) : {}), feitoEm: col === 'feito' ? t.delivered_at : null,
       quem: t.assignee_name || 'Equipe', quemId: t.profile_id, pedidoPorId: t.created_by,
     });
   }

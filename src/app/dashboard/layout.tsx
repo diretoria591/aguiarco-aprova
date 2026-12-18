@@ -26,6 +26,8 @@ import { TOUR_ANTERIOR, TOUR_VERSAO, type TourInfo } from '@/components/admin/no
 import { loadFeedbacks } from '@/lib/feedback-server';
 import { agruparAgendar, loadRotina } from '@/lib/rotina-server';
 import { quemAgenda, toAgendadores } from '@/lib/agenda-divisao';
+import { loadEsperas } from '@/lib/espera-server';
+import { EsperaProvider } from '@/components/admin/espera';
 
 export const dynamic = 'force-dynamic';
 
@@ -102,7 +104,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   ]);
   // tarefas abertas da pessoa (reuniões e eventos) e, para Kim e João, rascunhos de reunião para revisar
   const reviewerView = view.owner || view.sections.includes('alteracoes');
-  const [tarefasN, reunioesPend] = await Promise.all([
+  const [tarefasN, reunioesPend, esperas] = await Promise.all([
     supabase.from('tarefas').select('id', { count: 'exact', head: true }).eq('profile_id', view.id).eq('status', 'fazendo').then((r) => r.count ?? 0, () => 0),
     // sugestões de demanda das reuniões: Kim e João veem todas; cada pessoa vê as das reuniões que o Gmail dela leu
     (() => {
@@ -118,6 +120,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         return [...m.values()];
       }, () => [] as { id: string; titulo: string; n: number }[]);
     })(),
+    // demandas abertas da pessoa: botão "Aguardando retorno" e a pergunta diária "já teve retorno?"
+    loadEsperas(supabase, view.id).catch(() => ({})),
   ]);
   const rascunhosN = reunioesPend.reduce((a, g) => a + g.n, 0);
   const entregasAlert = entregas && entregas.rows.length ? {
@@ -227,6 +231,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   return (
     <MeProvider me={{ id: real.id, name: real.name, email: real.email, role, owner: real.owner, sections: view.sections, viewingAs: view.id !== real.id ? { id: view.id, name: view.name } : undefined }}>
       <FotosProvider fotos={fotos}>
+      <EsperaProvider esperas={esperas} today={todayYMD()}>
       <AdminShell lembretes={lembretes} reunioes={reunioesPend} reunioesNav={reviewerView || view.sections.includes('planejamento') || reunioesPend.length > 0} feedback={feedback} queueCount={queueCount} cobrarCount={cobrarCount} tasks={tasks} pautas={pautas} entregas={entregasAlert}
         alt={{
           ...altCounts, doesChanges: !!doer.does_changes, roteiros: rotCounts,
@@ -237,6 +242,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} concluidas72={concluidas72} rankingAviso={rankingAviso} radar={radar} responder={responder} organizacao={organizacao} rankingNav={rankingNav} bitrixAviso={bitrixAviso} tour={tour} videosProntos={videosProntos} fbMensal={fbMensal} fbRevisar={fbRevisar}
         extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length + tarefasN, reunioes: rascunhosN }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
+      </EsperaProvider>
       </FotosProvider>
     </MeProvider>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { EsperaBanner } from '@/components/admin/espera';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -266,6 +267,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
         )}
         <RecessoAviso name={firstName(me.viewingAs?.name ?? me.name)} />
         <VideosProntos items={videosProntos} name={firstName(me.viewingAs?.name ?? me.name)} />
+        <EsperaBanner name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
         <FeedbackMensalBanner items={fbMensal} name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
         {section !== 'radar' && <FeedbackRevisarBanner items={fbRevisar} name={firstName(me.name)} />}
         {/* concluídas da equipe (Kim e João, na entrada) primeiro: o aviso de mensagens não pode escondê-las */}
