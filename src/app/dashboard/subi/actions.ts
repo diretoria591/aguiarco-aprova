@@ -16,6 +16,7 @@ import { formatosDe, limparFormatos } from '@/lib/design';
 import { REDES, TIPOS_PERFIL, TIPO_AGENDAR, cleanItem, itemTemConteudo, type PerfilItem } from '@/lib/perfil';
 import { ASSIGNEE_PATH, demandaInfo, loadEquipeAbertas, loadNaoLidas, loadSubi } from '@/lib/demandas-server';
 import { todayYMD } from '@/lib/format';
+import { cancelAlteracao } from '@/app/dashboard/alteracoes/actions';
 import { isKind, type Comentario, type DemandaKind, type DemandaRow } from '@/lib/demandas';
 
 type Result = { ok: true; warning?: string } | { ok: false; error: string };
@@ -384,4 +385,21 @@ export async function buscarDemandas(): Promise<{ ok: true; rows: DemandaRow[] }
   const map = new Map<string, DemandaRow>();
   for (const r of [...minhas, ...pedi.rows]) map.set(`${r.kind}:${r.id}`, r);
   return { ok: true, rows: [...map.values()] };
+}
+
+/** Kim e João cancelam qualquer demanda aberta (pelo quadro da equipe). */
+export async function cancelarDemanda(kind: DemandaKind, id: string): Promise<Result> {
+  const u = await me();
+  if (!u?.reviewer) return { ok: false, error: 'Só a Kim e o João cancelam demandas.' };
+  if (!isKind(kind)) return { ok: false, error: 'Demanda inválida.' };
+  if (kind === 'alteracao') return cancelAlteracao(String(id));
+  const supabase = await createClient();
+  const { data, error } = await supabase.from(TABLE[kind]).update({ status: 'cancelado', updated_at: new Date().toISOString() })
+    .eq('id', String(id)).in('status', ABERTO[kind]).select('id');
+  if (error) return { ok: false, error: error.message };
+  if (!data?.length) return { ok: false, error: 'Essa demanda não está mais aberta.' };
+  // tarefa com etapas (ex.: legenda e capa depois do vídeo): as filhas abertas também saem
+  if (kind === 'tarefa') await supabase.from('tarefas').update({ status: 'cancelado', updated_at: new Date().toISOString() }).eq('parent_id', String(id)).eq('status', 'fazendo');
+  revalidatePath('/dashboard', 'layout');
+  return { ok: true };
 }

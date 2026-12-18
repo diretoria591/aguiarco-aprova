@@ -5,6 +5,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { Conversa } from '@/components/admin/conversa';
 import { EditarBtn } from '@/components/admin/editar-demanda';
+import { useRouter } from 'next/navigation';
+import { useMe } from '@/components/admin/me';
+import { useUI } from '@/components/ui';
+import { cancelarDemanda } from './actions';
 import { fmtDate } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
 import type { DemandaRow } from '@/lib/demandas';
@@ -128,8 +132,29 @@ export function SubiView({ rows: todas0, error, today, reviewer, bare = false, c
   );
 }
 
+/** Kim e João: cancelar a demanda (sai da lista de quem faz e do quadro). */
+function CancelarBtn({ r, onDone }: { r: DemandaRow; onDone?: () => void }) {
+  const me = useMe();
+  const router = useRouter();
+  const { toast, confirm } = useUI();
+  const [busy, setBusy] = useState(false);
+  if (me.viewingAs || !(me.owner || (me.sections ?? []).includes('alteracoes'))) return null;
+  async function cancelar() {
+    const titulo = r.title.startsWith(r.cliente) ? r.title.slice(r.cliente.length).replace(/^ · /, '') || r.title : r.title;
+    if (!(await confirm({ title: 'Cancelar demanda?', text: `“${titulo}” (${r.cliente}) sai da lista de ${r.para}. Não dá para desfazer por aqui.`, okLabel: 'Cancelar demanda', danger: true }))) return;
+    setBusy(true);
+    const x = await cancelarDemanda(r.kind, r.id);
+    setBusy(false);
+    if (!x.ok) return toast(x.error, 'err');
+    toast('Demanda cancelada.');
+    onDone?.();
+    router.refresh();
+  }
+  return <button type="button" className="btn sm ghost" disabled={busy} onClick={cancelar}><Icon name="x" />Cancelar demanda</button>;
+}
+
 /** Uma demanda na lista: tipo, título, para quem, prazo, entrega, editar, abrir e mensagens. */
-export function DemandaRowCard({ r, today, reviewer, showPedidoPor = false, cores }: { r: DemandaRow; today: string; reviewer: boolean; showPedidoPor?: boolean; cores?: CoresClientes }) {
+export function DemandaRowCard({ r, today, reviewer, showPedidoPor = false, cores, onDone }: { r: DemandaRow; today: string; reviewer: boolean; showPedidoPor?: boolean; cores?: CoresClientes; onDone?: () => void }) {
   return (
       <section className={`card alt-card subi-row cli-cor${r.estado === 'concluida' || r.estado === 'cancelada' ? ' quiet' : ''}${ehEuropa(r.cliente, cores) ? ' europa' : ''}`} style={cardCor(r.cliente, cores)}>
         <div className="alt-body">
@@ -154,6 +179,7 @@ export function DemandaRowCard({ r, today, reviewer, showPedidoPor = false, core
             <Link className={`btn sm ${r.estado === 'conferir' ? '' : 'ghost'}`} href={hrefFor(r, reviewer)}>
               <Icon name={r.estado === 'conferir' ? 'check' : 'eye'} />{r.estado === 'conferir' ? 'Conferir' : 'Abrir'}
             </Link>
+            {(r.estado === 'aberta' || r.estado === 'conferir') && <CancelarBtn r={r} onDone={onDone} />}
           </div>
           <Conversa kind={r.kind} id={r.id} />
         </div>

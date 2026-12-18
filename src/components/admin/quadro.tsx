@@ -195,7 +195,7 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
             {grupo.map((c) => {
               const r = byKey.get(rowKey(c.key));
               return r
-                ? <DemandaRowCard key={c.key} r={r} today={today} reviewer={equipe} showPedidoPor cores={cores} />
+                ? <DemandaRowCard key={c.key} r={r} today={today} reviewer={equipe} showPedidoPor cores={cores} onDone={() => setGrupo(null)} />
                 : <div key={c.key} className="card rt-pad"><b>{c.titulo}</b><div className="small muted" suppressHydrationWarning>{c.quem} · {prazo(c, today)}</div></div>;
             })}
           </div>
@@ -204,7 +204,7 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
       {sel && (
         <Modal wide title={<>{sel.cliente} · <b>{sel.tipo}</b></>} onClose={() => setSel(null)}>
           {selRow
-            ? <DemandaRowCard r={selRow} today={today} reviewer={equipe} showPedidoPor cores={cores} />
+            ? <DemandaRowCard r={selRow} today={today} reviewer={equipe} showPedidoPor cores={cores} onDone={() => setSel(null)} />
             : (
               <div className="card rt-pad">
                 <div className="alt-title" style={{ marginBottom: 6 }}>{sel.titulo}</div>
