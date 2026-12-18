@@ -92,6 +92,46 @@ export async function sendComentario(kind: DemandaKind, id: string, body: string
   } catch (e) { return fail(e); }
 }
 
+/**
+ * "Já resolvido": a pessoa não precisa responder (a demanda já foi feita, cancelada…). Marca a conversa como lida
+ * e, nas demandas, deixa para quem perguntou um "✅ Concluído" (aparece para ela como mensagem nova).
+ */
+export async function resolverConversa(key: string): Promise<Result> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  const i = (key ?? '').indexOf(':');
+  const tipo = key.slice(0, i), id = key.slice(i + 1);
+  if (i < 1 || !id) return { ok: false, error: 'Conversa inválida.' };
+  try {
+    const supabase = await createClient();
+    if (tipo === 'cliente') {
+      const { data } = await supabase.from('cliente_mensagens').select('id, read_by').eq('client_id', id).contains('para_ids', [u.id]).neq('author_id', u.id);
+      const abertas = ((data ?? []) as { id: string; read_by: string[] | null }[]).filter((m) => !(m.read_by ?? []).includes(u.id));
+      await Promise.all(abertas.map((m) => supabase.from('cliente_mensagens').update({ read_by: [...(m.read_by ?? []), u.id] }).eq('id', m.id)));
+    } else if (tipo === 'edicao') {
+      await supabase.from('editora_mensagens').update({ lida: true }).eq('pedido_id', id).eq('de', 'editora').eq('lida', false);
+    } else {
+      if (!isKind(tipo)) return { ok: false, error: 'Conversa inválida.' };
+      const { data } = await supabase.from('demanda_comentarios').select('id, author_id, read_by, created_at')
+        .eq('kind', tipo).eq('ref_id', id).neq('author_id', u.id).order('created_at');
+      const abertas = ((data ?? []) as { id: string; author_id: string | null; read_by: string[] | null }[]).filter((c) => !(c.read_by ?? []).includes(u.id));
+      if (!abertas.length) { refresh(); return { ok: true }; }
+      await Promise.all(abertas.map((c) => supabase.from('demanda_comentarios').update({ read_by: [...(c.read_by ?? []), u.id] }).eq('id', c.id)));
+      // a resposta vai para quem perguntou (mesmo quando ela não pediu nem faz a demanda, como o João conferindo)
+      const quem = abertas[abertas.length - 1].author_id;
+      if (quem) {
+        const { error } = await supabase.from('demanda_comentarios').insert({
+          kind: tipo, ref_id: id, author_id: u.id, author_name: u.name, body: '✅ Concluído por aqui, não precisa de resposta.',
+          creator_id: quem, assignee_ids: [u.id], to_creator: true, read_by: [u.id],
+        });
+        if (error) throw error;
+      }
+    }
+    refresh();
+    return { ok: true };
+  } catch (e) { return fail(e); }
+}
+
 /** Não lidas da pessoa ("kind:id" → n), para os botões de mensagem. */
 export async function naoLidas(): Promise<Record<string, number>> {
   const u = await me();
