@@ -72,7 +72,7 @@ export type ShellExtra = {
   reunioes?: number;
 } | null;
 
-export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], responder = [], organizacao = null, rankingNav = false, bitrixAviso = false, tour = null, concluidas72 = [] }: {
+export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], responder = [], organizacao = null, rankingNav = false, bitrixAviso = false, tour = null, concluidas72 = [], videosProntos = [] }: {
   lembretes?: { month: string; items: { title: string; theme: string }[] } | null;
   /** reuniões com sugestões de demanda esperando revisão */
   reunioes?: { id: string; titulo: string; n: number }[];
@@ -96,6 +96,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   tour?: TourInfo | null;
   /** Kim e João: concluídas pela equipe nas últimas 72 horas (na página de entrada) */
   concluidas72?: Concluida72[];
+  /** vídeos que a editora entregou e esperam esta pessoa (enviar ao cliente ou subir a alteração) */
+  videosProntos?: { id: string; titulo: string }[];
   feedbacks?: { id: string; client_id: string; cliente: string; author: string; body: string; at: string }[];
   children: ReactNode; queueCount?: number; cobrarCount?: number; tasks?: ShellTasks; team?: TeamOption[] | null; pautas?: ShellPauta[]; entregas?: ShellEntregas; alt?: ShellAlt | null;
 }) {
@@ -256,6 +258,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
           </div>
         )}
         <RecessoAviso name={firstName(me.viewingAs?.name ?? me.name)} />
+        <VideosProntos items={videosProntos} name={firstName(me.viewingAs?.name ?? me.name)} />
         {/* concluídas da equipe (Kim e João, na entrada) primeiro: o aviso de mensagens não pode escondê-las */}
         {path === home && <Concluidas72 items={concluidas72} />}
         {organizacao && <OrganizacaoBanner data={organizacao} name={firstName(me.viewingAs?.name ?? me.name)} />}
@@ -452,6 +455,26 @@ function RevisarBanner({ items, name }: { items: Novidades['items']; name: strin
       </span>
       <div className="hello-actions">
         <Link className="btn sm" href="/dashboard/demandas?aba=conferir">Conferir agora</Link>
+      </div>
+    </div>
+  );
+}
+
+/** Vídeo pronto da editora esperando a pessoa: aviso bem visível no topo de todas as telas até ela resolver. */
+function VideosProntos({ items, name }: { items: { id: string; titulo: string }[]; name: string }) {
+  if (!items.length) return null;
+  const um = items.length === 1;
+  return (
+    <div className="task-banner hello-banner videos-prontos" role="alert">
+      <span className="mono">🎬</span>
+      <span>
+        <b>{name}, {um ? 'tem 1 vídeo pronto' : `tem ${items.length} vídeos prontos`} esperando você!</b> A Letícia entregou: confira e mande para o cliente.
+        <ul className="rev-lista">
+          {items.map((i) => <li key={i.id}><Link href={`/dashboard/demandas?aba=fazer&abrir=tarefa:${i.id}`}>{i.titulo}</Link></li>)}
+        </ul>
+      </span>
+      <div className="hello-actions">
+        <Link className="btn sm" href={`/dashboard/demandas?aba=fazer&abrir=${items.map((i) => `tarefa:${i.id}`).join(',')}`}>Abrir {um ? 'o vídeo' : 'os vídeos'}</Link>
       </div>
     </div>
   );

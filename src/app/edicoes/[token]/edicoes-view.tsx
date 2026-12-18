@@ -103,6 +103,8 @@ export function EdicoesView({ token, initial }: { token: string; initial: Edicoe
     setBusy(false);
     if (error) return toast(errMsg(error), 'err');
     if (status === 'entregue') {
+      // avisa por e-mail quem vai enviar o vídeo ao cliente
+      void fetch('/api/edicoes/entregue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, pedidoId: p.id }) }).catch(() => null);
       setEntregar(null); setLinkPedido('');
       if (direto(p.cliente)) setEnviarDireto({ cliente: p.cliente, titulo: p.titulo, link: l.trim() });
       else toast('Entregue! Já entrou nas suas entregas do mês.');
