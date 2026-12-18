@@ -49,6 +49,8 @@ export async function criarCiclo(supabase: SupabaseClient, ciclo: AutoCiclo, hoj
   const mes = monthName(ciclo.ref_month).toLowerCase();
   const periodo = ciclo.fracao < 1 ? `${dm(ciclo.periodo_ini)} a ${dm(ciclo.periodo_fim)}` : mes;
   const rotPeriodo = ciclo.fracao < 1 ? `${dm(ciclo.periodo_ini)} a ${dm(ciclo.periodo_fim)}` : mes;
+  // o que cada cliente pediu de alteração ou reprovou nos últimos 45 dias (vai no briefing, para não ter retrabalho)
+  const pedidos = await pedidosDoCliente(supabase, [...new Set(plano.map((it) => it.auto.client_id))], hoje).catch(() => new Map<string, string[]>());
   const rows = plano.map((it: PlanoItem) => {
     const a = it.auto;
     const cal = a.tipo === 'calendario';
@@ -69,6 +71,7 @@ export async function criarCiclo(supabase: SupabaseClient, ciclo: AutoCiclo, hoj
         metaObs: (cal && a.meta_texto) || ci?.meta_obs, metaPosts: ci?.meta_posts_max, metaPostsMin: ci?.meta_posts_min, quantidade: it.quantidade, parte: it.parte, partes: it.partes,
         grupo: a.nome || undefined, obs: a.obs || undefined, designer: depois?.designer_name, arteDue: depois?.due_date,
         recado: cal ? ciclo.recado || undefined : undefined,
+        pedidos: pedidos.get(a.client_id),
       }),
       material: '', peer: false, created_by: dono?.id ?? null, created_by_name: dono?.name ?? 'Demanda automática',
       auto_id: a.id, ciclo_id: ciclo.id, ...(depois ? { depois } : {}),
@@ -100,6 +103,35 @@ export async function criarCiclo(supabase: SupabaseClient, ciclo: AutoCiclo, hoj
     }).catch(() => null);
   }));
   return rows.length;
+}
+
+/**
+ * Alterações e reprovações do cliente nos últimos 45 dias (comentários dele nos posts), as mais recentes primeiro,
+ * reprovações antes. Até 8 por cliente: "Reels 15/12 · Muito além de… → Reprovado: não achei criativo".
+ */
+export async function pedidosDoCliente(supabase: SupabaseClient, clientIds: string[], hoje = todayYMD()) {
+  const out = new Map<string, string[]>();
+  if (!clientIds.length) return out;
+  const desde = new Date(`${hoje}T12:00:00Z`);
+  desde.setUTCDate(desde.getUTCDate() - 45);
+  const { data, error } = await supabase.from('comments')
+    .select('kind, content, created_at, posts!inner(client_id, title)')
+    .eq('author_role', 'client').in('kind', ['adjustment', 'rejection'])
+    .in('posts.client_id', clientIds).gte('created_at', desde.toISOString())
+    .order('created_at', { ascending: false }).limit(500);
+  if (error) throw error;
+  type Row = { kind: string; content: string; posts: { client_id: string; title: string } | { client_id: string; title: string }[] };
+  const corta = (t: string, n: number) => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > n ? `${x.slice(0, n - 1)}…` : x; };
+  const rows = ((data ?? []) as Row[]).map((r) => ({ ...r, post: Array.isArray(r.posts) ? r.posts[0] : r.posts })).filter((r) => r.post && r.content?.trim());
+  rows.sort((a, b) => Number(b.kind === 'rejection') - Number(a.kind === 'rejection'));
+  for (const r of rows) {
+    const l = out.get(r.post.client_id) ?? [];
+    if (l.length >= 8) continue;
+    const txt = corta(r.content.replace(/^Reprovado:\s*/i, ''), 180);
+    l.push(`${corta(r.post.title || 'Post', 60)} → ${r.kind === 'rejection' ? `Reprovado: ${txt}` : txt}`);
+    out.set(r.post.client_id, l);
+  }
+  return out;
 }
 
 /** Chamado a cada 10 minutos: sobe os ciclos que começam hoje (ou que ficaram para trás sem subir). */
