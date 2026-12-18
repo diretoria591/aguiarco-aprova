@@ -143,6 +143,8 @@ export type BriefingInfo = {
   designer?: string | null; arteDue?: string | null; recado?: string;
   /** recado do cliente (ex.: quem passou a fazer) */
   obs?: string;
+  /** o que o cliente pediu de alteração ou reprovou no último mês (para não ter retrabalho) */
+  pedidos?: string[];
 };
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -158,6 +160,14 @@ export function periodoAuto(c: { ref_month: string; periodo_ini: string; periodo
 export function nomeAuto(b: Pick<BriefingInfo, 'tipo' | 'ref_month' | 'periodo_ini' | 'periodo_fim' | 'fracao' | 'parte' | 'partes'>) {
   const p = periodoAuto(b);
   return b.tipo === 'calendario' ? `Calendário de conteúdo · ${p}` : `Roteiros · ${p}${b.partes > 1 ? ` · parte ${b.parte + 1} de ${b.partes}` : ''}`;
+}
+
+/** "Atenção para não ter retrabalho": o que o cliente pediu de alteração ou reprovou no último mês. */
+export function atencaoPedidos(cliente: string, pedidos: string[]) {
+  return [
+    `⚠️ Atenção para não ter retrabalho: no último mês, ${cliente} pediu estas alterações ou reprovou estes conteúdos. Leve isso em conta agora, para não repetir o mesmo erro:`,
+    ...pedidos.map((p) => `• ${p}`),
+  ].join('\n');
 }
 
 /** O briefing que a pessoa lê: o que fazer, a meta do cliente, como entregar e o que acontece depois. */
@@ -183,6 +193,7 @@ export function briefingAuto(b: BriefingInfo) {
       '• copy da arte (o texto que vai na imagem)',
       '• legenda com CTA',
     ].join('\n'));
+    if (b.pedidos?.length) linhas.push(atencaoPedidos(b.cliente, b.pedidos));
     linhas.push(/sem planejamento/i.test(b.metaObs ?? '') ? 'Lembre das datas comemorativas do período.' : 'Siga o planejamento estratégico do cliente e lembre das datas comemorativas do período.');
     linhas.push('Como entregar: cole o link do Google Doc (ou do Drive) com o calendário e marque como entregue.');
     linhas.push(b.designer
@@ -192,6 +203,7 @@ export function briefingAuto(b: BriefingInfo) {
     linhas.push(`O que fazer: escrever ${b.quantidade} roteiros de vídeo ${b.grupo ? `de ${b.grupo}` : `de ${b.cliente}`} para ${per}.`
       + (b.partes > 1 ? ` Esta é a parte ${b.parte + 1} de ${b.partes}: as outras partes têm outros prazos e podem ficar no mesmo documento.` : ''));
     if (b.obs) linhas.push(b.obs);
+    if (b.pedidos?.length) linhas.push(atencaoPedidos(b.cliente, b.pedidos));
     linhas.push('Em cada roteiro: gancho (os primeiros 3 segundos), desenvolvimento e CTA. Pense no que dá para gravar e siga o planejamento do mês.');
     linhas.push('Como entregar: escreva os roteiros aqui no Aprova ou cole o link do Google Doc e marque como entregue.');
     linhas.push('Depois: a Kim e o João revisam e mandam para a gravação.');
