@@ -68,7 +68,7 @@ export interface PedidoRoteiro {
   links?: string;
   /** legenda pedida a partir de um texto entregue (o texto de origem) */
   origem_id?: string | null;
-  clients?: { id: string; name: string; logo_url: string | null } | null;
+  clients?: { id: string; name: string; logo_url: string | null; roteiro_entrega?: string | null } | null;
 }
 
 export interface RoteiroFixo {
@@ -110,6 +110,12 @@ export function periodoLabel(ini: string | null | undefined, fim: string | null 
 }
 
 /** "Valéria · 3 legendas · carrossel de Natal" (roteiro mostra o mês; stories, o período) */
+/** A partir de janeiro/2027, roteiro de vídeo é demanda autônoma: quem escreve envia direto para o cliente aprovar. */
+export const AUTONOMO_DESDE = '2027-01';
+export function roteiroAutonomo(p: { tipo: string; ref_month?: string | null }) {
+  return tipoOf(p.tipo) === 'roteiro' && (p.ref_month ?? '') >= AUTONOMO_DESDE;
+}
+
 export function pedidoTitle(p: Pick<PedidoRoteiro, 'tipo' | 'quantidade' | 'ref_month' | 'material'> & { nome?: string | null; periodo_inicio?: string | null; periodo_fim?: string | null; clients?: { name: string } | null }) {
   const t = tipoOf(p.tipo);
   if (p.nome?.trim()) return [p.clients?.name ?? (t === 'roteiro' || t === 'stories' ? 'Cliente' : 'Interno'), p.nome.trim()].join(' · ');

@@ -11,7 +11,7 @@ import { checkCarga } from '@/lib/carga-server';
 import { dayLabel, worksOn } from '@/lib/alteracoes';
 import { currentMonth, firstName, monthLabel } from '@/lib/format';
 import {
-  TIPOS, filledItems, fixoPeriod, pedidoTitle, periodoLabel, soDoc, tipoOf, writerName,
+  TIPOS, filledItems, fixoPeriod, pedidoTitle, periodoLabel, roteiroAutonomo, soDoc, tipoOf, writerName,
   type DepoisDesign, type PedidoRoteiro, type PedidoTipo, type RoteiroItem,
 } from '@/lib/pedidos-roteiro';
 import { limparFormatos, type DesignFormato } from '@/lib/design';
@@ -21,7 +21,7 @@ import { equipeToda } from '@/lib/equipe-server';
 import { baixarArte, criarPostComArte, driveRefDe } from '@/lib/drive-post';
 import { enviarArteDireto } from '@/app/dashboard/design/actions';
 
-type Result = { ok: true; warning?: string; enviarCliente?: string } | { ok: false; error: string };
+type Result = { ok: true; warning?: string; enviarCliente?: string; entrega?: string } | { ok: false; error: string };
 type Supa = Awaited<ReturnType<typeof createClient>>;
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -265,14 +265,22 @@ export async function savePedido(input: { id: string; itens: RoteiroItem[]; docU
     const now = new Date().toISOString();
     const values = {
       itens: soDoc(cur.tipo) ? [] : itens, doc_url: doc, entrega_note: (input.note ?? '').trim().slice(0, 2000), updated_at: now,
-      ...(input.deliver ? { status: 'revisao' as const, delivered_at: now } : {}),
+      // roteiro autônomo: não passa pela revisão, quem escreveu já envia para o cliente
+      ...(input.deliver ? (roteiroAutonomo(cur) && !cur.peer && cur.client_id ? { status: 'enviado' as const, delivered_at: now, sent_at: now } : { status: 'revisao' as const, delivered_at: now }) : {}),
     };
     const { error } = await supabase.from('roteiro_pedidos').update(values).eq('id', input.id);
     if (error) throw error;
     let warning = input.deliver ? await notifyRequester(supabase, { ...cur, ...values }) : undefined;
     if (esteira) warning = (await soltarArte(supabase, { ...cur, doc_url: doc }, esteira, u.name)) ?? warning;
     refresh();
-    return { ok: true, warning, enviarCliente: input.deliver ? await envioDireto(supabase, cur.client_id) : undefined };
+    if (!input.deliver) return { ok: true, warning };
+    // roteiro autônomo (a partir de janeiro): quem escreveu envia direto para o cliente, do jeito que o cliente recebe
+    if (roteiroAutonomo(cur) && !cur.peer && cur.client_id) {
+      const { data: c } = await supabase.from('clients').select('name, roteiro_entrega').eq('id', cur.client_id).maybeSingle();
+      const cli = c as { name: string; roteiro_entrega: string | null } | null;
+      if (cli) return { ok: true, warning, enviarCliente: cli.name, entrega: cli.roteiro_entrega?.trim() || undefined };
+    }
+    return { ok: true, warning, enviarCliente: await envioDireto(supabase, cur.client_id) };
   } catch (e) { return fail(e); }
 }
 

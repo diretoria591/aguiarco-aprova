@@ -81,6 +81,7 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
       aviso_agendar: (f.aviso_agendar || '').trim() || null,
       aprovacao_interna: f.aprovacao_interna === 'on',
       envio_direto: f.envio_direto === 'on',
+      roteiro_entrega: (f.roteiro_entrega || '').trim().slice(0, 2000),
       segment,
       revision_limit: Math.min(20, Math.max(0, Math.round(Number(f.revision_limit)) || 0)),
       ...(clientType ? { client_type: clientType } : {}),
@@ -387,6 +388,11 @@ export function ClientForm({ client, onClose }: { client?: Client; onClose: () =
           <input type="checkbox" name="envio_direto" defaultChecked={!!client?.envio_direto} />
           <span>A equipe envia direto para o cliente aprovar <span className="muted">(quem faz a demanda fala direto com o cliente: ao concluir, o Aprova avisa “Está concluído? Então envie para o cliente aprovar”)</span></span>
         </label>
+        <div className="field">
+          <label htmlFor="cf-rot-ent">Como entregar o roteiro <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
+          <textarea className="input" id="cf-rot-ent" name="roteiro_entrega" rows={2} defaultValue={client?.roteiro_entrega ?? ''} placeholder="Ex.: colar o roteiro na guia do mês deste documento: https://docs.google.com/…" />
+          <span className="hint">Roteiro é demanda autônoma desde janeiro: quem escreve envia direto ao cliente. Isto aparece na demanda e na hora de entregar.</span>
+        </div>
         <div className="field">
           <label htmlFor="cf-aviso-ag">Aviso para quem agenda <span className="muted" style={{ fontWeight: 400 }}>(opcional)</span></label>
           <textarea className="input" id="cf-aviso-ag" name="aviso_agendar" rows={3} defaultValue={client?.aviso_agendar ?? ''} placeholder="Ex.: cliente mora em outro fuso, agendar em horário de Brasília…" />

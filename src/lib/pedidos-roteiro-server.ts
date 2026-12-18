@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { currentMonth } from './format';
 import { fixoPeriod, pedidoTitle, tipoOf, writerName, type PedidoRoteiro, type RoteiroFixo, type Writer } from './pedidos-roteiro';
 
-const SELECT = '*, clients(id, name, logo_url)';
+const SELECT = '*, clients(id, name, logo_url, roteiro_entrega)';
 
 /** Quem escreve roteiros (perfil com "escreve roteiros"). */
 export async function loadWriters(supabase: SupabaseClient): Promise<Writer[]> {
