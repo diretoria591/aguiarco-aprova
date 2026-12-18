@@ -133,6 +133,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
     : path.startsWith('/dashboard/numeros') ? 'numeros'
     : path.startsWith('/dashboard/ranking') ? 'ranking'
     : path.startsWith('/dashboard/radar') ? 'radar'
+    : path.startsWith('/dashboard/semana') ? 'semana'
     : path.startsWith('/dashboard/rodadas') ? 'rodadas' : 'clientes';
   const allowed = new Set(me.sections ?? []);
   const can = (k: string) => allowed.has(k);
@@ -200,6 +201,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   links.unshift({ key: 'demandas', href: '/dashboard/demandas', label: 'Demandas', extra: alerta(fazer + (extra?.msgPediu ?? 0) + conferirN), show: true });
   // reuniões do Meet → rascunhos de demanda para Kim e João revisarem
   links.splice(1, 0, { key: 'ranking', href: '/dashboard/ranking', label: 'Ranking', extra: null, show: rankingNav });
+  // sexta: relatório da semana para os clientes (Kim e João)
+  links.splice(1, 0, { key: 'semana', href: '/dashboard/semana', label: 'Relatório da semana', extra: null, show: reviewer || !!me.owner });
   links.splice(1, 0, { key: 'reunioes', href: '/dashboard/reunioes', label: 'Reuniões', extra: badge(extra?.reunioes ?? 0), show: reunioesNav || reviewer || !!me.owner });
   // Kim e João: Clientes (a página de entrada) primeiro, depois Demandas, Cobrar hoje, Alterações e Agendamento; o resto segue na ordem de sempre
   if (reviewer || me.owner) {
