@@ -195,8 +195,12 @@ export async function sendBack(input: { alteracaoId: string; etapaId: string; no
 
 const summaryPart = (s: string) => s.replace(/^O que mudou:\s*/i, '').replace(/\.$/, '').trim();
 
-/** "Tudo certo": aplica a versão montada no conteúdo e ela vai para o cliente. */
-export async function approveAlteracao(input: { alteracaoId: string; message: string }): Promise<Result> {
+/**
+ * "Tudo certo": aplica a versão montada no conteúdo e ela vai para o cliente.
+ * semEnviar: já foi resolvido com o cliente fora do Aprova (WhatsApp): aplica a versão, marca como feita e o conteúdo fica aprovado
+ * (vai para a fila de agendamento), sem mandar nada para o cliente.
+ */
+export async function approveAlteracao(input: { alteracaoId: string; message: string; semEnviar?: boolean }): Promise<Result> {
   const u = await me();
   if (!u?.reviewer) return { ok: false, error: 'Só a Kim e o João revisam.' };
   const supabase = await createClient();
@@ -235,6 +239,31 @@ export async function approveAlteracao(input: { alteracaoId: string; message: st
   const removePaths = unusedStaged.map((m) => m.storage_path).filter((p): p is string => !!p);
   if (removePaths.length) await supabase.storage.from(MEDIA_BUCKET).remove(removePaths);
   await supabase.from('alteracao_media').delete().eq('alteracao_id', alt.id);
+
+  if (input.semEnviar) {
+    const interno = alt.origem === 'equipe' || post.status === 'interno';
+    const v = interno ? post.version : post.version + 1;
+    const nota = input.message.trim().slice(0, 1500);
+    const { data: done, error: e5 } = await supabase.from('posts').update({
+      version: v, caption: plan.caption, status: 'approved', decided_at: new Date().toISOString(),
+      decided_by: `${u.name} (resolvido com o cliente fora do Aprova)`,
+      schedule_note: [`Alteração feita e combinada com o cliente fora do Aprova (WhatsApp). Marcado como feito por ${u.name} (v${v}).`, nota ? `Recado de ${u.name}: ${nota}` : ''].filter(Boolean).join('\n\n'),
+    }).eq('id', post.id).select('approved_at').maybeSingle();
+    if (e5) return { ok: false, error: e5.message };
+    if (!interno) {
+      await supabase.from('comments').insert({ post_id: post.id, author_name: u.name, author_role: 'agency', kind: 'version', content: `Nova versão (v${v}), combinada com o cliente pelo WhatsApp.`, version: v });
+    }
+    await supabase.from('alteracoes').update({ status: 'enviada', sent_at: new Date().toISOString(), sent_by: `${u.name} (sem enviar)` }).eq('id', alt.id);
+    await supabase.from('activity_logs').insert({
+      client_id: alt.client_id, post_id: post.id, type: 'alteracao_validada', actor: u.name,
+      action_text: `${u.name} marcou a alteração de ${post.title} como feita (combinada com o cliente fora do Aprova, feita por ${etapasOf(alt).map((e) => e.name).join(' e ')}): foi para a fila de agendamento`,
+    });
+    const warning = done ? await avisarQuemAgenda(post.id, alt.client_id, done.approved_at) : undefined;
+    refresh();
+    revalidatePath('/dashboard/agendamento');
+    revalidatePath(`/dashboard/clientes/${alt.client_id}`);
+    return { ok: true, warning };
+  }
 
   // pedido da equipe antes de enviar: o cliente recebe a primeira versão (sem "nova versão")
   if (alt.origem === 'equipe' || post.status === 'interno') {
@@ -336,25 +365,27 @@ export async function validarReeditado(input: { postId: string; note?: string; s
       : `${u.name} reeditou e validou ${post.title} (v${post.version}): foi para a fila de agendamento`,
   });
 
-  // aprovação da equipe não avisa sozinha (o gatilho só avisa a do cliente): avisa quem agenda aqui
-  let warning: string | undefined;
-  const admin = createAdminClient();
-  if (!admin) warning = 'Foi para a fila de agendamento, mas o e-mail para quem agenda não saiu (falta SUPABASE_SERVICE_ROLE_KEY).';
-  else {
-    try {
-      const { error: e2 } = await admin.from('notification_outbox')
-        .insert({ post_id: post.id, client_id: post.client_id, channel: 'email', approved_at: done.approved_at });
-      if (e2 && e2.code !== '23505') throw e2; // 23505: aviso dessa aprovação já está na fila
-      const r = await dispatchNotifications(admin, await siteUrl());
-      if (r.failed) warning = 'Foi para a fila de agendamento, mas o e-mail para quem agenda falhou. O Aprova tenta de novo.';
-    } catch (e) {
-      warning = `Foi para a fila de agendamento, mas o e-mail para quem agenda não saiu: ${e instanceof Error ? e.message : String(e)}`;
-    }
-  }
+  const warning = await avisarQuemAgenda(post.id, post.client_id, done.approved_at);
   refresh();
   revalidatePath('/dashboard/agendamento');
   revalidatePath(`/dashboard/clientes/${post.client_id}`);
   return { ok: true, warning };
+}
+
+/** Aprovação da equipe não avisa sozinha (o gatilho só avisa a do cliente): avisa quem agenda aqui. */
+async function avisarQuemAgenda(postId: string, clientId: string, approvedAt: string | null): Promise<string | undefined> {
+  const admin = createAdminClient();
+  if (!admin) return 'Foi para a fila de agendamento, mas o e-mail para quem agenda não saiu (falta SUPABASE_SERVICE_ROLE_KEY).';
+  try {
+    const { error: e2 } = await admin.from('notification_outbox')
+      .insert({ post_id: postId, client_id: clientId, channel: 'email', approved_at: approvedAt });
+    if (e2 && e2.code !== '23505') throw e2; // 23505: aviso dessa aprovação já está na fila
+    const r = await dispatchNotifications(admin, await siteUrl());
+    if (r.failed) return 'Foi para a fila de agendamento, mas o e-mail para quem agenda falhou. O Aprova tenta de novo.';
+  } catch (e) {
+    return `Foi para a fila de agendamento, mas o e-mail para quem agenda não saiu: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  return undefined;
 }
 
 /** O cliente pediu alteração, mas na verdade não quer o material: fica como reprovado e sai da fila. */

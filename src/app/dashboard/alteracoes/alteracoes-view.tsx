@@ -334,6 +334,22 @@ function RevisarCard({ a, today }: { a: AltRow; today: string }) {
     toast(internal ? 'Enviado ao cliente para aprovação' : 'Nova versão enviada ao cliente');
     router.refresh();
   }
+  // já resolvido com o cliente fora do Aprova (WhatsApp): só marca como feito
+  async function feitoSemEnviar() {
+    const ok = await confirm({
+      title: 'Marcar como feito, sem enviar ao cliente?',
+      text: 'Use quando já foi resolvido com o cliente pelo WhatsApp (ele pediu ou aprovou por lá). A versão nova entra no conteúdo, ele fica aprovado e vai para a fila de agendamento. O cliente não recebe nada pelo Aprova.',
+      okLabel: 'Marcar como feito',
+    });
+    if (!ok) return;
+    setBusy(true);
+    const r = await approveAlteracao({ alteracaoId: a.id, message: msg, semEnviar: true });
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast('Marcado como feito. Foi para a fila de agendamento.');
+    if (r.warning) toast(r.warning, 'err');
+    router.refresh();
+  }
   async function sendBackTo() {
     if (!back) return;
     setBusy(true);
@@ -399,6 +415,7 @@ function RevisarCard({ a, today }: { a: AltRow; today: string }) {
         </div>
         <div className="row">
           <button type="button" className="btn ok2" disabled={busy} onClick={approve}><Icon name="check" />Tudo certo, enviar ao cliente</button>
+          <button type="button" className="btn line" disabled={busy} onClick={feitoSemEnviar} title="Já resolvido com o cliente pelo WhatsApp"><Icon name="check" />Tudo certo, não enviar (já feito)</button>
           {etapas.map((e) => (
             <button key={e.id} type="button" className={`btn line${back === e.id ? ' on' : ''}`} disabled={busy} onClick={() => setBack(back === e.id ? null : e.id)}>
               Voltar para {e.name}
