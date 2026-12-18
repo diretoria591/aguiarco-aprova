@@ -29,11 +29,12 @@ export type CicloSo = 'ambos' | 'calendario' | 'roteiros';
 /** A partir deste mês (do conteúdo), o ciclo segue a regra padrão. Antes disso, só os ciclos cadastrados. */
 export const AUTO_PADRAO_DESDE = '2027-03';
 /**
- * Regra padrão. Calendário do mês M: sobe dia 5 do mês anterior, calendários até 15, artes até 20 (dia 25 vai para o cliente).
- * Roteiros do mês M: um mês antes do calendário (sobem dia 5 e ficam prontos até 20, dois meses antes),
+ * Regra padrão. Calendário do mês M: sobe dia 1º do mês anterior, copies na 1ª semana (até dia 7), artes na 2ª (até 14);
+ * por volta do dia 15 vai para o cliente, com tempo para alterações e agendamento.
+ * Roteiros do mês M: um mês antes do calendário (sobem dia 1º e ficam prontos até 20, dois meses antes),
  * para o cliente gravar e a Renata colocar os vídeos no calendário.
  */
-export const PADRAO = { sobe: 5, textoFim: 15, arteFim: 20, roteiroFim: 20 };
+export const PADRAO = { sobe: 1, textoFim: 7, arteFim: 14, roteiroFim: 20 };
 /** Roteiros em partes de até 5 (para diluir). */
 export const PARTE_MAX = 5;
 
