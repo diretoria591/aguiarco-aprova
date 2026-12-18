@@ -50,6 +50,9 @@ export function EsperaBarra({ chave }: { chave?: string }) {
       <input id={`esp-${chave}`} className="input" style={{ maxWidth: 240 }} autoFocus value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Priscila (cliente)" maxLength={80} />
       <button className="btn sm" disabled={busy || !nome.trim()}><Icon name="check" />Marcar</button>
       <button type="button" className="btn sm ghost" onClick={() => setAbrir(false)}>Cancelar</button>
+      <span className="espera-alerta">
+        🔴 Use só se a espera for real. Se o aguardo não for legítimo (ninguém te devia resposta, ou já tinham respondido e a demanda não foi feita por outro motivo) e isso for descoberto, você perde <b>100 pontos</b> no ranking.
+      </span>
     </form>
   );
 }
