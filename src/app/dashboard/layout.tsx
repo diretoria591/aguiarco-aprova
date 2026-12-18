@@ -134,7 +134,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const rankingIdsP = Promise.resolve(supabase.from('profiles').select('id').eq('ranking', true)
     .then((r) => ((r.data ?? []) as { id: string }[]).map((p) => p.id), () => [] as string[]));
   const conversasP = loadBatePapo(supabase, view.id).catch(() => []);
-  const [pontoTutorial, numerosNovos, lembretes, concluidas72, novidades0, conversas, responder, organizacao, rankingIds, radar, rankingAviso, bitrixAviso, tour, fotos, feedbacks] = await Promise.all([
+  const [pontoTutorial, numerosNovos, lembretes, concluidas72, novidades0, conversas, responder, organizacao, rankingIds, radar, rankingAviso, bitrixAviso, tour, fotos, feedbacks, videosProntos] = await Promise.all([
     // tutorial do Ponto: no primeiro acesso de quem bate ponto (não abre no "Ver como")
     view.id === real.id && !real.owner && real.sections.includes('ponto')
       ? supabase.from('profiles').select('tutorial_ponto_at').eq('id', real.id).maybeSingle()
@@ -204,6 +204,10 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       .then((r) => Object.fromEntries(((r.data ?? []) as { id: string; avatar_url: string | null }[]).filter((p) => p.avatar_url).map((p) => [p.id, p.avatar_url!])), () => ({} as Record<string, string>)),
     // feedback que os clientes deixaram no fim da área de aprovação (para quem está envolvido)
     loadFeedbacks(supabase, view.id).catch(() => []),
+    // vídeos que a editora entregou e esperam a pessoa (enviar ao cliente ou subir a alteração): aviso no topo até resolver
+    supabase.from('tarefas').select('id, titulo').eq('profile_id', view.id).eq('status', 'fazendo').not('editora_pedido_id', 'is', null)
+      .order('created_at').limit(20)
+      .then((r) => (r.data ?? []) as { id: string; titulo: string }[], () => [] as { id: string; titulo: string }[]),
   ]);
   const novidades = novidades0 ? { ...novidades0, conversas } : conversas.length ? { items: [], visto: null, conversas } : null;
   // Kim e quem revisa (João) acompanham o ranking; as participantes veem o delas
@@ -219,7 +223,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           tutorial: !!doer.does_changes && !doer.tutorial_demandas_at && view.id === real.id,
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
-        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} concluidas72={concluidas72} rankingAviso={rankingAviso} radar={radar} responder={responder} organizacao={organizacao} rankingNav={rankingNav} bitrixAviso={bitrixAviso} tour={tour}
+        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} concluidas72={concluidas72} rankingAviso={rankingAviso} radar={radar} responder={responder} organizacao={organizacao} rankingNav={rankingNav} bitrixAviso={bitrixAviso} tour={tour} videosProntos={videosProntos}
         extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length + tarefasN, reunioes: rascunhosN }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
       </FotosProvider>
