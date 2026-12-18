@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
 import { googleConfigured, syncAll } from '@/lib/gmail';
 import { syncReunioes } from '@/lib/reunioes-server';
+import { syncBoletos } from '@/lib/boletos-server';
 import { gerarAutomaticas } from '@/lib/automaticas-server';
 import { gerarRotinas } from '@/lib/rotinas-server';
 import { avisarSemanaCheia } from '@/lib/semana-cheia';
@@ -43,6 +44,6 @@ export async function POST(req: NextRequest) {
   const resumos = await enviarResumos(admin).catch((e) => String(e));
   const mensagens = await lembrarMensagens(admin).catch((e) => String(e));
   if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens });
-  const [result, reunioes] = await Promise.all([syncAll(admin), syncReunioes(admin).catch((e) => String(e))]);
-  return NextResponse.json({ result, reunioes, automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens });
+  const [result, reunioes, boletos] = await Promise.all([syncAll(admin), syncReunioes(admin).catch((e) => String(e)), syncBoletos(admin).catch((e) => String(e))]);
+  return NextResponse.json({ result, reunioes, boletos, automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens });
 }

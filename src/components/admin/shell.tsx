@@ -75,7 +75,7 @@ export type ShellExtra = {
   reunioes?: number;
 } | null;
 
-export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], responder = [], organizacao = null, rankingNav = false, bitrixAviso = false, tour = null, concluidas72 = [], videosProntos = [], fbMensal = [], fbRevisar = [] }: {
+export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], responder = [], organizacao = null, rankingNav = false, bitrixAviso = false, tour = null, concluidas72 = [], videosProntos = [], fbMensal = [], fbRevisar = [], boletos = null }: {
   lembretes?: { month: string; items: { title: string; theme: string }[] } | null;
   /** reuniões com sugestões de demanda esperando revisão */
   reunioes?: { id: string; titulo: string; n: number }[];
@@ -102,6 +102,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   /** vídeos que a editora entregou e esperam esta pessoa (enviar ao cliente ou subir a alteração) */
   videosProntos?: { id: string; titulo: string }[];
   fbMensal?: ShellFeedbackMensal[]; fbRevisar?: { id: string; titulo: string; quem: string }[];
+  boletos?: { abertos: number; urgentes: { titulo: string; valor: number | null; vencimento: string }[] } | null;
   feedbacks?: { id: string; client_id: string; cliente: string; author: string; body: string; at: string }[];
   children: ReactNode; queueCount?: number; cobrarCount?: number; tasks?: ShellTasks; team?: TeamOption[] | null; pautas?: ShellPauta[]; entregas?: ShellEntregas; alt?: ShellAlt | null;
 }) {
@@ -135,6 +136,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
     : path.startsWith('/dashboard/ranking') ? 'ranking'
     : path.startsWith('/dashboard/radar') ? 'radar'
     : path.startsWith('/dashboard/semana') ? 'semana'
+    : path.startsWith('/dashboard/boletos') ? 'boletos'
     : path.startsWith('/dashboard/rodadas') ? 'rodadas' : 'clientes';
   const allowed = new Set(me.sections ?? []);
   const can = (k: string) => allowed.has(k);
@@ -204,6 +206,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   links.splice(1, 0, { key: 'ranking', href: '/dashboard/ranking', label: 'Ranking', extra: null, show: rankingNav });
   // sexta: relatório da semana para os clientes (Kim e João)
   links.splice(1, 0, { key: 'semana', href: '/dashboard/semana', label: 'Relatório da semana', extra: null, show: reviewer || !!me.owner });
+  // boletos e guias para pagar: só a Kim, na visão dela
+  links.splice(1, 0, { key: 'boletos', href: '/dashboard/boletos', label: 'Boletos', extra: badge(boletos?.abertos ?? 0), show: !!me.owner && !me.viewingAs });
   links.splice(1, 0, { key: 'reunioes', href: '/dashboard/reunioes', label: 'Reuniões', extra: badge(extra?.reunioes ?? 0), show: reunioesNav || reviewer || !!me.owner });
   // Kim e João: Clientes (a página de entrada) primeiro, depois Demandas, Cobrar hoje, Alterações e Agendamento; o resto segue na ordem de sempre
   if (reviewer || me.owner) {
@@ -267,6 +271,13 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
         )}
         <RecessoAviso name={firstName(me.viewingAs?.name ?? me.name)} />
         <VideosProntos items={videosProntos} name={firstName(me.viewingAs?.name ?? me.name)} />
+        {section !== 'boletos' && boletos && boletos.urgentes.length > 0 && (
+          <div className="task-banner hello-banner" role="alert" style={{ borderLeftColor: '#B3261E' }}>
+            <span><b>💳 {boletos.urgentes.length === 1 ? 'Boleto' : `${boletos.urgentes.length} boletos`} para pagar até hoje:</b>{' '}
+              {boletos.urgentes.map((b) => `${b.titulo}${b.valor != null ? ` (${b.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})` : ''}${b.vencimento < todayYMD() ? ' · vencido' : ''}`).join(' · ')}</span>
+            <Link className="btn sm" href="/dashboard/boletos">Ver boletos</Link>
+          </div>
+        )}
         <EsperaBanner name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
         <FeedbackMensalBanner items={fbMensal} name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
         {section !== 'radar' && <FeedbackRevisarBanner items={fbRevisar} name={firstName(me.name)} />}
