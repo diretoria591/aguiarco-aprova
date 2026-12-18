@@ -20,6 +20,7 @@ type Prof = { id: string; name: string; nickname: string | null; email: string; 
  * Resumo do mês de cada pessoa da equipe (menos a dona).
  * - Agendamento: no prazo = agendado até o próximo dia de entrega da pessoa depois da aprovação e antes da publicação.
  * - Alterações e pedidos de texto: entregues até o prazo; os ainda abertos com prazo vencido contam como atrasados.
+ * - "Aguardando retorno" (esperando cliente/colega): aberta não conta como atrasada; entregue depois da espera conta no prazo.
  * - Relatórios (do mês anterior, prazo dia 5) e números (prazo dia 3).
  */
 export async function loadDesempenho(supabase: SupabaseClient, month: string) {
@@ -36,10 +37,10 @@ export async function loadDesempenho(supabase: SupabaseClient, month: string) {
     supabase.from('profiles').select('id, name, nickname, email, job, role, owner, delivery_days').order('name'),
     supabase.from('posts').select('scheduled_by, approved_at, scheduled_at, publish_at, scheduled_date').gte('scheduled_at', fromIso).lt('scheduled_at', toIso).not('scheduled_by', 'is', null),
     supabase.from('posts').select('client_notified_by').gte('client_notified_at', fromIso).lt('client_notified_at', toIso).not('client_notified_by', 'is', null),
-    supabase.from('alteracao_etapas').select('profile_id, due_date, done_at').eq('status', 'feita').gte('done_at', fromIso).lt('done_at', toIso),
-    current ? supabase.from('alteracao_etapas').select('profile_id, due_date, alteracoes!inner(status, posts(title), clients(name))').eq('status', 'fazendo').eq('alteracoes.status', 'fazendo').lt('due_date', today) : Promise.resolve({ data: [] }),
-    supabase.from('roteiro_pedidos').select('profile_id, tipo, quantidade, due_date, delivered_at, back_note').not('delivered_at', 'is', null).gte('delivered_at', fromIso).lt('delivered_at', toIso).neq('status', 'cancelado'),
-    current ? supabase.from('roteiro_pedidos').select('profile_id, tipo, quantidade, ref_month, material, periodo_inicio, periodo_fim, clients(name)').eq('status', 'fazendo').lt('due_date', today) : Promise.resolve({ data: [] }),
+    supabase.from('alteracao_etapas').select('profile_id, due_date, done_at, aguardando_desde').eq('status', 'feita').gte('done_at', fromIso).lt('done_at', toIso),
+    current ? supabase.from('alteracao_etapas').select('profile_id, due_date, alteracoes!inner(status, posts(title), clients(name))').eq('status', 'fazendo').eq('alteracoes.status', 'fazendo').is('aguardando_de', null).lt('due_date', today) : Promise.resolve({ data: [] }),
+    supabase.from('roteiro_pedidos').select('profile_id, tipo, quantidade, due_date, delivered_at, back_note, aguardando_desde').not('delivered_at', 'is', null).gte('delivered_at', fromIso).lt('delivered_at', toIso).neq('status', 'cancelado'),
+    current ? supabase.from('roteiro_pedidos').select('profile_id, tipo, quantidade, ref_month, material, periodo_inicio, periodo_fim, clients(name)').eq('status', 'fazendo').is('aguardando_de', null).lt('due_date', today) : Promise.resolve({ data: [] }),
     supabase.from('clients').select('id, name, strategist_id, client_type'),
     supabase.from('posts').select('client_id, scheduled_date, sent_at').eq('status', 'approved').eq('is_roteiro', false),
     supabase.from('relatorios').select('client_id, status, reviewed_at, metrics_by, metrics_at').eq('ref_month', prev),
@@ -47,13 +48,13 @@ export async function loadDesempenho(supabase: SupabaseClient, month: string) {
       .lt('approved_at', new Date(Date.now() - QUEUE_DAYS * 86400e3).toISOString()),
     supabase.from('feedbacks').select('profile_id, created_at, tone, seen_at, sent_by_name').order('created_at', { ascending: false }).limit(200),
     // artes e vídeos (design): entregues no mês; os passados para outra pessoa contam para quem entregou
-    supabase.from('design_pedidos').select('profile_id, due_date, delivered_at').eq('status', 'entregue').is('passado_para', null)
+    supabase.from('design_pedidos').select('profile_id, due_date, delivered_at, aguardando_desde').eq('status', 'entregue').is('passado_para', null)
       .gte('delivered_at', fromIso).lt('delivered_at', toIso),
-    current ? supabase.from('design_pedidos').select('profile_id, nome, clients(name)').in('status', ['aguardando', 'fazendo']).is('passado_para', null).lt('due_date', today) : Promise.resolve({ data: [] }),
+    current ? supabase.from('design_pedidos').select('profile_id, nome, clients(name)').in('status', ['aguardando', 'fazendo']).is('passado_para', null).is('aguardando_de', null).lt('due_date', today) : Promise.resolve({ data: [] }),
     // demandas avulsas (sem as rotinas)
-    supabase.from('tarefas').select('profile_id, due_date, delivered_at').eq('status', 'concluido').is('rotina_id', null)
+    supabase.from('tarefas').select('profile_id, due_date, delivered_at, aguardando_desde').eq('status', 'concluido').is('rotina_id', null)
       .gte('delivered_at', fromIso).lt('delivered_at', toIso),
-    current ? supabase.from('tarefas').select('profile_id, titulo, clients(name)').eq('status', 'fazendo').is('rotina_id', null).lt('due_date', today) : Promise.resolve({ data: [] }),
+    current ? supabase.from('tarefas').select('profile_id, titulo, clients(name)').eq('status', 'fazendo').is('rotina_id', null).is('aguardando_de', null).lt('due_date', today) : Promise.resolve({ data: [] }),
   ]);
   const error = profs.error?.message ?? sched.error?.message ?? etapas.error?.message ?? pedidos.error?.message ?? designs.error?.message ?? tarefas.error?.message ?? null;
   const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
@@ -100,11 +101,11 @@ export async function loadDesempenho(supabase: SupabaseClient, month: string) {
     }
 
     // alterações
-    const alts = ((etapas.data ?? []) as { profile_id: string; due_date: string | null; done_at: string }[]).filter((x) => x.profile_id === p.id);
+    const alts = ((etapas.data ?? []) as { profile_id: string; due_date: string | null; done_at: string; aguardando_desde: string | null }[]).filter((x) => x.profile_id === p.id);
     const altOpen = ((etapasOpen as { data: unknown[] | null }).data ?? []).filter((x) => (x as { profile_id: string }).profile_id === p.id) as
       { alteracoes: unknown }[];
     if (alts.length || altOpen.length) {
-      const ok = alts.filter((x) => !x.due_date || ymdOf(x.done_at) <= x.due_date).length;
+      const ok = alts.filter((x) => !x.due_date || !!x.aguardando_desde || ymdOf(x.done_at) <= x.due_date).length;
       areas.push({
         key: 'alteracoes', label: 'Alterações', done: `fez ${plural(alts.length, 'alteração', 'alterações')}`,
         onTime: ok, late: alts.length - ok, openLate: altOpen.length,
@@ -117,11 +118,11 @@ export async function loadDesempenho(supabase: SupabaseClient, month: string) {
     }
 
     // pedidos de texto (roteiro, copy, legenda, texto)
-    const peds = ((pedidos.data ?? []) as { profile_id: string; tipo: string; quantidade: number; due_date: string | null; delivered_at: string; back_note: string }[]).filter((x) => x.profile_id === p.id);
+    const peds = ((pedidos.data ?? []) as { profile_id: string; tipo: string; quantidade: number; due_date: string | null; delivered_at: string; back_note: string; aguardando_desde: string | null }[]).filter((x) => x.profile_id === p.id);
     const pedOpen = ((pedidosOpen as { data: unknown[] | null }).data ?? []).filter((x) => (x as { profile_id: string }).profile_id === p.id) as
       { tipo: string; quantidade: number; ref_month: string; material: string; periodo_inicio?: string | null; periodo_fim?: string | null; clients: { name: string } | { name: string }[] | null }[];
     if (peds.length || pedOpen.length) {
-      const ok = peds.filter((x) => !x.due_date || ymdOf(x.delivered_at) <= x.due_date).length;
+      const ok = peds.filter((x) => !x.due_date || !!x.aguardando_desde || ymdOf(x.delivered_at) <= x.due_date).length;
       const qty = new Map<string, number>();
       for (const x of peds) qty.set(tipoOf(x.tipo), (qty.get(tipoOf(x.tipo)) ?? 0) + x.quantidade);
       const what = [...qty.entries()].map(([t, n]) => plural(n, TIPOS[tipoOf(t)].one, TIPOS[tipoOf(t)].many));
@@ -136,13 +137,13 @@ export async function loadDesempenho(supabase: SupabaseClient, month: string) {
     }
 
     // artes e vídeos / demandas avulsas: entregues até o prazo; abertas com prazo vencido contam como atrasadas
-    type Ent = { profile_id: string | null; due_date: string | null; delivered_at: string };
+    type Ent = { profile_id: string | null; due_date: string | null; delivered_at: string; aguardando_desde?: string | null };
     type Aberta = { profile_id: string | null; nome?: string; titulo?: string; clients: { name: string } | { name: string }[] | null };
     const entregas = (rows: unknown[] | null, open: unknown[] | null, key: 'design' | 'demandas', label: string, done: (n: number) => string, unit: (n: number) => string) => {
       const ent = ((rows ?? []) as Ent[]).filter((x) => x.profile_id === p.id);
       const abertas = ((open ?? []) as Aberta[]).filter((x) => x.profile_id === p.id);
       if (!ent.length && !abertas.length) return;
-      const ok = ent.filter((x) => !x.due_date || ymdOf(x.delivered_at) <= x.due_date).length;
+      const ok = ent.filter((x) => !x.due_date || !!x.aguardando_desde || ymdOf(x.delivered_at) <= x.due_date).length;
       areas.push({
         key, label, done: done(ent.length), onTime: ok, late: ent.length - ok, openLate: abertas.length,
         openList: abertas.map((x) => [one(x.clients)?.name, x.nome ?? x.titulo].filter(Boolean).join(' · ')),

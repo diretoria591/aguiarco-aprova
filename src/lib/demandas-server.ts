@@ -295,7 +295,11 @@ export async function loadParaResponder(supabase: SupabaseClient, me: string, co
  * Usado no lembrete cordial de organização (topo do Aprova e resumo do dia).
  */
 export async function loadCargaHoje(supabase: SupabaseClient, me: string, today: string): Promise<{ hoje: number; atrasadas: number }> {
-  const q = (table: string, status: string[]) => supabase.from(table).select('due_date').eq('profile_id', me).in('status', status).lte('due_date', today);
+  // "aguardando retorno" não pesa como atrasada (perfil e planejamento não têm a opção)
+  const q = (table: string, status: string[]) => {
+    const x = supabase.from(table).select('due_date').eq('profile_id', me).in('status', status).lte('due_date', today);
+    return ['planejamentos', 'perfil_pedidos'].includes(table) ? x : x.is('aguardando_de', null);
+  };
   const rs = await Promise.all([
     q('roteiro_pedidos', ['fazendo']), q('design_pedidos', ['aguardando', 'fazendo']), q('planejamentos', ['fazendo']),
     q('perfil_pedidos', ['fazendo']), q('tarefas', ['fazendo']), q('alteracao_etapas', ['fazendo']),

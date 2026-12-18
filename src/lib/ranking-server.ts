@@ -23,12 +23,12 @@ export async function loadRanking(supabase: SupabaseClient, mes = currentMonth()
   const noMes = <Q extends { gte: (c: string, v: string) => Q; lte: (c: string, v: string) => Q }>(q: Q) => q.gte('due_date', ini).lte('due_date', fim);
 
   const [txt, arte, alt, perfil, plan, tar, rel, man] = await Promise.all([
-    noMes(supabase.from('roteiro_pedidos').select('id, profile_id, due_date, delivered_at, recebida_em, status, back_note, tipo, nome, clients(name)').in('profile_id', ids).neq('status', 'cancelado')),
-    noMes(supabase.from('design_pedidos').select('id, profile_id, due_date, delivered_at, recebida_em, status, back_note, nome, clients(name)').in('profile_id', ids).neq('status', 'cancelado')),
-    noMes(supabase.from('alteracao_etapas').select('id, profile_id, due_date, done_at, recebida_em, status, back_note, alteracoes!inner(status, clients(name))').in('profile_id', ids).in('status', ['feita', 'fazendo']).neq('alteracoes.status', 'cancelada')),
+    noMes(supabase.from('roteiro_pedidos').select('id, profile_id, due_date, delivered_at, recebida_em, status, back_note, tipo, nome, aguardando_desde, clients(name)').in('profile_id', ids).neq('status', 'cancelado')),
+    noMes(supabase.from('design_pedidos').select('id, profile_id, due_date, delivered_at, recebida_em, status, back_note, nome, aguardando_desde, clients(name)').in('profile_id', ids).neq('status', 'cancelado')),
+    noMes(supabase.from('alteracao_etapas').select('id, profile_id, due_date, done_at, recebida_em, status, back_note, aguardando_desde, alteracoes!inner(status, clients(name))').in('profile_id', ids).in('status', ['feita', 'fazendo']).neq('alteracoes.status', 'cancelada')),
     noMes(supabase.from('perfil_pedidos').select('id, profile_id, due_date, delivered_at, recebida_em, status, back_note, client_name').in('profile_id', ids).neq('status', 'cancelado')),
     noMes(supabase.from('planejamentos').select('id, profile_id, due_date, delivered_at, recebida_em, status, clients(name)').in('profile_id', ids).neq('status', 'cancelado')),
-    noMes(supabase.from('tarefas').select('id, profile_id, due_date, delivered_at, recebida_em, status, titulo, origem').in('profile_id', ids).neq('status', 'cancelado').neq('origem', 'rotina')),
+    noMes(supabase.from('tarefas').select('id, profile_id, due_date, delivered_at, recebida_em, status, titulo, origem, aguardando_desde').in('profile_id', ids).neq('status', 'cancelado').neq('origem', 'rotina')),
     // relatórios do mês anterior: prazo dia 5, da estrategista do cliente
     supabase.from('relatorios').select('id, client_id, status, reviewed_at, clients!inner(name, strategist_id, client_type)').eq('ref_month', addMonths(mes, -1)).in('clients.strategist_id', ids),
     // lançadas à mão (feitas no Bitrix)
@@ -37,29 +37,30 @@ export async function loadRanking(supabase: SupabaseClient, mes = currentMonth()
   const itens: RankItem[] = [];
   /** concluida: a Kim/João já conferiram. Entregue sem concluir fica "esperando conferir" e não conta. */
   const diasDe = new Map(pessoas.map((p) => [p.id, p.dias]));
-  const push = (id: string, profile_id: string | null, due: string | null, entregue: string | null, retrabalho: boolean, titulo: string, concluida = true, recebidaEm: string | null = null) => {
+  const push = (id: string, profile_id: string | null, due: string | null, entregue: string | null, retrabalho: boolean, titulo: string, concluida = true, recebidaEm: string | null = null, esperou: string | null = null) => {
     if (!profile_id || !due) return;
     const conferir = !!entregue && !concluida;
     // chegou para ela no dia do prazo ou depois (alguém passou já atrasada): vale o próximo dia de entrega dela
     const recebida = dia(recebidaEm);
-    const prazo = recebida && recebida >= due ? nextWorkday(diasDe.get(profile_id) ?? [], recebida) : null;
+    // "aguardando retorno" (cliente/colega não respondeu): entregue enquanto esperava conta como no dia
+    const prazo = esperou && entregue ? entregue : recebida && recebida >= due ? nextWorkday(diasDe.get(profile_id) ?? [], recebida) : null;
     itens.push({ id, profile_id, due, entregue: conferir ? null : entregue, retrabalho, titulo, ...(prazo ? { prazo } : {}), ...(conferir ? { conferir } : {}) });
   };
   /** Postar (stories, TikTok, repost…) é rotina do dia: não entra no ranking. */
   const POSTAGEM = /\b(re)?postar\b|\bstories\b/i;
-  for (const r of (txt.data ?? []) as { id: string; profile_id: string; due_date: string; delivered_at: string | null; recebida_em: string | null; status: string; back_note: string | null; tipo: string; nome: string | null; clients: Cli }[])
-    push(`t:${r.id}`, r.profile_id, r.due_date, dia(r.delivered_at), temNota(r.back_note), `${r.tipo === 'roteiro' ? 'roteiros' : r.tipo === 'texto' ? 'calendário' : 'copy'} de ${one(r.clients)?.name ?? 'cliente'}`, ['enviado', 'concluido'].includes(r.status), r.recebida_em);
-  for (const r of (arte.data ?? []) as { id: string; profile_id: string; due_date: string; delivered_at: string | null; recebida_em: string | null; status: string; back_note: string | null; clients: Cli }[])
-    push(`a:${r.id}`, r.profile_id, r.due_date, dia(r.delivered_at), temNota(r.back_note), `arte de ${one(r.clients)?.name ?? 'cliente'}`, r.status === 'entregue', r.recebida_em);
-  for (const r of (alt.data ?? []) as { id: string; profile_id: string; due_date: string; done_at: string | null; recebida_em: string | null; status: string; back_note: string | null; alteracoes: { status: string; clients: Cli } | { status: string; clients: Cli }[] | null }[])
-    push(`l:${r.id}`, r.profile_id, r.due_date, r.status === 'feita' ? dia(r.done_at) : null, temNota(r.back_note), `alteração de ${one(one(r.alteracoes)?.clients)?.name ?? 'cliente'}`, one(r.alteracoes)?.status === 'enviada', r.recebida_em);
+  for (const r of (txt.data ?? []) as { id: string; profile_id: string; due_date: string; delivered_at: string | null; recebida_em: string | null; aguardando_desde: string | null; status: string; back_note: string | null; tipo: string; nome: string | null; clients: Cli }[])
+    push(`t:${r.id}`, r.profile_id, r.due_date, dia(r.delivered_at), temNota(r.back_note), `${r.tipo === 'roteiro' ? 'roteiros' : r.tipo === 'texto' ? 'calendário' : 'copy'} de ${one(r.clients)?.name ?? 'cliente'}`, ['enviado', 'concluido'].includes(r.status), r.recebida_em, r.aguardando_desde);
+  for (const r of (arte.data ?? []) as { id: string; profile_id: string; due_date: string; delivered_at: string | null; recebida_em: string | null; aguardando_desde: string | null; status: string; back_note: string | null; clients: Cli }[])
+    push(`a:${r.id}`, r.profile_id, r.due_date, dia(r.delivered_at), temNota(r.back_note), `arte de ${one(r.clients)?.name ?? 'cliente'}`, r.status === 'entregue', r.recebida_em, r.aguardando_desde);
+  for (const r of (alt.data ?? []) as { id: string; profile_id: string; due_date: string; done_at: string | null; recebida_em: string | null; aguardando_desde: string | null; status: string; back_note: string | null; alteracoes: { status: string; clients: Cli } | { status: string; clients: Cli }[] | null }[])
+    push(`l:${r.id}`, r.profile_id, r.due_date, r.status === 'feita' ? dia(r.done_at) : null, temNota(r.back_note), `alteração de ${one(one(r.alteracoes)?.clients)?.name ?? 'cliente'}`, one(r.alteracoes)?.status === 'enviada', r.recebida_em, r.aguardando_desde);
   for (const r of (perfil.data ?? []) as { id: string; profile_id: string; due_date: string; delivered_at: string | null; recebida_em: string | null; status: string; back_note: string | null; client_name: string | null }[])
     push(`f:${r.id}`, r.profile_id, r.due_date, dia(r.delivered_at), temNota(r.back_note), `perfil de ${r.client_name || 'cliente'}`, r.status === 'concluido', r.recebida_em);
   for (const r of (plan.data ?? []) as { id: string; profile_id: string; due_date: string; delivered_at: string | null; recebida_em: string | null; status: string; clients: Cli }[])
     push(`p:${r.id}`, r.profile_id, r.due_date, dia(r.delivered_at), false, `planejamento de ${one(r.clients)?.name ?? 'cliente'}`, r.status === 'concluido', r.recebida_em);
-  for (const r of (tar.data ?? []) as { id: string; profile_id: string; due_date: string; delivered_at: string | null; recebida_em: string | null; titulo: string }[]) {
+  for (const r of (tar.data ?? []) as { id: string; profile_id: string; due_date: string; delivered_at: string | null; recebida_em: string | null; aguardando_desde: string | null; titulo: string }[]) {
     if (POSTAGEM.test(r.titulo ?? '')) continue;
-    push(`k:${r.id}`, r.profile_id, r.due_date, dia(r.delivered_at), false, r.titulo || 'tarefa', true, r.recebida_em);
+    push(`k:${r.id}`, r.profile_id, r.due_date, dia(r.delivered_at), false, r.titulo || 'tarefa', true, r.recebida_em, r.aguardando_desde);
   }
   const dueRel = `${mes}-05`;
   for (const r of (rel.data ?? []) as { id: string; status: string; reviewed_at: string | null; clients: { name: string; strategist_id: string | null; client_type: string | null } | { name: string; strategist_id: string | null; client_type: string | null }[] | null }[]) {

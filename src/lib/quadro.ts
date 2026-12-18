@@ -14,6 +14,8 @@ export type QuadroCard = {
   quem: string; quemId: string | null; pedidoPorId: string | null;
   /** demandas da rotina (relatório do mês, agendar): abrem direto nesta página */
   href?: string;
+  /** "Aguardando retorno de fulana": parada esperando alguém (não conta como atraso) */
+  espera?: string;
 };
 
 /** "Feito" mostra só os últimos dias. */

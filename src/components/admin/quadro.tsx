@@ -172,6 +172,7 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
                   {eu(c) && seloEu}
                   <b>{c.titulo}</b>
                   <div className="quadro-tags"><ClientePill nome={c.cliente} cores={cores} /><span className="small muted">{c.tipo}</span></div>
+                  {c.espera && <span className="espera-selo" style={{ alignSelf: 'flex-start' }}>⏳ {c.espera}</span>}
                   <div className="quadro-meta">
                     <span className={c.late ? 'atrasado' : ''} suppressHydrationWarning>{prazo(c, today)}</span>
                     <Avatar id={c.quemId} name={c.quem} className="quadro-av" letras={1} />

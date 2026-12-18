@@ -7,6 +7,7 @@ import { cardCor, ehEuropa, type CoresClientes } from '@/lib/cliente-cor';
 import { DriveBtn } from '@/components/admin/cliente-drive';
 import { useNaoLidas } from '@/components/admin/conversa';
 import { copyText, useUI } from '@/components/ui';
+import { EsperaBarra, EsperaSelo } from '@/components/admin/espera';
 
 /**
  * Demanda resumida (cor do cliente, tipo, título curto, prazo e "Abrir demanda").
@@ -35,6 +36,8 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
   }, [chaves]);
   // Europa: dourado, selo de prioridade e sobe para o topo da lista (fuso horário)
   const eu = ehEuropa(cliente, cores);
+  // "Aguardando retorno": só em cartão de uma demanda (o de várias alterações juntas abre cada uma por dentro)
+  const unica = chaves && !chaves.includes('|') ? chaves : undefined;
   const selo = eu ? <span className="eu-selo" title="Cliente da Europa: entregar primeiro por causa do fuso">⭐ Europa · prioridade</span> : null;
   if (open) {
     return (
@@ -47,6 +50,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
           </span>
         </div>
         {eu && <AvisoEuropa />}
+        <EsperaBarra chave={unica} />
         {children}
       </div>
     );
@@ -58,6 +62,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
         <div className="dem-mini-t">{titulo}</div>
       </div>
       <div className="dem-mini-act">
+        <EsperaSelo chave={unica} />
         {novas > 0 && <button type="button" className="conv-pill" onClick={() => setOpen(true)} title="Mensagens novas no bate-papo"><Icon name="chat" />{novas}</button>}
         {status}
         <button type="button" className="btn sm" onClick={() => setOpen(true)}><Icon name="eye" />Abrir demanda</button>
