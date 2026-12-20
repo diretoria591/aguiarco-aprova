@@ -74,7 +74,7 @@ export const ATENDIMENTO = () => numeroWa(process.env.WHATSAPP_ATENDIMENTO || '1
 export function respostaAutomatica() {
   const n = ATENDIMENTO();
   const bonito = n.length === 13 ? `(${n.slice(2, 4)}) ${n.slice(4, 9)}-${n.slice(9)}` : `+${n}`;
-  return `Oi! 🤍 Este número é só para os avisos automáticos da Aguiar&Co e não recebe mensagens.\n\nPara falar com a gente, chame no nosso WhatsApp oficial ${bonito}: https://wa.me/${n}\n\nAtendimento de segunda a sexta:\n• Clientes da Europa: das 12h às 18h\n• Clientes do Brasil: das 9h às 18h`;
+  return `Oi! 🤍 Este número é só para os avisos automáticos da Aguiar&Co e não recebe mensagens.\n\nPara falar com a gente, chame no nosso WhatsApp oficial ${bonito}: https://wa.me/${n}\n\nAtendimento de segunda a sexta (horário de Brasília):\n• Clientes da Europa: das 12h às 18h\n• Clientes do Brasil: das 9h às 18h`;
 }
 
 export type Envio = {
