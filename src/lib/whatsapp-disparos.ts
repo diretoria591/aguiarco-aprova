@@ -3,10 +3,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays } from './alteracoes';
 import { firstName, nowHM, todayYMD } from './format';
 import { diaSemana } from './rotinas';
-import { loadEquipeAbertas } from './demandas-server';
 import { quemAgenda, toAgendadores } from './agenda-divisao';
 import { enviarGuardado, enviarWhatsapp, whatsappClientes, whatsappLigado } from './whatsapp';
-import { trabalhaNoDia, uteisAntes } from './radar-penalidade';
+import { trabalhaNoDia } from './radar-penalidade';
 import { RADAR_DESDE } from './ranking';
 import { AUTO, type Projeto } from './projetos';
 import { ensureRotinas, loadPessoas } from './projetos-server';
@@ -16,7 +15,7 @@ import { chegouHora, horaDoCliente, localDe, noExpediente } from './expediente';
  * Disparos do WhatsApp do Aprova (rodam junto da rotina de 10 em 10 minutos, /api/projetos/sync).
  * Política: poucas mensagens, só o que é importante. Cada disparo tem horário e uma chave única por dia,
  * então nunca sai repetido. Sem número cadastrado, a pessoa simplesmente não recebe.
- *  - 9h (dias úteis): atrasos graves para o João e a Kim · segunda: resumo da semana para os dois
+ *  - (sem atrasos nem resumo da semana pelo WhatsApp: a Kim prefere que o João confira no Aprova)
  *  - 10h (dias úteis): lembrete de aprovação para o cliente (2 dias sem aprovar, no máximo 2 lembretes)
  *  - 9h–19h (dias úteis): conteúdo novo para aprovar (um aviso por lote, 45 min depois do último envio)
  *  - 15h (todo dia): post aprovado para hoje e ainda não agendado → quem agenda · radar aberto (a partir de jan/2027):
@@ -52,7 +51,7 @@ async function equipe(admin: SupabaseClient) {
 
 export async function dispararWhatsapp(admin: SupabaseClient) {
   if (!whatsappLigado()) return 'WhatsApp desligado';
-  const hoje = todayYMD(), hm = nowHM(), dow = diaSemana(hoje), util = dow <= 5;
+  const hoje = todayYMD(), hm = nowHM(), util = diaSemana(hoje) <= 5;
   const eq = await equipe(admin);
   const out: string[] = [];
   const run = async (nomeDisparo: string, f: () => Promise<string[]>) => {
@@ -60,7 +59,6 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   };
   // cada aviso respeita o horário de trabalho e o fuso de quem recebe (expediente.ts); aqui só o recorte grosso
   await run('adiados', () => enviarAdiados(admin, eq));
-  if (util && hm >= '06:00') await run('atrasos', () => atrasosGraves(admin, hoje, eq, dow === 1));
   // clientes: só depois da conversa com eles (WHATSAPP_CLIENTES=1)
   if (whatsappClientes() && hm >= '04:00' && hm < '19:00') await run('aprovar', () => conteudoParaAprovar(admin));
   if (whatsappClientes() && hm >= '04:00' && hm < '19:00') await run('lembrete', () => lembretesAprovacao(admin, hoje, eq));
@@ -73,50 +71,6 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
 }
 
 type Eq = Awaited<ReturnType<typeof equipe>>;
-
-/* ---------- João (supervisão) e Kim: atrasos graves (todo dia útil) e resumo da semana (segunda) ---------- */
-async function atrasosGraves(admin: SupabaseClient, hoje: string, eq: Eq, segunda: boolean) {
-  if (!eq.acompanham.length) return ['atrasos: João e Kim sem WhatsApp'];
-  const agora = eq.acompanham.filter((d) => chegouHora(d, '09:00'));
-  if (!agora.length) return [];
-  const { rows } = await loadEquipeAbertas(admin, hoje);
-  const abertas = rows.filter((r) => r.estado === 'aberta');
-  const limite = uteisAntes(hoje, 2);
-  const graves = abertas.filter((r) => r.due && r.due <= limite).sort((a, b) => a.due!.localeCompare(b.due!));
-  const out: string[] = [];
-  const porPessoa = (xs: typeof abertas) => {
-    const c = new Map<string, number>();
-    for (const r of xs) for (const id of r.paraIds?.length ? r.paraIds : ['?']) c.set(id, (c.get(id) ?? 0) + 1);
-    return [...c.entries()].sort((a, b) => b[1] - a[1]).map(([id, n]) => `${eq.porId.get(id) ? nome(eq.porId.get(id)!) : 'sem pessoa'} ${n}`);
-  };
-  if (graves.length) {
-    const g = graves[0];
-    const txt = `${graves.length} (${porPessoa(graves).join(' · ')}). Mais antiga: ${g.title}${g.cliente && !g.title.includes(g.cliente) ? ` · ${g.cliente}` : ''}, prazo ${dm(g.due!)}`;
-    for (const d of agora) out.push(await enviarWhatsapp(admin, {
-      chave: `atrasos:${d.id}:${hoje}`, tipo: 'atrasos', modelo: 'atrasos', para: d.whatsapp, profileId: d.id,
-      params: [nome(d), txt, `${site()}/dashboard/demandas`],
-    }));
-  }
-  if (segunda) {
-    const atrasadas = abertas.filter((r) => r.due && r.due < hoje).length;
-    const tres = new Date(Date.now() - 3 * 86400e3).toISOString();
-    const { data: pend } = await admin.from('posts').select('client_id, clients(name)').eq('status', 'pending').eq('is_roteiro', false).lte('sent_at', tres);
-    const parados = [...new Set(((pend ?? []) as { clients: { name: string } | { name: string }[] | null }[]).map((p) => one(p.clients)?.name).filter(Boolean))];
-    const { data: cts } = await admin.from('clients').select('name, contract_end').gte('contract_end', hoje).lte('contract_end', addDays(hoje, 30)).neq('situacao', 'pausado');
-    const vencendo = ((cts ?? []) as { name: string; contract_end: string }[]).map((c) => `${c.name} (${dm(c.contract_end)})`);
-    const partes = [
-      `Atrasadas: ${atrasadas}`,
-      `Abertas por pessoa: ${porPessoa(abertas).slice(0, 6).join(', ') || 'nenhuma'}`,
-      `Clientes sem aprovar há 3 dias ou mais: ${parados.slice(0, 8).join(', ') || 'nenhum'}`,
-      `Contratos vencendo em 30 dias: ${vencendo.join(', ') || 'nenhum'}`,
-    ];
-    for (const d of agora) out.push(await enviarWhatsapp(admin, {
-      chave: `semana:${d.id}:${hoje}`, tipo: 'resumo_semana', modelo: 'resumo_semana', para: d.whatsapp, profileId: d.id,
-      params: [nome(d), partes.join(' · '), `${site()}/dashboard`],
-    }));
-  }
-  return out;
-}
 
 /* ---------- Cliente: conteúdo novo para aprovar (um aviso por lote) ---------- */
 type Cli = { id: string; name: string; contact_name: string | null; whatsapp: string | null; access_token: string; situacao: string | null; strategist_id: string | null };
