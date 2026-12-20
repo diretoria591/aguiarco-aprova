@@ -9,8 +9,9 @@ import { copyText, useUI } from '@/components/ui';
 import { firstName, fmtDate, monthLabel } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
 import { EDICAO_STATUS, type EdicaoPedido } from '@/lib/edicoes';
-import { apagarPedidoEdicao, pedirAlteracaoEdicao, pedirEdicao } from '@/app/dashboard/demandas/edicoes-actions';
+import { apagarPedidoEdicao, pedirAlteracaoEdicao, pedirEdicao, validarEdicao } from '@/app/dashboard/demandas/edicoes-actions';
 import { addDays } from '@/lib/alteracoes';
+import { useMe } from './me';
 
 export type Editora = { id: string; nome: string; token: string };
 
@@ -129,6 +130,14 @@ export function EdicoesPedidas({ editora, pedidos, today }: { editora: Editora; 
     router.refresh();
   }
 
+  const dona = !!useMe().owner && !useMe().viewingAs;
+  async function validar(p: EdicaoPedido) {
+    const r = await validarEdicao(p.id);
+    if (!r.ok) return toast(r.error, 'err');
+    toast(`Validado. Foi para a fila da ${nome}.`);
+    router.refresh();
+  }
+
   async function apagar(p: EdicaoPedido) {
     const ok = await confirm({ title: <>Apagar <b>este pedido</b>?</>, text: `${p.cliente} · ${p.titulo}`, okLabel: 'Apagar', danger: true });
     if (!ok) return;
@@ -149,7 +158,7 @@ export function EdicoesPedidas({ editora, pedidos, today }: { editora: Editora; 
       </div>
       <div className="chips" style={{ marginBottom: 10 }} role="group" aria-label="Status das edições">
         <button type="button" className={`chip-opt${!verEntregues ? ' on' : ''}`} onClick={() => setVerEntregues(false)}>
-          Na fila <span className="n">{n('pedido')}</span> · Editando <span className="n">{n('editando')}</span>
+          {n('validar') > 0 && <>Validar <span className="n">{n('validar')}</span> · </>}Na fila <span className="n">{n('pedido')}</span> · Editando <span className="n">{n('editando')}</span>
         </button>
         <button type="button" className={`chip-opt${verEntregues ? ' on' : ''}`} onClick={() => setVerEntregues(true)}>
           Entregues <span className="n">{entregues.length}</span>
@@ -182,7 +191,9 @@ export function EdicoesPedidas({ editora, pedidos, today }: { editora: Editora; 
                   </div>
                 )}
                 {p.briefing && <div className="small" style={{ marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={p.briefing} /></div>}
-                <EdicaoChat pedidoId={p.id} editora={editora.nome} />
+                {p.status === 'validar'
+                  ? <div className="small muted" style={{ marginTop: 6 }}>Pedido por {p.criado_por_nome}. A {nome} só recebe depois que a Kim validar.</div>
+                  : <EdicaoChat pedidoId={p.id} editora={editora.nome} />}
                 {alt === p.id && (
                   <div className="field" style={{ marginTop: 10, marginBottom: 0 }}>
                     <label htmlFor={`alt-${p.id}`}>O que precisa alterar</label>
@@ -202,6 +213,7 @@ export function EdicoesPedidas({ editora, pedidos, today }: { editora: Editora; 
                 <span className={`status ${late ? 'atraso' : st.cls}`}>{late ? 'Atrasada' : st.label}</span>
                 {p.status === 'entregue' && p.entrega_link && <a className="btn sm" href={p.entrega_link} target="_blank" rel="noreferrer"><Icon name="play" />Ver vídeo</a>}
                 {p.status === 'entregue' && alt !== p.id && <button className="btn sm line" onClick={() => { setAlt(p.id); setAltTexto(''); setAltPrazo(addDays(today, 1)); }}><Icon name="edit" />Pedir alteração</button>}
+                {p.status === 'validar' && dona && <button className="btn sm" onClick={() => validar(p)}><Icon name="check" />Validar e mandar para a {nome}</button>}
                 {p.status !== 'entregue' && <button className="btn line sm" aria-label="Apagar pedido" title="Apagar pedido" onClick={() => apagar(p)}><Icon name="trash" /></button>}
               </div>
             </div>

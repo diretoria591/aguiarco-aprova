@@ -11,7 +11,7 @@ export type EdicaoEntrega = {
 };
 /** Vídeos (e captações) que a editora entregou: para a Kim/João localizarem no quadro. */
 export type VideosEditora = { nome: string; itens: { id: string; cliente: string; video: string; link: string; tipo: string; entregue_em: string }[] };
-export type EdicaoStatus = 'pedido' | 'editando' | 'entregue';
+export type EdicaoStatus = 'validar' | 'pedido' | 'editando' | 'entregue';
 export type EdicaoPedido = {
   id: string; cliente: string; titulo: string; briefing: string; material_link: string;
   prazo: string | null; status: EdicaoStatus; entrega_link: string; criado_por_nome: string;
@@ -26,6 +26,7 @@ export type EdicaoPedido = {
 export type EdicoesData = { nome: string; valor: number; valor_captacao?: number | null; envio_direto?: string[]; clientes: string[]; entregas: EdicaoEntrega[]; pedidos?: EdicaoPedido[] };
 
 export const EDICAO_STATUS: Record<EdicaoStatus, { label: string; cls: string }> = {
+  validar: { label: 'Esperando a Kim validar', cls: 'pendente' },
   pedido: { label: 'Na fila', cls: 'pendente' },
   editando: { label: 'Editando', cls: 'ajustes' },
   entregue: { label: 'Entregue', cls: 'aprovado' },

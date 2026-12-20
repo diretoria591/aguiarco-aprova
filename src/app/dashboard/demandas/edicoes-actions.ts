@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { currentViewer } from '@/lib/auth';
+import { todayYMD } from '@/lib/format';
 
 type Result = { ok: true } | { ok: false; error: string };
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
@@ -25,12 +26,43 @@ export async function pedirEdicao(input: { editoraId: string; cliente: string; c
   if (!YMD.test(input.prazo ?? '')) return { ok: false, error: 'Escolha o prazo de entrega.' };
   try {
     const supabase = await createClient();
-    const { error } = await supabase.from('editora_pedidos').insert({
-      editora_id: input.editoraId, cliente, client_id: input.clientId || null, titulo: input.titulo.trim().slice(0, 200), briefing: (input.briefing ?? '').trim().slice(0, 4000),
-      material_link: material, prazo: input.prazo, criado_por: v.real.id, criado_por_nome: v.real.name,
-    });
+    // só o que a Kim pede vai direto: o resto (João, Renata) espera a Kim validar antes de chegar na editora
+    const validar = !v.real.owner;
+    const titulo = input.titulo.trim().slice(0, 200);
+    const { data: ped, error } = await supabase.from('editora_pedidos').insert({
+      editora_id: input.editoraId, cliente, client_id: input.clientId || null, titulo, briefing: (input.briefing ?? '').trim().slice(0, 4000),
+      material_link: material, prazo: input.prazo, criado_por: v.real.id, criado_por_nome: v.real.name, ...(validar ? { status: 'validar' } : {}),
+    }).select('id').single();
     if (error) throw error;
+    if (validar) {
+      const { data: dona } = await supabase.from('profiles').select('id, name').eq('owner', true).limit(1).maybeSingle();
+      if (dona) await supabase.from('tarefas').insert({
+        profile_id: dona.id, assignee_name: dona.name, titulo: `Validar edição · ${cliente} · ${titulo}`.slice(0, 200),
+        descricao: `${v.real.name} pediu esta edição. Ela só vai para a editora depois que você validar.\n\nPrazo pedido: ${input.prazo.split('-').reverse().join('/')}${material ? `\nMaterial: ${material}` : ''}${input.briefing?.trim() ? `\n\n${input.briefing.trim().slice(0, 3000)}` : ''}`,
+        due_date: todayYMD(), status: 'fazendo', origem: 'manual', client_id: input.clientId || null,
+        created_by: v.real.id, created_by_name: v.real.name, acao: 'validar_edicao', link: material || null, editora_pedido_id: ped.id,
+      });
+    }
     revalidatePath('/dashboard/demandas');
+    revalidatePath('/dashboard', 'layout');
+    return { ok: true };
+  } catch (e) { return fail(e); }
+}
+
+/** A Kim validou: o pedido vai para a fila da editora (e a tarefa "Validar edição" conclui). */
+export async function validarEdicao(id: string): Promise<Result> {
+  const v = await currentViewer();
+  if (!v) return { ok: false, error: 'Faça login de novo.' };
+  if (!v.real.owner) return { ok: false, error: 'Só a Kim valida os pedidos de edição.' };
+  try {
+    const supabase = await createClient();
+    const now = new Date().toISOString();
+    const { data, error } = await supabase.from('editora_pedidos').update({ status: 'pedido', updated_at: now }).eq('id', String(id)).eq('status', 'validar').select('id');
+    if (error) throw error;
+    if (!data?.length) return { ok: false, error: 'Este pedido já foi validado.' };
+    await supabase.from('tarefas').update({ status: 'concluido', delivered_at: now, updated_at: now }).eq('editora_pedido_id', id).eq('acao', 'validar_edicao').eq('status', 'fazendo');
+    revalidatePath('/dashboard/demandas');
+    revalidatePath('/dashboard', 'layout');
     return { ok: true };
   } catch (e) { return fail(e); }
 }
@@ -45,6 +77,7 @@ export async function apagarPedidoEdicao(id: string): Promise<Result> {
     const { data, error } = await supabase.from('editora_pedidos').delete().eq('id', id).neq('status', 'entregue').select('id');
     if (error) throw error;
     if (!data?.length) return { ok: false, error: 'Este pedido já foi entregue e não pode ser apagado.' };
+    await supabase.from('tarefas').update({ status: 'cancelado', updated_at: new Date().toISOString() }).eq('editora_pedido_id', id).eq('acao', 'validar_edicao').eq('status', 'fazendo');
     revalidatePath('/dashboard/demandas');
     return { ok: true };
   } catch (e) { return fail(e); }

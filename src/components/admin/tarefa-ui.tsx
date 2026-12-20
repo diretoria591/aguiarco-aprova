@@ -16,7 +16,7 @@ import { safePath, uploadFile } from '@/lib/upload';
 import { diasUteis } from '@/lib/rotinas';
 import { MAX_UPLOAD_MB } from '@/lib/constants';
 import { PedirEdicao, type Editora } from '@/components/admin/edicoes-ui';
-import { pedirAlteracaoEdicao } from '@/app/dashboard/demandas/edicoes-actions';
+import { pedirAlteracaoEdicao, validarEdicao } from '@/app/dashboard/demandas/edicoes-actions';
 import { EnviarDesign } from '@/components/admin/design-ui';
 import { UploadForm } from '@/components/admin/upload-form';
 import type { Designer } from '@/lib/design';
@@ -132,6 +132,19 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
             <button className="btn sm" onClick={() => setPedir('brenda')}><Icon name="pen" />Pedir edição para {brenda ? brenda.nickname || brenda.name : 'a designer'}</button>
           </div>
         )}
+        {t.acao === 'validar_edicao' && t.status === 'fazendo' && t.editora_pedido_id && (
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn sm" disabled={busy} onClick={async () => {
+              setBusy(true);
+              const r = await validarEdicao(t.editora_pedido_id!);
+              setBusy(false);
+              if (!r.ok) return toast(r.error, 'err');
+              toast('Validado. Foi para a fila da editora.');
+              router.refresh();
+            }}><Icon name="check" />Validar e mandar para a editora</button>
+            <a className="btn sm line" href={`/dashboard/demandas?aba=pedi&conversa=edicao:${t.editora_pedido_id}`}>Ver o pedido (editar ou apagar)</a>
+          </div>
+        )}
         {t.acao === 'enviar_cliente' && <EnviarCliente t={t} ctx={ctx} today={today} temCliente={!!clienteFull} onEnviar={() => setEnviar(true)} />}
         {t.acao === 'legenda_capa' && (t.status === 'concluido'
           ? <div className="alt-ask small">Legenda e capa já entregues. O envio para o cliente aprovar fica na demanda <b>“Enviar para o cliente aprovar”</b> de {t.created_by_name.split(' ')[0] || 'quem pediu'}.</div>
@@ -153,7 +166,7 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
               <button className="btn sm ghost" disabled={busy} onClick={() => setVolta(null)}>Cancelar</button>
             </div>
           </div>
-        )) : t.status === 'concluido' ? null : t.acao === 'legenda_capa' || t.acao === 'enviar_cliente' ? null : entrega !== null ? (
+        )) : t.status === 'concluido' ? null : t.acao === 'legenda_capa' || t.acao === 'enviar_cliente' || t.acao === 'validar_edicao' ? null : entrega !== null ? (
           <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
             <label className="small" htmlFor={`doc-${t.id}`}><b>Link do documento</b> com os conteúdos e as legendas <span className="muted">(opcional)</span></label>
             <input id={`doc-${t.id}`} className="input" type="url" inputMode="url" value={entrega} autoFocus onChange={(e) => setEntrega(e.target.value)} placeholder="https://docs.google.com/…" />
