@@ -17,6 +17,11 @@ const API = () => `https://graph.facebook.com/${process.env.WHATSAPP_API_VERSION
 export function whatsappLigado() {
   return !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID && (process.env.WHATSAPP_ATIVO === '1' || process.env.WHATSAPP_TESTE_PARA));
 }
+/**
+ * Mensagens para clientes (conteúdo para aprovar, lembrete, confirmação de reunião): desligadas até a Kim
+ * conversar com os clientes (jan/2027). Para ligar: WHATSAPP_CLIENTES=1 na Vercel. Até lá, só avisos internos.
+ */
+export const whatsappClientes = () => process.env.WHATSAPP_CLIENTES === '1';
 const modoTeste = () => (process.env.WHATSAPP_TESTE_PARA ?? '').trim();
 
 /** Número no formato da API (só dígitos, com 55). "(11) 94665-9589" → "5511946659589". null se não parece telefone. */

@@ -5,7 +5,7 @@ import { firstName, nowHM, todayYMD } from './format';
 import { diaSemana } from './rotinas';
 import { loadEquipeAbertas } from './demandas-server';
 import { quemAgenda, toAgendadores } from './agenda-divisao';
-import { enviarGuardado, enviarWhatsapp, whatsappLigado } from './whatsapp';
+import { enviarGuardado, enviarWhatsapp, whatsappClientes, whatsappLigado } from './whatsapp';
 import { trabalhaNoDia, uteisAntes } from './radar-penalidade';
 import { RADAR_DESDE } from './ranking';
 import { AUTO, type Projeto } from './projetos';
@@ -61,8 +61,9 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   // cada aviso respeita o horário de trabalho e o fuso de quem recebe (expediente.ts); aqui só o recorte grosso
   await run('adiados', () => enviarAdiados(admin, eq));
   if (util && hm >= '06:00') await run('atrasos', () => atrasosGraves(admin, hoje, eq, dow === 1));
-  if (hm >= '04:00' && hm < '19:00') await run('aprovar', () => conteudoParaAprovar(admin));
-  if (hm >= '04:00' && hm < '19:00') await run('lembrete', () => lembretesAprovacao(admin, hoje, eq));
+  // clientes: só depois da conversa com eles (WHATSAPP_CLIENTES=1)
+  if (whatsappClientes() && hm >= '04:00' && hm < '19:00') await run('aprovar', () => conteudoParaAprovar(admin));
+  if (whatsappClientes() && hm >= '04:00' && hm < '19:00') await run('lembrete', () => lembretesAprovacao(admin, hoje, eq));
   if (hm >= '08:00') await run('agendar', () => naoAgendados(admin, hoje, eq));
   if (hm >= '08:00' && hoje.slice(0, 7) >= RADAR_DESDE) await run('radar', () => radarParado(admin, hoje, eq));
   if (util && hm >= '08:00') await run('alteracoes', () => alteracoesDoDia(admin, hoje, eq));

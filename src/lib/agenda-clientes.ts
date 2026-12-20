@@ -4,7 +4,7 @@ import { lerIcs, tipoDoTitulo } from './agenda-ics';
 import { acharCliente } from './reunioes';
 import { firstName, todayYMD } from './format';
 import { addDays } from './alteracoes';
-import { enviarTextoRaw, enviarWhatsapp, numeroWa, whatsappLigado } from './whatsapp';
+import { enviarTextoRaw, enviarWhatsapp, numeroWa, whatsappClientes, whatsappLigado } from './whatsapp';
 import { chegouHora, horaDoCliente, noExpediente } from './expediente';
 
 /*
@@ -134,7 +134,7 @@ export async function dispararAgenda(admin: SupabaseClient) {
     const horas = (new Date(ev.inicio).getTime() - agora) / 3600e3;
 
     // 3 dias antes (ou assim que entrar na agenda, se marcado em cima da hora): confirmação do cliente
-    if (c && ev.confirmacao === 'pendente' && !ev.pedido_em && dia <= addDays(hoje, 3) && horas >= 20 && horaDoCliente(c.whatsapp)) {
+    if (whatsappClientes() && c && ev.confirmacao === 'pendente' && !ev.pedido_em && dia <= addDays(hoje, 3) && horas >= 20 && horaDoCliente(c.whatsapp)) {
       if (!c.whatsapp) out.push(`agenda: ${c.name} sem WhatsApp`);
       else {
         const r = await enviarWhatsapp(admin, {
@@ -155,7 +155,7 @@ export async function dispararAgenda(admin: SupabaseClient) {
     if (dia === addDays(hoje, 1)) {
       const emails = new Set(ev.convidados.map((e) => e.toLowerCase()));
       const time = eq.ps.filter((p) => (p.email && emails.has(p.email.trim().toLowerCase())) || p.id === c?.strategist_id);
-      const status = ev.confirmacao === 'confirmado' ? 'o cliente confirmou' : ev.confirmacao === 'remarcar' ? 'o cliente pediu para remarcar' : 'o cliente ainda não confirmou';
+      const status = ev.confirmacao === 'confirmado' ? 'o cliente confirmou' : ev.confirmacao === 'remarcar' ? 'o cliente pediu para remarcar' : whatsappClientes() ? 'o cliente ainda não confirmou' : 'confirme com o cliente pelo WhatsApp da agência';
       for (const p of time) {
         if (!p.whatsapp) { out.push(`agenda: ${p.name} sem WhatsApp`); continue; }
         if (!chegouHora(p, '10:00')) continue;
