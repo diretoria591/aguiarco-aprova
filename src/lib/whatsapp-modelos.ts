@@ -23,11 +23,6 @@ export const MODELOS = {
     texto: 'Oi, {{1}}! O aviso do radar "{{2}}" ainda está aberto. Se você não resolver (ou marcar "tô ciente") até o fim do dia, perde 5 pontos no ranking. Abra no Aprova: {{3}}\n\nAviso automático do Aprova.',
     exemplo: ['Duda', 'Conferir os destaques da VN Concept', 'https://aguiarco-aprova.vercel.app/dashboard'],
   },
-  radar_dona: {
-    nome: 'aprova_radar_sem_resolver',
-    texto: 'Oi, {{1}}! O aviso do radar de {{2}} ainda não foi resolvido: {{3}}. Já foi marcado como "tô ciente" {{4}} vezes. Veja no Aprova: {{5}}\n\nAviso automático do Aprova.',
-    exemplo: ['Kim', 'Duda', 'Conferir os destaques da VN Concept', '2', 'https://aguiarco-aprova.vercel.app/dashboard/radar'],
-  },
   nao_agendado: {
     nome: 'aprova_post_nao_agendado',
     texto: 'Oi, {{1}}! Posts aprovados para hoje que ainda não foram agendados: {{2}}. Fila de agendamento: {{3}}\n\nAviso automático do Aprova.',
@@ -36,12 +31,12 @@ export const MODELOS = {
   atrasos: {
     nome: 'aprova_atrasos',
     texto: 'Oi, {{1}}! Demandas atrasadas há 2 dias úteis ou mais: {{2}}. Veja no Aprova: {{3}}\n\nAviso automático do Aprova.',
-    exemplo: ['Kim', '3 (Duda 2 · Brenda 1). Mais antiga: Carrossel de dezembro · Neu Professional, prazo 15/12', 'https://aguiarco-aprova.vercel.app/dashboard/demandas'],
+    exemplo: ['João', '3 (Duda 2 · Brenda 1). Mais antiga: Carrossel de dezembro · Neu Professional, prazo 15/12', 'https://aguiarco-aprova.vercel.app/dashboard/demandas'],
   },
   resumo_semana: {
     nome: 'aprova_resumo_semana',
     texto: 'Bom dia, {{1}}! Resumo da semana no Aprova: {{2}}. Painel: {{3}}\n\nAviso automático do Aprova.',
-    exemplo: ['Kim', 'Atrasadas: 3 · Abertas por pessoa: Duda 12, Carol 9 · Clientes sem aprovar há 3 dias ou mais: Mega Hair · Contratos vencendo em 30 dias: JAH', 'https://aguiarco-aprova.vercel.app/dashboard'],
+    exemplo: ['João', 'Atrasadas: 3 · Abertas por pessoa: Duda 12, Carol 9 · Clientes sem aprovar há 3 dias ou mais: Mega Hair · Contratos vencendo em 30 dias: JAH', 'https://aguiarco-aprova.vercel.app/dashboard'],
   },
   cliente_aprovar: {
     nome: 'aprova_conteudo_para_aprovar',
@@ -52,11 +47,6 @@ export const MODELOS = {
     nome: 'aprova_lembrete_aprovacao',
     texto: 'Oi, {{1}}! Passando para lembrar que {{2}} esperando a sua aprovação. Para não atrasar as publicações, é só abrir: {{3}}\n\nObrigada! Equipe Aguiar&Co',
     exemplo: ['Valéria', '4 conteúdos estão', 'https://aguiarco-aprova.vercel.app/aprovar/abc123'],
-  },
-  cliente_parado: {
-    nome: 'aprova_cliente_sem_aprovar',
-    texto: 'Oi, {{1}}! {{2}} recebeu 2 lembretes e ainda não aprovou {{3}}. Talvez valha um contato direto. Veja no Aprova: {{4}}\n\nAviso automático do Aprova.',
-    exemplo: ['Kim', 'Mega Hair', '5 conteúdos', 'https://aguiarco-aprova.vercel.app/dashboard/clientes/abc'],
   },
   resposta: {
     nome: 'aprova_resposta_recebida',

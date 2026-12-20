@@ -13,8 +13,8 @@ import { RADAR_DESDE } from './ranking';
  * Disparos do WhatsApp do Aprova (rodam junto da rotina de 10 em 10 minutos, /api/projetos/sync).
  * Política: poucas mensagens, só o que é importante. Cada disparo tem horário e uma chave única por dia,
  * então nunca sai repetido. Sem número cadastrado, a pessoa simplesmente não recebe.
- *  - 9h (dias úteis): atrasos graves para a Kim · segunda: resumo da semana para a Kim
- *  - 10h (dias úteis): lembrete de aprovação para o cliente (2 dias sem aprovar, no máximo 2 lembretes) e aviso à Kim depois
+ *  - 9h (dias úteis): atrasos graves para o João e a Kim · segunda: resumo da semana para os dois
+ *  - 10h (dias úteis): lembrete de aprovação para o cliente (2 dias sem aprovar, no máximo 2 lembretes)
  *  - 9h–19h (dias úteis): conteúdo novo para aprovar (um aviso por lote, 45 min depois do último envio)
  *  - 15h (todo dia): post aprovado para hoje e ainda não agendado → quem agenda · radar aberto (a partir de jan/2027):
  *    "resolva até o fim do dia ou perde 5 pontos" (o desconto em si: radar-penalidade.ts)
@@ -22,7 +22,9 @@ import { RADAR_DESDE } from './ranking';
  * Demanda urgente sai na hora (team-mail.ts → avisarUrgente).
  */
 
-type Pessoa = { id: string; name: string; nickname: string | null; whatsapp: string | null; owner: boolean | null; delivery_days?: number[] | null };
+type Pessoa = { id: string; name: string; nickname: string | null; whatsapp: string | null; owner: boolean | null; email?: string | null; delivery_days?: number[] | null };
+/** Supervisão (João): recebe os atrasos graves e o resumo da semana. */
+const SUPERVISAO = () => (process.env.SUPERVISAO_EMAIL || 'supervisao@aguiareco.com.br').trim().toLowerCase();
 const nome = (p: { name: string; nickname?: string | null }) => firstName(p.nickname || p.name);
 const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
 const dm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
@@ -34,9 +36,11 @@ function site() {
 }
 
 async function equipe(admin: SupabaseClient) {
-  const { data } = await admin.from('profiles').select('id, name, nickname, whatsapp, owner, delivery_days');
+  const { data } = await admin.from('profiles').select('id, name, nickname, whatsapp, owner, email, delivery_days');
   const ps = (data ?? []) as Pessoa[];
-  return { ps, porId: new Map(ps.map((p) => [p.id, p])), dona: ps.find((p) => p.owner) ?? null };
+  return { ps, porId: new Map(ps.map((p) => [p.id, p])), // atrasos e resumo da semana: João (supervisão) e Kim
+    acompanham: [ps.find((p) => (p.email ?? '').trim().toLowerCase() === SUPERVISAO()), ps.find((p) => p.owner)]
+      .filter((p, i, a): p is Pessoa => !!p?.whatsapp && a.findIndex((x) => x?.id === p.id) === i) };
 }
 
 export async function dispararWhatsapp(admin: SupabaseClient) {
@@ -58,10 +62,9 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
 
 type Eq = Awaited<ReturnType<typeof equipe>>;
 
-/* ---------- Kim: atrasos graves (todo dia útil) e resumo da semana (segunda) ---------- */
+/* ---------- João (supervisão) e Kim: atrasos graves (todo dia útil) e resumo da semana (segunda) ---------- */
 async function atrasosGraves(admin: SupabaseClient, hoje: string, eq: Eq, segunda: boolean) {
-  const dona = eq.dona;
-  if (!dona?.whatsapp) return ['atrasos: Kim sem WhatsApp'];
+  if (!eq.acompanham.length) return ['atrasos: João e Kim sem WhatsApp'];
   const { rows } = await loadEquipeAbertas(admin, hoje);
   const abertas = rows.filter((r) => r.estado === 'aberta');
   const limite = uteisAntes(hoje, 2);
@@ -74,9 +77,10 @@ async function atrasosGraves(admin: SupabaseClient, hoje: string, eq: Eq, segund
   };
   if (graves.length) {
     const g = graves[0];
-    out.push(await enviarWhatsapp(admin, {
-      chave: `atrasos:${hoje}`, tipo: 'atrasos', modelo: 'atrasos', para: dona.whatsapp, profileId: dona.id,
-      params: [nome(dona), `${graves.length} (${porPessoa(graves).join(' · ')}). Mais antiga: ${g.title}${g.cliente && !g.title.includes(g.cliente) ? ` · ${g.cliente}` : ''}, prazo ${dm(g.due!)}`, `${site()}/dashboard/demandas`],
+    const txt = `${graves.length} (${porPessoa(graves).join(' · ')}). Mais antiga: ${g.title}${g.cliente && !g.title.includes(g.cliente) ? ` · ${g.cliente}` : ''}, prazo ${dm(g.due!)}`;
+    for (const d of eq.acompanham) out.push(await enviarWhatsapp(admin, {
+      chave: `atrasos:${d.id}:${hoje}`, tipo: 'atrasos', modelo: 'atrasos', para: d.whatsapp, profileId: d.id,
+      params: [nome(d), txt, `${site()}/dashboard/demandas`],
     }));
   }
   if (segunda) {
@@ -92,9 +96,9 @@ async function atrasosGraves(admin: SupabaseClient, hoje: string, eq: Eq, segund
       `Clientes sem aprovar há 3 dias ou mais: ${parados.slice(0, 8).join(', ') || 'nenhum'}`,
       `Contratos vencendo em 30 dias: ${vencendo.join(', ') || 'nenhum'}`,
     ];
-    out.push(await enviarWhatsapp(admin, {
-      chave: `semana:${hoje}`, tipo: 'resumo_semana', modelo: 'resumo_semana', para: dona.whatsapp, profileId: dona.id,
-      params: [nome(dona), partes.join(' · '), `${site()}/dashboard`],
+    for (const d of eq.acompanham) out.push(await enviarWhatsapp(admin, {
+      chave: `semana:${d.id}:${hoje}`, tipo: 'resumo_semana', modelo: 'resumo_semana', para: d.whatsapp, profileId: d.id,
+      params: [nome(d), partes.join(' · '), `${site()}/dashboard`],
     }));
   }
   return out;
@@ -140,7 +144,7 @@ async function conteudoParaAprovar(admin: SupabaseClient) {
   return out;
 }
 
-/* ---------- Cliente: lembrete de aprovação (2 dias, no máximo 2) e aviso à Kim ---------- */
+/* ---------- Cliente: lembrete de aprovação (2 dias, no máximo 2) ---------- */
 async function lembretesAprovacao(admin: SupabaseClient, hoje: string, eq: Eq) {
   const doisDias = new Date(Date.now() - 2 * 86400e3 + 30 * 60e3).toISOString();
   const { data } = await admin.from('posts').select(`id, client_id, sent_at, clients!inner(${CLI})`)
@@ -159,17 +163,11 @@ async function lembretesAprovacao(admin: SupabaseClient, hoje: string, eq: Eq) {
     const iLote = avisos.findIndex((a) => a.tipo === 'cliente_aprovar');
     const lembretes = iLote < 0 ? avisos.length : iLote;
     const qtd = n === 1 ? '1 conteúdo está' : `${n} conteúdos estão`;
+    // no máximo 2 lembretes por lote; depois disso o cliente não é mais cobrado pelo WhatsApp
     if (lembretes < 2) {
       out.push(await enviarWhatsapp(admin, {
         chave: `lembrete:${c.id}:${hoje}`, tipo: 'cliente_lembrete', modelo: 'cliente_lembrete', para: c.whatsapp, clientId: c.id,
         params: [saudacao(c), qtd, linkAprovar(c)],
-      }));
-    } else if (eq.dona?.whatsapp) {
-      // já foram 2 lembretes: avisa a Kim uma vez (por lote) e para de cobrar o cliente
-      out.push(await enviarWhatsapp(admin, {
-        chave: `parado:${c.id}:${avisos[iLote < 0 ? avisos.length - 1 : iLote].created_at}`, tipo: 'cliente_parado', modelo: 'cliente_parado',
-        para: eq.dona.whatsapp, profileId: eq.dona.id, clientId: c.id,
-        params: [nome(eq.dona), c.name, plural(n, 'conteúdo', 'conteúdos'), `${site()}/dashboard/clientes/${c.id}`],
       }));
     }
   }
@@ -214,7 +212,7 @@ async function alteracoesDoDia(admin: SupabaseClient, hoje: string, eq: Eq) {
   for (const r of (data ?? []) as unknown as { post_id: string; posts: { clients: C | C[] } | { clients: C | C[] }[] }[]) {
     const c = one(one(r.posts)?.clients);
     if (!c) continue;
-    const quem = c.strategist_id || eq.dona?.id;
+    const quem = c.strategist_id;
     if (!quem) continue;
     const m = porPessoa.get(quem) ?? new Map<string, Set<string>>();
     const s = m.get(c.name) ?? new Set<string>();
@@ -247,13 +245,6 @@ async function radarParado(admin: SupabaseClient, hoje: string, eq: Eq) {
       out.push(await enviarWhatsapp(admin, {
         chave: `radar:${r.id}:${hoje}`, tipo: 'radar_parado', modelo: 'radar_parado', para: p.whatsapp, profileId: p.id,
         params: [nome(p), r.titulo, `${site()}/dashboard`],
-      }));
-    }
-    const n = r.ciente_n ?? 0;
-    if (n >= 2 && eq.dona?.whatsapp && eq.dona.id !== p.id) {
-      out.push(await enviarWhatsapp(admin, {
-        chave: `radar-dona:${r.id}:${n}`, tipo: 'radar_dona', modelo: 'radar_dona', para: eq.dona.whatsapp, profileId: eq.dona.id,
-        params: [nome(eq.dona), nome(p), r.titulo, String(n), `${site()}/dashboard/radar`],
       }));
     }
   }
