@@ -62,10 +62,10 @@ export function lerIcs(texto: string): EventoIcs[] {
   return out;
 }
 
-/** Reunião ou captação, pelo começo do título. */
+/** Reunião mensal ou captação, pelo começo do título (outras reuniões da agenda, ex. "Reunião interna", ficam de fora). */
 export function tipoDoTitulo(t: string): 'reuniao' | 'captacao' | null {
   const s = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-  if (/^reuniao/.test(s)) return 'reuniao';
-  if (/^captacao/.test(s)) return 'captacao';
+  if (/^reuniao mensal\b/.test(s)) return 'reuniao';
+  if (/^captacao\b/.test(s)) return 'captacao';
   return null;
 }
