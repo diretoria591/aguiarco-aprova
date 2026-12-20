@@ -137,6 +137,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
     : path.startsWith('/dashboard/ranking') ? 'ranking'
     : path.startsWith('/dashboard/radar') ? 'radar'
     : path.startsWith('/dashboard/semana') ? 'semana'
+    : path.startsWith('/dashboard/agenda') && !path.startsWith('/dashboard/agendamento') ? 'agenda'
     : path.startsWith('/dashboard/boletos') ? 'boletos'
     : path.startsWith('/dashboard/rodadas') ? 'rodadas' : 'clientes';
   const allowed = new Set(me.sections ?? []);
@@ -207,6 +208,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   links.splice(1, 0, { key: 'ranking', href: '/dashboard/ranking', label: 'Ranking', extra: null, show: rankingNav });
   // sexta: relatório da semana para os clientes (Kim e João)
   links.splice(1, 0, { key: 'semana', href: '/dashboard/semana', label: 'Relatório da semana', extra: null, show: reviewer || !!me.owner });
+  // reuniões mensais e captações (agenda compartilhada do Google): Kim e João
+  links.splice(1, 0, { key: 'agenda', href: '/dashboard/agenda', label: 'Agenda dos clientes', extra: null, show: reviewer || !!me.owner });
   // boletos e guias para pagar: só a Kim, na visão dela
   links.splice(1, 0, { key: 'boletos', href: '/dashboard/boletos', label: 'Boletos', extra: badge(boletos?.abertos ?? 0), show: !!me.owner && !me.viewingAs });
   links.splice(1, 0, { key: 'reunioes', href: '/dashboard/reunioes', label: 'Reuniões', extra: badge(extra?.reunioes ?? 0), show: reunioesNav || reviewer || !!me.owner });

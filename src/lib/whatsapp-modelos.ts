@@ -65,6 +65,22 @@ export const MODELOS = {
     exemplo: ['Cintia', 'JAH Portugal', 'Relatório de sexta ao Rafael', 'hoje', 'https://aguiarco-aprova.vercel.app/dashboard/projetos/jah'],
     botoes: ['Tô fazendo', 'Feito'],
   },
+  agenda_confirmar: {
+    nome: 'aprova_confirmar_agenda',
+    texto: 'Oi, {{1}}! Passando para confirmar {{2}} com a Aguiar&Co: {{3}}, {{4}}.\n\nToque em um dos botões abaixo para confirmar ou pedir outro horário.',
+    exemplo: ['Ana', 'a reunião mensal', 'sexta, 15/01 às 14h (horário de Brasília)', 'online, https://meet.google.com/abc-defg-hij'],
+    botoes: ['Confirmo', 'Preciso remarcar'],
+  },
+  agenda_atencao: {
+    nome: 'aprova_agenda_atencao',
+    texto: 'Oi, {{1}}! Precisamos de atenção na agenda dos clientes. Evento: {{2}} de {{3}}, marcado para {{4}}. O que aconteceu: {{5}}. Veja todos os eventos e confirmações no Aprova: {{6}}\n\nAviso automático do Aprova, enviado só para quem marca as reuniões e captações.',
+    exemplo: ['Kim', 'a reunião mensal', 'Espaço Hi', 'sexta, 15/01 às 14h (horário de Brasília)', 'O cliente pediu para remarcar. Combine um novo horário e mude o evento na agenda compartilhada', 'https://aguiarco-aprova.vercel.app/dashboard/agenda'],
+  },
+  agenda_equipe: {
+    nome: 'aprova_agenda_equipe',
+    texto: 'Oi, {{1}}! Lembrete da agenda dos clientes: amanhã tem {{2}} com {{3}}, marcada para {{4}}. Onde vai ser: {{5}}. Confirmação do cliente: {{6}}.\n\nSe precisar de algo antes, fale com a Kim ou o João. Aviso automático do Aprova.',
+    exemplo: ['Carol', 'a captação', 'Espaço Hi', 'sexta, 15/01 às 14h (horário de Brasília)', 'Rua da Mooca, 100', 'o cliente confirmou'],
+  },
 } satisfies Record<string, Modelo>;
 
 export type ModeloKey = keyof typeof MODELOS;

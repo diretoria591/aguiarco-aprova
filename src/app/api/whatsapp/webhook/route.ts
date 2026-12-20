@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
 import { enviarTextoRaw, enviarWhatsapp, mesmoNumero, respostaAutomatica, whatsappLigado } from '@/lib/whatsapp';
 import { todayYMD } from '@/lib/format';
+import { respostaAgenda } from '@/lib/agenda-clientes';
 import { firstName } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -95,6 +96,8 @@ export async function POST(req: NextRequest) {
       await enviarTextoRaw(m.from, 'Pronto! Não aviso mais sobre esse e-mail. Se chegar mensagem nova nessa conversa, eu aviso de novo.').catch(() => undefined);
       continue;
     }
+    // confirmação de reunião mensal / captação (agenda dos clientes)
+    if (payload.startsWith('agenda:')) { await respostaAgenda(admin, payload, m.from); continue; }
     if (pessoa) continue; // alguém da equipe respondendo um aviso: não precisa encaminhar
 
     // resposta automática: este número não é atendido (uma vez por dia por pessoa, para não virar conversa de robô)
