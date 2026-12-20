@@ -59,6 +59,12 @@ export const MODELOS = {
     exemplo: ['Kim', 'Ana (jah.company)', 'JAH Portugal', '26 horas', 'Aprovação do vídeo de lançamento', 'https://aguiarco-aprova.vercel.app/dashboard/projetos/jah'],
     botoes: ['Estou ciente'],
   },
+  tarefa_projeto: {
+    nome: 'aprova_lembrete_tarefa',
+    texto: 'Oi, {{1}}! Lembrete do projeto {{2}}: {{3}}. Prazo: {{4}}. Me conte pelos botões abaixo como está, ou abra no Aprova: {{5}}\n\nAviso automático do Aprova. Ele se repete até a tarefa ser marcada como feita.',
+    exemplo: ['Cintia', 'JAH Portugal', 'Relatório de sexta ao Rafael', 'hoje', 'https://aguiarco-aprova.vercel.app/dashboard/projetos/jah'],
+    botoes: ['Tô fazendo', 'Feito'],
+  },
 } satisfies Record<string, Modelo>;
 
 export type ModeloKey = keyof typeof MODELOS;

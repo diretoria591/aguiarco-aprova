@@ -74,6 +74,20 @@ export async function POST(req: NextRequest) {
 
     // "Estou ciente" no aviso de e-mail sem resposta: dispensa a conversa no projeto e para de avisar
     const payload = m.type === 'button' ? m.button?.payload ?? '' : '';
+    // lembrete de tarefa de projeto: "Tô fazendo" → Em andamento · "Feito" → concluída (para de lembrar)
+    if (payload.startsWith('tarefa:') && pessoa) {
+      const [, acao, tarefaId] = payload.split(':');
+      const quem = pessoa.nickname || pessoa.name;
+      const feito = acao === 'feito';
+      const { data: t } = await admin.from('projeto_tarefas')
+        .update(feito ? { status: 'saiu', done_at: new Date().toISOString(), done_by: `${quem} (WhatsApp)`, updated_at: new Date().toISOString() } : { status: 'andamento', updated_at: new Date().toISOString() })
+        .eq('id', tarefaId).eq('owner_id', pessoa.id).in('status', ['a_fazer', 'andamento', 'travado']).select('title').maybeSingle();
+      const txt = !t ? 'Essa tarefa já estava concluída ou não é mais sua. Confira no Aprova.'
+        : feito ? `Boa! ✅ "${t.title}" marcada como feita. Não lembro mais dela.`
+        : `Combinado! "${t.title}" está como Em andamento. Amanhã eu lembro de novo, até você tocar em "Feito".`;
+      await enviarTextoRaw(m.from, txt).catch(() => undefined);
+      continue;
+    }
     if (payload.startsWith('ciente:') && pessoa) {
       const [, projetoId, threadId] = payload.split(':');
       await admin.from('projeto_emails').update({ dismissed_at: new Date().toISOString(), dismissed_by: `${pessoa.nickname || pessoa.name} (WhatsApp)` })

@@ -22,6 +22,8 @@ import { AUTO } from './projetos';
  *  - 17h (dias úteis): alterações pedidas hoje, em lote, para a estrategista
  *  - 9h–20h (todo dia): e-mail de projeto (ex.: JAH) sem resposta há mais de 24h → Kim, uma vez por dia por conversa,
  *    até alguém responder ou ela tocar em "Estou ciente" (webhook)
+ *  - 9h (dias de trabalho da pessoa): tarefas fixas dos projetos (ex.: as da Cintia no JAH) a partir do prazo, todo dia,
+ *    até ela tocar em "Feito"; "Tô fazendo" passa para Em andamento e o lembrete continua (webhook)
  * Demanda urgente sai na hora (team-mail.ts → avisarUrgente).
  */
 
@@ -61,6 +63,7 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   if (hm >= '15:00' && hm < '21:00' && hoje.slice(0, 7) >= RADAR_DESDE) await run('radar', () => radarParado(admin, hoje, eq));
   if (util && hm >= '17:00' && hm < '21:00') await run('alteracoes', () => alteracoesDoDia(admin, hoje, eq));
   if (hm >= '09:00' && hm < '20:00') await run('emails', () => emailsSemResposta(admin, hoje, eq));
+  if (hm >= '09:00' && hm < '19:00') await run('tarefas', () => tarefasDeProjeto(admin, hoje, eq));
   return out;
 }
 
@@ -279,6 +282,35 @@ async function emailsSemResposta(admin: SupabaseClient, hoje: string, eq: Eq) {
       params: [nome(dona), de, pj?.name ?? 'projeto', quanto, e.subject?.trim() || '(sem assunto)', `${site()}/dashboard/projetos/${pj?.slug ?? ''}`],
       payloads: [`ciente:${e.projeto_id}:${e.thread_id}`],
     }));
+  }
+  return out;
+}
+
+/* ---------- Tarefas dos projetos (rotinas do mês/semana): lembrete diário até marcar "Feito" ---------- */
+/** No máximo tantos lembretes por pessoa por dia (os de prazo mais antigo primeiro), para não virar spam. */
+const MAX_TAREFAS_DIA = 3;
+async function tarefasDeProjeto(admin: SupabaseClient, hoje: string, eq: Eq) {
+  const desde = addDays(hoje, -21);
+  const { data } = await admin.from('projeto_tarefas').select('id, title, due_date, status, owner_id, projetos(name, slug)')
+    .eq('kind', 'rotina').in('status', ['a_fazer', 'andamento', 'travado']).not('owner_id', 'is', null)
+    .gte('due_date', desde).lte('due_date', hoje).order('due_date');
+  type T = { id: string; title: string; due_date: string; status: string; owner_id: string; projetos: { name: string; slug: string } | { name: string; slug: string }[] | null };
+  const porPessoa = new Map<string, T[]>();
+  for (const t of (data ?? []) as T[]) porPessoa.set(t.owner_id, [...(porPessoa.get(t.owner_id) ?? []), t]);
+  const out: string[] = [];
+  for (const [id, ts] of porPessoa) {
+    const p = eq.porId.get(id);
+    if (!p?.whatsapp) { out.push(`tarefas: ${p?.name ?? id} sem WhatsApp`); continue; }
+    if (!trabalhaNoDia(p.delivery_days, hoje)) continue;
+    for (const t of ts.slice(0, MAX_TAREFAS_DIA)) {
+      const pj = one(t.projetos);
+      const prazo = t.due_date === hoje ? 'hoje' : `${dm(t.due_date)} (atrasada)`;
+      out.push(await enviarWhatsapp(admin, {
+        chave: `tarefa:${t.id}:${hoje}`, tipo: 'tarefa_projeto', modelo: 'tarefa_projeto', para: p.whatsapp, profileId: id,
+        params: [nome(p), pj?.name ?? 'projeto', t.title, prazo, `${site()}/dashboard/projetos/${pj?.slug ?? ''}`],
+        payloads: [`tarefa:fazendo:${t.id}`, `tarefa:feito:${t.id}`],
+      }));
+    }
   }
   return out;
 }
