@@ -170,6 +170,7 @@ function DeliveryRow({ u }: { u: Profile }) {
   const [job, setJob] = useState(u.job ?? '');
   const [hours, setHours] = useState(u.delivery_hours ?? '');
   const [max, setMax] = useState(u.max_por_dia ? String(u.max_por_dia) : '');
+  const [wa, setWa] = useState(u.whatsapp ?? '');
   function saveMax() {
     const n = Math.round(Number(max));
     const v = max.trim() && n >= 1 ? Math.min(n, 50) : null;
@@ -204,6 +205,9 @@ function DeliveryRow({ u }: { u: Profile }) {
         onClick={() => save({ does_scheduling: !u.does_scheduling }, u.does_scheduling ? 'Saiu da lista de quem agenda' : 'Agenda: recebe em Demandas o que agendar e aparece no Pedido de agendamento')}>
         {u.does_scheduling ? 'Agenda ✓' : 'Agenda'}
       </button>
+      <input className="input sm" aria-label="WhatsApp" inputMode="tel" placeholder="WhatsApp (avisos importantes)" title="Número para os avisos importantes do Aprova: demanda urgente, alterações do dia, radar parado, post não agendado"
+        style={{ width: 210 }} value={wa} onChange={(e) => setWa(e.target.value)}
+        onBlur={() => wa.trim() !== (u.whatsapp ?? '') && save({ whatsapp: wa.trim() || null }, wa.trim() ? 'WhatsApp salvo' : 'WhatsApp removido')} />
       {(u.does_changes || u.does_design || u.writes_roteiros) && (
         <>
           <span className="small muted">Entrega:</span>

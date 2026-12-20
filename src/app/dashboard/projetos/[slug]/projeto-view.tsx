@@ -10,7 +10,7 @@ import { useMe } from '@/components/admin/me';
 import { NovaTarefa, Section, TarefaCard, TarefaDetalhe, nomeDe, type Pessoa } from '@/components/projetos/tarefa';
 import { ProjetoTutorial } from '@/components/projetos/tutorial';
 import {
-  addDaysYmd, dia, gmailCompose, gmailSearch, hourIn, isLate, mondayOf, quando, weekdayOf, ymdIn,
+  AUTO, addDaysYmd, dia, gmailCompose, gmailSearch, hourIn, isLate, mondayOf, quando, weekdayOf, ymdIn,
   type ProjEmail, type Projeto, type Tarefa,
 } from '@/lib/projetos';
 import type { GmailStatus } from '@/lib/projetos-server';
@@ -126,7 +126,6 @@ function GmailBanner({ msg }: { msg: string | null }) {
 }
 
 /** Remetentes automáticos (assinatura digital, avisos, no-reply): não pedem resposta. */
-const AUTO = /(no-?reply|nao-?responda|notifica|mailer-daemon|d4sign|docusign|calendar-notification)/i;
 /** Conversa parada há mais que isso sai de "Precisa de resposta" (continua na lista de e-mails). */
 const MAX_DIAS = 14;
 

@@ -11,6 +11,9 @@ import { completarPosts } from '@/lib/completar-posts';
 import { fecharRanking } from '@/lib/ranking-server';
 import { gerarReprovados } from '@/lib/reprovados-server';
 import { enviarResumos, lembrarMensagens } from '@/lib/resumo-server';
+import { dispararWhatsapp } from '@/lib/whatsapp-disparos';
+import { dispararAgenda, sincronizarAgenda } from '@/lib/agenda-clientes';
+import { penalizarRadar } from '@/lib/radar-penalidade';
 
 export const dynamic = 'force-dynamic';
 // os sazonais leem a pasta do Drive inteira (algumas centenas de subpastas)
@@ -43,7 +46,13 @@ export async function POST(req: NextRequest) {
   // resumo do dia (um e-mail por pessoa, no começo do expediente) e lembrete de mensagem sem resposta há 2h
   const resumos = await enviarResumos(admin).catch((e) => String(e));
   const mensagens = await lembrarMensagens(admin).catch((e) => String(e));
-  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens });
+  // ranking: aviso do radar parado no dia útil anterior → −5 pontos (a partir de jan/2027)
+  const radar = await penalizarRadar(admin).catch((e) => String(e));
+  // WhatsApp do Aprova: só os avisos importantes, cada um no seu horário (ver whatsapp-disparos)
+  // agenda dos clientes (agenda compartilhada do Google): lê e manda confirmação / lembretes
+  const agenda = await sincronizarAgenda(admin).catch((e) => String(e));
+  const whatsapp = [...[await dispararWhatsapp(admin).catch((e) => String(e))].flat(), ...(await dispararAgenda(admin).catch((e) => [`agenda: erro ${String(e)}`]))];
+  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp, radar, agenda });
   const [result, reunioes, boletos] = await Promise.all([syncAll(admin), syncReunioes(admin).catch((e) => String(e)), syncBoletos(admin).catch((e) => String(e))]);
-  return NextResponse.json({ result, reunioes, boletos, automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens });
+  return NextResponse.json({ result, reunioes, boletos, automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp, radar, agenda });
 }

@@ -2,6 +2,7 @@
  * Ranking do mês: só pontua o que foi ENTREGUE e CONCLUÍDO (a Kim ou o João conferiram e marcaram como concluída).
  * - Entregue antes do prazo: +15. No dia do prazo: +10. Atrasada: −5.
  * - Não voltou para ajuste (sem retrabalho): +5 a mais.
+ * - Radar parado (a partir de jan/2027): −5 por dia útil em que o aviso ficou à mostra sem ninguém marcar nada.
  * O total do mês não fica abaixo de zero.
  * O que está aberto (no prazo ou atrasado) e o que foi entregue mas ainda espera conferir não aparece e não pontua.
  * Demanda que a pessoa recebeu no dia do prazo ou depois (passada por alguém, já atrasada) tem prazo até o próximo dia de entrega dela.
@@ -14,9 +15,11 @@ export const MIN_ENTREGAS = 5;
 /** Depois de "Já vi", o aviso volta depois desses dias (ou na hora, se alguém passar). */
 export const AVISO_DIAS = 3;
 /** Pontos de cada entrega concluída. */
-export const PONTOS = { antes: 15, noDia: 10, atrasada: -5, semRetrabalho: 5 } as const;
+export const PONTOS = { antes: 15, noDia: 10, atrasada: -5, semRetrabalho: 5, radar: -5 } as const;
+/** O desconto do radar vale a partir deste mês. */
+export const RADAR_DESDE = '2027-01';
 
-export type RankItem = { id: string; profile_id: string; titulo: string; due: string; entregue: string | null; retrabalho: boolean; /** prazo que vale para ela, quando recebeu já no prazo ou atrasada */ prazo?: string; /** entregue, mas ainda falta conferir e marcar como concluída: não conta */ conferir?: boolean };
+export type RankItem = { id: string; profile_id: string; titulo: string; due: string; entregue: string | null; retrabalho: boolean; /** prazo que vale para ela, quando recebeu já no prazo ou atrasada */ prazo?: string; /** entregue, mas ainda falta conferir e marcar como concluída: não conta */ conferir?: boolean; /** desconto do radar parado (não é entrega) */ radar?: boolean };
 export type RankPessoa = { id: string; nome: string; dias: number[]; foto?: string | null; max?: number | null };
 export type RankLinha = {
   id: string; nome: string; foto?: string | null;
@@ -30,6 +33,8 @@ export type RankLinha = {
   atrasadas: number;
   /** concluídas que não voltaram para ajuste */
   semRetrabalho: number;
+  /** dias de radar parado (−5 cada) */
+  radar: number;
   posicao: number; elegivel: boolean;
 };
 
@@ -42,7 +47,7 @@ export const fimDoMes = (mes: string) => `${mes}-${String(new Date(Date.UTC(Numb
 /** Só o que já pontua: entregue (até o último dia do mês) e concluído, com prazo no mês. */
 const pontuam = (itens: RankItem[], id: string, mes: string) => {
   const fim = fimDoMes(mes);
-  return itens.filter((i) => i.profile_id === id && i.due.slice(0, 7) === mes && !!i.entregue && i.entregue <= fim && !i.conferir);
+  return itens.filter((i) => i.profile_id === id && !i.radar && i.due.slice(0, 7) === mes && !!i.entregue && i.entregue <= fim && !i.conferir);
 };
 
 export function calcular(pessoas: RankPessoa[], itens: RankItem[], mes: string, _hoje?: string): RankLinha[] {
@@ -52,10 +57,11 @@ export function calcular(pessoas: RankPessoa[], itens: RankItem[], mes: string, 
     const noDia = meus.filter((i) => situacao(i) === 'prazo').length;
     const atrasadas = meus.length - antes - noDia;
     const semRetrabalho = meus.filter((i) => !i.retrabalho).length;
-    const bruto = antes * PONTOS.antes + noDia * PONTOS.noDia + atrasadas * PONTOS.atrasada + semRetrabalho * PONTOS.semRetrabalho;
+    const radar = mes >= RADAR_DESDE ? itens.filter((i) => i.radar && i.profile_id === p.id && i.due.slice(0, 7) === mes).length : 0;
+    const bruto = antes * PONTOS.antes + noDia * PONTOS.noDia + atrasadas * PONTOS.atrasada + semRetrabalho * PONTOS.semRetrabalho + radar * PONTOS.radar;
     return {
       id: p.id, nome: p.nome, foto: p.foto ?? null, total: Math.max(0, bruto), entregas: meus.length,
-      noPrazoN: antes + noDia, antes, noDia, atrasadas, semRetrabalho, posicao: 0, elegivel: meus.length >= MIN_ENTREGAS,
+      noPrazoN: antes + noDia, antes, noDia, atrasadas, semRetrabalho, radar, posicao: 0, elegivel: meus.length >= MIN_ENTREGAS,
     };
   });
   // quem ainda não tem o mínimo de entregas fica depois; empate: mais no prazo

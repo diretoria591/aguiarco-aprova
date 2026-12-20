@@ -136,3 +136,6 @@ export function fromProject(email: string, domains: string[]): boolean {
 }
 
 export const firstWord = (s: string) => s.trim().split(/\s+/)[0] ?? '';
+
+/** E-mail automático (sistema de assinatura, notificação…): não precisa de resposta. */
+export const AUTO = /(no-?reply|nao-?responda|notifica|mailer-daemon|d4sign|docusign|calendar-notification)/i;

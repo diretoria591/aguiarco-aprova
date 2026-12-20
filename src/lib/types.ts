@@ -165,6 +165,8 @@ export interface Profile {
   /** limite de entregas no mesmo dia (null = sem limite) */
   max_por_dia?: number | null;
   nickname?: string;
+  /** WhatsApp para os avisos importantes do Aprova (demanda urgente, alterações do dia, radar…). */
+  whatsapp?: string | null;
   job?: string;
   /** 1 = segunda … 5 = sexta (ninguém entrega no fim de semana). */
   delivery_days?: number[];
