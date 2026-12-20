@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
   // resumo do dia (um e-mail por pessoa, no começo do expediente) e lembrete de mensagem sem resposta há 2h
   const resumos = await enviarResumos(admin).catch((e) => String(e));
   const mensagens = await lembrarMensagens(admin).catch((e) => String(e));
-  // ranking: aviso do radar parado no dia útil anterior → −2 pontos (a partir de jan/2027)
+  // ranking: aviso do radar parado no dia útil anterior → −5 pontos (a partir de jan/2027)
   const radar = await penalizarRadar(admin).catch((e) => String(e));
   // WhatsApp do Aprova: só os avisos importantes, cada um no seu horário (ver whatsapp-disparos)
   const whatsapp = await dispararWhatsapp(admin).catch((e) => String(e));

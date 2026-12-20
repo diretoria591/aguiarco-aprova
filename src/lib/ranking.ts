@@ -2,7 +2,7 @@
  * Ranking do mês: só pontua o que foi ENTREGUE e CONCLUÍDO (a Kim ou o João conferiram e marcaram como concluída).
  * - Entregue antes do prazo: +15. No dia do prazo: +10. Atrasada: −5.
  * - Não voltou para ajuste (sem retrabalho): +5 a mais.
- * - Radar parado (a partir de jan/2027): −2 por dia útil em que o aviso ficou à mostra sem ninguém marcar nada.
+ * - Radar parado (a partir de jan/2027): −5 por dia útil em que o aviso ficou à mostra sem ninguém marcar nada.
  * O total do mês não fica abaixo de zero.
  * O que está aberto (no prazo ou atrasado) e o que foi entregue mas ainda espera conferir não aparece e não pontua.
  * Demanda que a pessoa recebeu no dia do prazo ou depois (passada por alguém, já atrasada) tem prazo até o próximo dia de entrega dela.
@@ -15,7 +15,7 @@ export const MIN_ENTREGAS = 5;
 /** Depois de "Já vi", o aviso volta depois desses dias (ou na hora, se alguém passar). */
 export const AVISO_DIAS = 3;
 /** Pontos de cada entrega concluída. */
-export const PONTOS = { antes: 15, noDia: 10, atrasada: -5, semRetrabalho: 5, radar: -2 } as const;
+export const PONTOS = { antes: 15, noDia: 10, atrasada: -5, semRetrabalho: 5, radar: -5 } as const;
 /** O desconto do radar vale a partir deste mês. */
 export const RADAR_DESDE = '2027-01';
 
@@ -33,7 +33,7 @@ export type RankLinha = {
   atrasadas: number;
   /** concluídas que não voltaram para ajuste */
   semRetrabalho: number;
-  /** dias de radar parado (−2 cada) */
+  /** dias de radar parado (−5 cada) */
   radar: number;
   posicao: number; elegivel: boolean;
 };

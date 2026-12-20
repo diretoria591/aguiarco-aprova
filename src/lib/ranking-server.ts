@@ -33,7 +33,7 @@ export async function loadRanking(supabase: SupabaseClient, mes = currentMonth()
     supabase.from('relatorios').select('id, client_id, status, reviewed_at, clients!inner(name, strategist_id, client_type)').eq('ref_month', addMonths(mes, -1)).in('clients.strategist_id', ids),
     // lançadas à mão (feitas no Bitrix)
     supabase.from('ranking_manuais').select('id, profile_id, titulo, cliente, prazo, entregue').in('profile_id', ids).gte('prazo', ini).lte('prazo', fim),
-    // radar parado: −2 por dia (ver radar-penalidade.ts)
+    // radar parado: −5 por dia (ver radar-penalidade.ts)
     supabase.from('radar_penalidades').select('id, profile_id, dia, titulo').in('profile_id', ids).gte('dia', ini).lte('dia', fim),
   ]);
   const itens: RankItem[] = [];

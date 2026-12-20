@@ -18,7 +18,7 @@ export const trabalhaNoDia = (dias: number[] | null | undefined, ymd: string) =>
 /**
  * Ranking: radar parado. Roda na rotina de 10 em 10 min e olha o dia útil anterior: aviso do radar que estava
  * à mostra naquele dia e continua aberto, sem "Tô ciente" nem "Resolvido" (os dois tiram o aviso da tela),
- * vira −2 pontos para a pessoa. Um registro por aviso por dia; só nos dias em que a pessoa trabalha; a partir de jan/2027.
+ * vira −5 pontos para a pessoa. Um registro por aviso por dia; só nos dias em que a pessoa trabalha; a partir de jan/2027.
  */
 export async function penalizarRadar(admin: SupabaseClient) {
   const dia = uteisAntes(todayYMD(), 1);

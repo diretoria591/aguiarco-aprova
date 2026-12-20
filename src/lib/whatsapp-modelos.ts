@@ -19,8 +19,8 @@ export const MODELOS = {
     exemplo: ['Carol', 'Valéria Bichara em 5 posts · Espaço Hi em 2 posts', 'https://aguiarco-aprova.vercel.app/dashboard/alteracoes'],
   },
   radar_parado: {
-    nome: 'aprova_radar_pontos',
-    texto: 'Oi, {{1}}! O aviso do radar "{{2}}" ainda está aberto. Se você não resolver (ou marcar "tô ciente") até o fim do dia, perde 2 pontos no ranking. Abra no Aprova: {{3}}\n\nAviso automático do Aprova.',
+    nome: 'aprova_radar_pontos_5',
+    texto: 'Oi, {{1}}! O aviso do radar "{{2}}" ainda está aberto. Se você não resolver (ou marcar "tô ciente") até o fim do dia, perde 5 pontos no ranking. Abra no Aprova: {{3}}\n\nAviso automático do Aprova.',
     exemplo: ['Duda', 'Conferir os destaques da VN Concept', 'https://aguiarco-aprova.vercel.app/dashboard'],
   },
   radar_dona: {

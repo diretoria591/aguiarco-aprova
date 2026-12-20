@@ -17,7 +17,7 @@ import { RADAR_DESDE } from './ranking';
  *  - 10h (dias úteis): lembrete de aprovação para o cliente (2 dias sem aprovar, no máximo 2 lembretes) e aviso à Kim depois
  *  - 9h–19h (dias úteis): conteúdo novo para aprovar (um aviso por lote, 45 min depois do último envio)
  *  - 15h (todo dia): post aprovado para hoje e ainda não agendado → quem agenda · radar aberto (a partir de jan/2027):
- *    "resolva até o fim do dia ou perde 2 pontos" (o desconto em si: radar-penalidade.ts)
+ *    "resolva até o fim do dia ou perde 5 pontos" (o desconto em si: radar-penalidade.ts)
  *  - 17h (dias úteis): alterações pedidas hoje, em lote, para a estrategista
  * Demanda urgente sai na hora (team-mail.ts → avisarUrgente).
  */
@@ -235,7 +235,7 @@ async function alteracoesDoDia(admin: SupabaseClient, hoje: string, eq: Eq) {
   return out;
 }
 
-/* ---------- Radar (15h, a partir de jan/2027): aviso aberto hoje → "resolva até o fim do dia ou perde 2 pontos" ---------- */
+/* ---------- Radar (15h, a partir de jan/2027): aviso aberto hoje → "resolva até o fim do dia ou perde 5 pontos" ---------- */
 async function radarParado(admin: SupabaseClient, hoje: string, eq: Eq) {
   const { data } = await admin.from('radar').select('id, profile_id, titulo, ciente_n').eq('status', 'aberto').lte('mostrar_em', hoje);
   const out: string[] = [];

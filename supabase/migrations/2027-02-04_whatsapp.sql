@@ -42,7 +42,7 @@ create policy "equipe lê envios do whatsapp" on public.whatsapp_envios for sele
 drop policy if exists "equipe lê recebidas do whatsapp" on public.whatsapp_recebidas;
 create policy "equipe lê recebidas do whatsapp" on public.whatsapp_recebidas for select to authenticated using (is_team());
 
--- Ranking: radar parado (a partir de jan/2027). −2 pontos por dia útil em que o aviso ficou
+-- Ranking: radar parado (a partir de jan/2027). −5 pontos por dia útil em que o aviso ficou
 -- à mostra sem a pessoa marcar "Tô ciente" ou "Resolvido". Um registro por aviso por dia.
 create table if not exists public.radar_penalidades (
   id          uuid primary key default gen_random_uuid(),
