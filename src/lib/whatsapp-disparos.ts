@@ -254,9 +254,6 @@ async function emailsSemResposta(admin: SupabaseClient, hoje: string, eq: Eq) {
 /** No máximo tantos lembretes por pessoa por dia (os de prazo mais antigo primeiro), para não virar spam. */
 const MAX_TAREFAS_DIA = 3;
 async function tarefasDeProjeto(admin: SupabaseClient, hoje: string, eq: Eq) {
-  // as tarefas fixas nascem quando alguém abre o projeto; aqui garante que existam mesmo sem ninguém abrir
-  const [{ data: pjs }, pessoas] = await Promise.all([admin.from('projetos').select('*'), loadPessoas(admin)]);
-  for (const pj of (pjs ?? []) as Projeto[]) await ensureRotinas(admin, pj, pessoas).catch(() => undefined);
   const desde = addDays(hoje, -21);
   const { data } = await admin.from('projeto_tarefas').select('id, title, due_date, status, owner_id, projetos(name, slug)')
     .eq('kind', 'rotina').in('status', ['a_fazer', 'andamento', 'travado']).not('owner_id', 'is', null)
@@ -313,4 +310,11 @@ async function enviarAdiados(admin: SupabaseClient, eq: Eq) {
     out.push(await enviarGuardado(admin, r.id));
   }
   return out;
+}
+
+/** Tarefas fixas dos projetos (rotinas): nascem a cada rodada, mesmo com o WhatsApp desligado e sem ninguém abrir o projeto. */
+export async function garantirRotinas(admin: SupabaseClient) {
+  const [{ data: pjs }, pessoas] = await Promise.all([admin.from('projetos').select('*').eq('active', true), loadPessoas(admin)]);
+  for (const pj of (pjs ?? []) as Projeto[]) await ensureRotinas(admin, pj, pessoas).catch(() => undefined);
+  return (pjs ?? []).length;
 }
