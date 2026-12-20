@@ -6,6 +6,8 @@ import { diaSemana } from './rotinas';
 import { loadEquipeAbertas } from './demandas-server';
 import { quemAgenda, toAgendadores } from './agenda-divisao';
 import { enviarWhatsapp, whatsappLigado } from './whatsapp';
+import { trabalhaNoDia, uteisAntes } from './radar-penalidade';
+import { RADAR_DESDE } from './ranking';
 
 /*
  * Disparos do WhatsApp do Aprova (rodam junto da rotina de 10 em 10 minutos, /api/projetos/sync).
@@ -14,31 +16,25 @@ import { enviarWhatsapp, whatsappLigado } from './whatsapp';
  *  - 9h (dias úteis): atrasos graves para a Kim · segunda: resumo da semana para a Kim
  *  - 10h (dias úteis): lembrete de aprovação para o cliente (2 dias sem aprovar, no máximo 2 lembretes) e aviso à Kim depois
  *  - 9h–19h (dias úteis): conteúdo novo para aprovar (um aviso por lote, 45 min depois do último envio)
- *  - 15h (todo dia): post aprovado para hoje e ainda não agendado → quem agenda
- *  - 17h (dias úteis): alterações pedidas hoje, em lote, para a estrategista · radar parado
+ *  - 15h (todo dia): post aprovado para hoje e ainda não agendado → quem agenda · radar aberto (a partir de jan/2027):
+ *    "resolva até o fim do dia ou perde 2 pontos" (o desconto em si: radar-penalidade.ts)
+ *  - 17h (dias úteis): alterações pedidas hoje, em lote, para a estrategista
  * Demanda urgente sai na hora (team-mail.ts → avisarUrgente).
  */
 
-type Pessoa = { id: string; name: string; nickname: string | null; whatsapp: string | null; owner: boolean | null };
+type Pessoa = { id: string; name: string; nickname: string | null; whatsapp: string | null; owner: boolean | null; delivery_days?: number[] | null };
 const nome = (p: { name: string; nickname?: string | null }) => firstName(p.nickname || p.name);
 const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
 const dm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const inicioDoDia = (ymd: string) => new Date(`${ymd}T00:00:00-03:00`).toISOString();
 
-/** Dia útil n dias antes de `ymd`. */
-function uteisAntes(ymd: string, n: number) {
-  let d = ymd;
-  for (let i = 0; i < n; i++) { d = addDays(d, -1); while (diaSemana(d) > 5) d = addDays(d, -1); }
-  return d;
-}
-
 function site() {
   return (process.env.NEXT_PUBLIC_SITE_URL || 'https://aguiarco-aprova.vercel.app').replace(/\/$/, '');
 }
 
 async function equipe(admin: SupabaseClient) {
-  const { data } = await admin.from('profiles').select('id, name, nickname, whatsapp, owner');
+  const { data } = await admin.from('profiles').select('id, name, nickname, whatsapp, owner, delivery_days');
   const ps = (data ?? []) as Pessoa[];
   return { ps, porId: new Map(ps.map((p) => [p.id, p])), dona: ps.find((p) => p.owner) ?? null };
 }
@@ -55,10 +51,8 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   if (util && hm >= '09:00' && hm < '19:00') await run('aprovar', () => conteudoParaAprovar(admin));
   if (util && hm >= '10:00' && hm < '19:00') await run('lembrete', () => lembretesAprovacao(admin, hoje, eq));
   if (hm >= '15:00' && hm < '21:00') await run('agendar', () => naoAgendados(admin, hoje, eq));
-  if (util && hm >= '17:00' && hm < '21:00') {
-    await run('alteracoes', () => alteracoesDoDia(admin, hoje, eq));
-    await run('radar', () => radarParado(admin, hoje, eq));
-  }
+  if (hm >= '15:00' && hm < '21:00' && hoje.slice(0, 7) >= RADAR_DESDE) await run('radar', () => radarParado(admin, hoje, eq));
+  if (util && hm >= '17:00' && hm < '21:00') await run('alteracoes', () => alteracoesDoDia(admin, hoje, eq));
   return out;
 }
 
@@ -241,18 +235,17 @@ async function alteracoesDoDia(admin: SupabaseClient, hoje: string, eq: Eq) {
   return out;
 }
 
-/* ---------- Radar parado (17h): apareceu e ninguém mexeu; "tô ciente" 2 vezes → Kim também ---------- */
+/* ---------- Radar (15h, a partir de jan/2027): aviso aberto hoje → "resolva até o fim do dia ou perde 2 pontos" ---------- */
 async function radarParado(admin: SupabaseClient, hoje: string, eq: Eq) {
-  const ontemUtil = uteisAntes(hoje, 1);
-  const { data } = await admin.from('radar').select('id, profile_id, titulo, mostrar_em, ciente_n').eq('status', 'aberto').lte('mostrar_em', hoje);
+  const { data } = await admin.from('radar').select('id, profile_id, titulo, ciente_n').eq('status', 'aberto').lte('mostrar_em', hoje);
   const out: string[] = [];
-  for (const r of (data ?? []) as { id: string; profile_id: string; titulo: string; mostrar_em: string; ciente_n: number | null }[]) {
+  for (const r of (data ?? []) as { id: string; profile_id: string; titulo: string; ciente_n: number | null }[]) {
     const p = eq.porId.get(r.profile_id);
     if (!p) continue;
-    // à mostra desde o dia útil anterior (ou antes) sem ninguém marcar nada
-    if (r.mostrar_em <= ontemUtil && p.whatsapp) {
+    // só nos dias em que a pessoa trabalha (são os dias em que o desconto vale)
+    if (p.whatsapp && trabalhaNoDia(p.delivery_days, hoje)) {
       out.push(await enviarWhatsapp(admin, {
-        chave: `radar:${r.id}:${r.mostrar_em}`, tipo: 'radar_parado', modelo: 'radar_parado', para: p.whatsapp, profileId: p.id,
+        chave: `radar:${r.id}:${hoje}`, tipo: 'radar_parado', modelo: 'radar_parado', para: p.whatsapp, profileId: p.id,
         params: [nome(p), r.titulo, `${site()}/dashboard`],
       }));
     }

@@ -38,6 +38,22 @@ alter table public.whatsapp_envios enable row level security;
 alter table public.whatsapp_recebidas enable row level security;
 
 drop policy if exists "equipe lê envios do whatsapp" on public.whatsapp_envios;
-create policy "equipe lê envios do whatsapp" on public.whatsapp_envios for select to authenticated using (true);
+create policy "equipe lê envios do whatsapp" on public.whatsapp_envios for select to authenticated using (is_team());
 drop policy if exists "equipe lê recebidas do whatsapp" on public.whatsapp_recebidas;
-create policy "equipe lê recebidas do whatsapp" on public.whatsapp_recebidas for select to authenticated using (true);
+create policy "equipe lê recebidas do whatsapp" on public.whatsapp_recebidas for select to authenticated using (is_team());
+
+-- Ranking: radar parado (a partir de jan/2027). −2 pontos por dia útil em que o aviso ficou
+-- à mostra sem a pessoa marcar "Tô ciente" ou "Resolvido". Um registro por aviso por dia.
+create table if not exists public.radar_penalidades (
+  id          uuid primary key default gen_random_uuid(),
+  radar_id    uuid not null references public.radar(id) on delete cascade,
+  profile_id  uuid not null references public.profiles(id) on delete cascade,
+  dia         date not null,
+  titulo      text not null default '',
+  created_at  timestamptz not null default now(),
+  unique (radar_id, dia)
+);
+create index if not exists radar_penalidades_profile_idx on public.radar_penalidades (profile_id, dia);
+alter table public.radar_penalidades enable row level security;
+drop policy if exists "equipe lê penalidades do radar" on public.radar_penalidades;
+create policy "equipe lê penalidades do radar" on public.radar_penalidades for select to authenticated using (is_team());

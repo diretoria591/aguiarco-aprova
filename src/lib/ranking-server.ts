@@ -22,7 +22,7 @@ export async function loadRanking(supabase: SupabaseClient, mes = currentMonth()
   const ini = `${mes}-01`, fim = fimDoMes(mes);
   const noMes = <Q extends { gte: (c: string, v: string) => Q; lte: (c: string, v: string) => Q }>(q: Q) => q.gte('due_date', ini).lte('due_date', fim);
 
-  const [txt, arte, alt, perfil, plan, tar, rel, man] = await Promise.all([
+  const [txt, arte, alt, perfil, plan, tar, rel, man, rad] = await Promise.all([
     noMes(supabase.from('roteiro_pedidos').select('id, profile_id, due_date, delivered_at, recebida_em, status, back_note, tipo, nome, aguardando_desde, clients(name)').in('profile_id', ids).neq('status', 'cancelado')),
     noMes(supabase.from('design_pedidos').select('id, profile_id, due_date, delivered_at, recebida_em, status, back_note, nome, aguardando_desde, clients(name)').in('profile_id', ids).neq('status', 'cancelado')),
     noMes(supabase.from('alteracao_etapas').select('id, profile_id, due_date, done_at, recebida_em, status, back_note, aguardando_desde, alteracoes!inner(status, clients(name))').in('profile_id', ids).in('status', ['feita', 'fazendo']).neq('alteracoes.status', 'cancelada')),
@@ -33,6 +33,8 @@ export async function loadRanking(supabase: SupabaseClient, mes = currentMonth()
     supabase.from('relatorios').select('id, client_id, status, reviewed_at, clients!inner(name, strategist_id, client_type)').eq('ref_month', addMonths(mes, -1)).in('clients.strategist_id', ids),
     // lançadas à mão (feitas no Bitrix)
     supabase.from('ranking_manuais').select('id, profile_id, titulo, cliente, prazo, entregue').in('profile_id', ids).gte('prazo', ini).lte('prazo', fim),
+    // radar parado: −2 por dia (ver radar-penalidade.ts)
+    supabase.from('radar_penalidades').select('id, profile_id, dia, titulo').in('profile_id', ids).gte('dia', ini).lte('dia', fim),
   ]);
   const itens: RankItem[] = [];
   /** concluida: a Kim/João já conferiram. Entregue sem concluir fica "esperando conferir" e não conta. */
@@ -70,6 +72,8 @@ export async function loadRanking(supabase: SupabaseClient, mes = currentMonth()
   }
   for (const r of (man.data ?? []) as { id: string; profile_id: string; titulo: string; cliente: string; prazo: string; entregue: string }[])
     push(`m:${r.id}`, r.profile_id, r.prazo, r.entregue, false, `${r.titulo}${r.cliente ? ` · ${r.cliente}` : ''} (Bitrix)`);
+  for (const r of (rad.data ?? []) as { id: string; profile_id: string; dia: string; titulo: string }[])
+    itens.push({ id: `z:${r.id}`, profile_id: r.profile_id, due: r.dia, entregue: r.dia, retrabalho: false, titulo: `radar parado: ${r.titulo}`, radar: true });
   return { pessoas, itens, mes };
 }
 

@@ -12,6 +12,7 @@ import { fecharRanking } from '@/lib/ranking-server';
 import { gerarReprovados } from '@/lib/reprovados-server';
 import { enviarResumos, lembrarMensagens } from '@/lib/resumo-server';
 import { dispararWhatsapp } from '@/lib/whatsapp-disparos';
+import { penalizarRadar } from '@/lib/radar-penalidade';
 
 export const dynamic = 'force-dynamic';
 // os sazonais leem a pasta do Drive inteira (algumas centenas de subpastas)
@@ -44,9 +45,11 @@ export async function POST(req: NextRequest) {
   // resumo do dia (um e-mail por pessoa, no começo do expediente) e lembrete de mensagem sem resposta há 2h
   const resumos = await enviarResumos(admin).catch((e) => String(e));
   const mensagens = await lembrarMensagens(admin).catch((e) => String(e));
+  // ranking: aviso do radar parado no dia útil anterior → −2 pontos (a partir de jan/2027)
+  const radar = await penalizarRadar(admin).catch((e) => String(e));
   // WhatsApp do Aprova: só os avisos importantes, cada um no seu horário (ver whatsapp-disparos)
   const whatsapp = await dispararWhatsapp(admin).catch((e) => String(e));
-  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp });
+  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp, radar });
   const [result, reunioes, boletos] = await Promise.all([syncAll(admin), syncReunioes(admin).catch((e) => String(e)), syncBoletos(admin).catch((e) => String(e))]);
-  return NextResponse.json({ result, reunioes, boletos, automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp });
+  return NextResponse.json({ result, reunioes, boletos, automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp, radar });
 }

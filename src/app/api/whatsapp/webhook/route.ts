@@ -9,8 +9,8 @@ export const dynamic = 'force-dynamic';
 /*
  * Webhook do WhatsApp (configurado no app da Meta: URL .../api/whatsapp/webhook, campo "messages").
  * GET: verificação da Meta (WHATSAPP_VERIFY_TOKEN). POST: mensagem recebida no número do Aprova.
- * O número do Aprova não é atendido por ninguém: cada resposta de cliente é encaminhada para a
- * estrategista dele (ou para a Kim), que responde pelo WhatsApp da agência. Fica registrado no histórico do cliente.
+ * O número do Aprova não é atendido por ninguém: cada mensagem de cliente é encaminhada para a Kim,
+ * que responde pelo WhatsApp da agência. Fica registrado no histórico do cliente.
  */
 
 export async function GET(req: NextRequest) {
@@ -55,10 +55,10 @@ export async function POST(req: NextRequest) {
   if (!msgs.length) return NextResponse.json({ ok: true }); // status de entrega/leitura: nada a fazer
 
   const [{ data: cs }, { data: ps }] = await Promise.all([
-    admin.from('clients').select('id, name, whatsapp, strategist_id'),
+    admin.from('clients').select('id, name, whatsapp'),
     admin.from('profiles').select('id, name, nickname, whatsapp, owner'),
   ]);
-  const clientes = (cs ?? []) as { id: string; name: string; whatsapp: string | null; strategist_id: string | null }[];
+  const clientes = (cs ?? []) as { id: string; name: string; whatsapp: string | null }[];
   const equipe = (ps ?? []) as { id: string; name: string; nickname: string | null; whatsapp: string | null; owner: boolean | null }[];
   const dona = equipe.find((p) => p.owner) ?? null;
 
@@ -79,7 +79,8 @@ export async function POST(req: NextRequest) {
         action_text: `Respondeu no WhatsApp do Aprova: “${texto.slice(0, 300)}”`,
       });
     }
-    const destino = equipe.find((p) => p.id === cliente?.strategist_id && p.whatsapp) ?? (dona?.whatsapp ? dona : null);
+    // a Kim pediu: toda mensagem de cliente no número do Aprova vai para ela
+    const destino = dona?.whatsapp ? dona : null;
     if (!destino) continue;
     await enviarWhatsapp(admin, {
       chave: `resposta:${m.id}`, tipo: 'resposta', modelo: 'resposta', para: destino.whatsapp, profileId: destino.id, clientId: cliente?.id ?? null,

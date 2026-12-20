@@ -19,8 +19,8 @@ export const MODELOS = {
     exemplo: ['Carol', 'Valéria Bichara em 5 posts · Espaço Hi em 2 posts', 'https://aguiarco-aprova.vercel.app/dashboard/alteracoes'],
   },
   radar_parado: {
-    nome: 'aprova_radar_parado',
-    texto: 'Oi, {{1}}! Este aviso do radar está esperando você: {{2}}. Quando resolver, marque no Aprova: {{3}}\n\nAviso automático do Aprova.',
+    nome: 'aprova_radar_pontos',
+    texto: 'Oi, {{1}}! O aviso do radar "{{2}}" ainda está aberto. Se você não resolver (ou marcar "tô ciente") até o fim do dia, perde 2 pontos no ranking. Abra no Aprova: {{3}}\n\nAviso automático do Aprova.',
     exemplo: ['Duda', 'Conferir os destaques da VN Concept', 'https://aguiarco-aprova.vercel.app/dashboard'],
   },
   radar_dona: {
@@ -61,7 +61,7 @@ export const MODELOS = {
   resposta: {
     nome: 'aprova_resposta_recebida',
     texto: 'Oi, {{1}}! {{2}} respondeu no WhatsApp do Aprova: "{{3}}". Responda pelo WhatsApp da agência.\n\nAviso automático do Aprova.',
-    exemplo: ['Carol', 'Valéria Bichara', 'Pode trocar a foto do post de quinta?'],
+    exemplo: ['Kim', 'Valéria Bichara', 'Pode trocar a foto do post de quinta?'],
   },
 } satisfies Record<string, Modelo>;
 
