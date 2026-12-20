@@ -92,6 +92,8 @@ export type Envio = {
   profileId?: string | null;
   /** payload de cada botão de resposta rápida do modelo */
   payloads?: string[];
+  /** fora do expediente de quem recebe: guarda (status "adiado") para sair depois (enviarGuardado) */
+  adiar?: boolean;
 };
 
 /**
@@ -106,9 +108,11 @@ export async function enviarWhatsapp(admin: SupabaseClient, e: Envio): Promise<s
   const chave = teste ? `teste:${e.chave}` : e.chave;
   const { data: claim } = await admin.from('whatsapp_envios').insert({
     chave, tipo: e.tipo, modelo: MODELOS[e.modelo].nome, para: destino, parametros: e.params,
-    client_id: e.clientId ?? null, profile_id: e.profileId ?? null, status: 'enviando',
+    client_id: e.clientId ?? null, profile_id: e.profileId ?? null, status: e.adiar ? 'adiado' : 'enviando',
+    modelo_key: e.modelo, payloads: e.payloads ?? [],
   }).select('id').maybeSingle();
   if (!claim) return `${e.chave}: já enviado`;
+  if (e.adiar) return `${e.chave}: guardado para o expediente`;
   try {
     const waId = await enviarModeloRaw(destino, e.modelo, e.params, e.payloads);
     await admin.from('whatsapp_envios').update({ status: teste ? 'teste' : 'enviado', wa_id: waId }).eq('id', claim.id);
@@ -117,5 +121,27 @@ export async function enviarWhatsapp(admin: SupabaseClient, e: Envio): Promise<s
     const msg = err instanceof Error ? err.message : String(err);
     await admin.from('whatsapp_envios').update({ status: 'falhou', erro: msg }).eq('id', claim.id);
     return `${e.chave}: falhou (${msg})`;
+  }
+}
+
+/** Envia um aviso que ficou guardado (status "adiado") porque chegou fora do expediente. */
+export async function enviarGuardado(admin: SupabaseClient, id: string): Promise<string> {
+  const { data } = await admin.from('whatsapp_envios').update({ status: 'enviando' }).eq('id', id).eq('status', 'adiado')
+    .select('chave, para, parametros, modelo_key, payloads').maybeSingle();
+  if (!data) return `${id}: já saiu`;
+  const r = data as { chave: string; para: string; parametros: string[]; modelo_key: ModeloKey | null; payloads: string[] | null };
+  if (!r.modelo_key || !(r.modelo_key in MODELOS)) {
+    await admin.from('whatsapp_envios').update({ status: 'falhou', erro: 'modelo desconhecido' }).eq('id', id);
+    return `${r.chave}: falhou (modelo desconhecido)`;
+  }
+  const teste = modoTeste();
+  try {
+    const waId = await enviarModeloRaw(r.para, r.modelo_key, r.parametros, r.payloads ?? []);
+    await admin.from('whatsapp_envios').update({ status: teste ? 'teste' : 'enviado', wa_id: waId }).eq('id', id);
+    return `${r.chave}: enviado (guardado)`;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    await admin.from('whatsapp_envios').update({ status: 'falhou', erro: msg }).eq('id', id);
+    return `${r.chave}: falhou (${msg})`;
   }
 }

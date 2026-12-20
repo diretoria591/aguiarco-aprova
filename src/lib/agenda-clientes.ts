@@ -2,10 +2,10 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { lerIcs, tipoDoTitulo } from './agenda-ics';
 import { acharCliente } from './reunioes';
-import { firstName, nowHM, todayYMD } from './format';
+import { firstName, todayYMD } from './format';
 import { addDays } from './alteracoes';
-import { diaSemana } from './rotinas';
 import { enviarTextoRaw, enviarWhatsapp, numeroWa, whatsappLigado } from './whatsapp';
+import { chegouHora, horaDoCliente, noExpediente } from './expediente';
 
 /*
  * Agenda dos clientes: reuniões mensais e captações.
@@ -85,12 +85,12 @@ export async function sincronizarAgenda(admin: SupabaseClient) {
 }
 
 /* ---------- Avisos no WhatsApp ---------- */
-type Pessoa = { id: string; name: string; nickname: string | null; whatsapp: string | null; owner: boolean | null; email: string | null };
+type Pessoa = { id: string; name: string; nickname: string | null; whatsapp: string | null; owner: boolean | null; email: string | null; delivery_days: number[] | null; delivery_hours: string | null };
 type Cli = { id: string; name: string; contact_name: string | null; whatsapp: string | null; strategist_id: string | null; situacao: string | null };
 const nome = (p: { name: string; nickname?: string | null }) => firstName(p.nickname || p.name);
 
 async function pessoas(admin: SupabaseClient) {
-  const { data } = await admin.from('profiles').select('id, name, nickname, whatsapp, owner, email');
+  const { data } = await admin.from('profiles').select('id, name, nickname, whatsapp, owner, email, delivery_days, delivery_hours');
   const ps = (data ?? []) as Pessoa[];
   // Kim e João: quem marca as reuniões e precisa saber quando algo dá errado
   const acompanham = [ps.find((p) => (p.email ?? '').trim().toLowerCase() === SUPERVISAO()), ps.find((p) => p.owner)]
@@ -114,13 +114,14 @@ async function avisarAtencao(admin: SupabaseClient, ev: AgendaEvento, c: Cli | n
   for (const p of acompanham) out.push(await enviarWhatsapp(admin, {
     chave: `agenda:${motivo}:${ev.id}:${ev.inicio}:${p.id}`, tipo: 'agenda_atencao', modelo: 'agenda_atencao', para: p.whatsapp, profileId: p.id, clientId: c?.id ?? null,
     params: [nome(p), TIPO_NOME[ev.tipo], c?.name ?? ev.titulo, quando(ev.inicio), txt, `${site()}/dashboard/agenda`],
+    adiar: !noExpediente(p), // fora do expediente: sai quando a pessoa começar a trabalhar
   }));
   return out;
 }
 
 export async function dispararAgenda(admin: SupabaseClient) {
   if (!whatsappLigado()) return [];
-  const hoje = todayYMD(), hm = nowHM(), util = diaSemana(hoje) <= 5;
+  const hoje = todayYMD();
   const agora = Date.now();
   const { data } = await admin.from('agenda_eventos').select('*, clients(id, name, contact_name, whatsapp, strategist_id, situacao)')
     .eq('status', 'agendado').gt('inicio', new Date(agora).toISOString()).lte('inicio', new Date(agora + 5 * 86400e3).toISOString()).order('inicio');
@@ -133,7 +134,7 @@ export async function dispararAgenda(admin: SupabaseClient) {
     const horas = (new Date(ev.inicio).getTime() - agora) / 3600e3;
 
     // 3 dias antes (ou assim que entrar na agenda, se marcado em cima da hora): confirmação do cliente
-    if (c && ev.confirmacao === 'pendente' && !ev.pedido_em && dia <= addDays(hoje, 3) && horas >= 20 && util && hm >= '09:00' && hm < '19:00') {
+    if (c && ev.confirmacao === 'pendente' && !ev.pedido_em && dia <= addDays(hoje, 3) && horas >= 20 && horaDoCliente(c.whatsapp)) {
       if (!c.whatsapp) out.push(`agenda: ${c.name} sem WhatsApp`);
       else {
         const r = await enviarWhatsapp(admin, {
@@ -147,16 +148,17 @@ export async function dispararAgenda(admin: SupabaseClient) {
     }
 
     // 24h sem resposta: Kim e João
-    if (ev.confirmacao === 'pendente' && ev.pedido_em && agora - new Date(ev.pedido_em).getTime() > 24 * 3600e3 && hm >= '09:00' && hm < '20:00')
+    if (ev.confirmacao === 'pendente' && ev.pedido_em && agora - new Date(ev.pedido_em).getTime() > 24 * 3600e3)
       out.push(...(await avisarAtencao(admin, ev, c, 'sem_resposta')));
 
     // 1 dia antes: equipe (convidados + estrategista do cliente)
-    if (dia === addDays(hoje, 1) && hm >= '10:00' && hm < '20:00') {
+    if (dia === addDays(hoje, 1)) {
       const emails = new Set(ev.convidados.map((e) => e.toLowerCase()));
       const time = eq.ps.filter((p) => (p.email && emails.has(p.email.trim().toLowerCase())) || p.id === c?.strategist_id);
       const status = ev.confirmacao === 'confirmado' ? 'o cliente confirmou' : ev.confirmacao === 'remarcar' ? 'o cliente pediu para remarcar' : 'o cliente ainda não confirmou';
       for (const p of time) {
         if (!p.whatsapp) { out.push(`agenda: ${p.name} sem WhatsApp`); continue; }
+        if (!chegouHora(p, '10:00')) continue;
         out.push(await enviarWhatsapp(admin, {
           chave: `agenda:equipe:${ev.id}:${ev.inicio}:${p.id}`, tipo: 'agenda_equipe', modelo: 'agenda_equipe', para: p.whatsapp, profileId: p.id, clientId: c?.id ?? null,
           params: [nome(p), TIPO_NOME[ev.tipo], c?.name ?? ev.titulo, quando(ev.inicio), onde(ev), status],
