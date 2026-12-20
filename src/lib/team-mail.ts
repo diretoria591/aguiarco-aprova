@@ -4,7 +4,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { sendResendEmail } from './ideias-email';
 import { writerName } from './pedidos-roteiro';
 import { textoRicoHtml } from './texto-rico';
-import { assuntoUrgente, vaiParaResumo } from './email-politica';
+import { assuntoUrgente, ehUrgente, tagDemandaNova, vaiParaResumo } from './email-politica';
+import { createAdminClient } from './supabase/server';
+import { avisarUrgente } from './whatsapp-disparos';
+import { todayYMD } from './format';
 
 /* E-mail para alguém da equipe, no mesmo modelo dos avisos de pedidos de texto. */
 
@@ -21,6 +24,11 @@ export async function teamMail(supabase: SupabaseClient, profileId: string | nul
   /** prazo da demanda: até o próximo dia útil, o e-mail sai na hora; senão, vai no resumo do dia */
   due?: string | null; urgente?: boolean }) {
   if (!profileId) return undefined;
+  // WhatsApp: só demanda urgente de verdade (marcada como urgente ou com prazo para hoje). Falha aqui nunca atrapalha o e-mail.
+  if (tagDemandaNova(o.tag) && ehUrgente(o) && (o.urgente || /urgent|prioridade|🚨/i.test(o.subject) || (!!o.due && o.due <= todayYMD()))) {
+    const admin = createAdminClient();
+    if (admin) await avisarUrgente(admin, profileId, { titulo: o.subject.replace(/^🚨\s*/, ''), due: o.due, path: o.path, key: o.key }).catch(() => undefined);
+  }
   // menos e-mails: demanda sem pressa e rotina entram no resumo do dia (ver email-politica)
   if (vaiParaResumo(o)) return undefined;
   o = { ...o, subject: assuntoUrgente(o) };

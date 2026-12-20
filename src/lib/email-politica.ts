@@ -21,7 +21,7 @@ const ROTINA = new Set(['TIKTOK', 'COMENTÁRIOS', 'CONTEÚDOS SAZONAIS', 'VÍDEO
 const URGENTE_RE = /urgent|prioridade|🚨/i;
 
 /** Textos que pedem roteiro/legenda: a tag varia ("ROTEIROS PARA ESCREVER", "LEGENDAS PARA ESCREVER"…). */
-const tagDemandaNova = (tag: string) => NO_RESUMO.has(tag) || / PARA ESCREVER$/.test(tag);
+export const tagDemandaNova = (tag: string) => NO_RESUMO.has(tag) || / PARA ESCREVER$/.test(tag);
 
 export type Gate = { tag: string; subject: string; due?: string | null; urgente?: boolean };
 
