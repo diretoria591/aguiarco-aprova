@@ -16,7 +16,7 @@ import { safePath, uploadFile } from '@/lib/upload';
 import { diasUteis } from '@/lib/rotinas';
 import { MAX_UPLOAD_MB } from '@/lib/constants';
 import { PedirEdicao, type Editora } from '@/components/admin/edicoes-ui';
-import { pedirAlteracaoEdicao, validarEdicao } from '@/app/dashboard/demandas/edicoes-actions';
+import { negarEdicao, pedirAlteracaoEdicao, validarEdicao } from '@/app/dashboard/demandas/edicoes-actions';
 import { EnviarDesign } from '@/components/admin/design-ui';
 import { UploadForm } from '@/components/admin/upload-form';
 import type { Designer } from '@/lib/design';
@@ -68,6 +68,8 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
   /** sazonais: ao clicar em Feito, pede o link do documento (opcional) */
   const [entrega, setEntrega] = useState<string | null>(null);
   const [pedir, setPedir] = useState<'leticia' | 'brenda' | null>(null);
+  /** validar edição: motivo para negar (null = fechado) */
+  const [negar, setNegar] = useState<string | null>(null);
   const [enviar, setEnviar] = useState(false);
   const cliente = t.client_id ? ctx?.clients.find((c) => c.id === t.client_id) ?? null : null;
   const clienteFull = t.client_id ? ctx?.clientsFull.find((c) => c.id === t.client_id) ?? null : null;
@@ -142,7 +144,26 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
               toast('Validado. Foi para a fila da editora.');
               router.refresh();
             }}><Icon name="check" />Validar e mandar para a editora</button>
-            <a className="btn sm line" href={`/dashboard/demandas?aba=pedi&conversa=edicao:${t.editora_pedido_id}`}>Ver o pedido (editar ou apagar)</a>
+            {!!ctx?.designers.length && <button className="btn sm line" disabled={busy} onClick={() => setPedir('brenda')}><Icon name="pen" />Passar para {brenda ? brenda.nickname || brenda.name : 'a designer'}</button>}
+            <button className="btn sm line" disabled={busy} onClick={() => setNegar('')}><Icon name="x" />Negar</button>
+          </div>
+        )}
+        {t.acao === 'validar_edicao' && t.status === 'fazendo' && t.editora_pedido_id && negar !== null && (
+          <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
+            <label className="small" htmlFor={`neg-${t.id}`}><b>Por que não vai para a editora?</b> <span className="muted">(opcional, vai para {t.created_by_name.split(' ')[0] || 'quem pediu'})</span></label>
+            <textarea id={`neg-${t.id}`} className="textarea" rows={2} value={negar} autoFocus onChange={(e) => setNegar(e.target.value)} placeholder="Ex.: esse vídeo não precisa de edição agora." />
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn sm" disabled={busy} onClick={async () => {
+                setBusy(true);
+                const r = await negarEdicao(t.editora_pedido_id!, negar ?? '');
+                setBusy(false);
+                if (!r.ok) return toast(r.error, 'err');
+                toast('Pedido negado. Não foi para a editora.');
+                setNegar(null);
+                router.refresh();
+              }}><Icon name="x" />{busy ? 'Salvando…' : 'Negar pedido'}</button>
+              <button className="btn sm ghost" disabled={busy} onClick={() => setNegar(null)}>Cancelar</button>
+            </div>
           </div>
         )}
         {t.acao === 'enviar_cliente' && <EnviarCliente t={t} ctx={ctx} today={today} temCliente={!!clienteFull} onEnviar={() => setEnviar(true)} />}
@@ -206,8 +227,19 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
       )}
       {pedir === 'brenda' && ctx && (
         <Modal wide title={<>Pedir edição de vídeo</>} onClose={() => setPedir(null)}>
-          <EnviarDesign clients={ctx.clients} designers={ctx.designers} today={today} onDone={() => setPedir(null)}
-            video={{ clientId: t.client_id ?? null, material: t.link ?? '', designerId: brenda?.id ?? null, ...(t.acao === 'direcionar_brenda' ? { nome: 'Vídeos para o TikTok', obs: OBS_TIKTOK } : {}) }} />
+          <EnviarDesign clients={ctx.clients} designers={ctx.designers} today={today}
+            onDone={async () => {
+              setPedir(null);
+              // validar edição: a Brenda faz no lugar da editora (o pedido da editora sai e quem pediu é avisado)
+              if (t.acao === 'validar_edicao' && t.editora_pedido_id) {
+                const r = await negarEdicao(t.editora_pedido_id, '', brenda ? brenda.nickname || brenda.name : 'a designer');
+                if (!r.ok) toast(r.error, 'err');
+                router.refresh();
+              }
+            }}
+            video={{ clientId: t.client_id ?? null, material: t.link ?? '', designerId: brenda?.id ?? null,
+              ...(t.acao === 'direcionar_brenda' ? { nome: 'Vídeos para o TikTok', obs: OBS_TIKTOK } : {}),
+              ...(t.acao === 'validar_edicao' ? { nome: t.titulo.replace(/^Validar edição · /, '').slice(0, 200), obs: t.descricao.split('\n\n').slice(2).join('\n\n') } : {}) }} />
         </Modal>
       )}
       {enviar && clienteFull && (

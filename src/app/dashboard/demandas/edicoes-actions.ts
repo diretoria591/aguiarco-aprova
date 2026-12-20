@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { currentViewer } from '@/lib/auth';
-import { todayYMD } from '@/lib/format';
+import { firstName, todayYMD } from '@/lib/format';
+import { teamMail } from '@/lib/team-mail';
 
 type Result = { ok: true } | { ok: false; error: string };
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
@@ -61,6 +62,39 @@ export async function validarEdicao(id: string): Promise<Result> {
     if (error) throw error;
     if (!data?.length) return { ok: false, error: 'Este pedido já foi validado.' };
     await supabase.from('tarefas').update({ status: 'concluido', delivered_at: now, updated_at: now }).eq('editora_pedido_id', id).eq('acao', 'validar_edicao').eq('status', 'fazendo');
+    revalidatePath('/dashboard/demandas');
+    revalidatePath('/dashboard', 'layout');
+    return { ok: true };
+  } catch (e) { return fail(e); }
+}
+
+/**
+ * A Kim negou o pedido (ou passou para a Brenda fazer): o pedido sai sem ir para a editora,
+ * a tarefa "Validar edição" fecha e quem pediu recebe o aviso com o motivo.
+ */
+export async function negarEdicao(id: string, motivo = '', passadoPara = ''): Promise<Result> {
+  const v = await currentViewer();
+  if (!v) return { ok: false, error: 'Faça login de novo.' };
+  if (!v.real.owner) return { ok: false, error: 'Só a Kim valida os pedidos de edição.' };
+  try {
+    const supabase = await createClient();
+    const { data: p } = await supabase.from('editora_pedidos').select('id, cliente, titulo, criado_por, status').eq('id', String(id)).maybeSingle();
+    if (!p || p.status !== 'validar') return { ok: false, error: 'Este pedido não está mais esperando validação.' };
+    const { error } = await supabase.from('editora_pedidos').delete().eq('id', p.id).eq('status', 'validar');
+    if (error) throw error;
+    const m = (motivo ?? '').trim().slice(0, 1000);
+    const resultado = passadoPara ? `Passado para ${passadoPara} fazer a edição.` : `Negado${m ? `: ${m}` : '.'}`;
+    const now = new Date().toISOString();
+    await supabase.from('tarefas').update({ status: 'concluido', delivered_at: now, resultado, updated_at: now }).eq('editora_pedido_id', p.id).eq('acao', 'validar_edicao').eq('status', 'fazendo');
+    if (p.criado_por && p.criado_por !== v.real.id) await teamMail(supabase, p.criado_por, {
+      tag: 'PEDIDO DE EDIÇÃO', due: todayYMD(),
+      subject: passadoPara ? `Edição de ${p.cliente} vai com ${firstName(passadoPara)}` : `Pedido de edição de ${p.cliente} não foi para a editora`,
+      lead: passadoPara
+        ? `${firstName(v.real.name)} passou o vídeo “${p.titulo}” (${p.cliente}) para ${firstName(passadoPara)} editar, em vez da editora.`
+        : `${firstName(v.real.name)} não validou o pedido de edição “${p.titulo}” (${p.cliente}). Ele não foi para a editora.`,
+      ...(m ? { extra: m } : {}),
+      button: 'Abrir as demandas', path: '/dashboard/demandas?aba=pedi', foot: 'Se tiver dúvida, fale com a Kim.', key: `edicao-negada-${p.id}`,
+    }).catch(() => undefined);
     revalidatePath('/dashboard/demandas');
     revalidatePath('/dashboard', 'layout');
     return { ok: true };
