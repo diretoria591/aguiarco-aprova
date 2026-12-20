@@ -8,7 +8,8 @@ import { quemAgenda, toAgendadores } from './agenda-divisao';
 import { enviarWhatsapp, whatsappLigado } from './whatsapp';
 import { trabalhaNoDia, uteisAntes } from './radar-penalidade';
 import { RADAR_DESDE } from './ranking';
-import { AUTO } from './projetos';
+import { AUTO, type Projeto } from './projetos';
+import { ensureRotinas, loadPessoas } from './projetos-server';
 
 /*
  * Disparos do WhatsApp do Aprova (rodam junto da rotina de 10 em 10 minutos, /api/projetos/sync).
@@ -290,6 +291,9 @@ async function emailsSemResposta(admin: SupabaseClient, hoje: string, eq: Eq) {
 /** No máximo tantos lembretes por pessoa por dia (os de prazo mais antigo primeiro), para não virar spam. */
 const MAX_TAREFAS_DIA = 3;
 async function tarefasDeProjeto(admin: SupabaseClient, hoje: string, eq: Eq) {
+  // as tarefas fixas nascem quando alguém abre o projeto; aqui garante que existam mesmo sem ninguém abrir
+  const [{ data: pjs }, pessoas] = await Promise.all([admin.from('projetos').select('*'), loadPessoas(admin)]);
+  for (const pj of (pjs ?? []) as Projeto[]) await ensureRotinas(admin, pj, pessoas).catch(() => undefined);
   const desde = addDays(hoje, -21);
   const { data } = await admin.from('projeto_tarefas').select('id, title, due_date, status, owner_id, projetos(name, slug)')
     .eq('kind', 'rotina').in('status', ['a_fazer', 'andamento', 'travado']).not('owner_id', 'is', null)
