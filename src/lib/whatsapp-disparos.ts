@@ -8,6 +8,7 @@ import { quemAgenda, toAgendadores } from './agenda-divisao';
 import { enviarWhatsapp, whatsappLigado } from './whatsapp';
 import { trabalhaNoDia, uteisAntes } from './radar-penalidade';
 import { RADAR_DESDE } from './ranking';
+import { AUTO } from './projetos';
 
 /*
  * Disparos do WhatsApp do Aprova (rodam junto da rotina de 10 em 10 minutos, /api/projetos/sync).
@@ -19,6 +20,8 @@ import { RADAR_DESDE } from './ranking';
  *  - 15h (todo dia): post aprovado para hoje e ainda não agendado → quem agenda · radar aberto (a partir de jan/2027):
  *    "resolva até o fim do dia ou perde 5 pontos" (o desconto em si: radar-penalidade.ts)
  *  - 17h (dias úteis): alterações pedidas hoje, em lote, para a estrategista
+ *  - 9h–20h (todo dia): e-mail de projeto (ex.: JAH) sem resposta há mais de 24h → Kim, uma vez por dia por conversa,
+ *    até alguém responder ou ela tocar em "Estou ciente" (webhook)
  * Demanda urgente sai na hora (team-mail.ts → avisarUrgente).
  */
 
@@ -57,6 +60,7 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   if (hm >= '15:00' && hm < '21:00') await run('agendar', () => naoAgendados(admin, hoje, eq));
   if (hm >= '15:00' && hm < '21:00' && hoje.slice(0, 7) >= RADAR_DESDE) await run('radar', () => radarParado(admin, hoje, eq));
   if (util && hm >= '17:00' && hm < '21:00') await run('alteracoes', () => alteracoesDoDia(admin, hoje, eq));
+  if (hm >= '09:00' && hm < '20:00') await run('emails', () => emailsSemResposta(admin, hoje, eq));
   return out;
 }
 
@@ -247,6 +251,34 @@ async function radarParado(admin: SupabaseClient, hoje: string, eq: Eq) {
         params: [nome(p), r.titulo, `${site()}/dashboard`],
       }));
     }
+  }
+  return out;
+}
+
+/* ---------- Kim: e-mail de projeto sem resposta há mais de 24h (com botão "Estou ciente") ---------- */
+async function emailsSemResposta(admin: SupabaseClient, hoje: string, eq: Eq) {
+  const dona = eq.ps.find((p) => p.owner);
+  if (!dona?.whatsapp) return ['emails: Kim sem WhatsApp'];
+  const desde = new Date(Date.now() - 14 * 86400e3).toISOString();
+  const { data } = await admin.from('projeto_emails').select('id, projeto_id, thread_id, from_name, from_email, subject, sent_at, direction, dismissed_at, projetos(name, slug)')
+    .gte('sent_at', desde).order('sent_at', { ascending: false });
+  type E = { id: string; projeto_id: string; thread_id: string; from_name: string; from_email: string; subject: string; sent_at: string; direction: 'in' | 'out'; dismissed_at: string | null; projetos: { name: string; slug: string } | { name: string; slug: string }[] | null };
+  const ultimo = new Map<string, E>();
+  for (const e of (data ?? []) as E[]) if (!ultimo.has(`${e.projeto_id}:${e.thread_id}`)) ultimo.set(`${e.projeto_id}:${e.thread_id}`, e);
+  const out: string[] = [];
+  const limite = Date.now() - 24 * 3600e3;
+  for (const e of ultimo.values()) {
+    // a última mensagem da conversa veio do cliente/parceiro, ninguém respondeu e ninguém dispensou
+    if (e.direction !== 'in' || e.dismissed_at || Date.parse(e.sent_at) > limite || AUTO.test(`${e.from_email} ${e.from_name}`)) continue;
+    const pj = one(e.projetos);
+    const horas = Math.round((Date.now() - Date.parse(e.sent_at)) / 3600e3);
+    const quanto = horas < 48 ? `${horas} horas` : `${Math.floor(horas / 24)} dias`;
+    const de = e.from_name?.trim() ? `${e.from_name.trim()} (${e.from_email.split('@')[1] ?? e.from_email})` : e.from_email;
+    out.push(await enviarWhatsapp(admin, {
+      chave: `email:${e.projeto_id}:${e.thread_id}:${hoje}`, tipo: 'email_sem_resposta', modelo: 'email_sem_resposta', para: dona.whatsapp, profileId: dona.id,
+      params: [nome(dona), de, pj?.name ?? 'projeto', quanto, e.subject?.trim() || '(sem assunto)', `${site()}/dashboard/projetos/${pj?.slug ?? ''}`],
+      payloads: [`ciente:${e.projeto_id}:${e.thread_id}`],
+    }));
   }
   return out;
 }

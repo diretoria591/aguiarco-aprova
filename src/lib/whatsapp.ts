@@ -40,7 +40,7 @@ export function mesmoNumero(a: string | null | undefined, b: string | null | und
 /** Texto de variável aceito pela Meta: sem quebra de linha, sem tab, sem 4+ espaços, até 900 caracteres. */
 const limpa = (s: string) => String(s ?? '').replace(/[\r\n\t]+/g, ' · ').replace(/ {4,}/g, '   ').trim().slice(0, 900) || '-';
 
-export async function enviarModeloRaw(para: string, modelo: ModeloKey, params: string[]) {
+export async function enviarModeloRaw(para: string, modelo: ModeloKey, params: string[], payloads: string[] = []) {
   const r = await fetch(`${API()}/${process.env.WHATSAPP_PHONE_ID}/messages`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
@@ -48,7 +48,11 @@ export async function enviarModeloRaw(para: string, modelo: ModeloKey, params: s
       messaging_product: 'whatsapp', to: para, type: 'template',
       template: {
         name: MODELOS[modelo].nome, language: { code: 'pt_BR' },
-        components: [{ type: 'body', parameters: params.map((t) => ({ type: 'text', text: limpa(t) })) }],
+        components: [
+          { type: 'body', parameters: params.map((t) => ({ type: 'text', text: limpa(t) })) },
+          // botão de resposta rápida: o clique volta para o webhook com este payload
+          ...payloads.map((payload, i) => ({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload }] })),
+        ],
       },
     }),
   });
@@ -86,6 +90,8 @@ export type Envio = {
   params: string[];
   clientId?: string | null;
   profileId?: string | null;
+  /** payload de cada botão de resposta rápida do modelo */
+  payloads?: string[];
 };
 
 /**
@@ -104,7 +110,7 @@ export async function enviarWhatsapp(admin: SupabaseClient, e: Envio): Promise<s
   }).select('id').maybeSingle();
   if (!claim) return `${e.chave}: já enviado`;
   try {
-    const waId = await enviarModeloRaw(destino, e.modelo, e.params);
+    const waId = await enviarModeloRaw(destino, e.modelo, e.params, e.payloads);
     await admin.from('whatsapp_envios').update({ status: teste ? 'teste' : 'enviado', wa_id: waId }).eq('id', claim.id);
     return `${e.chave}: ${teste ? 'enviado (teste)' : 'enviado'}`;
   } catch (err) {

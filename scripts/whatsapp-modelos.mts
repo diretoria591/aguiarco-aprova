@@ -1,6 +1,7 @@
 /*
  * Cadastra (ou confere) na Meta os modelos de mensagem do WhatsApp do Aprova (src/lib/whatsapp-modelos.ts).
  * Uso: WHATSAPP_TOKEN=... WHATSAPP_WABA_ID=... node --experimental-strip-types scripts/whatsapp-modelos.mts [--listar]
+ * (atrás do proxy do Claude: NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt WHATSAPP_TOKEN=proxy-injected)
  * Modelo que já existe com o mesmo nome é pulado (para mudar o texto, crie com outro nome).
  */
 import { MODELOS } from '../src/lib/whatsapp-modelos.ts';
@@ -26,7 +27,10 @@ for (const m of Object.values(MODELOS)) {
     headers: { ...auth, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       name: m.nome, language: 'pt_BR', category: 'UTILITY',
-      components: [{ type: 'BODY', text: m.texto, example: { body_text: [m.exemplo] } }],
+      components: [
+        { type: 'BODY', text: m.texto, example: { body_text: [m.exemplo] } },
+        ...('botoes' in m && m.botoes?.length ? [{ type: 'BUTTONS', buttons: m.botoes.map((text) => ({ type: 'QUICK_REPLY', text })) }] : []),
+      ],
     }),
   });
   const j = await r.json();

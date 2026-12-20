@@ -31,7 +31,7 @@ function assinado(raw: string, sig: string | null) {
   return esperado.length === sig.length && timingSafeEqual(Buffer.from(esperado), Buffer.from(sig));
 }
 
-type Msg = { id: string; from: string; type: string; text?: { body: string }; button?: { text: string }; interactive?: unknown; image?: { caption?: string }; audio?: unknown };
+type Msg = { id: string; from: string; type: string; text?: { body: string }; button?: { text: string; payload?: string }; interactive?: unknown; image?: { caption?: string }; audio?: unknown };
 type Value = { contacts?: { wa_id: string; profile?: { name?: string } }[]; messages?: Msg[] };
 
 const resumo = (m: Msg) =>
@@ -71,6 +71,16 @@ export async function POST(req: NextRequest) {
       wa_msg_id: m.id, de: m.from, nome, texto, tipo: m.type, client_id: cliente?.id ?? null, profile_id: pessoa?.id ?? null,
     }).select('id').maybeSingle();
     if (!nova) continue; // a Meta reenviou a mesma mensagem
+
+    // "Estou ciente" no aviso de e-mail sem resposta: dispensa a conversa no projeto e para de avisar
+    const payload = m.type === 'button' ? m.button?.payload ?? '' : '';
+    if (payload.startsWith('ciente:') && pessoa) {
+      const [, projetoId, threadId] = payload.split(':');
+      await admin.from('projeto_emails').update({ dismissed_at: new Date().toISOString(), dismissed_by: `${pessoa.nickname || pessoa.name} (WhatsApp)` })
+        .eq('projeto_id', projetoId).eq('thread_id', threadId).eq('direction', 'in').is('dismissed_at', null);
+      await enviarTextoRaw(m.from, 'Pronto! Não aviso mais sobre esse e-mail. Se chegar mensagem nova nessa conversa, eu aviso de novo.').catch(() => undefined);
+      continue;
+    }
     if (pessoa) continue; // alguém da equipe respondendo um aviso: não precisa encaminhar
 
     // resposta automática: este número não é atendido (uma vez por dia por pessoa, para não virar conversa de robô)

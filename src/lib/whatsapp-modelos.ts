@@ -5,7 +5,7 @@
  * Para cadastrar: scripts/whatsapp-modelos.mjs (lê este arquivo).
  */
 
-export type Modelo = { nome: string; texto: string; exemplo: string[] };
+export type Modelo = { nome: string; texto: string; exemplo: string[]; /** botões de resposta rápida (o Aprova recebe o clique no webhook) */ botoes?: string[] };
 
 export const MODELOS = {
   demanda_urgente: {
@@ -52,6 +52,12 @@ export const MODELOS = {
     nome: 'aprova_resposta_recebida',
     texto: 'Oi, {{1}}! {{2}} respondeu no WhatsApp do Aprova: "{{3}}". Responda pelo WhatsApp da agência.\n\nAviso automático do Aprova.',
     exemplo: ['Kim', 'Valéria Bichara', 'Pode trocar a foto do post de quinta?'],
+  },
+  email_sem_resposta: {
+    nome: 'aprova_email_sem_resposta',
+    texto: 'Oi, {{1}}! O e-mail de {{2}} no projeto {{3}} está sem resposta há {{4}}. Assunto: {{5}}. Veja no Aprova: {{6}}\n\nSe já está resolvido, toque em "Estou ciente" e eu paro de avisar sobre ele.',
+    exemplo: ['Kim', 'Ana (jah.company)', 'JAH Portugal', '26 horas', 'Aprovação do vídeo de lançamento', 'https://aguiarco-aprova.vercel.app/dashboard/projetos/jah'],
+    botoes: ['Estou ciente'],
   },
 } satisfies Record<string, Modelo>;
 
