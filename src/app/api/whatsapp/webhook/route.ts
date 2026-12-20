@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
-import { enviarWhatsapp, mesmoNumero } from '@/lib/whatsapp';
+import { enviarTextoRaw, enviarWhatsapp, mesmoNumero, respostaAutomatica, whatsappLigado } from '@/lib/whatsapp';
+import { todayYMD } from '@/lib/format';
 import { firstName } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -9,8 +10,8 @@ export const dynamic = 'force-dynamic';
 /*
  * Webhook do WhatsApp (configurado no app da Meta: URL .../api/whatsapp/webhook, campo "messages").
  * GET: verificação da Meta (WHATSAPP_VERIFY_TOKEN). POST: mensagem recebida no número do Aprova.
- * O número do Aprova não é atendido por ninguém: cada mensagem de cliente é encaminhada para a Kim,
- * que responde pelo WhatsApp da agência. Fica registrado no histórico do cliente.
+ * O número do Aprova não é atendido por ninguém: quem escreve recebe uma resposta automática com o WhatsApp
+ * da agência (WHATSAPP_ATENDIMENTO), e a mensagem de cliente é encaminhada para a Kim. Fica registrado no histórico do cliente.
  */
 
 export async function GET(req: NextRequest) {
@@ -71,6 +72,21 @@ export async function POST(req: NextRequest) {
     }).select('id').maybeSingle();
     if (!nova) continue; // a Meta reenviou a mesma mensagem
     if (pessoa) continue; // alguém da equipe respondendo um aviso: não precisa encaminhar
+
+    // resposta automática: este número não é atendido (uma vez por dia por pessoa, para não virar conversa de robô)
+    if (whatsappLigado()) {
+      const { data: auto } = await admin.from('whatsapp_envios').insert({
+        chave: `auto:${m.from}:${todayYMD()}`, tipo: 'resposta_automatica', modelo: 'texto', para: m.from, parametros: [], client_id: cliente?.id ?? null,
+      }).select('id').maybeSingle();
+      if (auto) {
+        try {
+          await enviarTextoRaw(m.from, respostaAutomatica());
+          await admin.from('whatsapp_envios').update({ status: 'enviado' }).eq('id', auto.id);
+        } catch (e) {
+          await admin.from('whatsapp_envios').update({ status: 'falhou', erro: e instanceof Error ? e.message : String(e) }).eq('id', auto.id);
+        }
+      }
+    }
 
     const quem = cliente?.name ?? nome ?? `+${m.from}`;
     if (cliente) {

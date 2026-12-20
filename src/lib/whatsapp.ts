@@ -57,6 +57,26 @@ export async function enviarModeloRaw(para: string, modelo: ModeloKey, params: s
   return (j?.messages?.[0]?.id as string | undefined) ?? null;
 }
 
+/** Texto livre: só vale como resposta, dentro de 24h depois de a pessoa mandar mensagem (sem modelo). */
+export async function enviarTextoRaw(para: string, texto: string) {
+  const r = await fetch(`${API()}/${process.env.WHATSAPP_PHONE_ID}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', to: para, type: 'text', text: { body: texto, preview_url: true } }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`WhatsApp ${r.status}: ${j?.error?.error_user_msg || j?.error?.message || 'erro'}`.slice(0, 500));
+}
+
+/** Número de atendimento da agência (o WhatsApp de verdade), para a resposta automática. */
+export const ATENDIMENTO = () => numeroWa(process.env.WHATSAPP_ATENDIMENTO || '11946659589') ?? '5511946659589';
+
+export function respostaAutomatica() {
+  const n = ATENDIMENTO();
+  const bonito = n.length === 13 ? `(${n.slice(2, 4)}) ${n.slice(4, 9)}-${n.slice(9)}` : `+${n}`;
+  return `Oi! 🤍 Este número é só para os avisos automáticos da Aguiar&Co e não recebe mensagens.\n\nPara falar com a gente, chame no nosso WhatsApp ${bonito}: https://wa.me/${n}`;
+}
+
 export type Envio = {
   /** única: a mesma chave nunca sai duas vezes (ex.: "alteracoes:<pessoa>:2026-12-21") */
   chave: string;
