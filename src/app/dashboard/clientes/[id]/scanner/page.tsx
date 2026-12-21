@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { requireSection } from '@/lib/auth';
+import { requireCliente } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import type { Client } from '@/lib/types';
 import { ScannerView } from './scanner-view';
@@ -10,8 +10,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Cadastrar posts pelo scanner: lê o calendário do Google Docs do cliente. */
 export default async function ScannerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ doc?: string; origem?: string; arte?: string }> }) {
-  await requireSection('clientes');
   const { id } = await params;
+  await requireCliente(id);
   // ?doc=: vem da arte conferida ("Arte ok e enviar para o cliente"), com o link do calendário já preenchido
   const sp = await searchParams;
   const doc = String(sp.doc ?? '');
