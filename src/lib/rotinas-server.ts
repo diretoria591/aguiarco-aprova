@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { nowHM, todayYMD } from './format';
 import { writerName } from './pedidos-roteiro';
 import { teamMail } from './team-mail';
+import { lembreteRepostWhatsapp } from './aviso-equipe';
 import { conferirPasta, textoNovos } from './drive-novos';
 import { MSG_DESTAQUES, ehDia, msgMaterial, prazoRotina, textoRotina, type Rotina } from './rotinas';
 
@@ -120,7 +121,10 @@ async function lembrar(supabase: SupabaseClient, rotinas: Rotina[], hoje: string
   const out: string[] = [];
   for (const t of (data ?? []) as { id: string; titulo: string; profile_id: string; rotina_id: string }[]) {
     await supabase.from('tarefas').update({ aviso_em: new Date().toISOString() }).eq('id', t.id);
-    await teamMail(supabase, t.profile_id, {
+    // WhatsApp ligado e a pessoa tem número: vai só pelo WhatsApp (um e-mail por dia)
+    const rot = agora.find((r) => r.id === t.rotina_id);
+    const zap = await lembreteRepostWhatsapp(supabase, t.profile_id, t.id, rot?.client_ids ?? []).catch(() => false);
+    if (!zap) await teamMail(supabase, t.profile_id, {
       tag: 'LEMBRETE', subject: 'Não esqueça: repostar nos stories hoje',
       lead: 'Faltam 30 minutos para o fim do seu expediente e o repost de hoje ainda não foi marcado como feito. Dá tempo: reposte nos stories o último post de cada cliente e clique em Feito.',
       button: 'Abrir a demanda', path: `/dashboard/demandas?aba=fazer&abrir=tarefa:${t.id}`, foot: 'Se já fez, é só clicar em Feito na demanda.', key: `lembrete-${t.id}`,

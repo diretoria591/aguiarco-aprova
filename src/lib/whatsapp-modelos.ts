@@ -101,6 +101,12 @@ export const MODELOS = {
     texto: 'Oi, {{1}}! 💬\n\nTem mensagem esperando a sua resposta no Aprova há mais de 2 horas: {{2}}\n\nResponda por aqui: {{3}}\n\nAviso automático do Aprova. Esse aviso não vai mais por e-mail, só por aqui.',
     exemplo: ['Duda', 'Kim no projeto Franq (há 3h) · João na demanda Stories Oper Lead (há 2h)', 'https://aguiarco-aprova.vercel.app/dashboard'],
   },
+  lembrete_repost: {
+    nome: 'aprova_lembrete_repost_v2',
+    texto: 'Oi, {{1}}! 🔁\n\nFaltam 30 minutos para o fim do seu expediente e o repost de hoje ainda não foi marcado como feito.\n\nClientes: {{2}}.\n\nDá tempo: reposte nos stories o último post de cada cliente e toque em *Já repostei*, ou abra no Aprova: {{3}}\n\nAviso automático do Aprova, enviado só nos dias em que o repost ainda está aberto.',
+    exemplo: ['Carol', 'Espaço Hi Beleza, Ellen Amadi e Oper Lead', 'https://aguiarco-aprova.vercel.app/dashboard/demandas'],
+    botoes: ['Já repostei'],
+  },
 } satisfies Record<string, Modelo>;
 
 export type ModeloKey = keyof typeof MODELOS;

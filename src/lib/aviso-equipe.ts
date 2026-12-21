@@ -1,5 +1,6 @@
 import 'server-only';
 import { createAdminClient } from './supabase/server';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { tagDemandaNova } from './email-politica';
 import { noExpediente } from './expediente';
 import { enviarWhatsapp, whatsappEmTeste, whatsappLigado } from './whatsapp';
@@ -57,4 +58,21 @@ export async function desviarDoEmail(profileId: string | null, o: AvisoEquipe): 
   }
   const { error } = await admin.from('avisos_resumo').insert({ profile_id: profileId, tag: o.tag, assunto: o.subject, texto: o.lead, path: o.path });
   return !error;
+}
+
+/** Lembrete do repost (30 min antes do fim do expediente) pelo WhatsApp, com o botão "Já repostei". true: saiu pelo WhatsApp. */
+export async function lembreteRepostWhatsapp(supabase: SupabaseClient, profileId: string, tarefaId: string, clientIds: string[]): Promise<boolean> {
+  if (!whatsappLigado() || whatsappEmTeste()) return false;
+  const { data } = await supabase.from('profiles').select('name, nickname, whatsapp').eq('id', profileId).maybeSingle();
+  const p = data as { name: string; nickname: string | null; whatsapp: string | null } | null;
+  if (!p?.whatsapp) return false;
+  const { data: cs } = clientIds.length ? await supabase.from('clients').select('name').in('id', clientIds) : { data: [] };
+  const nomes = ((cs ?? []) as { name: string }[]).map((c) => c.name);
+  const clientes = !nomes.length ? 'todos os clientes da sua rotina' : nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`;
+  const r = await enviarWhatsapp(supabase, {
+    chave: `repost:${tarefaId}`, tipo: 'lembrete_repost', modelo: 'lembrete_repost', para: p.whatsapp, profileId,
+    params: [firstName(p.nickname || p.name), umaLinha(clientes, 400), `${site()}/dashboard/demandas?aba=fazer&abrir=tarefa:${tarefaId}`],
+    payloads: [`repost:feito:${tarefaId}`],
+  });
+  return !/falhou|sem número/.test(r);
 }
