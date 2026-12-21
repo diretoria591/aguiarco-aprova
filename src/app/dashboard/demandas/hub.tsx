@@ -403,7 +403,8 @@ function AgendarItem({ g, today, cores }: { g: AgendarGrupo; today: string; core
                 {prazoTag(p.due, today, 'Sem data')}
               </div>
               <span className="small muted">
-                {p.publish ? <>Publica <b>{dayLabel(p.publish, true)}</b>{h ? ` às ${h}` : ''} · agendar até <b style={late ? { color: 'var(--late)' } : undefined}>{dayLabel(p.due, true)}</b></> : 'Sem data de publicação: combine com a Kim.'}
+                {p.publish && p.manual ? <>Publicar <b>na mão</b> {p.publish === today ? 'hoje' : <b>{dayLabel(p.publish, true)}</b>}{h ? ` às ${h}` : ''} (um story por dia, de segunda a sexta; o do próximo dia aparece aqui no dia dele)</>
+                  : p.publish ? <>Publica <b>{dayLabel(p.publish, true)}</b>{h ? ` às ${h}` : ''} · agendar até <b style={late ? { color: 'var(--late)' } : undefined}>{dayLabel(p.due, true)}</b></> : 'Sem data de publicação: combine com a Kim.'}
               </span>
               {p.note && <div className="alt-back"><b>Ressalva:</b> {p.note}</div>}
             </div>
