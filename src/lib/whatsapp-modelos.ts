@@ -86,6 +86,11 @@ export const MODELOS = {
     texto: 'Oi, {{1}}, tudo bem?\n\nVocê tem demanda em atraso ou para hoje de *{{2}}*: {{3}}.\n\nEntregue ainda nesta manhã, porque {{4}}.\n\n*Se você já concluiu:* marque como concluída no Aprova e mande mensagem para a cliente contando o que você entregou.\n\nAbra no Aprova: {{5}}\n\nAviso automático do Aprova, enviado às segundas de manhã enquanto houver demanda atrasada desse cliente.',
     exemplo: ['Brenda', 'Suzane Bressan', 'Stories da semana (prazo 18/12) · Carrossel de janeiro (prazo hoje)', 'a cliente está na Espanha e o fuso dela é 4 horas à frente do Brasil', 'https://aguiarco-aprova.vercel.app/dashboard/demandas'],
   },
+  lembrete_ponto: {
+    nome: 'aprova_lembrete_ponto_v2',
+    texto: 'Oi, {{1}}! ⏰\n\nVocê ainda não bateu *{{2}}* de hoje no Aprova.\n\nSeu horário: {{3}}.\n\nÉ só abrir e bater o ponto: {{4}}\n\nSe hoje é folga ou você já combinou com a Kim, pode ignorar. Aviso automático do Aprova.',
+    exemplo: ['Carol', 'o início do expediente', '13h às 19h', 'https://aguiarco-aprova.vercel.app/dashboard/ponto'],
+  },
 } satisfies Record<string, Modelo>;
 
 export type ModeloKey = keyof typeof MODELOS;
