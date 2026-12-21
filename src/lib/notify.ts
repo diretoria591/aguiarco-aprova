@@ -7,6 +7,7 @@ import { materialsOf } from './media';
 import { quemAgenda, toAgendadores } from './agenda-divisao';
 import type { Client, Post } from './types';
 import { isWhatsappNote } from './whatsapp-note';
+import { enviarFilaEmails } from './email-fila';
 
 type OutboxKind = 'approval' | 'adjustment' | 'rejection' | 'comment';
 type OutboxRow = { id: string; post_id: string; client_id: string; channel: 'email' | 'whatsapp'; attempts: number; kind?: OutboxKind; comment_id?: string | null; created_at: string };
@@ -42,28 +43,38 @@ export async function dispatchNotifications(admin: SupabaseClient, siteUrl: stri
   const all = (rows ?? []) as OutboxRow[];
   const isApproval = (r: OutboxRow) => (r.kind ?? 'approval') === 'approval' && r.channel === 'email';
 
-  // pedido de alteração, reprovação e comentário: um por um, na hora
-  for (const row of all.filter((r) => !isApproval(r))) {
+  // WhatsApp para a equipe ainda não existe: falha registrada como antes
+  for (const row of all.filter((r) => r.channel !== 'email')) {
     if (!(await claim(admin, row))) continue;
     res.processed++;
+    await markFailed(admin, [row], new Error('WhatsApp ainda não está configurado.'));
+    res.failed++;
+  }
+
+  // pedido de alteração, reprovação e comentário: também juntos por cliente (2 min de calma, no máximo 10)
+  const msgByClient = new Map<string, OutboxRow[]>();
+  for (const r of all.filter((r) => !isApproval(r) && r.channel === 'email')) msgByClient.set(r.client_id, [...(msgByClient.get(r.client_id) ?? []), r]);
+  for (const list of msgByClient.values()) {
+    if (!ready(list)) { res.waiting += list.length; continue; }
+    const claimed: OutboxRow[] = [];
+    for (const r of list) if (await claim(admin, r)) claimed.push(r);
+    if (!claimed.length) continue;
+    res.processed += claimed.length;
     try {
-      if (row.channel !== 'email') throw new Error('WhatsApp ainda não está configurado.');
-      await sendClientMessageEmail(admin, row, siteUrl);
-      await markSent(admin, [row]);
-      res.sent++;
+      await sendClientMessages(admin, claimed, siteUrl);
+      await markSent(admin, claimed);
+      res.sent += claimed.length;
     } catch (e) {
-      await markFailed(admin, [row], e);
-      res.failed++;
+      await markFailed(admin, claimed, e);
+      res.failed += claimed.length;
     }
   }
 
   // aprovações: juntas por cliente (cliente que aprova 5 stories seguidos gera 1 e-mail, não 5)
   const byClient = new Map<string, OutboxRow[]>();
   for (const r of all.filter(isApproval)) byClient.set(r.client_id, [...(byClient.get(r.client_id) ?? []), r]);
-  const now = Date.now();
   for (const list of byClient.values()) {
-    const times = list.map((r) => new Date(r.created_at).getTime());
-    if (now - Math.max(...times) < QUIET_MS && now - Math.min(...times) < MAX_WAIT_MS) { res.waiting += list.length; continue; }
+    if (!ready(list)) { res.waiting += list.length; continue; }
     const claimed: OutboxRow[] = [];
     for (const r of list) if (await claim(admin, r)) claimed.push(r);
     if (!claimed.length) continue;
@@ -77,7 +88,20 @@ export async function dispatchNotifications(admin: SupabaseClient, siteUrl: stri
       res.failed += claimed.length;
     }
   }
+
+  // e-mails da equipe que esperam na fila (ajuste, urgente, mensagens…): um por pessoa
+  try {
+    const f = await enviarFilaEmails(admin);
+    res.sent += f.sent; res.failed += f.failed; res.waiting += f.waiting;
+  } catch { /* a fila tenta de novo na próxima chamada */ }
   return res;
+}
+
+/** Já deu o tempo: 2 min sem aviso novo do cliente, ou 10 min desde o primeiro. */
+function ready(list: OutboxRow[]) {
+  const now = Date.now();
+  const t = list.map((r) => new Date(r.created_at).getTime());
+  return now - Math.max(...t) >= QUIET_MS || now - Math.min(...t) >= MAX_WAIT_MS;
 }
 
 /** "Trava" a linha: se outra chamada já pegou, devolve false (evita e-mail duplicado). */
@@ -118,23 +142,37 @@ async function sendResend(mail: { from: string; to: string[]; subject: string; h
   }
 }
 
-/** Cliente pediu alteração, reprovou ou comentou: avisa a equipe (CLIENT_ALERT_EMAIL). */
-async function sendClientMessageEmail(admin: SupabaseClient, row: OutboxRow, siteUrl: string) {
+/** Cliente pediu alteração, reprovou ou comentou: avisa a equipe (CLIENT_ALERT_EMAIL). Vários do mesmo cliente: um e-mail só. */
+async function sendClientMessages(admin: SupabaseClient, rows: OutboxRow[], siteUrl: string) {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.NOTIFY_EMAIL_FROM;
   const to = (process.env.CLIENT_ALERT_EMAIL ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   if (!key) throw new Error('RESEND_API_KEY não configurada.');
   if (!from) throw new Error('NOTIFY_EMAIL_FROM não configurado.');
   if (!to.length) throw new Error('CLIENT_ALERT_EMAIL não configurado.');
+  const parts: ClientMsg[] = [];
+  for (const row of rows) {
+    const m = await clientMessageOf(admin, row, siteUrl);
+    if (m) parts.push(m);
+  }
+  if (!parts.length) return;
+  const mail = parts.length === 1 ? clientMessageEmail(parts[0]) : clientMessagesDigestEmail(parts, siteUrl);
+  await sendResend({ from, to, ...mail }, key, rows.length === 1 ? `client-msg-${rows[0].id}` : `client-msg-${createHash('sha1').update(rows.map((r) => r.id).sort().join(',')).digest('hex')}`);
+}
+
+type ClientMsg = Parameters<typeof clientMessageEmail>[0] & { clientId: string };
+
+/** Monta o aviso de uma linha da fila (null: post ou mensagem excluídos). */
+async function clientMessageOf(admin: SupabaseClient, row: OutboxRow, siteUrl: string): Promise<ClientMsg | null> {
 
   const { data: post, error } = await admin.from('posts')
     .select('id, title, format, version, client_id, clients(name, revision_limit)').eq('id', row.post_id).maybeSingle();
   if (error) throw error;
-  if (!post) throw new Error('Conteúdo não encontrado (pode ter sido excluído).');
+  if (!post) return null;
   const { data: msg } = row.comment_id
     ? await admin.from('comments').select('author_name, kind, content, created_at').eq('id', row.comment_id).maybeSingle()
     : { data: null };
-  if (!msg) throw new Error('Mensagem do cliente não encontrada (pode ter sido excluída).');
+  if (!msg) return null;
 
   // rodada de alteração (para saber se já passou do combinado)
   let round: { n: number; limit: number } | null = null;
@@ -145,12 +183,51 @@ async function sendClientMessageEmail(admin: SupabaseClient, row: OutboxRow, sit
       .lte('created_at', msg.created_at);
     round = { n: count ?? 1, limit: client?.revision_limit ?? 2 };
   }
-  const mail = clientMessageEmail({
+  return {
+    clientId: post.client_id,
     kind: row.kind as Exclude<OutboxKind, 'approval'>, clientName: client?.name ?? 'Cliente', author: msg.author_name,
     title: post.title, format: TYPES[post.format as Post['format']]?.label ?? post.format, version: post.version,
     content: msg.content, round, url: `${siteUrl.replace(/\/$/, '')}/dashboard/clientes/${post.client_id}?post=${post.id}`,
-  });
-  await sendResend({ from, to, ...mail }, key, `client-msg-${row.id}`);
+  };
+}
+
+/** Vários avisos do mesmo cliente (ex.: pediu alteração em 4 posts): um e-mail com todos. */
+export function clientMessagesDigestEmail(ms: ClientMsg[], siteUrl: string) {
+  const cname = ms[0].clientName;
+  const n = ms.length;
+  const conta = (k: ClientMsg['kind']) => ms.filter((m) => m.kind === k).length;
+  const partes = [
+    conta('adjustment') ? `${conta('adjustment')} ${conta('adjustment') === 1 ? 'pedido de alteração' : 'pedidos de alteração'}` : '',
+    conta('rejection') ? `${conta('rejection')} ${conta('rejection') === 1 ? 'reprovação' : 'reprovações'}` : '',
+    conta('comment') ? `${conta('comment')} ${conta('comment') === 1 ? 'comentário' : 'comentários'}` : '',
+  ].filter(Boolean);
+  const resumo = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes[0];
+  const subject = `${cname}: ${resumo}`;
+  const head = { adjustment: ['pediu alteração', '#B26A00', '#FFF3E0'], rejection: ['reprovou (não publicar)', '#C62828', '#FDE3E1'], comment: ['comentou', '#555250', '#F3EAE3'] } as const;
+  const roundTxt = (m: ClientMsg) => m.round ? `${m.round.n}ª alteração deste conteúdo${m.round.n > m.round.limit ? ` · passou do limite de ${m.round.limit} (rodada extra, cobrada à parte)` : ` de ${m.round.limit} combinadas`}` : '';
+  const html = `<!doctype html><html><body style="margin:0;background:#F7F6F4;font-family:Poppins,Arial,sans-serif;color:#2C2C2C">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F7F6F4;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #E8E4E0;border-radius:14px;overflow:hidden">
+<tr><td style="background:#2C2C2C;color:#ffffff;padding:20px 24px;font-size:20px;font-weight:300">Aguiar<b style="font-weight:600">&amp;co</b> <span style="font-size:11px;letter-spacing:3px;color:#E1CABA;margin-left:8px">APROVA</span></td></tr>
+<tr><td style="padding:24px;font-size:15px;line-height:1.55">
+<p style="margin:0 0 14px"><b>${esc(cname)}</b> mandou ${esc(resumo)}.</p>
+${ms.map((m, i) => {
+    const [lead, color, bg] = head[m.kind];
+    const extra = m.round && m.round.n > m.round.limit;
+    const who = m.author && m.author !== m.clientName ? `${m.author} ` : '';
+    return `<div style="border-top:1px solid #E8E4E0;padding-top:14px;margin-top:${i ? 10 : 0}px">
+<p style="margin:0 0 4px;font-size:12px;color:#8C8781;text-transform:uppercase;letter-spacing:1px">${i + 1} de ${n} · ${esc(m.format)}${m.version > 1 ? ` · versão ${m.version}` : ''}</p>
+<p style="margin:0 0 8px;font-size:16px;font-weight:600">${esc(m.title)} <span style="font-weight:400;font-size:13px;color:${color}">· ${esc(who)}${esc(lead)}</span></p>
+<div style="background:${bg};border-left:4px solid ${color};border-radius:10px;padding:10px 12px;margin:0 0 8px;font-size:14px;white-space:pre-wrap">${esc(m.content)}</div>
+${roundTxt(m) ? `<p style="margin:0 0 6px;font-size:12.5px;color:${extra ? '#C62828' : '#8C8781'}">${extra ? '<b>' : ''}${esc(roundTxt(m))}${extra ? '</b>' : ''}</p>` : ''}
+<p style="margin:0"><a href="${esc(m.url)}" style="color:#7A5A47;font-weight:600;font-size:13px">Abrir no Aprova →</a></p></div>`;
+  }).join('\n')}
+<p style="margin:18px 0 0"><a href="${esc(`${siteUrl.replace(/\/$/, '')}/dashboard/clientes/${ms[0].clientId}`)}" style="display:block;background:#2C2C2C;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 18px;border-radius:999px;text-align:center">Abrir o cliente no Aprova</a></p>
+</td></tr></table>
+<p style="font-size:11.5px;color:#B5B0AA;margin:14px 0 0">Aviso automático do Aguiar&amp;Co Aprova. Avisos do mesmo cliente que chegam juntos vêm num e-mail só.</p>
+</td></tr></table></body></html>`;
+  const text = [`${cname} mandou ${resumo}.`, ...ms.map((m, i) => `\n— ${i + 1} de ${n}: ${m.title} (${m.format}) · ${head[m.kind][0]} —\n${m.content}${roundTxt(m) ? `\n${roundTxt(m)}` : ''}\n${m.url}`)].join('\n');
+  return { subject, html, text };
 }
 
 export function clientMessageEmail(m: {

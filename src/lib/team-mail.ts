@@ -8,6 +8,7 @@ import { assuntoUrgente, ehUrgente, tagDemandaNova, vaiParaResumo } from './emai
 import { createAdminClient } from './supabase/server';
 import { avisarUrgente } from './whatsapp-disparos';
 import { desviarDoEmail } from './aviso-equipe';
+import { enfileirarEmail } from './email-fila';
 import { todayYMD } from './format';
 
 /* E-mail para alguém da equipe, no mesmo modelo dos avisos de pedidos de texto. */
@@ -54,6 +55,9 @@ ${o.extra ? `<div style="background:#FFF3E0;border-radius:10px;padding:10px 12px
 </td></tr></table></td></tr></table></body></html>`;
   const text = [`Oi, ${writerName(who)}!`, '', o.lead, o.extra ?? '', '', `${o.button}: ${url}`].filter(Boolean).join('\n');
   try {
+    // e-mails seguidos para a mesma pessoa viram um só (email-fila); o resumo do dia sai direto
+    const admin = o.tag !== 'RESUMO DO DIA' ? createAdminClient() : null;
+    if (admin && await enfileirarEmail(admin, { profileId, to: who.email, tag: o.tag, subject: o.subject, html, text, key: `${o.key}-${Date.now()}` })) return undefined;
     await sendResendEmail({ to: [who.email], subject: o.subject, html, text }, `${o.key}-${Date.now()}`);
     return undefined;
   } catch (e) {
