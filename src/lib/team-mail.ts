@@ -27,7 +27,9 @@ export async function teamMail(supabase: SupabaseClient, profileId: string | nul
   // WhatsApp: só demanda urgente de verdade (marcada como urgente ou com prazo para hoje). Falha aqui nunca atrapalha o e-mail.
   if (tagDemandaNova(o.tag) && ehUrgente(o) && (o.urgente || /urgent|prioridade|🚨/i.test(o.subject) || (!!o.due && o.due <= todayYMD()))) {
     const admin = createAdminClient();
-    if (admin) await avisarUrgente(admin, profileId, { titulo: o.subject.replace(/^🚨\s*/, ''), due: o.due, path: o.path, key: o.key }).catch(() => undefined);
+    const viaWhatsapp = admin ? await avisarUrgente(admin, profileId, { titulo: o.subject.replace(/^🚨\s*/, ''), due: o.due, path: o.path, key: o.key }).catch(() => false) : false;
+    // já chegou pelo WhatsApp: sem e-mail repetido (a demanda continua no Aprova e no resumo do dia)
+    if (viaWhatsapp) return undefined;
   }
   // menos e-mails: demanda sem pressa e rotina entram no resumo do dia (ver email-politica)
   if (vaiParaResumo(o)) return undefined;

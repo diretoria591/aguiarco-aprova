@@ -72,6 +72,7 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   await run('tarefas', () => tarefasDeProjeto(admin, hoje, eq));
   await run('revisar', () => revisarEntregas(admin, eq));
   await run('segunda', () => clienteComFuso(admin, hoje, eq));
+  await run('ponto', () => lembretePonto(admin, eq));
   return out;
 }
 
@@ -287,18 +288,21 @@ async function tarefasDeProjeto(admin: SupabaseClient, hoje: string, eq: Eq) {
 }
 
 /* ---------- Demanda urgente: na hora (chamado pelo team-mail) ---------- */
-export async function avisarUrgente(admin: SupabaseClient, profileId: string, o: { titulo: string; due?: string | null; path: string; key: string }) {
-  if (!whatsappLigado()) return;
+/** true: a pessoa recebe pelo WhatsApp (enviado ou guardado para o expediente), então o e-mail não precisa sair. */
+export async function avisarUrgente(admin: SupabaseClient, profileId: string, o: { titulo: string; due?: string | null; path: string; key: string }): Promise<boolean> {
+  if (!whatsappLigado()) return false;
   const { data } = await admin.from('profiles').select('id, name, nickname, whatsapp, delivery_days, delivery_hours').eq('id', profileId).maybeSingle();
   const p = data as Pessoa | null;
-  if (!p?.whatsapp) return;
+  if (!p?.whatsapp) return false;
   const hoje = todayYMD();
   const prazo = !o.due ? 'o quanto antes' : o.due <= hoje ? 'hoje' : o.due === addDays(hoje, 1) ? 'amanhã' : dm(o.due);
   // fora do expediente dela: fica guardada e sai quando ela começar a trabalhar (enviarAdiados)
-  await enviarWhatsapp(admin, {
+  const r = await enviarWhatsapp(admin, {
     chave: `urgente:${profileId}:${o.key}`, tipo: 'demanda_urgente', modelo: 'demanda_urgente', para: p.whatsapp, profileId,
     params: [nome(p), o.titulo, prazo, `${site()}${o.path}`], adiar: !noExpediente(p),
   });
+  // no modo de teste a mensagem vai para o número de teste: o e-mail continua saindo
+  return /: (enviado|guardado para o expediente|já enviado)$/.test(r);
 }
 
 /* ---------- Avisos guardados fora do expediente: saem quando a pessoa começa a trabalhar (até 2 dias depois) ---------- */
@@ -371,6 +375,30 @@ async function clienteComFuso(admin: SupabaseClient, hoje: string, eq: Eq) {
     out.push(await enviarWhatsapp(admin, {
       chave: `segunda:${p.id}:${chaveNome(r.cliente)}:${l.ymd}`, tipo: 'demanda_cliente_fuso', modelo: 'demanda_cliente_fuso', para: p.whatsapp, profileId: p.id,
       params: [nome(p), r.cliente, lista, r.motivo, `${site()}/dashboard/demandas`],
+    }));
+  }
+  return out;
+}
+
+/* ---------- Ponto: esqueceu de bater o início (30 min depois do horário) ou o fim (30 min depois) ---------- */
+const mais30 = (hm: string) => { const [h, m] = hm.split(':').map(Number); const t = h * 60 + m + 30; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+async function lembretePonto(admin: SupabaseClient, eq: Eq) {
+  const { data: ps } = await admin.from('profiles').select('id, sections').contains('sections', ['ponto']);
+  const ids = new Set(((ps ?? []) as { id: string }[]).map((p) => p.id));
+  const out: string[] = [];
+  for (const p of eq.ps.filter((x) => ids.has(x.id) && x.whatsapp)) {
+    const l = localDe(p);
+    if (!(p.delivery_days?.length ? p.delivery_days : [1, 2, 3, 4, 5]).includes(l.dow)) continue;
+    const { data } = await admin.from('ponto_registros').select('tipo').eq('profile_id', p.id).eq('dia', l.ymd);
+    const tipos = new Set(((data ?? []) as { tipo: string }[]).map((r) => r.tipo));
+    const horario = `${l.ini.replace(':00', 'h')} às ${l.fim.replace(':00', 'h')}`;
+    let falta: 'entrada' | 'saida' | null = null;
+    if (!tipos.has('entrada') && l.hm >= mais30(l.ini) && l.hm < l.fim) falta = 'entrada';
+    else if (tipos.has('entrada') && !tipos.has('saida') && l.hm >= mais30(l.fim) && l.hm < '23:30') falta = 'saida';
+    if (!falta) continue;
+    out.push(await enviarWhatsapp(admin, {
+      chave: `ponto:${p.id}:${l.ymd}:${falta}`, tipo: 'lembrete_ponto', modelo: 'lembrete_ponto', para: p.whatsapp, profileId: p.id,
+      params: [nome(p), falta === 'entrada' ? 'o início do expediente' : 'o fim do expediente', horario, `${site()}/dashboard/ponto`],
     }));
   }
   return out;
