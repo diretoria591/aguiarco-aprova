@@ -14,7 +14,8 @@ import { doerName, etapasOf, prazoAviso, publishDateOf, type Alteracao, type Doe
 import { loadDoers } from '@/lib/alteracoes-server';
 import { checkCarga } from '@/lib/carga-server';
 import type { Post, PostFormat, PostMedia } from '@/lib/types';
-import { todayYMD } from '@/lib/format';
+import { firstName as firstNameOf, todayYMD } from '@/lib/format';
+import { desviarDoEmail } from '@/lib/aviso-equipe';
 
 type Result = { ok: true; warning?: string } | { ok: false; error: string };
 
@@ -50,6 +51,12 @@ async function notify(alt: AltFull, etapa: Etapa, kind: 'nova' | 'vez' | 'volta'
   // menos e-mails: alteração nova sem pressa entra no resumo do dia; ajuste pedido (volta) sai sempre na hora
   const gate = { tag: 'ALTERAÇÃO', subject: alt.posts?.title ?? '', due: etapa.due_date };
   if (kind !== 'volta' && vaiParaResumo(gate)) return undefined;
+  // ajuste pedido: com WhatsApp, vai por lá (um e-mail por dia, ver aviso-equipe)
+  if (kind === 'volta' && await desviarDoEmail(etapa.profile_id, {
+    tag: 'AJUSTE NA ALTERAÇÃO', subject: `Ajuste na alteração: ${alt.posts?.title ?? ''}`,
+    lead: `${firstNameOf(by)} conferiu a alteração de ${alt.clients?.name ?? 'cliente'} (${alt.posts?.title ?? 'post'}) e pediu um ajuste.`,
+    extra: extra.backNote ?? '', path: `/dashboard/demandas?cliente=${alt.client_id}`, key: `alteracao-${etapa.id}-volta-${Date.now()}`,
+  }).catch(() => false)) return undefined;
   try {
     const nx = etapasOf(alt).find((e) => e.ordem > etapa.ordem && e.status !== 'feita') ?? null;
     const aviso = prazoAviso({ due: etapa.due_date, today: todayYMD(), next: nx ? { name: nx.name, due: nx.due_date } : null, publish: alt.publish_date });

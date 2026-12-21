@@ -89,6 +89,15 @@ export async function POST(req: NextRequest) {
       await enviarTextoRaw(m.from, txt).catch(() => undefined);
       continue;
     }
+    // lembrete do repost: "Já repostei" → conclui a demanda do dia
+    if (payload.startsWith('repost:feito:') && pessoa) {
+      const tarefaId = payload.split(':')[2];
+      const agora = new Date().toISOString();
+      const { data: t } = await admin.from('tarefas').update({ status: 'concluido', delivered_at: agora, updated_at: agora, nota: 'Feito pelo WhatsApp' })
+        .eq('id', tarefaId).eq('profile_id', pessoa.id).eq('status', 'fazendo').select('id').maybeSingle();
+      await enviarTextoRaw(m.from, t ? 'Boa! ✅ Repost de hoje marcado como feito no Aprova.' : 'Esse repost já estava marcado como feito. Confira no Aprova se precisar.').catch(() => undefined);
+      continue;
+    }
     if (payload.startsWith('ciente:') && pessoa) {
       const [, projetoId, threadId] = payload.split(':');
       await admin.from('projeto_emails').update({ dismissed_at: new Date().toISOString(), dismissed_by: `${pessoa.nickname || pessoa.name} (WhatsApp)` })

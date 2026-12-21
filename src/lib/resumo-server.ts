@@ -51,7 +51,11 @@ export async function enviarResumos(supabase: SupabaseClient) {
     const proximas = minhas.filter((r) => !ja.has(r) && !novas.includes(r) && r.due && r.due <= breve);
     const conversas = await loadBatePapo(supabase, p.id).catch(() => []);
     const msgs = await loadParaResponder(supabase, p.id, conversas).catch(() => []);
-    const total = atrasadas.length + deHoje.length + novas.length + proximas.length + msgs.length;
+    // avisos que antes iam soltos por e-mail (um e-mail por dia: ver aviso-equipe)
+    const { data: av } = await supabase.from('avisos_resumo').select('id, assunto, texto').eq('profile_id', p.id).is('incluido_em', null).order('created_at').limit(40);
+    const avisos = (av ?? []) as { id: string; assunto: string; texto: string }[];
+    if (avisos.length) await supabase.from('avisos_resumo').update({ incluido_em: new Date().toISOString() }).in('id', avisos.map((a) => a.id));
+    const total = atrasadas.length + deHoje.length + novas.length + proximas.length + msgs.length + avisos.length;
     await supabase.from('resumo_envios').update({ itens: total }).eq('profile_id', p.id).eq('dia', hoje);
     if (!total) { out.push(`${p.name}: nada`); continue; }
 
@@ -61,6 +65,7 @@ export async function enviarResumos(supabase: SupabaseClient) {
       ...bloco(`🟠 Para hoje (${deHoje.length})`, deHoje.map(linha)),
       ...bloco(`🆕 Chegaram desde o último resumo (${novas.length})`, novas.map(linha)),
       ...bloco(`📅 Próximos prazos (${proximas.length})`, proximas.map(linha)),
+      ...bloco(`🔔 Avisos desde o último resumo (${avisos.length})`, avisos.map((a) => `• ${a.assunto}`)),
       ...bloco(`💬 Mensagens esperando a sua resposta (${msgs.length})`, msgs.map((m) => `• ${m.autor} · ${m.titulo}: “${m.texto}”`)),
     ].join('\n').trim();
     const partes = [
@@ -75,7 +80,7 @@ export async function enviarResumos(supabase: SupabaseClient) {
       tag: 'RESUMO DO DIA', subject: `Seu dia no Aprova · ${dm(hoje)}${partes.length ? ` · ${partes.join(', ')}` : ''}`,
       lead: org ? `${org.titulo} ${org.dica}` : 'Bom dia! Este é o seu resumo de hoje. Tudo o que é seu no Aprova, num e-mail só. Comece pelo que vence hoje.',
       extra, button: 'Abrir o meu quadro', path: '/dashboard/demandas',
-      foot: 'Você recebe este resumo uma vez por dia, no começo do expediente. E-mail com 🚨 no assunto é urgente: abra na hora.',
+      foot: 'Você recebe este resumo uma vez por dia, no começo do expediente. O que é urgente ou pede ajuste chega pelo WhatsApp do Aprova.',
       key: `resumo-${p.id}-${hoje}`,
     });
     out.push(`${p.name}: ${total}${warn ? ` (${warn})` : ''}`);

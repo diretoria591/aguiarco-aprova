@@ -23,6 +23,8 @@ export function whatsappLigado() {
  */
 export const whatsappClientes = () => process.env.WHATSAPP_CLIENTES === '1';
 const modoTeste = () => (process.env.WHATSAPP_TESTE_PARA ?? '').trim();
+/** Em teste as mensagens vão para o número de teste: os e-mails continuam saindo. */
+export const whatsappEmTeste = () => !!modoTeste();
 
 /** Número no formato da API (só dígitos, com 55). "(11) 94665-9589" → "5511946659589". null se não parece telefone. */
 export function numeroWa(raw: string | null | undefined): string | null {

@@ -7,6 +7,7 @@ import { assuntoUrgente, vaiParaResumo } from '@/lib/email-politica';
 import { createClient } from '@/lib/supabase/server';
 import { currentViewer } from '@/lib/auth';
 import { sendResendEmail } from '@/lib/ideias-email';
+import { desviarDoEmail } from '@/lib/aviso-equipe';
 import { checkCarga } from '@/lib/carga-server';
 import { dayLabel, worksOn } from '@/lib/alteracoes';
 import { currentMonth, firstName, monthLabel } from '@/lib/format';
@@ -66,6 +67,8 @@ async function mail(supabase: Supa, profileId: string | null, o: { tag: string; 
   if (!profileId) return undefined;
   // menos e-mails: pedido sem pressa entra no resumo do dia; urgente sai na hora com 🚨
   if (vaiParaResumo(o)) return undefined;
+  // um e-mail por dia: com WhatsApp, ajuste vai por lá e o resto entra no resumo do dia (aviso-equipe)
+  if (await desviarDoEmail(profileId, o).catch(() => false)) return undefined;
   o = { ...o, subject: assuntoUrgente(o) };
   const { data } = await supabase.from('profiles').select('name, nickname, email').eq('id', profileId).maybeSingle();
   const who = data as { name: string; nickname: string | null; email: string | null } | null;
