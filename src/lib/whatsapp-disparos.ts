@@ -10,6 +10,8 @@ import { RADAR_DESDE } from './ranking';
 import { AUTO, type Projeto } from './projetos';
 import { ensureRotinas, loadPessoas } from './projetos-server';
 import { chegouHora, horaDoCliente, localDe, noExpediente } from './expediente';
+import { loadParaRevisar } from './novidades-server';
+import { chaveNome } from './reunioes';
 
 /*
  * Disparos do WhatsApp do Aprova (rodam junto da rotina de 10 em 10 minutos, /api/projetos/sync).
@@ -67,6 +69,7 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   if (util && hm >= '08:00') await run('alteracoes', () => alteracoesDoDia(admin, hoje, eq));
   if (hm >= '06:00') await run('emails', () => emailsSemResposta(admin, hoje, eq));
   await run('tarefas', () => tarefasDeProjeto(admin, hoje, eq));
+  await run('revisar', () => revisarEntregas(admin, eq));
   return out;
 }
 
@@ -317,4 +320,29 @@ export async function garantirRotinas(admin: SupabaseClient) {
   const [{ data: pjs }, pessoas] = await Promise.all([admin.from('projetos').select('*').eq('active', true), loadPessoas(admin)]);
   for (const pj of (pjs ?? []) as Projeto[]) await ensureRotinas(admin, pj, pessoas).catch(() => undefined);
   return (pjs ?? []).length;
+}
+
+/* ---------- João: entregas dos clientes que ele revisa (8h e 17h, nos dias de trabalho dele) ---------- */
+/** Clientes em que toda entrega passa pela revisão do João (pedido da Kim). */
+const REVISAO_JOAO = ['Espaço Hi Beleza', 'Espaço Hi Saúde', 'Ellen Amadi', 'Oper Lead'];
+async function revisarEntregas(admin: SupabaseClient, eq: Eq) {
+  const joao = eq.ps.find((p) => (p.email ?? '').trim().toLowerCase() === SUPERVISAO());
+  if (!joao?.whatsapp) return ['revisar: João sem WhatsApp'];
+  const l = localDe(joao);
+  if (!(joao.delivery_days?.length ? joao.delivery_days : [1, 2, 3, 4, 5]).includes(l.dow)) return [];
+  const turno = l.hm >= '08:00' && l.hm < '12:00' ? 'manha' : l.hm >= '17:00' && l.hm < '20:00' ? 'tarde' : null;
+  if (!turno) return [];
+  const alvo = new Set(REVISAO_JOAO.map(chaveNome));
+  const itens = (await loadParaRevisar(admin)).filter((n) => n.cliente && alvo.has(chaveNome(n.cliente)));
+  if (!itens.length) return [];
+  const porCliente = new Map<string, number>();
+  for (const n of itens) porCliente.set(n.cliente!, (porCliente.get(n.cliente!) ?? 0) + 1);
+  const resumo = `${plural(itens.length, 'entrega', 'entregas')} (${[...porCliente].sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ${n}`).join(' · ')})`;
+  const velha = [...itens].sort((a, b) => a.quando.localeCompare(b.quando))[0];
+  const dias = Math.floor((Date.now() - Date.parse(velha.quando)) / 86400e3);
+  const ha = dias <= 0 ? 'hoje' : dias === 1 ? 'há 1 dia' : `há ${dias} dias`;
+  return [await enviarWhatsapp(admin, {
+    chave: `revisar:${joao.id}:${l.ymd}:${turno}`, tipo: 'revisar_entregas', modelo: 'revisar_entregas', para: joao.whatsapp, profileId: joao.id,
+    params: [nome(joao), turno === 'manha' ? 'início do expediente' : 'fim do expediente', resumo, `${velha.texto.replace(/ · .*$/, '')}, ${ha}`, `${site()}/dashboard/demandas?aba=conferir`],
+  })];
 }

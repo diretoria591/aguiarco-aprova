@@ -86,6 +86,11 @@ export const MODELOS = {
     texto: 'Oi, {{1}}! A partir de agora é obrigatório marcar toda reunião mensal e toda captação na agenda compartilhada Clientes do Google, com o título "Reunião mensal · Nome do cliente" ou "Captação · Nome do cliente".\n\nImportante: aceite o convite da agenda Clientes que chegou no seu e-mail. Sem aceitar, ela não aparece no seu Google Agenda.\n\nPor quê: o Aprova só reconhece esse formato. Com ele, o cliente confirma pelo WhatsApp 3 dias antes, a Kim e o João são avisados se ele pedir para remarcar ou não responder, e quem participa recebe um lembrete 1 dia antes. Online: adicione o Google Meet. Presencial: coloque o endereço no Local. Convide quem da equipe vai participar.\n\nO passo a passo completo está no seu e-mail. Acompanhe tudo no Aprova: {{2}}\n\nAviso da Aguiar&Co.',
     exemplo: ['João', 'https://aguiarco-aprova.vercel.app/dashboard/agenda'],
   },
+  revisar_entregas: {
+    nome: 'aprova_revisar_entregas',
+    texto: 'Oi, {{1}}! Revisão das entregas, {{2}}: {{3}} esperando a sua revisão antes de ir para o cliente. A mais antiga: {{4}}. Revise no Aprova: {{5}}\n\nAviso automático do Aprova, enviado às 8h e às 17h enquanto houver entrega para revisar.',
+    exemplo: ['João', 'início do expediente', '3 entregas (Espaço Hi Beleza 2 · Ellen Amadi 1)', 'Duda entregou a arte de Ellen Amadi, há 2 dias', 'https://aguiarco-aprova.vercel.app/dashboard/demandas?aba=conferir'],
+  },
 } satisfies Record<string, Modelo>;
 
 export type ModeloKey = keyof typeof MODELOS;
