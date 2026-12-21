@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addMonths, currentMonth, firstName, monthName, todayYMD } from './format';
 
 /** Uma novidade do sininho: o que a equipe entregou (vídeo da editora, números, relatório, reunião). */
-export type Novidade = { id: string; quando: string; texto: string; href: string; externo?: boolean; /** entrega esperando a Kim ou o João conferirem */ revisar?: boolean; /** para a própria estrategista: números chegaram / apresentação pronta */ minha?: boolean };
+export type Novidade = { id: string; quando: string; texto: string; href: string; externo?: boolean; /** entrega esperando a Kim ou o João conferirem */ revisar?: boolean; /** para a própria estrategista: números chegaram / apresentação pronta */ minha?: boolean; /** nome do cliente (entregas para revisar) */ cliente?: string };
 export type Novidades = { items: Novidade[]; visto: string | null; /** aba Bate-papo: mensagens nas demandas */ conversas?: import('./demandas-server').BatePapo[] };
 
 const DIAS = 10;
@@ -29,22 +29,22 @@ export async function loadParaRevisar(supabase: SupabaseClient): Promise<Novidad
   const cli = (c: Cli, alt?: string | null) => one(c)?.name ?? (alt || 'cliente');
   // cada item abre a própria demanda (alteração de post: em Alterações)
   const KIND: Record<string, string> = { t: 'roteiro', a: 'design', f: 'perfil' };
-  const add = (id: string, quando: string, quem: string | null | undefined, oque: string, fim = 'revise') =>
-    out.push({ id: `rev-${id}`, quando, texto: `${firstName(quem || 'A equipe')} entregou ${oque} · ${fim}`, revisar: true,
+  const add = (id: string, quando: string, quem: string | null | undefined, oque: string, cliente: string, fim = 'revise') =>
+    out.push({ id: `rev-${id}`, quando, cliente, texto: `${firstName(quem || 'A equipe')} entregou ${oque} · ${fim}`, revisar: true,
       href: KIND[id[0]] ? `/dashboard/demandas?aba=fazer&abrir=${KIND[id[0]]}:${id.slice(1)}` : id[0] === 'l' ? '/dashboard/alteracoes' : CONFERIR });
   for (const r of (rot.data ?? []) as { id: string; tipo: string; assignee_name: string | null; delivered_at: string | null; created_at: string; clients: Cli }[])
-    add(`t${r.id}`, r.delivered_at ?? r.created_at, r.assignee_name, `${TXT[r.tipo] ?? 'o texto'} de ${cli(r.clients)}`);
+    add(`t${r.id}`, r.delivered_at ?? r.created_at, r.assignee_name, `${TXT[r.tipo] ?? 'o texto'} de ${cli(r.clients)}`, cli(r.clients));
   for (const r of (des.data ?? []) as { id: string; designer_name: string | null; delivered_at: string | null; created_at: string; clients: Cli }[])
-    add(`a${r.id}`, r.delivered_at ?? r.created_at, r.designer_name, `a arte de ${cli(r.clients)}`);
+    add(`a${r.id}`, r.delivered_at ?? r.created_at, r.designer_name, `a arte de ${cli(r.clients)}`, cli(r.clients));
   for (const r of (per.data ?? []) as { id: string; client_name: string | null; assignee_name: string | null; delivered_at: string | null; created_at: string; clients: Cli }[])
-    add(`f${r.id}`, r.delivered_at ?? r.created_at, r.assignee_name, `a alteração no perfil de ${cli(r.clients, r.client_name)}`);
+    add(`f${r.id}`, r.delivered_at ?? r.created_at, r.assignee_name, `a alteração no perfil de ${cli(r.clients, r.client_name)}`, cli(r.clients, r.client_name));
   for (const r of (alt.data ?? []) as { id: string; created_at: string; clients: Cli; alteracao_etapas: { name: string; done_at: string | null }[] | null }[]) {
     const feitas = (r.alteracao_etapas ?? []).filter((e) => e.done_at).sort((x, y) => x.done_at!.localeCompare(y.done_at!));
     const ult = feitas[feitas.length - 1];
-    add(`l${r.id}`, ult?.done_at ?? r.created_at, ult?.name, `a alteração de ${cli(r.clients)}`);
+    add(`l${r.id}`, ult?.done_at ?? r.created_at, ult?.name, `a alteração de ${cli(r.clients)}`, cli(r.clients));
   }
   for (const r of (pla.data ?? []) as { id: string; assignee_name: string | null; delivered_at: string | null; created_at: string; clients: Cli }[])
-    out.push({ id: `rev-p${r.id}`, quando: r.delivered_at ?? r.created_at, texto: `${firstName(r.assignee_name || 'A estrategista')} entregou o planejamento de ${cli(r.clients)} · falta apresentar`, href: `/dashboard/demandas?aba=fazer&abrir=planejamento:${r.id}`, revisar: true });
+    out.push({ id: `rev-p${r.id}`, quando: r.delivered_at ?? r.created_at, cliente: cli(r.clients), texto: `${firstName(r.assignee_name || 'A estrategista')} entregou o planejamento de ${cli(r.clients)} · falta apresentar`, href: `/dashboard/demandas?aba=fazer&abrir=planejamento:${r.id}`, revisar: true });
   const vistos = new Set<string>();
   for (const r of (leg.data ?? []) as unknown as { id: string; parent_id: string; assignee_name: string | null; delivered_at: string | null; created_at: string; clients: Cli; pai: { id: string; titulo: string; status: string } | { id: string; titulo: string; status: string }[] | null }[]) {
     const pai = one(r.pai);
@@ -52,7 +52,7 @@ export async function loadParaRevisar(supabase: SupabaseClient): Promise<Novidad
     if (!pai || pai.status !== 'fazendo' || vistos.has(pai.id)) continue;
     vistos.add(pai.id);
     const video = pai.titulo.replace(/^Enviar para o cliente aprovar · /, '');
-    out.push({ id: `rev-lc${pai.id}`, quando: r.delivered_at ?? r.created_at, revisar: true,
+    out.push({ id: `rev-lc${pai.id}`, quando: r.delivered_at ?? r.created_at, revisar: true, cliente: cli(r.clients),
       texto: `${firstName(r.assignee_name || 'A social')} entregou a legenda e a capa de ${cli(r.clients)} (${video}) · confira e envie para o cliente aprovar`,
       href: `/dashboard/demandas?aba=fazer&abrir=tarefa:${pai.id}` });
   }
