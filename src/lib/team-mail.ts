@@ -7,6 +7,7 @@ import { textoRicoHtml } from './texto-rico';
 import { assuntoUrgente, ehUrgente, tagDemandaNova, vaiParaResumo } from './email-politica';
 import { createAdminClient } from './supabase/server';
 import { avisarUrgente } from './whatsapp-disparos';
+import { desviarDoEmail } from './aviso-equipe';
 import { todayYMD } from './format';
 
 /* E-mail para alguém da equipe, no mesmo modelo dos avisos de pedidos de texto. */
@@ -33,6 +34,8 @@ export async function teamMail(supabase: SupabaseClient, profileId: string | nul
   }
   // menos e-mails: demanda sem pressa e rotina entram no resumo do dia (ver email-politica)
   if (vaiParaResumo(o)) return undefined;
+  // um e-mail por dia: com WhatsApp, ajuste e mensagens vão por lá e o resto entra no resumo do dia (aviso-equipe)
+  if (await desviarDoEmail(profileId, o).catch(() => false)) return undefined;
   o = { ...o, subject: assuntoUrgente(o) };
   const { data } = await supabase.from('profiles').select('name, nickname, email').eq('id', profileId).maybeSingle();
   const who = data as { name: string; nickname: string | null; email: string | null } | null;

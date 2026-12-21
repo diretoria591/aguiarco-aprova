@@ -91,6 +91,16 @@ export const MODELOS = {
     texto: 'Oi, {{1}}! ⏰\n\nVocê ainda não bateu *{{2}}* de hoje no Aprova.\n\nSeu horário: {{3}}.\n\nÉ só abrir e bater o ponto: {{4}}\n\nSe hoje é folga ou você já combinou com a Kim, pode ignorar. Aviso automático do Aprova.',
     exemplo: ['Carol', 'o início do expediente', '13h às 19h', 'https://aguiarco-aprova.vercel.app/dashboard/ponto'],
   },
+  ajuste_pedido: {
+    nome: 'aprova_ajuste_pedido_v2',
+    texto: 'Oi, {{1}}! ✏️\n\nVoltou para você com pedido de ajuste: {{2}}\n\nRecado: {{3}}\n\nAbra no Aprova para corrigir: {{4}}\n\nAviso automático do Aprova. Esse aviso não vai mais por e-mail, só por aqui.',
+    exemplo: ['Carol', 'Carrossel de dezembro de Ellen Amadi', 'trocar a foto do slide 3 e revisar o texto da capa', 'https://aguiarco-aprova.vercel.app/dashboard/demandas'],
+  },
+  mensagens_sem_resposta: {
+    nome: 'aprova_mensagens_sem_resposta_v2',
+    texto: 'Oi, {{1}}! 💬\n\nTem mensagem esperando a sua resposta no Aprova há mais de 2 horas: {{2}}\n\nResponda por aqui: {{3}}\n\nAviso automático do Aprova. Esse aviso não vai mais por e-mail, só por aqui.',
+    exemplo: ['Duda', 'Kim no projeto Franq (há 3h) · João na demanda Stories Oper Lead (há 2h)', 'https://aguiarco-aprova.vercel.app/dashboard'],
+  },
 } satisfies Record<string, Modelo>;
 
 export type ModeloKey = keyof typeof MODELOS;
