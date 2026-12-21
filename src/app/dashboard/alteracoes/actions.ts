@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { dispatchNotifications } from '@/lib/notify';
+import { enfileirarEmail } from '@/lib/email-fila';
 import { MEDIA_BUCKET } from '@/lib/supabase/env';
 import { currentViewer } from '@/lib/auth';
 import { TYPES } from '@/lib/constants';
@@ -70,7 +71,11 @@ async function notify(alt: AltFull, etapa: Etapa, kind: 'nova' | 'vez' | 'volta'
       url: `${await siteUrl()}/dashboard/demandas?cliente=${alt.client_id}`,
     });
     if (kind !== 'volta') mail.subject = assuntoUrgente({ ...gate, subject: mail.subject });
-    await sendResendEmail({ to: [etapa.email], ...mail }, `alteracao-${etapa.id}-${kind}-${Date.now()}`);
+    const admin = createAdminClient();
+    const key = `alteracao-${etapa.id}-${kind}-${Date.now()}`;
+    // e-mails seguidos para a mesma pessoa viram um só (email-fila)
+    if (admin && await enfileirarEmail(admin, { profileId: etapa.profile_id, to: etapa.email, tag: kind === 'volta' ? 'AJUSTE NA ALTERAÇÃO' : 'ALTERAÇÃO', ...mail, key })) return undefined;
+    await sendResendEmail({ to: [etapa.email], ...mail }, key);
     return undefined;
   } catch (e) {
     return `A demanda foi registrada, mas o e-mail para ${etapa.name} não saiu: ${e instanceof Error ? e.message : String(e)}`;

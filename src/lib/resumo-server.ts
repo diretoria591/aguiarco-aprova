@@ -4,6 +4,7 @@ import { nowHM, todayYMD } from './format';
 import { diaSemana, diasUteis } from './rotinas';
 import { loadBatePapo, loadEquipeAbertas, loadParaResponder, textoOrganizacao } from './demandas-server';
 import { teamMail } from './team-mail';
+import { jaMandouHoje } from './email-fila';
 import type { DemandaRow } from './demandas';
 
 type Prof = { id: string; name: string; nickname: string | null; email: string | null; delivery_days: number[] | null; delivery_hours: string | null };
@@ -108,6 +109,8 @@ export async function lembrarMensagens(supabase: SupabaseClient) {
   await supabase.from('demanda_comentarios').update({ lembrete_em: new Date().toISOString() }).in('id', cs.map((c) => c.id));
   const out: string[] = [];
   for (const pid of quem) {
+    // no máximo um lembrete por pessoa por dia (o resto aparece no aviso vermelho do Aprova e no resumo de amanhã)
+    if (await jaMandouHoje(supabase, pid, 'MENSAGENS SEM RESPOSTA').catch(() => false)) continue;
     const conversas = (await loadBatePapo(supabase, pid).catch(() => [])).filter((c) => c.novas > 0);
     if (!conversas.length) continue;
     const n = conversas.reduce((s, c) => s + c.novas, 0);
