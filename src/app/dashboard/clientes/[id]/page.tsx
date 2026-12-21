@@ -1,4 +1,4 @@
-import { requireSection } from '@/lib/auth';
+import { requireCliente } from '@/lib/auth';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import type { ActivityLog, Client, Post } from '@/lib/types';
@@ -9,8 +9,8 @@ export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireSection('clientes');
   const { id } = await params;
+  const viewer = await requireCliente(id);
   if (!UUID.test(id)) notFound();
   const supabase = await createClient();
 
@@ -39,5 +39,5 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     comments: [...p.comments].sort((a, b) => a.created_at.localeCompare(b.created_at)),
   }));
 
-  return <ClientView client={clientRes.data as Client} posts={posts} events={(eventsRes.data ?? []) as ActivityLog[]} others={(othersRes.data ?? []) as { id: string; name: string }[]} />;
+  return <ClientView client={clientRes.data as Client} posts={posts} events={(eventsRes.data ?? []) as ActivityLog[]} others={((othersRes.data ?? []) as { id: string; name: string }[]).filter((c) => !viewer.view.clientes || viewer.view.clientes.includes(c.id))} />;
 }
