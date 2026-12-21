@@ -42,6 +42,8 @@ export async function GET(req: NextRequest) {
 
   const today = todayYMD();
   if (isoWeekday(today) > 5) return NextResponse.json({ today, skipped: 'fim de semana' });
+  // um e-mail por dia (pedido da Kim): o prazo já aparece no resumo do dia (para hoje, atrasadas, próximos prazos)
+  if (process.env.LEMBRETE_ALTERACAO_EMAIL !== '1') return NextResponse.json({ today, skipped: 'vai no resumo do dia' });
   const preview = req.nextUrl.searchParams.get('preview') === '1';
   const site = (process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin).replace(/\/$/, '');
 

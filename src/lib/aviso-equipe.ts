@@ -13,7 +13,7 @@ import { firstName } from './format';
  *  - mensagens sem resposta há 2h → WhatsApp na hora
  *  - o resto (vídeo pronto, para conferir, números, ranking, feedback, reunião…) → entra no resumo do dia
  * Demanda urgente já vai pelo WhatsApp em avisarUrgente; se não for, continua no e-mail.
- * Sem WhatsApp (desligado, em teste ou sem número), tudo continua por e-mail como antes.
+ * Sem WhatsApp (desligado, em teste ou sem número), só o imediato (ajuste, mensagens) continua por e-mail; o resto vai para o resumo.
  */
 
 const AJUSTE = new Set(['AJUSTE NA TAREFA', 'AJUSTE NO PERFIL', 'AJUSTE NA ARTE', 'AJUSTE PEDIDO', 'AJUSTE NA ALTERAÇÃO']);
@@ -28,15 +28,25 @@ export type AvisoEquipe = { tag: string; subject: string; lead: string; extra?: 
 
 /** true: o aviso foi pelo WhatsApp ou ficou para o resumo do dia (não manda e-mail agora). */
 export async function desviarDoEmail(profileId: string | null, o: AvisoEquipe): Promise<boolean> {
-  if (!profileId || !whatsappLigado() || whatsappEmTeste()) return false;
-  if (o.tag === 'RESUMO DO DIA') return false;
+  if (!profileId || o.tag === 'RESUMO DO DIA') return false;
   // demanda nova urgente que não saiu pelo WhatsApp: o e-mail é a garantia
   if (tagDemandaNova(o.tag)) return false;
   const admin = createAdminClient();
   if (!admin) return false;
+  const imediato = AJUSTE.has(o.tag) || o.tag === 'MENSAGENS SEM RESPOSTA';
+  // sem WhatsApp: o que é imediato continua por e-mail; o resto já vai para o resumo do dia
+  if (!whatsappLigado() || whatsappEmTeste()) {
+    if (imediato) return false;
+    const { error } = await admin.from('avisos_resumo').insert({ profile_id: profileId, tag: o.tag, assunto: o.subject, texto: o.lead, path: o.path });
+    return !error;
+  }
   const { data } = await admin.from('profiles').select('id, name, nickname, whatsapp, delivery_days, delivery_hours').eq('id', profileId).maybeSingle();
   const p = data as { id: string; name: string; nickname: string | null; whatsapp: string | null; delivery_days: number[] | null; delivery_hours: string | null } | null;
-  if (!p?.whatsapp) return false;
+  if (!p?.whatsapp && imediato) return false;
+  if (!p?.whatsapp) {
+    const { error } = await admin.from('avisos_resumo').insert({ profile_id: profileId, tag: o.tag, assunto: o.subject, texto: o.lead, path: o.path });
+    return !error;
+  }
   const nome = firstName(p.nickname || p.name);
   const link = `${site()}${o.path}`;
   const adiar = !noExpediente(p);
