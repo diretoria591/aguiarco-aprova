@@ -121,12 +121,17 @@ export async function apagarPedidoEdicao(id: string): Promise<Result> {
 export async function pedirAlteracaoEdicao(id: string, texto: string, prazo: string): Promise<Result> {
   const v = await currentViewer();
   if (!v) return { ok: false, error: 'Faça login de novo.' };
-  if (!(v.real.owner || v.real.sections.includes('alteracoes'))) return { ok: false, error: 'Só a Kim e o João pedem alteração.' };
   const t = (texto ?? '').trim().slice(0, 4000);
   if (!t) return { ok: false, error: 'Escreva o que precisa alterar.' };
   if (!YMD.test(prazo ?? '')) return { ok: false, error: 'Escolha o prazo.' };
   try {
     const supabase = await createClient();
+    // Kim, João (aba Alterações) ou quem recebeu este vídeo para conferir e enviar ao cliente
+    if (!(v.real.owner || v.real.sections.includes('alteracoes'))) {
+      const { data: minha } = await supabase.from('tarefas').select('id').eq('editora_pedido_id', String(id)).in('acao', ['enviar_cliente', 'validar_edicao'])
+        .eq('status', 'fazendo').eq('profile_id', v.real.id).limit(1).maybeSingle();
+      if (!minha) return { ok: false, error: 'Só a Kim, o João ou quem recebeu o vídeo para conferir pedem alteração.' };
+    }
     const { data: p } = await supabase.from('editora_pedidos').select('id, status, alteracao_n').eq('id', String(id)).maybeSingle();
     if (!p) return { ok: false, error: 'Pedido não encontrado.' };
     if (p.status !== 'entregue') return { ok: false, error: 'Este vídeo ainda não foi entregue.' };
