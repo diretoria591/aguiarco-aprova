@@ -11,6 +11,7 @@ import { AUTO, type Projeto } from './projetos';
 import { ensureRotinas, loadPessoas } from './projetos-server';
 import { chegouHora, horaDoCliente, localDe, noExpediente } from './expediente';
 import { loadParaRevisar } from './novidades-server';
+import { loadEquipeAbertas } from './demandas-server';
 import { chaveNome } from './reunioes';
 
 /*
@@ -70,6 +71,7 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   if (hm >= '06:00') await run('emails', () => emailsSemResposta(admin, hoje, eq));
   await run('tarefas', () => tarefasDeProjeto(admin, hoje, eq));
   await run('revisar', () => revisarEntregas(admin, eq));
+  await run('segunda', () => clienteComFuso(admin, hoje, eq));
   return out;
 }
 
@@ -345,4 +347,31 @@ async function revisarEntregas(admin: SupabaseClient, eq: Eq) {
     chave: `revisar:${joao.id}:${l.ymd}:${turno}`, tipo: 'revisar_entregas', modelo: 'revisar_entregas', para: joao.whatsapp, profileId: joao.id,
     params: [nome(joao), turno === 'manha' ? 'início do expediente' : 'fim do expediente', resumo, `${velha.texto.replace(/ · .*$/, '')}, ${ha}`, `${site()}/dashboard/demandas?aba=conferir`],
   })];
+}
+
+/* ---------- Segunda 8h: demanda atrasada de cliente com fuso à frente (pedido da Kim: Brenda e a Suzane, na Espanha) ---------- */
+const SEGUNDA_CEDO = [
+  { pessoa: 'Brenda', cliente: 'Suzane Bressan', motivo: 'a Suzane está na Espanha e o fuso dela é 4 horas à frente do Brasil' },
+];
+async function clienteComFuso(admin: SupabaseClient, hoje: string, eq: Eq) {
+  const out: string[] = [];
+  let rows: Awaited<ReturnType<typeof loadEquipeAbertas>>['rows'] | null = null;
+  for (const r of SEGUNDA_CEDO) {
+    const p = eq.ps.find((x) => chaveNome(x.nickname || x.name) === chaveNome(r.pessoa) || chaveNome(x.name).startsWith(chaveNome(r.pessoa)));
+    if (!p?.whatsapp) { out.push(`segunda: ${r.pessoa} sem WhatsApp`); continue; }
+    // toda segunda às 8h no horário dela, mesmo que segunda não seja dia de entrega (a Kim pediu)
+    const l = localDe(p);
+    if (l.dow !== 1 || l.hm < '08:00' || l.hm >= '12:00') continue;
+    rows ??= (await loadEquipeAbertas(admin, hoje)).rows;
+    const dela = rows.filter((d) => d.estado === 'aberta' && d.paraIds?.includes(p.id) && chaveNome(d.cliente) === chaveNome(r.cliente) && d.due && d.due <= hoje)
+      .sort((a, b) => a.due!.localeCompare(b.due!));
+    if (!dela.length) continue;
+    const lista = dela.slice(0, 4).map((d) => `${d.title.replace(new RegExp(`^${r.cliente}\\s*·\\s*`, 'i'), '')} (prazo ${d.due === hoje ? 'hoje' : dm(d.due!)})`).join(' · ')
+      + (dela.length > 4 ? ` e mais ${dela.length - 4}` : '');
+    out.push(await enviarWhatsapp(admin, {
+      chave: `segunda:${p.id}:${chaveNome(r.cliente)}:${l.ymd}`, tipo: 'demanda_cliente_fuso', modelo: 'demanda_cliente_fuso', para: p.whatsapp, profileId: p.id,
+      params: [nome(p), r.cliente, lista, r.motivo, `${site()}/dashboard/demandas`],
+    }));
+  }
+  return out;
 }

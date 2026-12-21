@@ -91,6 +91,11 @@ export const MODELOS = {
     texto: 'Oi, {{1}}! Revisão das entregas, {{2}}: {{3}} esperando a sua revisão antes de ir para o cliente. A mais antiga: {{4}}. Revise no Aprova: {{5}}\n\nAviso automático do Aprova, enviado às 8h e às 17h enquanto houver entrega para revisar.',
     exemplo: ['João', 'início do expediente', '3 entregas (Espaço Hi Beleza 2 · Ellen Amadi 1)', 'Duda entregou a arte de Ellen Amadi, há 2 dias', 'https://aguiarco-aprova.vercel.app/dashboard/demandas?aba=conferir'],
   },
+  demanda_cliente_fuso: {
+    nome: 'aprova_demanda_cliente_fuso',
+    texto: 'Oi, {{1}}, tudo bem? Você tem demanda em atraso ou para hoje de {{2}}: {{3}}. Entregue ainda nesta manhã, porque {{4}}. Abra no Aprova: {{5}}\n\nAviso automático do Aprova, enviado às segundas de manhã enquanto houver demanda atrasada desse cliente.',
+    exemplo: ['Brenda', 'Suzane Bressan', 'Stories da semana (prazo 18/12) · Carrossel de janeiro (prazo hoje)', 'a cliente está na Espanha e o fuso dela é 4 horas à frente do Brasil', 'https://aguiarco-aprova.vercel.app/dashboard/demandas'],
+  },
 } satisfies Record<string, Modelo>;
 
 export type ModeloKey = keyof typeof MODELOS;
