@@ -1,9 +1,25 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { currentMonth } from './format';
-import { fixoPeriod, pedidoTitle, tipoOf, writerName, type PedidoRoteiro, type RoteiroFixo, type Writer } from './pedidos-roteiro';
+import { fixoPeriod, pedidoTitle, tipoOf, writerName, type PedidoRoteiro, type PlanoMes, type RoteiroFixo, type Writer } from './pedidos-roteiro';
 
 const SELECT = '*, clients(id, name, logo_url, roteiro_entrega)';
+
+/**
+ * Junta em cada pedido o mês do planejamento estratégico do cliente (o que foi prometido para aquele mês).
+ * Nunca derruba a página: sem a tabela ou sem planejamento, o pedido fica sem lembrete.
+ */
+export async function comPlano(supabase: SupabaseClient, rows: PedidoRoteiro[]) {
+  const alvo = rows.filter((r) => r.client_id && r.ref_month);
+  if (!alvo.length) return rows;
+  try {
+    const { data } = await supabase.from('planejamento_meses').select('client_id, ref_month, tema, objetivo, datas, campanhas, acoes, quadros, fonte_nome, fonte_url')
+      .in('client_id', [...new Set(alvo.map((r) => r.client_id!))]).in('ref_month', [...new Set(alvo.map((r) => r.ref_month))]);
+    const m = new Map(((data ?? []) as PlanoMes[]).map((x) => [`${x.client_id}|${x.ref_month}`, x]));
+    for (const r of alvo) r.plano = m.get(`${r.client_id}|${r.ref_month}`) ?? null;
+  } catch { /* noop */ }
+  return rows;
+}
 
 /** Quem escreve roteiros (perfil com "escreve roteiros"). */
 export async function loadWriters(supabase: SupabaseClient): Promise<Writer[]> {
@@ -49,7 +65,7 @@ export async function loadPedidosBoard(supabase: SupabaseClient) {
     supabase.from('roteiro_pedidos').select(SELECT).in('status', ['enviado', 'concluido']).eq('peer', false).gte('updated_at', since).order('updated_at', { ascending: false }),
     supabase.from('roteiro_fixos').select('*').order('created_at'),
   ]);
-  const rows = (open.data ?? []) as PedidoRoteiro[];
+  const rows = await comPlano(supabase, (open.data ?? []) as PedidoRoteiro[]);
   return {
     fazendo: rows.filter((r) => r.status === 'fazendo'),
     revisao: rows.filter((r) => r.status === 'revisao' && !r.peer),
@@ -66,7 +82,7 @@ export async function loadMyPedidos(supabase: SupabaseClient, profileId: string)
     supabase.from('roteiro_pedidos').select(SELECT).eq('created_by', profileId).eq('peer', true).in('status', ['fazendo', 'revisao']).order('due_date', { nullsFirst: false }),
   ]);
   return {
-    rows: (mine.data ?? []) as PedidoRoteiro[],
+    rows: await comPlano(supabase, (mine.data ?? []) as PedidoRoteiro[]),
     asked: (asked.data ?? []) as PedidoRoteiro[],
     error: mine.error?.message ?? asked.error?.message ?? null,
   };

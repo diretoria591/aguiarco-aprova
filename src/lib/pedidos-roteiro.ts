@@ -69,7 +69,15 @@ export interface PedidoRoteiro {
   /** legenda pedida a partir de um texto entregue (o texto de origem) */
   origem_id?: string | null;
   clients?: { id: string; name: string; logo_url: string | null; roteiro_entrega?: string | null } | null;
+  /** o que o planejamento estratégico prometeu ao cliente neste mês (lembrete na demanda) */
+  plano?: PlanoMes | null;
 }
+
+/** Um mês do planejamento estratégico do cliente (tabela planejamento_meses). */
+export type PlanoMes = {
+  client_id: string; ref_month: string; tema: string; objetivo: string; datas: string;
+  campanhas: string; acoes: string; quadros: string; fonte_nome: string; fonte_url: string;
+};
 
 export interface RoteiroFixo {
   id: string;
