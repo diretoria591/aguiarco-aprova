@@ -377,8 +377,8 @@ async function revisarEntregas(admin: SupabaseClient, eq: Eq) {
 
 /* ---------- Segunda 8h: demanda atrasada de cliente com fuso à frente (pedido da Kim: Brenda e a Suzane, na Espanha) ---------- */
 const SEGUNDA_CEDO = [
-  { pessoa: 'Brenda', cliente: 'Suzane Bressan', motivo: 'a Suzane está na Espanha e o fuso dela é 4 horas à frente do Brasil' },
-];
+  // a Brenda saiu daqui: agora recebe todo dia, no início do expediente, o aviso dos clientes da Europa (prioridadeCliente)
+] as { pessoa: string; cliente: string; motivo: string }[];
 async function clienteComFuso(admin: SupabaseClient, hoje: string, eq: Eq) {
   const out: string[] = [];
   let rows: Awaited<ReturnType<typeof loadEquipeAbertas>>['rows'] | null = null;
@@ -450,35 +450,47 @@ async function lembretesFixos(admin: SupabaseClient, eq: Eq) {
   return out;
 }
 
-/* ---------- Cliente prioritário: demanda atrasada vira aviso no WhatsApp (pedido da Kim: Brenda e a Suzane) ---------- */
-const PRIORIDADE_CLIENTE = [
-  { pessoa: 'Brenda', cliente: 'Suzane Bressan', motivo: 'ela está em outro fuso (Espanha, 4 horas à frente do Brasil) e é uma cliente nova' },
-];
+/* ---------- Início do dia: clientes da Europa primeiro (pedido da Kim: Brenda, Suzane e os outros clientes de fora) ---------- */
+const PRIORIDADE_EUROPA = ['Brenda'];
 /**
- * Nos dias de trabalho da pessoa (menos segunda, que já tem o aviso das 8h), a partir das 9h no horário dela:
- * se tem demanda desse cliente com o prazo vencido, manda uma vez por dia pedindo prioridade.
+ * Nos dias de trabalho da pessoa, logo no início do expediente dela (até 2h depois):
+ * se ela tem demanda aberta de cliente de fora do Brasil (clients.pais) com prazo hoje ou atrasada,
+ * manda uma vez por dia pedindo para começar por elas, entregar e enviar para a aprovação da cliente.
  * Usa o modelo já aprovado de lembrete (aprova_lembrete_tarefa_v2), com os botões "Tô fazendo" e "Feito".
  */
 async function prioridadeCliente(admin: SupabaseClient, hoje: string, eq: Eq) {
   const out: string[] = [];
   let rows: Awaited<ReturnType<typeof loadEquipeAbertas>>['rows'] | null = null;
-  for (const r of PRIORIDADE_CLIENTE) {
-    const p = eq.ps.find((x) => chaveNome(x.nickname || x.name) === chaveNome(r.pessoa) || chaveNome(x.name).startsWith(chaveNome(r.pessoa)));
-    if (!p?.whatsapp) { out.push(`prioridade: ${r.pessoa} sem WhatsApp`); continue; }
+  let fora: Set<string> | null = null;
+  for (const pessoa of PRIORIDADE_EUROPA) {
+    const p = eq.ps.find((x) => chaveNome(x.nickname || x.name) === chaveNome(pessoa) || chaveNome(x.name).startsWith(chaveNome(pessoa)));
+    if (!p?.whatsapp) { out.push(`prioridade: ${pessoa} sem WhatsApp`); continue; }
     const l = localDe(p);
-    if (l.dow === 1 || !(p.delivery_days?.length ? p.delivery_days : [1, 2, 3, 4, 5]).includes(l.dow)) continue;
-    if (l.hm < '09:00' || l.hm >= '16:00') continue;
+    if (!(p.delivery_days?.length ? p.delivery_days : [1, 2, 3, 4, 5]).includes(l.dow)) continue;
+    const [h, m] = l.ini.split(':').map(Number);
+    const ate = `${String(Math.min(h + 2, 23)).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    if (l.hm < l.ini || l.hm >= ate) continue;
+    if (!fora) {
+      const { data } = await admin.from('clients').select('id, pais').eq('situacao', 'ativo');
+      fora = new Set(((data ?? []) as { id: string; pais: string | null }[]).filter((c) => c.pais && !['BR', 'Brasil'].includes(c.pais)).map((c) => c.id));
+    }
     rows ??= (await loadEquipeAbertas(admin, hoje)).rows;
-    const atrasadas = rows.filter((d) => d.estado === 'aberta' && d.paraIds?.includes(p.id) && chaveNome(d.cliente) === chaveNome(r.cliente) && d.due && d.due < l.ymd)
+    const delas = rows.filter((d) => d.estado === 'aberta' && d.paraIds?.includes(p.id) && d.clientId && fora!.has(d.clientId) && d.due && d.due <= l.ymd)
       .sort((a, b) => a.due!.localeCompare(b.due!));
-    if (!atrasadas.length) continue;
-    const lista = atrasadas.slice(0, 3).map((d) => d.title.replace(new RegExp(`^${r.cliente}\\s*·\\s*`, 'i'), '')).join(' · ')
-      + (atrasadas.length > 3 ? ` e mais ${atrasadas.length - 3}` : '');
-    const chave = `prioridade:${p.id}:${chaveNome(r.cliente)}:${l.ymd}`;
+    if (!delas.length) continue;
+    const item = (d: (typeof delas)[number]) => {
+      const t = d.title.replace(/⚠️\s*Prioridade\s*·\s*/gi, '')
+        .replace(new RegExp(`${d.cliente.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*·\\s*`, 'gi'), '');
+      return `${d.cliente}: ${t} (${d.due === l.ymd ? 'prazo hoje' : `atrasada, era ${dm(d.due!)}`})`;
+    };
+    const lista = delas.slice(0, 5).map(item).join(' · ') + (delas.length > 5 ? ` e mais ${delas.length - 5}` : '');
+    const atrasada = delas[0].due! < l.ymd;
+    const chave = `prioridade:${p.id}:${l.ymd}`;
     out.push(await enviarWhatsapp(admin, {
       chave, tipo: 'prioridade_cliente', modelo: 'tarefa_projeto', para: p.whatsapp, profileId: p.id,
-      params: [nome(p), r.cliente, `${nome(p)}, por favor, leve como prioridade: ${lista}. Entregue e envie para a aprovação da cliente, porque ${r.motivo}`,
-        `${dm(atrasadas[0].due!)} (atrasada)`, `${site()}/dashboard/demandas`],
+      params: [nome(p), 'clientes da Europa',
+        `${nome(p)}, comece o dia por elas: ${lista}. Entregue e envie para a aprovação da cliente, porque elas estão em outro fuso (3 a 4 horas à frente do Brasil)`,
+        atrasada ? `${dm(delas[0].due!)} (atrasada)` : 'hoje', `${site()}/dashboard/demandas`],
       payloads: [`lembrete:fazendo:${chave}`, `lembrete:feito:${chave}`],
     }));
   }
