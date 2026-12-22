@@ -132,12 +132,25 @@ function blocks(md: string): { title: string; blocks: Block[] } {
   return { title, blocks: out };
 }
 
+/** Mês que mais aparece nas datas "dd/mm" no começo das linhas do doc (os títulos dos posts). */
+function mesDasDatas(md: string): number | null {
+  const n = new Map<number, number>();
+  for (const x of md.matchAll(/(?:^|\n)[\s*#_>-]*(\d{1,2})\s*\/\s*(\d{1,2})(?!\s*\/?\d)/g)) {
+    const d = +x[1], m = +x[2];
+    if (d >= 1 && d <= 31 && m >= 1 && m <= 12) n.set(m, (n.get(m) ?? 0) + 1);
+  }
+  let best: number | null = null, max = 0;
+  for (const [m, c] of n) if (c > max) { best = m; max = c; }
+  return best;
+}
+
 function detectMonth(title: string, md: string, today: Date): string {
   const head = fold(`${title}\n${md.slice(0, 400)}`);
   const idx = MONTHS.findIndex((m) => head.includes(m));
   const cm = today.getMonth() + 1;
-  if (idx < 0) return `${today.getFullYear()}-${pad(cm)}`;
-  const m = idx + 1;
+  // sem o nome do mês no título: vale o mês das datas dos posts (ex.: "02/01" num doc sem "janeiro")
+  const m = idx >= 0 ? idx + 1 : mesDasDatas(md);
+  if (!m) return `${today.getFullYear()}-${pad(cm)}`;
   let y = today.getFullYear();
   if (m - cm > 6) y -= 1;
   if (cm - m > 6) y += 1;
