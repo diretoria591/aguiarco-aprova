@@ -1,9 +1,10 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { currentMonth } from './format';
+import { addMonths, currentMonth } from './format';
+import { datasDoMes } from './datas-sazonais';
 import { fixoPeriod, pedidoTitle, tipoOf, writerName, type PedidoRoteiro, type PlanoMes, type RoteiroFixo, type Writer } from './pedidos-roteiro';
 
-const SELECT = '*, clients(id, name, logo_url, roteiro_entrega)';
+const SELECT = '*, clients(id, name, logo_url, roteiro_entrega, pais, segment)';
 
 /**
  * Junta em cada pedido o mês do planejamento estratégico do cliente (o que foi prometido para aquele mês).
@@ -12,11 +13,20 @@ const SELECT = '*, clients(id, name, logo_url, roteiro_entrega)';
 export async function comPlano(supabase: SupabaseClient, rows: PedidoRoteiro[]) {
   const alvo = rows.filter((r) => r.client_id && r.ref_month);
   if (!alvo.length) return rows;
+  // datas sazonais do mês e do mês seguinte (a equipe grava um mês antes), pelo país e segmento do cliente
+  for (const r of alvo) {
+    const c = r.clients as { pais?: string | null; segment?: string | null } | null | undefined;
+    r.sazonais = { mes: datasDoMes(r.ref_month, c?.pais, c?.segment), proximo: datasDoMes(addMonths(r.ref_month, 1), c?.pais, c?.segment), pais: c?.pais || 'BR' };
+  }
   try {
+    const meses = [...new Set(alvo.flatMap((r) => [r.ref_month, addMonths(r.ref_month, 1)]))];
     const { data } = await supabase.from('planejamento_meses').select('client_id, ref_month, tema, objetivo, datas, campanhas, acoes, quadros, fonte_nome, fonte_url, briefing')
-      .in('client_id', [...new Set(alvo.map((r) => r.client_id!))]).in('ref_month', [...new Set(alvo.map((r) => r.ref_month))]);
+      .in('client_id', [...new Set(alvo.map((r) => r.client_id!))]).in('ref_month', meses);
     const m = new Map(((data ?? []) as PlanoMes[]).map((x) => [`${x.client_id}|${x.ref_month}`, x]));
-    for (const r of alvo) r.plano = m.get(`${r.client_id}|${r.ref_month}`) ?? null;
+    for (const r of alvo) {
+      r.plano = m.get(`${r.client_id}|${r.ref_month}`) ?? null;
+      r.planoProximo = m.get(`${r.client_id}|${addMonths(r.ref_month, 1)}`) ?? null;
+    }
   } catch { /* noop */ }
   return rows;
 }

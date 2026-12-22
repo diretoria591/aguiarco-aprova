@@ -1,3 +1,4 @@
+import type { DataSazonal } from './datas-sazonais';
 /*
  * Pedidos de texto (roteiro de vídeo, copy, legenda, texto): Kim/João pedem para a equipe
  * (revisam e enviam ao cliente) e as meninas pedem umas para as outras (volta para quem pediu).
@@ -68,9 +69,13 @@ export interface PedidoRoteiro {
   links?: string;
   /** legenda pedida a partir de um texto entregue (o texto de origem) */
   origem_id?: string | null;
-  clients?: { id: string; name: string; logo_url: string | null; roteiro_entrega?: string | null } | null;
+  clients?: { id: string; name: string; logo_url: string | null; roteiro_entrega?: string | null; pais?: string | null; segment?: string | null } | null;
   /** o que o planejamento estratégico prometeu ao cliente neste mês (lembrete na demanda) */
   plano?: PlanoMes | null;
+  /** planejamento do mês seguinte (campanhas para já gravar) */
+  planoProximo?: PlanoMes | null;
+  /** datas sazonais do mês e do seguinte, pelo país do cliente */
+  sazonais?: { mes: DataSazonal[]; proximo: DataSazonal[]; pais: string } | null;
 }
 
 /** Um mês do planejamento estratégico do cliente (tabela planejamento_meses). */

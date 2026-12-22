@@ -1749,3 +1749,6 @@ h1>svg,h2>svg,h3>svg,p>svg,li>svg,span.small>svg,small>svg{width:1em;height:1em;
 .ent-t { font-size: 14px; font-weight: 500; flex: 1 1 260px; min-width: 0; }
 .ent-det summary { cursor: pointer; color: var(--muted, #7a6f66); margin-top: 2px; }
 .ent-det div { white-space: pre-wrap; margin-top: 4px; padding: 8px 10px; background: var(--bg, #faf7f2); border-radius: 8px; }
+
+.alt-ask.sazonal-lembrete{background:var(--warn-bg,#fdf6e7);border-left:3px solid var(--warn,#c79a2b)}
+.alt-ask.sazonal-lembrete b{color:var(--ink)}
