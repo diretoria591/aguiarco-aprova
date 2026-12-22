@@ -48,18 +48,18 @@ export async function demandaInfo(supabase: SupabaseClient, kind: DemandaKind, i
 
 /** Mensagens não lidas da pessoa, por demanda ("kind:id" → n), separadas pelo lado. */
 export async function loadNaoLidas(supabase: SupabaseClient, me: string) {
-  const { data } = await supabase.from('demanda_comentarios').select('kind, ref_id, creator_id, assignee_ids, to_creator, author_id, read_by')
+  const { data } = await supabase.from('demanda_comentarios').select('kind, ref_id, creator_id, assignee_ids, to_creator, author_id, read_by, body')
     .or(`creator_id.eq.${me},assignee_ids.cs.{${me}}`).not('read_by', 'cs', `{${me}}`).neq('author_id', me)
     .gte('created_at', new Date(Date.now() - 120 * 86400e3).toISOString());
   const map: Record<string, number> = {};
   let pediu = 0, faz = 0;
-  for (const c of (data ?? []) as { kind: string; ref_id: string; creator_id: string | null; assignee_ids: string[]; to_creator: boolean }[]) {
+  for (const c of (data ?? []) as { kind: string; ref_id: string; creator_id: string | null; assignee_ids: string[]; to_creator: boolean; body: string | null }[]) {
     // quem pediu lê o que vem de quem faz; quem faz lê o que vem de quem pediu (ou de Kim/João)
     const souCriador = c.creator_id === me && c.to_creator;
     const souQuemFaz = (c.assignee_ids ?? []).includes(me) && !c.to_creator;
     if (!souCriador && !souQuemFaz) continue;
     // "✅ Concluído por aqui, não precisa de resposta." fecha a conversa: não conta como mensagem esperando resposta
-    if (/não precisa de resposta/i.test(c.body)) continue;
+    if (/não precisa de resposta/i.test(c.body ?? '')) continue;
     const k = `${c.kind}:${c.ref_id}`;
     map[k] = (map[k] ?? 0) + 1;
     if (souCriador) pediu++; else faz++;
@@ -87,6 +87,7 @@ export async function loadBatePapo(supabase: SupabaseClient, me: string): Promis
     const souCriador = c.creator_id === me && c.to_creator;
     const souQuemFaz = (c.assignee_ids ?? []).includes(me) && !c.to_creator;
     if (!souCriador && !souQuemFaz) continue;
+    if (/não precisa de resposta/i.test(c.body ?? '')) continue;
     const k = `${c.kind}:${c.ref_id}`;
     const g = grupos.get(k) ?? { m: c, novas: 0, criador: souCriador };
     if (!(c.read_by ?? []).includes(me)) g.novas++;
