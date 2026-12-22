@@ -105,6 +105,7 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
   const [equipe, setEquipe] = useState<{ id: string; nome: string }[] | null>(null);
   const [designs, setDesigns] = useState<DesignLigado[]>([]);
   const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
   const set = (i: number, patch: Partial<RoteiroItem>) => setItens((all) => all.map((x, k) => (k === i ? { ...x, ...patch } : x)));
   const total = filledItems(itens).length || (p.doc_url ? 1 : 0);
   // esteira: a arte já foi para a designer quando o texto foi entregue → aqui é só conferir o texto
@@ -135,6 +136,28 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
     if (!r.ok) return toast(r.error, 'err');
     toast(`Concluído. A arte de ${arte?.designer ?? 'a designer'} foi cancelada.`);
     if (r.warning) toast(r.warning, 'err');
+    router.refresh();
+  }
+  /** Roteiro: em vez de ir para a página de aprovação do cliente, abre a mensagem pronta para copiar e mandar no WhatsApp. */
+  const ehRoteiro = tipoOf(p.tipo) === 'roteiro';
+  function abrirMensagem() {
+    const nome = (p.clients?.contact_name || '').trim().split(/\s+/)[0] || '';
+    const assunto = (p.nome?.trim() || pedidoTitle({ ...p, clients: null }).replace(/^Cliente\s*·\s*/, '')).replace(/⚠️\s*Prioridade\s*·\s*/i, '');
+    const cheios = filledItems(itens);
+    const corpo = p.doc_url ? p.doc_url : cheios.map((it) => `*${it.title}*\n${it.content}`).join('\n\n');
+    setMsg(`Oi${nome ? `, ${nome}` : ''}! Tudo bem? 😊\n\nSeguem os roteiros (${assunto}) para você conferir:\n\n${corpo}\n\nSe quiser algum ajuste, é só me falar por aqui. 💛`);
+  }
+  async function copiarMsg() {
+    if (!msg) return;
+    try { await navigator.clipboard.writeText(msg); toast('Mensagem copiada'); } catch { toast('Não deu para copiar. Selecione o texto e copie.', 'err'); }
+  }
+  async function mandeiMsg() {
+    setBusy(true);
+    const r = await concluirPedido({ id: p.id, itens, enviadoMensagem: true });
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast('Concluído ✓ (conta no ranking)');
+    setMsg(null);
     router.refresh();
   }
   async function send() {
@@ -217,6 +240,14 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
             Aqui é só conferir o texto: clique em <b>Conferido</b> (ou peça ajuste para {p.assignee_name || 'a pessoa'}).
           </div>
         )}
+        {msg !== null && (
+          <div className="alt-ask" style={{ display: 'grid', gap: 10 }}>
+            <b>Mensagem para {p.clients?.name ?? 'o cliente'}</b>
+            <span className="small muted">Copie e mande no WhatsApp do cliente. Depois clique em <b>Mandei</b>: a demanda fica concluída.</span>
+            {p.clients?.roteiro_entrega?.trim() && <div className="small" style={{ whiteSpace: 'pre-wrap' }}><b>Como entregar para {p.clients.name}:</b> <Linkify text={p.clients.roteiro_entrega} /></div>}
+            <textarea className="textarea" rows={9} value={msg} onChange={(e) => setMsg(e.target.value)} />
+          </div>
+        )}
         {passar && (
           <div className="alt-ask" style={{ display: 'grid', gap: 10 }}>
             <b>Passar para outra pessoa continuar</b>
@@ -241,7 +272,13 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
           </div>
         )}
         <div className="row">
-          {passar ? (
+          {msg !== null ? (
+            <>
+              <button className="btn" onClick={copiarMsg}><Icon name="copy" />Copiar mensagem</button>
+              <button className="btn line" disabled={busy} onClick={mandeiMsg}><Icon name="check" />Mandei · concluir</button>
+              <button className="btn ghost" onClick={() => setMsg(null)}>Voltar</button>
+            </>
+          ) : passar ? (
             <>
               <button className="btn" disabled={busy || !passar.profileId || !passar.due || !passar.note.trim()} onClick={enviarPassar}><Icon name="send" />Passar para {equipe?.find((w) => w.id === passar.profileId)?.nome ?? 'a pessoa'}</button>
               <button className="btn ghost" onClick={() => setPassar(null)}>Voltar</button>
@@ -255,7 +292,9 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
             </>
           ) : back === null ? (
             <>
-              {p.client_id && <button className="btn" disabled={busy || !total} onClick={send}><Icon name="send" />Enviar {qtdTipo(total, p.tipo)} para o cliente</button>}
+              {p.client_id && (ehRoteiro
+                ? <button className="btn" disabled={busy || !total} onClick={abrirMensagem}><Icon name="whats" />Enviar para o cliente</button>
+                : <button className="btn" disabled={busy || !total} onClick={send}><Icon name="send" />Enviar {qtdTipo(total, p.tipo)} para o cliente</button>)}
               <button className={`btn${p.client_id ? ' line' : ''}`} disabled={busy} onClick={done}><Icon name="check" />Conferido{p.client_id ? ', não enviar' : ''}</button>
               <button className="btn line" disabled={busy} onClick={() => setBack('')}>Pedir ajuste</button>
               <button className="btn line" disabled={busy} onClick={abrirPassar}><Icon name="users" />Passar para outra pessoa</button>

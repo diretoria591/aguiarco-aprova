@@ -69,7 +69,7 @@ export interface PedidoRoteiro {
   links?: string;
   /** legenda pedida a partir de um texto entregue (o texto de origem) */
   origem_id?: string | null;
-  clients?: { id: string; name: string; logo_url: string | null; roteiro_entrega?: string | null; pais?: string | null; segment?: string | null } | null;
+  clients?: { id: string; name: string; contact_name?: string | null; logo_url: string | null; roteiro_entrega?: string | null; pais?: string | null; segment?: string | null } | null;
   /** o que o planejamento estratégico prometeu ao cliente neste mês (lembrete na demanda) */
   plano?: PlanoMes | null;
   /** datas sazonais do mês e dos próximos 2 meses (para já gravar), com as campanhas do cliente nesses meses */

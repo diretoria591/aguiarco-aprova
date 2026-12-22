@@ -377,7 +377,7 @@ export async function passarPedido(input: { id: string; profileId: string; due: 
 }
 
 /** Recebido: quem pediu vai usar o texto (num material, por exemplo) e não precisa mandar ao cliente. */
-export async function concluirPedido(input: { id: string; itens?: RoteiroItem[]; cancelarArte?: boolean }): Promise<Result> {
+export async function concluirPedido(input: { id: string; itens?: RoteiroItem[]; cancelarArte?: boolean; enviadoMensagem?: boolean }): Promise<Result> {
   const u = await me();
   if (!u) return { ok: false, error: 'Faça login de novo.' };
   try {
@@ -388,6 +388,8 @@ export async function concluirPedido(input: { id: string; itens?: RoteiroItem[];
     const now = new Date().toISOString();
     const { error } = await supabase.from('roteiro_pedidos').update({
       status: 'concluido', done_at: now, updated_at: now, sent_by: u.name,
+      // "Enviar para o cliente" de roteiro: a mensagem vai pelo WhatsApp (copiada), não pela página de aprovação
+      ...(input.enviadoMensagem ? { sent_at: now } : {}),
       ...(input.itens?.length ? { itens: filledItems(input.itens) } : {}),
     }).eq('id', cur.id);
     if (error) throw error;
