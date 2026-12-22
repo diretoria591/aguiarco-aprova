@@ -228,29 +228,38 @@ async function radarParado(admin: SupabaseClient, hoje: string, eq: Eq) {
   return out;
 }
 
-/* ---------- Kim: e-mail de projeto sem resposta há mais de 24h (com botão "Estou ciente") ---------- */
+/* ---------- E-mail de projeto sem resposta há mais de 24h (com botão "Estou ciente") ----------
+ * Vai para quem da equipe abriu a conversa (ex.: a Cintia escreveu para o Rafa → a resposta dele é dela).
+ * Se ninguém da equipe abriu, vai para quem da equipe estava no "Para" do e-mail; senão, para a Kim.
+ */
 async function emailsSemResposta(admin: SupabaseClient, hoje: string, eq: Eq) {
   const dona = eq.ps.find((p) => p.owner);
-  if (!dona?.whatsapp) return ['emails: Kim sem WhatsApp'];
-  if (!noExpediente(dona)) return [];
-  const desde = new Date(Date.now() - 14 * 86400e3).toISOString();
-  const { data } = await admin.from('projeto_emails').select('id, projeto_id, thread_id, from_name, from_email, subject, sent_at, direction, dismissed_at, projetos(name, slug)')
-    .gte('sent_at', desde).order('sent_at', { ascending: false });
-  type E = { id: string; projeto_id: string; thread_id: string; from_name: string; from_email: string; subject: string; sent_at: string; direction: 'in' | 'out'; dismissed_at: string | null; projetos: { name: string; slug: string } | { name: string; slug: string }[] | null };
-  const ultimo = new Map<string, E>();
-  for (const e of (data ?? []) as E[]) if (!ultimo.has(`${e.projeto_id}:${e.thread_id}`)) ultimo.set(`${e.projeto_id}:${e.thread_id}`, e);
+  const porEmail = new Map(eq.ps.filter((p) => p.email).map((p) => [p.email!.toLowerCase(), p]));
+  const desde = new Date(Date.now() - 30 * 86400e3).toISOString();
+  const { data } = await admin.from('projeto_emails').select('id, projeto_id, thread_id, from_name, from_email, to_list, subject, sent_at, direction, dismissed_at, projetos(name, slug)')
+    .gte('sent_at', desde).order('sent_at', { ascending: true });
+  type E = { id: string; projeto_id: string; thread_id: string; from_name: string; from_email: string; to_list: string | null; subject: string; sent_at: string; direction: 'in' | 'out'; dismissed_at: string | null; projetos: { name: string; slug: string } | { name: string; slug: string }[] | null };
+  const conversas = new Map<string, E[]>();
+  for (const e of (data ?? []) as E[]) { const k = `${e.projeto_id}:${e.thread_id}`; conversas.set(k, [...(conversas.get(k) ?? []), e]); }
   const out: string[] = [];
   const limite = Date.now() - 24 * 3600e3;
-  for (const e of ultimo.values()) {
+  const recente = Date.now() - 14 * 86400e3;
+  for (const msgs of conversas.values()) {
+    const e = msgs[msgs.length - 1];
     // a última mensagem da conversa veio do cliente/parceiro, ninguém respondeu e ninguém dispensou
-    if (e.direction !== 'in' || e.dismissed_at || Date.parse(e.sent_at) > limite || AUTO.test(`${e.from_email} ${e.from_name}`)) continue;
+    if (e.direction !== 'in' || e.dismissed_at || Date.parse(e.sent_at) > limite || Date.parse(e.sent_at) < recente || AUTO.test(`${e.from_email} ${e.from_name}`)) continue;
+    const abriu = msgs.find((m) => m.direction === 'out' && porEmail.has(m.from_email.toLowerCase()));
+    const noPara = (e.to_list ?? '').toLowerCase().match(/[\w.+-]+@[\w.-]+/g)?.map((x) => porEmail.get(x)).find(Boolean);
+    const resp = (abriu && porEmail.get(abriu.from_email.toLowerCase())) || noPara || dona;
+    if (!resp?.whatsapp) { out.push(`emails: ${resp?.name ?? 'Kim'} sem WhatsApp`); continue; }
+    if (!noExpediente(resp)) continue;
     const pj = one(e.projetos);
     const horas = Math.round((Date.now() - Date.parse(e.sent_at)) / 3600e3);
     const quanto = horas < 48 ? `${horas} horas` : `${Math.floor(horas / 24)} dias`;
     const de = e.from_name?.trim() ? `${e.from_name.trim()} (${e.from_email.split('@')[1] ?? e.from_email})` : e.from_email;
     out.push(await enviarWhatsapp(admin, {
-      chave: `email:${e.projeto_id}:${e.thread_id}:${hoje}`, tipo: 'email_sem_resposta', modelo: 'email_sem_resposta', para: dona.whatsapp, profileId: dona.id,
-      params: [nome(dona), de, pj?.name ?? 'projeto', quanto, e.subject?.trim() || '(sem assunto)', `${site()}/dashboard/projetos/${pj?.slug ?? ''}`],
+      chave: `email:${e.projeto_id}:${e.thread_id}:${hoje}`, tipo: 'email_sem_resposta', modelo: 'email_sem_resposta', para: resp.whatsapp, profileId: resp.id,
+      params: [nome(resp), de, pj?.name ?? 'projeto', quanto, e.subject?.trim() || '(sem assunto)', `${site()}/dashboard/projetos/${pj?.slug ?? ''}`],
       payloads: [`ciente:${e.projeto_id}:${e.thread_id}`],
     }));
   }
