@@ -9,6 +9,7 @@ import type { Post, PostStatus } from '@/lib/types';
 import { Icon } from '@/components/icon';
 import { Modal, Viewer, Wordmark, useUI } from '@/components/ui';
 import { Thread } from '@/components/thread';
+import { DatasImportantes } from './datas-importantes';
 import { roundsUsed } from '@/lib/rounds';
 
 type Tab = 'todos' | PostStatus;
@@ -144,6 +145,8 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
             <div className="bar"><i style={{ width: `${(cAll.aprovado / toPublish) * 100}%` }} /></div>
           </section>
         )}
+        {/* datas importantes do cliente: só a partir de janeiro (volta do recesso) */}
+        {new Date().toISOString().slice(0, 10) >= '2027-01-01' && <DatasImportantes token={token} supabase={supabase} askName={askName} />}
         {data.client.collab_ig && (
           <div className="precado"><Icon name="at" /><span><b>Collab com a sua marca:</b> todos os conteúdos serão publicados com convite de colaboração para <b>{data.client.collab_ig}</b>. No Instagram, você escolhe quais convites aceitar.</span></div>
         )}
