@@ -46,7 +46,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   type Row = { client_id: string; status: PostStatus; format: string; sent_at: string; scheduled_date: string | null; post_media: { file_url: string; file_type: string; order_index: number }[] };
   const posts = (postsRes.data ?? []) as Row[];
 
-  const clients: ClientCard[] = ((clientsRes.data ?? []) as Client[]).map((c) => {
+  // quem só vê alguns clientes (ex.: a Renata, só a Suzane)
+  const so = viewer.view.clientes;
+  const clients: ClientCard[] = ((clientsRes.data ?? []) as Client[]).filter((c) => !so || so.includes(c.id)).map((c) => {
     const all = posts.filter((p) => p.client_id === c.id);
     // só conta o que é do mês (pela data de publicação; sem data, pelo envio)
     const mine = all.filter((p) => planMonth(p) === month);
@@ -84,7 +86,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       clients={clients}
       month={month}
       now={now}
-      recent={(recentRes.data ?? []) as ActivityLog[]}
+      recent={((recentRes.data ?? []) as ActivityLog[]).filter((a) => !so || so.includes(a.client_id))}
       error={clientsRes.error?.message ?? null}
     />
   );

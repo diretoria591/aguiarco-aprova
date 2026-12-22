@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { addMonths, currentMonth, ymdOf } from './format';
+import { addMonths, currentMonth, todayYMD, ymdOf } from './format';
 import { addDays } from './alteracoes';
 import { clientsWithContent } from './month-tasks';
 import { quemAgenda, toAgendadores } from './agenda-divisao';
@@ -24,6 +24,8 @@ export type AgendarDemanda = {
   id: string; client_id: string; cliente: string; title: string; format: string;
   /** dia da publicação */
   publish: string | null; publish_at: string | null; due: string | null; note: string;
+  /** story que a equipe publica na mão, no próprio dia (não dá para agendar antes) */
+  manual?: boolean;
 };
 export type Rotina = { relatorios: RelatorioDemanda[]; agendar: AgendarDemanda[] };
 
@@ -58,22 +60,28 @@ async function loadAgendar(supabase: SupabaseClient, meId: string): Promise<Agen
   const ags = toAgendadores((team ?? []) as Parameters<typeof toAgendadores>[0]);
   if (!ags.some((a) => a.id === meId)) return [];
   const { data, error } = await supabase.from('posts')
-    .select('id, client_id, title, format, scheduled_date, publish_at, approved_at, schedule_note, clients(name)')
+    .select('id, client_id, title, format, scheduled_date, publish_at, approved_at, schedule_note, clients(name, stories_manual)')
     .eq('status', 'approved').eq('is_roteiro', false).is('scheduled_at', null)
     .order('scheduled_date', { ascending: true, nullsFirst: false });
   if (error) return [];
-  type Row = { id: string; client_id: string; title: string; format: string; scheduled_date: string | null; publish_at: string | null; approved_at: string | null; schedule_note: string | null; clients: { name: string } | { name: string }[] | null };
-  return ((data ?? []) as Row[]).filter((p) => quemAgenda(p, ags).includes(meId)).map((p) => {
+  type Row = { id: string; client_id: string; title: string; format: string; scheduled_date: string | null; publish_at: string | null; approved_at: string | null; schedule_note: string | null; clients: { name: string; stories_manual?: boolean } | { name: string; stories_manual?: boolean }[] | null };
+  const hoje = todayYMD();
+  return ((data ?? []) as Row[]).filter((p) => quemAgenda(p, ags).includes(meId)).flatMap((p) => {
     const cli = Array.isArray(p.clients) ? p.clients[0] : p.clients;
     const publish = p.publish_at ? ymdOf(p.publish_at) : p.scheduled_date;
     const aprovado = p.approved_at ? ymdOf(p.approved_at) : null;
     // agendar até a véspera; se aprovou depois disso, no dia da aprovação
-    let due = publish ? addDays(publish, -1) : null;
+    // stories publicados na mão (ex.: JAH): um por dia, no próprio dia; os dos próximos dias só aparecem no dia deles; fim de semana é com a Kim
+    const manual = !!cli?.stories_manual && p.format === 'stories';
+    if (manual && publish && publish > hoje) return [];
+    // sábado e domingo quem publica é a Kim
+    if (manual && publish && [0, 6].includes(new Date(`${publish}T12:00:00Z`).getUTCDay())) return [];
+    let due = publish ? (manual ? publish : addDays(publish, -1)) : null;
     if (due && aprovado && due < aprovado) due = aprovado;
-    return {
+    return [{
       id: p.id, client_id: p.client_id, cliente: cli?.name ?? 'Cliente', title: p.title || 'Post', format: p.format,
-      publish, publish_at: p.publish_at, due, note: p.schedule_note ?? '',
-    };
+      publish, publish_at: p.publish_at, due, note: p.schedule_note ?? '', manual,
+    }];
   }).sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || (a.publish_at ?? '').localeCompare(b.publish_at ?? ''));
 }
 

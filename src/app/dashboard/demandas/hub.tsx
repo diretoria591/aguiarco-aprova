@@ -22,6 +22,7 @@ import type { CoresClientes } from '@/lib/cliente-cor';
 import { BuscaDemandas } from '@/components/admin/busca-demandas';
 import { DriveProvider, type DrivesClientes } from '@/components/admin/cliente-drive';
 import { DemandaCompacta } from '@/components/admin/demanda-compacta';
+import { antesDoRecesso } from '@/lib/recesso';
 import { DesignStatusTag } from '@/components/admin/design-ui';
 import { defaultDesigner, designTitle, designerName } from '@/lib/design';
 import { colunaOf, dataApresentacao, planTitle } from '@/lib/planejamento';
@@ -134,6 +135,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
               <h2>{reviewer ? 'Artes' : 'Artes para fazer'}</h2>
               <div className="alt-list">{fazer.artes.map((d) => (
                 <DemandaCompacta key={d.id} alvo={`design:${d.id}`} cliente={d.clients?.name ?? 'Cliente'} tipo="Arte" titulo={designTitle(d).split(' · ').slice(1).join(' · ')} cores={cores}
+                  proximo={!reviewer && !!d.pedido_id && ['aguardando', 'fazendo'].includes(d.status) ? 'cliente' : null} recesso={antesDoRecesso(d.due_date, today)}
                   aberta={d.status === 'fazendo' && !!d.back_note} status={<DesignStatusTag d={d} today={today} />}>
                   <DesignCard d={d} today={today} meId={meId} reviewer={reviewer} />
                 </DemandaCompacta>
@@ -403,7 +405,8 @@ function AgendarItem({ g, today, cores }: { g: AgendarGrupo; today: string; core
                 {prazoTag(p.due, today, 'Sem data')}
               </div>
               <span className="small muted">
-                {p.publish ? <>Publica <b>{dayLabel(p.publish, true)}</b>{h ? ` às ${h}` : ''} · agendar até <b style={late ? { color: 'var(--late)' } : undefined}>{dayLabel(p.due, true)}</b></> : 'Sem data de publicação: combine com a Kim.'}
+                {p.publish && p.manual ? <>Publicar <b>na mão</b> {p.publish === today ? 'hoje' : <b>{dayLabel(p.publish, true)}</b>}{h ? ` às ${h}` : ''} (um story por dia, de segunda a sexta; o do próximo dia aparece aqui no dia dele)</>
+                  : p.publish ? <>Publica <b>{dayLabel(p.publish, true)}</b>{h ? ` às ${h}` : ''} · agendar até <b style={late ? { color: 'var(--late)' } : undefined}>{dayLabel(p.due, true)}</b></> : 'Sem data de publicação: combine com a Kim.'}
               </span>
               {p.note && <div className="alt-back"><b>Ressalva:</b> {p.note}</div>}
             </div>

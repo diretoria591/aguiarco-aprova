@@ -11,6 +11,8 @@ export const VIEW_AS_COOKIE = 'aprova_ver_como';
 
 export type ViewerProfile = {
   id: string; name: string; email: string; role: TeamRole; owner: boolean; sections: SectionKey[];
+  /** aba Clientes só com estes clientes (null = todos) */
+  clientes: string[] | null;
 };
 export type Viewer = {
   /** Quem está logado de verdade (as ações ficam no nome dessa pessoa). */
@@ -19,11 +21,12 @@ export type Viewer = {
   view: ViewerProfile;
 };
 
-type Row = { id: string; name?: string | null; email?: string | null; role?: string | null; owner?: boolean | null; sections?: string[] | null };
+type Row = { id: string; name?: string | null; email?: string | null; role?: string | null; owner?: boolean | null; sections?: string[] | null; clientes_so?: string[] | null };
 function asProfile(p: Row, fallback = ''): ViewerProfile {
   const role = (p.role as TeamRole) || 'team';
   const owner = !!p.owner;
-  return { id: p.id, name: p.name || fallback || 'Equipe', email: p.email || fallback, role, owner, sections: allowedSections({ owner, sections: p.sections, role }) };
+  return { id: p.id, name: p.name || fallback || 'Equipe', email: p.email || fallback, role, owner, sections: allowedSections({ owner, sections: p.sections, role }),
+    clientes: !owner && p.clientes_so?.length ? p.clientes_so : null };
 }
 
 /** Pessoa logada e, para a dona com "Ver como" ligado, a visão de outra pessoa da equipe. */
@@ -55,6 +58,13 @@ export async function requireSection(key: SectionKey) {
   const first = v.view.sections[0];
   // quem só faz alterações (sem abas) cai direto em Minhas demandas
   redirect(first ? sectionHref(first) : '/dashboard/demandas');
+}
+
+/** Página de um cliente: precisa da aba Clientes e, para quem só vê alguns clientes, que seja um deles. */
+export async function requireCliente(id: string) {
+  const v = await requireSection('clientes');
+  if (v.view.clientes && !v.view.clientes.includes(id)) redirect('/dashboard');
+  return v;
 }
 
 /** A dona da conta (de verdade, não pelo "Ver como"). */
