@@ -47,7 +47,7 @@ begin
     || '- A reunião tem **40 minutos**. Avise o cliente da duração.' || chr(10)
     || '- **Bata a agenda antes** de propor o horário ao cliente: participam ' || outros || ' e, se der, a designer do cliente.' || chr(10)
     || '- No máximo **1 reunião por dia**.' || chr(10)
-    || case when p_plano then '- Deixe claro para o cliente: este é o **planejamento completo do trimestre**. Não teremos outra reunião de planejamento estratégico até o próximo trimestre. Se surgir algo fora do planejamento, a equipe tem **até 14 dias** para incluir.' || chr(10) else '' end
+    || case when p_plano then '- Deixe claro para o cliente: este é o **planejamento completo do trimestre**. Não teremos outra reunião de planejamento estratégico até o próximo trimestre. Se surgir algo atípico fora do planejamento, o cliente avisa e a equipe tem **14 dias úteis** para incluir e montar a estratégia. Sem esse prazo, fazemos só um post sobre o assunto.' || chr(10) else '' end
     || chr(10)
     || 'Depois de marcar, coloque a data da reunião no Aprova. Se não marcar em 2 dias úteis, vira demanda com prazo.';
 end $$;
