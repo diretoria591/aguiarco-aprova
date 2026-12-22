@@ -241,6 +241,9 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
         )}
         {doing && p.plano && <LembretePlano p={p} />}
         {doing && <DatasSazonais p={p} />}
+        {doing && tipoOf(p.tipo) === 'roteiro' && (
+          <div className="alt-ask"><mark><b>📸 Peça as fotos também!</b> O óbvio precisa ser dito: não conte que o videomaker vai lembrar de tirar foto. Se você precisa de fotos específicas, escreva no roteiro quais são e anexe o link de referência.</mark></div>
+        )}
         {doc0 && p.objetivo && <div className="alt-ask"><b>Objetivo:</b> {p.objetivo}</div>}
         {doc0 && (p.periodo_inicio || p.periodo_fim) && <div className="alt-ask"><b>Sequência:</b> {periodoLabel(p.periodo_inicio, p.periodo_fim)}</div>}
         {doc0 && p.links && <div className="alt-ask" style={{ whiteSpace: 'pre-wrap' }}><b>Material e links:</b> <Linkify text={p.links} /></div>}
