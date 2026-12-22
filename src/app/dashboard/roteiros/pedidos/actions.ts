@@ -9,8 +9,8 @@ import { currentViewer } from '@/lib/auth';
 import { sendResendEmail } from '@/lib/ideias-email';
 import { desviarDoEmail } from '@/lib/aviso-equipe';
 import { checkCarga } from '@/lib/carga-server';
-import { dayLabel, worksOn } from '@/lib/alteracoes';
-import { currentMonth, firstName, monthLabel } from '@/lib/format';
+import { dayLabel, nextWorkday, worksOn } from '@/lib/alteracoes';
+import { currentMonth, firstName, monthLabel, todayYMD } from '@/lib/format';
 import {
   TIPOS, filledItems, fixoPeriod, pedidoTitle, periodoLabel, roteiroAutonomo, soDoc, tipoOf, writerName,
   type DepoisDesign, type PedidoRoteiro, type PedidoTipo, type RoteiroItem,
@@ -307,6 +307,32 @@ export async function sendBackPedido(id: string, note: string): Promise<Result> 
   } catch (e) { return fail(e); }
 }
 
+/**
+ * Clientes em que o roteiro de vídeo é conferido pela Kim e depois volta para quem escreveu
+ * mandar para a cliente aprovar, numa demanda nova no dia útil seguinte.
+ */
+const CONFERE_E_ENVIA: string[] = ['9c1440ad-9b3b-45fc-b2f3-7a6eb92b4088' /* Suzane Bressan */];
+
+async function demandaEnviarCliente(supabase: Supa, cur: PedidoRoteiro, u: Me) {
+  if (!cur.client_id || !cur.profile_id || !CONFERE_E_ENVIA.includes(cur.client_id) || tipoOf(cur.tipo) !== 'roteiro') return;
+  const { data: pf } = await supabase.from('profiles').select('name, delivery_days').eq('id', cur.profile_id).maybeSingle();
+  const pessoa = pf as { name: string; delivery_days: number[] | null } | null;
+  const hoje = todayYMD();
+  const due = nextWorkday(pessoa?.delivery_days?.length ? pessoa.delivery_days : [1, 2, 3, 4, 5], hoje);
+  const nome = (cur.nome || pedidoTitle(cur)).replace(/^⚠️\s*Prioridade\s*·\s*/u, '').trim();
+  const cli = cur.clients?.name ?? 'a cliente';
+  await supabase.from('tarefas').insert({
+    profile_id: cur.profile_id, assignee_name: cur.assignee_name || pessoa?.name || '', client_id: cur.client_id,
+    due_date: due, status: 'fazendo', origem: 'manual', titulo: `Enviar para a cliente aprovar · ${nome}`,
+    link: cur.doc_url || null, created_by: u.id, created_by_name: u.name,
+    descricao: [
+      `${u.name} conferiu o roteiro de ${cli}. Agora mande para a cliente aprovar.`,
+      cur.doc_url ? `Roteiro: ${cur.doc_url}` : 'O roteiro está na demanda de roteiro (já concluída).',
+      'Quando a cliente responder, traga o retorno (ou os ajustes) para a Kim.',
+    ].join('\n\n'),
+  });
+}
+
 /** Quem pode receber o texto para continuar: toda a equipe, menos a Letícia (lista aberta só quando a pessoa clica em "Passar para outra pessoa"). */
 export async function equipeParaPassar(): Promise<{ id: string; nome: string }[]> {
   const u = await me();
@@ -404,6 +430,7 @@ export async function concluirPedido(input: { id: string; itens?: RoteiroItem[];
       if (e2) throw e2;
       if (!canc?.length) warning = 'A arte já tinha sido entregue (ou não existia), então não foi cancelada.';
     }
+    if (!input.enviadoMensagem) await demandaEnviarCliente(supabase, cur, u);
     refresh();
     return { ok: true, warning };
   } catch (e) { return fail(e); }
