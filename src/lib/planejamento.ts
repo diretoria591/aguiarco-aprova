@@ -4,7 +4,8 @@
  */
 import { monthLabel } from './format';
 
-export type PlanStatus = 'fazendo' | 'entregue' | 'concluido' | 'cancelado';
+/** aguardando: esperando a tarefa de perguntas ao cliente ser concluída (aí vira 'fazendo' sozinho) */
+export type PlanStatus = 'aguardando' | 'fazendo' | 'entregue' | 'concluido' | 'cancelado';
 export type PlanApresentacao = '' | 'reuniao' | 'whatsapp';
 
 export interface Planejamento {
@@ -39,7 +40,7 @@ export type Estrategista = { id: string; name: string; nickname: string; days: n
 /** Coluna da tela: a fazer, apresentar ao cliente ou concluído. */
 export type PlanColuna = 'fazer' | 'apresentar' | 'concluido';
 export const colunaOf = (p: Pick<Planejamento, 'status'>): PlanColuna =>
-  p.status === 'fazendo' ? 'fazer' : p.status === 'entregue' ? 'apresentar' : 'concluido';
+  p.status === 'fazendo' || p.status === 'aguardando' ? 'fazer' : p.status === 'entregue' ? 'apresentar' : 'concluido';
 
 /** "Planejamento de dezembro/2026" */
 export const planTitle = (p: Pick<Planejamento, 'ref_month'> & { nome?: string | null }) => p.nome?.trim() || `Planejamento de ${monthLabel(p.ref_month).toLowerCase()}`;

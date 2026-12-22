@@ -16,6 +16,8 @@ type Supa = Awaited<ReturnType<typeof createClient>>;
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const URL_OK = /^https?:\/\/\S+$/i;
+/** O planejamento é uma apresentação no Canva (não Google Docs). */
+const CANVA = /^https?:\/\/([\w-]+\.)*canva\.(com|link)\//i;
 
 async function me() {
   const v = await currentViewer();
@@ -83,6 +85,7 @@ export async function deliverPlan(id: string, docUrl: string): Promise<Result> {
   if (!u) return { ok: false, error: 'Faça login de novo.' };
   const doc = (docUrl ?? '').trim();
   if (!URL_OK.test(doc)) return { ok: false, error: 'Cole o link do planejamento (começa com https://).' };
+  if (!CANVA.test(doc)) return { ok: false, error: 'O planejamento é uma apresentação no Canva. Cole o link do Canva (Google Docs não vale).' };
   try {
     const supabase = await createClient();
     const p = await load(supabase, id);

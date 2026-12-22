@@ -62,7 +62,7 @@ export function PlanejamentoView({ rows, reviewer, meId, estrategistas, clients,
       {error && <div className="card empty" style={{ marginBottom: 16 }}><p style={{ margin: 0 }}>Não foi possível carregar: {error}. Rode a migration <code>2026-11-30_planejamentos.sql</code> no Supabase.</p></div>}
       <p className="muted small" style={{ margin: '-14px 0 16px' }}>
         {reviewer ? 'Peça o planejamento para a estrategista. Ela entrega o link e apresenta ao cliente (reunião ou PDF pelo WhatsApp).'
-          : 'Entregue o link do planejamento e depois apresente ao cliente: marque a reunião ou mande o PDF pelo WhatsApp.'}
+          : 'O planejamento é uma apresentação no Canva (não Google Docs). Entregue o link do Canva e depois apresente ao cliente: marque a reunião (40 minutos) ou mande o PDF pelo WhatsApp.'}
       </p>
       {reviewer && novo && (
         <div className="rp-section">
@@ -246,7 +246,7 @@ export function PlanCard({ p, today, meId, reviewer }: { p: Planejamento; today:
             {can && open && (
               <>
                 <div className="field" style={{ marginBottom: 0 }}><label>Link do planejamento</label>
-                  <input className="input" type="url" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="https://docs.google.com/… ou Canva" autoFocus />
+                  <input className="input" type="url" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="https://www.canva.com/design/…" autoFocus />
                 </div>
                 <div className="row">
                   <button className="btn" disabled={busy || !doc.trim()} onClick={() => run(() => deliverPlan(p.id, doc), 'Planejamento entregue ✓')}><Icon name="check" />Marcar como entregue</button>
