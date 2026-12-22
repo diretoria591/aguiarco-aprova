@@ -321,6 +321,16 @@ function EnviarCliente({ t, ctx, today, temCliente, onEnviar }: { t: Tarefa; ctx
     if (!r.ok) return toast(r.error, 'err');
     router.refresh();
   }
+  async function jaEnviei() {
+    const ok = await confirm({ title: 'Já enviou para o cliente aprovar?', text: 'Marque se você mandou o vídeo para o cliente por fora do Aprova (WhatsApp, Drive…). A demanda fica concluída.', okLabel: 'Sim, já enviei' });
+    if (!ok) return;
+    setBusy(true);
+    const r = await concluirTarefa(t.id, true, 'Enviado para o cliente aprovar manualmente (fora do Aprova)');
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast('Concluída: enviado manualmente para o cliente.');
+    router.refresh();
+  }
   const tem = !!(t.legenda || t.capa_url);
   return (
     <div style={{ display: 'grid', gap: 8 }}>
@@ -375,6 +385,7 @@ function EnviarCliente({ t, ctx, today, temCliente, onEnviar }: { t: Tarefa; ctx
       ) : (
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           {temCliente && <button className="btn sm" onClick={onEnviar}><Icon name="upload" />Enviar para o cliente aprovar</button>}
+          <button className="btn sm line" disabled={busy} onClick={jaEnviei}><Icon name="check" />Já enviei para aprovação manualmente</button>
           {t.editora_pedido_id && <button className="btn sm line" onClick={() => setAlt(true)}><Icon name="pen" />Pedir alteração para a {editora}</button>}
           {!!socials.length && <button className="btn sm line" onClick={() => setPassar(true)}><Icon name="pen" />{t.social ? 'Pedir de novo legenda e capa' : 'Passar para a social (legenda e capa)'}</button>}
           {!(t.social && !t.social.feito) && <button className="btn sm ghost" disabled={busy} onClick={semEnviar}>Concluir sem enviar</button>}
