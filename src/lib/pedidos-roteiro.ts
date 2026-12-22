@@ -123,10 +123,15 @@ export function periodoLabel(ini: string | null | undefined, fim: string | null 
 }
 
 /** "Valéria · 3 legendas · carrossel de Natal" (roteiro mostra o mês; stories, o período) */
-/** A partir de janeiro/2027, roteiro de vídeo é demanda autônoma: quem escreve envia direto para o cliente aprovar. */
+/**
+ * Roteiro autônomo (quem escreve envia direto para o cliente aprovar): DESLIGADO a pedido da Kim (dez/2026),
+ * porque não estava funcionando. Roteiro volta a passar pela conferência da Kim ou do João.
+ * Para religar: ROTEIRO_AUTONOMO = true.
+ */
+export const ROTEIRO_AUTONOMO = false;
 export const AUTONOMO_DESDE = '2027-01';
 export function roteiroAutonomo(p: { tipo: string; ref_month?: string | null }) {
-  return tipoOf(p.tipo) === 'roteiro' && (p.ref_month ?? '') >= AUTONOMO_DESDE;
+  return ROTEIRO_AUTONOMO && tipoOf(p.tipo) === 'roteiro' && (p.ref_month ?? '') >= AUTONOMO_DESDE;
 }
 
 export function pedidoTitle(p: Pick<PedidoRoteiro, 'tipo' | 'quantidade' | 'ref_month' | 'material'> & { nome?: string | null; periodo_inicio?: string | null; periodo_fim?: string | null; clients?: { name: string } | null }) {
