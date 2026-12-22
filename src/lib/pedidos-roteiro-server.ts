@@ -4,7 +4,7 @@ import { addMonths, currentMonth, todayYMD } from './format';
 import { datasDoMes } from './datas-sazonais';
 import { fixoPeriod, pedidoTitle, tipoOf, writerName, type PedidoRoteiro, type PlanoMes, type RoteiroFixo, type Writer } from './pedidos-roteiro';
 
-const SELECT = '*, clients(id, name, logo_url, roteiro_entrega, pais, segment)';
+const SELECT = '*, clients(id, name, contact_name, logo_url, roteiro_entrega, pais, segment)';
 
 /**
  * Junta em cada pedido o mês do planejamento estratégico do cliente (o que foi prometido para aquele mês).
