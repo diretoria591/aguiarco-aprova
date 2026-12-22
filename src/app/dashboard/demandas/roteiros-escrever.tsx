@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { EnviarLegenda, PedirTexto, type PedirClient } from '@/components/admin/pedir-texto';
-import { fmtDate, monthName } from '@/lib/format';
+import { fmtDate, monthName, todayYMD } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
 import { TIPOS, filledItems, materialEhLink, pedidoTitle, periodoLabel, roteiroAutonomo, soDoc, tipoOf, type PedidoRoteiro, type Writer } from '@/lib/pedidos-roteiro';
 import { DesignCard, DesignStatusTag, EnviarDesign } from '@/components/admin/design-ui';
@@ -125,14 +125,26 @@ const lerGrupo = (p: PedidoRoteiro) => tipoOf(p.tipo) === 'roteiro' || /calend[a
 function LembretePlano({ p }: { p: PedidoRoteiro }) {
   const x = p.plano!;
   const mes = monthName(x.ref_month).toLowerCase();
+  const Mes = `${mes[0].toUpperCase()}${mes.slice(1)}`;
+  const cli = p.clients?.name ?? 'o cliente';
   const linhas = ([['Tema', x.tema], ['Objetivo', x.objetivo], ['Datas', x.datas], ['Campanhas', x.campanhas], ['Ações', x.acoes], ['Quadros fixos', x.quadros]] as const)
     .filter(([, v]) => v.trim());
   return (
-    <div className="alt-ask plano-lembrete">
-      <b>🎯 {mes[0].toUpperCase()}{mes.slice(1)}: de acordo com o planejamento estratégico, você prometeu para {p.clients?.name ?? 'o cliente'}:</b>
-      {linhas.map(([k, v]) => <div key={k} style={{ marginTop: 4, whiteSpace: 'pre-wrap' }}><b>{k}:</b> {v}</div>)}
-      {x.fonte_url && <div className="small" style={{ marginTop: 6 }}><a href={x.fonte_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Abrir o planejamento{x.fonte_nome ? ` (${x.fonte_nome})` : ''}</a></div>}
-    </div>
+    <>
+      {!!linhas.length && (
+        <div className="alt-ask plano-lembrete">
+          <b>🎯 {Mes}: de acordo com o planejamento estratégico, você prometeu para {cli}:</b>
+          {linhas.map(([k, v]) => <div key={k} style={{ marginTop: 4, whiteSpace: 'pre-wrap' }}><b>{k}:</b> {v}</div>)}
+          {x.fonte_url && <div className="small" style={{ marginTop: 6 }}><a href={x.fonte_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Abrir o planejamento{x.fonte_nome ? ` (${x.fonte_nome})` : ''}</a></div>}
+        </div>
+      )}
+      {!!x.briefing?.trim() && todayYMD() >= '2027-01-01' && (
+        <div className="alt-ask plano-lembrete">
+          <b>📅 {Mes}: {cli} avisou no briefing:</b>
+          <div style={{ marginTop: 4, whiteSpace: 'pre-wrap' }}>{x.briefing}</div>
+        </div>
+      )}
+    </>
   );
 }
 

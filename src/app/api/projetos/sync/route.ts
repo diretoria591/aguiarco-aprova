@@ -1,3 +1,4 @@
+import { radarViraDemanda } from '@/lib/radar-demanda';
 import { timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -48,13 +49,15 @@ export async function POST(req: NextRequest) {
   const mensagens = await lembrarMensagens(admin).catch((e) => String(e));
   // ranking: aviso do radar parado no dia útil anterior → −5 pontos (a partir de jan/2027)
   const radar = await penalizarRadar(admin).catch((e) => String(e));
+  // aviso de cliente parado no radar (vira_demanda_dias) → vira demanda da pessoa
+  const radarDemanda = await radarViraDemanda(admin).catch((e) => String(e));
   // WhatsApp do Aprova: só os avisos importantes, cada um no seu horário (ver whatsapp-disparos)
   // tarefas fixas dos projetos (ex.: as da Cintia no JAH): nascem mesmo sem ninguém abrir o projeto
   await garantirRotinas(admin).catch(() => undefined);
   // agenda dos clientes (agenda compartilhada do Google): lê e manda confirmação / lembretes
   const agenda = await sincronizarAgenda(admin).catch((e) => String(e));
   const whatsapp = [...[await dispararWhatsapp(admin).catch((e) => String(e))].flat(), ...(await dispararAgenda(admin).catch((e) => [`agenda: erro ${String(e)}`]))];
-  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp, radar, agenda });
+  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp, radar, radarDemanda, agenda });
   const [result, reunioes, boletos] = await Promise.all([syncAll(admin), syncReunioes(admin).catch((e) => String(e)), syncBoletos(admin).catch((e) => String(e))]);
-  return NextResponse.json({ result, reunioes, boletos, automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp, radar, agenda });
+  return NextResponse.json({ result, reunioes, boletos, automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp, radar, radarDemanda, agenda });
 }

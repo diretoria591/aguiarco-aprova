@@ -13,7 +13,7 @@ export async function comPlano(supabase: SupabaseClient, rows: PedidoRoteiro[]) 
   const alvo = rows.filter((r) => r.client_id && r.ref_month);
   if (!alvo.length) return rows;
   try {
-    const { data } = await supabase.from('planejamento_meses').select('client_id, ref_month, tema, objetivo, datas, campanhas, acoes, quadros, fonte_nome, fonte_url')
+    const { data } = await supabase.from('planejamento_meses').select('client_id, ref_month, tema, objetivo, datas, campanhas, acoes, quadros, fonte_nome, fonte_url, briefing')
       .in('client_id', [...new Set(alvo.map((r) => r.client_id!))]).in('ref_month', [...new Set(alvo.map((r) => r.ref_month))]);
     const m = new Map(((data ?? []) as PlanoMes[]).map((x) => [`${x.client_id}|${x.ref_month}`, x]));
     for (const r of alvo) r.plano = m.get(`${r.client_id}|${r.ref_month}`) ?? null;

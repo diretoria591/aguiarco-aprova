@@ -316,7 +316,8 @@ export async function loadCargaHoje(supabase: SupabaseClient, me: string, today:
 
 /** Frase cordial: "Hoje você teria 2 entregas, mas com 3 atrasadas são 5 para entregar hoje…" */
 export function textoOrganizacao(c: { hoje: number; atrasadas: number }) {
-  if (!c.atrasadas) return null;
+  // só aparece quando acumulou bastante atraso (pedido da Kim: com 1 ou 2 atrasadas, não precisa)
+  if (c.atrasadas < 3) return null;
   const total = c.hoje + c.atrasadas;
   const prev = c.hoje === 0 ? 'Hoje você não teria nenhuma entrega no prazo' : `Hoje você teria ${c.hoje === 1 ? '1 entrega' : `${c.hoje} entregas`}`;
   return {
