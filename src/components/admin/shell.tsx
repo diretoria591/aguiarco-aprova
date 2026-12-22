@@ -213,6 +213,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   // boletos e guias para pagar: só a Kim, na visão dela
   links.splice(1, 0, { key: 'boletos', href: '/dashboard/boletos', label: 'Boletos', extra: badge(boletos?.abertos ?? 0), show: !!me.owner && !me.viewingAs });
   links.splice(1, 0, { key: 'reunioes', href: '/dashboard/reunioes', label: 'Reuniões', extra: badge(extra?.reunioes ?? 0), show: reunioesNav || reviewer || !!me.owner });
+  // reuniões com clientes: dias livres de cada um e reunião marcada só nos dias em comum (todo mundo)
+  links.splice(1, 0, { key: 'marcar-reuniao', href: '/dashboard/marcar-reuniao', label: 'Marcar reunião', extra: null, show: true });
   // Kim e João: Clientes (a página de entrada) primeiro, depois Demandas, Cobrar hoje, Alterações e Agendamento; o resto segue na ordem de sempre
   if (reviewer || me.owner) {
     const ORDEM = ['clientes', 'demandas', 'cobrar', 'alteracoes', 'agendamento'];
