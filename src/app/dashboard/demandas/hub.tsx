@@ -134,6 +134,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
               <h2>{reviewer ? 'Artes' : 'Artes para fazer'}</h2>
               <div className="alt-list">{fazer.artes.map((d) => (
                 <DemandaCompacta key={d.id} alvo={`design:${d.id}`} cliente={d.clients?.name ?? 'Cliente'} tipo="Arte" titulo={designTitle(d).split(' · ').slice(1).join(' · ')} cores={cores}
+                  proximo={!reviewer && !!d.pedido_id && ['aguardando', 'fazendo'].includes(d.status) ? 'cliente' : null}
                   aberta={d.status === 'fazendo' && !!d.back_note} status={<DesignStatusTag d={d} today={today} />}>
                   <DesignCard d={d} today={today} meId={meId} reviewer={reviewer} />
                 </DemandaCompacta>

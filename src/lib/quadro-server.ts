@@ -51,6 +51,7 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
       cliente: one(p.clients as Cli)?.name ?? 'Interno', due: p.due_date, late: p.status === 'fazendo' && !p.aguardando_de && late(p.due_date), ...(p.status === 'fazendo' ? esp(p) : {}),
       feitoEm: col === 'feito' ? (p.done_at ?? p.sent_at ?? p.updated_at) : null,
       quem: p.assignee_name || 'Equipe', quemId: p.profile_id, pedidoPorId: p.created_by,
+      proximo: p.status === 'fazendo' && p.depois && !p.depois.design_id ? (p.depois.designer_name || 'o design') : null,
     });
   }
   for (const a of alt.data ?? []) {
@@ -74,6 +75,7 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
       cliente: one(d.clients as Cli)?.name ?? 'Cliente', due: d.due_date, late: ['aguardando', 'fazendo'].includes(d.status) && !d.aguardando_de && late(d.due_date), ...(['aguardando', 'fazendo'].includes(d.status) ? esp(d) : {}),
       feitoEm: col === 'feito' ? (d.done_at ?? d.updated_at) : null,
       quem: d.designer_name || 'Design', quemId: d.profile_id, pedidoPorId: d.created_by,
+      proximo: d.pedido_id && ['aguardando', 'fazendo'].includes(d.status) ? 'cliente' : null,
     });
   }
   for (const p of pla.data ?? []) {

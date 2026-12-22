@@ -67,6 +67,7 @@ export function PedidosTexto({ rows, asked, today, month, meId, writers, clients
           <h2>Para escrever{vez ? ` · ${vez}` : ''}</h2>
           <div className="alt-list">{rows.map((p) => (
             <DemandaCompacta key={p.id} alvo={`roteiro:${p.id}`} cliente={p.clients?.name ?? 'Interno'} tipo={`${TIPOS[tipoOf(p.tipo)].label}${roteiroAutonomo(p) ? ' · autônoma' : ''}`} titulo={semCliente(pedidoTitle(p))} cores={cores}
+              proximo={p.status === 'fazendo' && p.depois && !p.depois.design_id ? (p.depois.designer_name || 'o design') : null}
               aberta={p.status === 'fazendo' && !!p.back_note} status={p.status === 'fazendo' ? <DueStatus p={p} today={today} /> : <span className="status alt-rev">Entregue</span>}>
               <EscreverCard p={p} today={today} meId={meId} design={design} ligadas={ligadas(p.id)} writers={writers} />
             </DemandaCompacta>

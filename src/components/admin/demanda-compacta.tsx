@@ -13,8 +13,10 @@ import { EsperaBarra, EsperaSelo } from '@/components/admin/espera';
  * Demanda resumida (cor do cliente, tipo, título curto, prazo e "Abrir demanda").
  * Ao abrir, mostra a demanda inteira (briefing, links, botões) e dá para recolher de novo.
  */
-export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta = false, alvo, children }: {
+export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta = false, alvo, proximo, children }: {
   cliente: string; tipo: string; titulo: string; status?: ReactNode; cores?: CoresClientes;
+  /** passagem de bastão (calendário): quem vem depois desta demanda ('cliente' = é a última etapa). Mostra o aviso verde. */
+  proximo?: string | null;
   /** já abre aberta (ex.: devolvida para ajuste) */
   aberta?: boolean;
   /** chave(s) da demanda ("roteiro:id"): abre sozinha e rola até ela quando o link tem ?abrir=essa-chave (vindo do quadro) */
@@ -50,6 +52,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
           </span>
         </div>
         {eu && <AvisoEuropa />}
+        {proximo && <AvisoBastao proximo={proximo} />}
         <EsperaBarra chave={unica} />
         {children}
       </div>
@@ -60,6 +63,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
       <div className="dem-mini-info">
         <div className="dem-mini-top"><ClientePill nome={cliente} cores={cores} />{selo}<span className="subi-tag">{tipo}</span></div>
         <div className="dem-mini-t">{titulo}</div>
+        {proximo && <span className="ultima-selo">{proximo === 'cliente' ? '🌿 Falta só você! Depois desta arte, o conteúdo vai para o cliente.' : `🌿 Depois de você, vai para ${proximo} e então para o cliente.`}</span>}
       </div>
       <div className="dem-mini-act">
         <EsperaSelo chave={unica} />
@@ -68,6 +72,20 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
         <button type="button" className="btn sm" onClick={() => setOpen(true)}><Icon name="eye" />Abrir demanda</button>
       </div>
     </section>
+  );
+}
+
+/** Calendário passando de mão em mão: quem vem depois e por que vale adiantar. */
+function AvisoBastao({ proximo }: { proximo: string }) {
+  const fim = proximo === 'cliente';
+  return (
+    <div className="ultima-aviso">
+      <b>{fim ? '🌿 Falta só você para concluir este cliente' : `🌿 Depois de você, vai para ${proximo}`}</b>
+      <span>
+        {fim ? 'O texto já está pronto: depois da sua arte, o conteúdo vai para o cliente aprovar.' : `Assim que você entregar, a arte vai sozinha para ${proximo} e, depois, o conteúdo vai para o cliente aprovar.`}
+        {' '}Se puder, adiante. Quanto antes o cliente recebe, mais tempo sobra para alguma alteração e menos coisa volta para a equipe.
+      </span>
+    </div>
   );
 }
 

@@ -16,6 +16,8 @@ export type QuadroCard = {
   href?: string;
   /** "Aguardando retorno de fulana": parada esperando alguém (não conta como atraso) */
   espera?: string;
+  /** calendário passando de mão em mão: quem vem depois ('cliente' = última etapa) */
+  proximo?: string | null;
 };
 
 /** "Feito" mostra só os últimos dias. */
