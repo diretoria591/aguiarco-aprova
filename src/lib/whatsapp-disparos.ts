@@ -4,7 +4,7 @@ import { addDays } from './alteracoes';
 import { firstName, nowHM, todayYMD } from './format';
 import { diaSemana } from './rotinas';
 import { quemAgenda, toAgendadores } from './agenda-divisao';
-import { enviarGuardado, enviarWhatsapp, whatsappClientes, whatsappLigado } from './whatsapp';
+import { IMEDIATOS, INTERVALO_EQUIPE_MS, SO_NO_DIA, enviarGuardado, enviarWhatsapp, ultimaParaPessoa, whatsappClientes, whatsappLigado } from './whatsapp';
 import { trabalhaNoDia } from './radar-penalidade';
 import { RADAR_DESDE } from './ranking';
 import { AUTO, type Projeto } from './projetos';
@@ -305,17 +305,28 @@ export async function avisarUrgente(admin: SupabaseClient, profileId: string, o:
   return /: (enviado|guardado para o expediente|já enviado)$/.test(r);
 }
 
-/* ---------- Avisos guardados fora do expediente: saem quando a pessoa começa a trabalhar (até 2 dias depois) ---------- */
+/* ---------- Fila: avisos guardados (fora do expediente ou porque a pessoa recebeu algo há menos de 2 horas) ----------
+ * Saem no expediente de cada pessoa, uma por vez, com 2 horas entre uma e outra (urgente e ajuste não esperam).
+ * Os mais antigos primeiro. Expiram depois de 48h (ou 10h, para os avisos que só valem no dia). */
 async function enviarAdiados(admin: SupabaseClient, eq: Eq) {
-  const { data } = await admin.from('whatsapp_envios').select('id, profile_id, created_at').eq('status', 'adiado').limit(50);
+  const { data } = await admin.from('whatsapp_envios').select('id, profile_id, tipo, created_at').eq('status', 'adiado')
+    .order('created_at').limit(200);
   const out: string[] = [];
-  for (const r of (data ?? []) as { id: string; profile_id: string | null; created_at: string }[]) {
-    if (Date.now() - Date.parse(r.created_at) > 48 * 3600e3) {
+  const ocupada = new Set<string>(); // já mandou uma nesta rodada
+  for (const r of (data ?? []) as { id: string; profile_id: string | null; tipo: string; created_at: string }[]) {
+    const idade = Date.now() - Date.parse(r.created_at);
+    if (idade > 48 * 3600e3 || (SO_NO_DIA.has(r.tipo) && idade > 10 * 3600e3)) {
       await admin.from('whatsapp_envios').update({ status: 'expirado' }).eq('id', r.id);
       continue;
     }
     const p = r.profile_id ? eq.porId.get(r.profile_id) : null;
     if (p && !noExpediente(p)) continue;
+    if (r.profile_id && !IMEDIATOS.has(r.tipo)) {
+      if (ocupada.has(r.profile_id)) continue;
+      const ult = await ultimaParaPessoa(admin, r.profile_id);
+      if (ult !== null && Date.now() - ult < INTERVALO_EQUIPE_MS) continue;
+      ocupada.add(r.profile_id);
+    }
     out.push(await enviarGuardado(admin, r.id));
   }
   return out;
