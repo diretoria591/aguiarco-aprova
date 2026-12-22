@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { EnviarLegenda, PedirTexto, type PedirClient } from '@/components/admin/pedir-texto';
-import { addMonths, fmtDate, monthName, todayYMD } from '@/lib/format';
+import { fmtDate, monthName, todayYMD } from '@/lib/format';
 import { NOME_PAIS } from '@/lib/datas-sazonais';
 import { dayLabel } from '@/lib/alteracoes';
 import { TIPOS, filledItems, materialEhLink, pedidoTitle, periodoLabel, roteiroAutonomo, soDoc, tipoOf, type PedidoRoteiro, type Writer } from '@/lib/pedidos-roteiro';
@@ -153,22 +153,26 @@ function DatasSazonais({ p }: { p: PedidoRoteiro }) {
   const z = p.sazonais;
   if (!z) return null;
   const nomeMes = (ref: string) => { const m = monthName(ref).toLowerCase(); return `${m[0].toUpperCase()}${m.slice(1)}`; };
-  const prox = addMonths(p.ref_month, 1);
   const grava = ['roteiro', 'stories'].includes(tipoOf(p.tipo));
-  const pp = p.planoProximo;
-  const campanhaProx = pp ? [pp.tema, pp.campanhas, pp.datas, todayYMD() >= '2027-01-01' ? pp.briefing : ''].map((v) => (v ?? '').trim()).filter(Boolean) : [];
+  const adiante = grava ? z.adiante.filter((a) => a.datas.length || a.campanhas.length) : [];
   const lista = (xs: typeof z.mes) => xs.map((x) => <div key={x.dia + x.nome} style={{ marginTop: 3 }}>• <b>{x.dia}</b> {x.nome}{x.dica ? <span className="muted"> · {x.dica}</span> : null}</div>);
-  if (!z.mes.length && !(grava && (z.proximo.length || campanhaProx.length))) return null;
+  if (!z.mes.length && !adiante.length) return null;
   return (
     <div className="alt-ask sazonal-lembrete">
       {!!z.mes.length && <><b>📆 Datas de {nomeMes(p.ref_month)} ({NOME_PAIS[z.pais] ?? z.pais}):</b>{lista(z.mes)}</>}
-      {grava && (!!z.proximo.length || !!campanhaProx.length) && (
+      {!!adiante.length && (
         <div style={{ marginTop: z.mes.length ? 10 : 0 }}>
-          <b>🎬 Já inclua roteiros para gravar agora e sair em {nomeMes(prox)}</b> (a gente grava sempre um mês antes, para ter fôlego):
-          {lista(z.proximo)}
-          {campanhaProx.map((t, i) => <div key={i} style={{ marginTop: 3, whiteSpace: 'pre-wrap' }}>• <b>Campanha do cliente:</b> {t}</div>)}
+          <b>🎬 Já inclua roteiros para gravar agora e sair nos próximos meses</b> (a gente grava sempre adiantado, para ter fôlego e a campanha pronta com antecedência):
+          {adiante.map((a) => (
+            <div key={a.ref} style={{ marginTop: 6 }}>
+              <b>{nomeMes(a.ref)}:</b>
+              {lista(a.datas)}
+              {a.campanhas.map((t, i) => <div key={i} style={{ marginTop: 3, whiteSpace: 'pre-wrap' }}>• <b>Campanha do cliente:</b> {t}</div>)}
+            </div>
+          ))}
         </div>
       )}
+      <div style={{ marginTop: 8 }}><mark>✨ Isto é uma sugestão da inteligência artificial. Use a sua criatividade!</mark></div>
     </div>
   );
 }

@@ -72,10 +72,8 @@ export interface PedidoRoteiro {
   clients?: { id: string; name: string; logo_url: string | null; roteiro_entrega?: string | null; pais?: string | null; segment?: string | null } | null;
   /** o que o planejamento estratégico prometeu ao cliente neste mês (lembrete na demanda) */
   plano?: PlanoMes | null;
-  /** planejamento do mês seguinte (campanhas para já gravar) */
-  planoProximo?: PlanoMes | null;
-  /** datas sazonais do mês e do seguinte, pelo país do cliente */
-  sazonais?: { mes: DataSazonal[]; proximo: DataSazonal[]; pais: string } | null;
+  /** datas sazonais do mês e dos próximos 2 meses (para já gravar), com as campanhas do cliente nesses meses */
+  sazonais?: { mes: DataSazonal[]; pais: string; adiante: { ref: string; datas: DataSazonal[]; campanhas: string[] }[] } | null;
 }
 
 /** Um mês do planejamento estratégico do cliente (tabela planejamento_meses). */
