@@ -293,7 +293,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
         <MensagensBanner items={responder} name={firstName(me.viewingAs?.name ?? me.name)} />
         <FeedbackBanner data={feedback} viewing={!!me.viewingAs} />
         <RadarBanner items={radar} name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
-        {bitrixAviso && <BitrixAviso profileId={me.viewingAs?.id ?? me.id} name={firstName(me.viewingAs?.name ?? me.name)} mes="2026-12" viewing={!!me.viewingAs} />}
+        {false && bitrixAviso && <BitrixAviso profileId={me.viewingAs?.id ?? me.id} name={firstName(me.viewingAs?.name ?? me.name)} mes="2026-12" viewing={!!me.viewingAs} />}
         {section !== 'ranking' && <RankingBanner data={rankingAviso} name={firstName(me.viewingAs?.name ?? me.name)} profileId={me.viewingAs?.id ?? me.id} viewing={!!me.viewingAs} />}
         {section !== 'entregas' && <EntregasBanner data={entregas} name={firstName(me.viewingAs?.name ?? me.name)} />}
         <RevisarBanner items={novidades?.items.filter((i) => i.revisar) ?? []} name={firstName(me.viewingAs?.name ?? me.name)} />

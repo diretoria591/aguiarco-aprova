@@ -77,6 +77,8 @@ export interface PedidoRoteiro {
 export type PlanoMes = {
   client_id: string; ref_month: string; tema: string; objetivo: string; datas: string;
   campanhas: string; acoes: string; quadros: string; fonte_nome: string; fonte_url: string;
+  /** o que o cliente avisou no briefing para este mês (datas, eventos, viagens, avisos fixos) */
+  briefing?: string;
 };
 
 export interface RoteiroFixo {
