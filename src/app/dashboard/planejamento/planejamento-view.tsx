@@ -18,7 +18,7 @@ import {
 } from '@/lib/planejamento';
 import { Conversa } from '@/components/admin/conversa';
 import { EditarBtn } from '@/components/admin/editar-demanda';
-import { cancelPlan, concludePlan, createPlan, deliverPlan, resetApresentacao, setMeeting, setWhatsapp } from './actions';
+import { cancelPlan, concludePlan, createPlan, deliverPlan, devolverPlan, resetApresentacao, setMeeting, setWhatsapp } from './actions';
 
 type Res = { ok: true; warning?: string } | { ok: false; error: string };
 type C = { id: string; name: string; strategist_id: string | null };
@@ -192,6 +192,7 @@ export function PlanCard({ p, today, meId, reviewer }: { p: Planejamento; today:
   const [data, setData] = useState('');
   const [pdf, setPdf] = useState<{ url: string; path: string; name: string } | null>(p.pdf_url ? { url: p.pdf_url, path: p.pdf_path, name: 'PDF anexado' } : null);
   const [subindo, setSubindo] = useState(false);
+  const [volta, setVolta] = useState<{ motivo: string; due: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function run(fn: () => Promise<Res>, msg: string) {
@@ -364,8 +365,30 @@ export function PlanCard({ p, today, meId, reviewer }: { p: Planejamento; today:
           </>
         )}
 
+        {(reviewer || p.created_by === meId) && p.status === 'entregue' && volta && (
+          <div className="alt-ask" style={{ display: 'grid', gap: 10 }}>
+            <b>Devolver para {(p.assignee_name || 'a estrategista').split(' ')[0]} ajustar</b>
+            <div className="field" style={{ margin: 0 }}><label>O que precisa ajustar?</label>
+              <textarea className="textarea" rows={3} autoFocus value={volta.motivo} onChange={(e) => setVolta({ ...volta, motivo: e.target.value })}
+                placeholder="Ex.: o planejamento é uma apresentação no Canva, não Google Docs. Monte no Canva e entregue de novo." />
+            </div>
+            <div className="field" style={{ margin: 0, maxWidth: 260 }}><label>Novo prazo</label>
+              <input className="input" type="date" min={today} value={volta.due} onChange={(e) => setVolta({ ...volta, due: e.target.value })} />
+            </div>
+            <div className="row">
+              <button className="btn" disabled={busy || !volta.motivo.trim() || !volta.due}
+                onClick={async () => { await run(() => devolverPlan({ id: p.id, ...volta }), `Voltou para ${(p.assignee_name || 'a estrategista').split(' ')[0]}`); setVolta(null); }}>
+                <Icon name="send" />Devolver para {(p.assignee_name || 'a estrategista').split(' ')[0]}
+              </button>
+              <button className="btn ghost" onClick={() => setVolta(null)}>Voltar</button>
+            </div>
+          </div>
+        )}
         {(reviewer || p.created_by === meId) && col !== 'concluido' && (
           <div className="row">
+            {p.status === 'entregue' && !volta && (
+              <button className="btn sm line" onClick={() => setVolta({ motivo: '', due: '' })}><Icon name="refresh" />Devolver para {(p.assignee_name || 'a estrategista').split(' ')[0]}</button>
+            )}
             <EditarBtn kind="planejamento" id={p.id} />
             {reviewer && <button className="btn sm ghost" onClick={cancel}><Icon name="trash" />Cancelar</button>}
           </div>

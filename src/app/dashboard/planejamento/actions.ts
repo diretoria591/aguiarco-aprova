@@ -189,3 +189,42 @@ export async function cancelPlan(id: string): Promise<Result> {
     return { ok: true };
   } catch (e) { return fail(e); }
 }
+
+/**
+ * Devolver para a estrategista refazer (ex.: entregou em Google Docs e não no Canva).
+ * Volta para "a fazer" com o novo prazo, o recado entra no briefing e o aviso de marcar a reunião é retirado.
+ */
+export async function devolverPlan(input: { id: string; motivo: string; due: string }): Promise<Result> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Faça login de novo.' };
+  const motivo = (input.motivo ?? '').trim();
+  if (!motivo) return { ok: false, error: 'Escreva o que precisa ajustar.' };
+  if (!YMD.test(input.due ?? '')) return { ok: false, error: 'Escolha o novo prazo.' };
+  try {
+    const supabase = await createClient();
+    const p = await load(supabase, input.id);
+    if (!p || p.status !== 'entregue') return { ok: false, error: 'Este planejamento não está entregue.' };
+    if (!(u.reviewer || p.created_by === u.id)) return { ok: false, error: 'Só quem pediu (ou a Kim e o João) devolve.' };
+    const [y, m, d] = todayYMD().split('-');
+    const recado = `🔁 Voltou para ajuste (${u.name}, ${d}/${m}/${y}): ${motivo}`;
+    await update(supabase, input.id, {
+      status: 'fazendo', due_date: input.due, delivered_at: null, apresentacao: '', meeting_date: null, whatsapp_date: null,
+      briefing: [recado, (p.briefing ?? '').trim()].filter(Boolean).join('\n\n'),
+    });
+    // o aviso "marque a reunião" (e a cobrança, se já tinha virado demanda) sai: ainda não tem o que apresentar
+    await supabase.from('radar').delete().eq('ref', `plan:${p.id}`).eq('status', 'aberto');
+    await supabase.from('tarefas').update({ status: 'cancelado', updated_at: new Date().toISOString() })
+      .eq('planejamento_id', p.id).eq('acao', 'marcar_reuniao').eq('status', 'fazendo');
+    const warning = p.profile_id && p.profile_id !== u.id ? await teamMail(supabase, p.profile_id, {
+      tag: 'PLANEJAMENTO VOLTOU',
+      subject: `Planejamento de ${p.clients?.name ?? 'cliente'} voltou para ajuste`,
+      lead: `${u.name} devolveu o ${planTitle(p).toLowerCase()} de ${p.clients?.name ?? 'cliente'}. O que ajustar: ${motivo}`,
+      extra: `Novo prazo: ${dayLabel(input.due)}.`,
+      button: 'Abrir no Aprova', path: '/dashboard/demandas',
+      foot: 'Quando terminar, entregue de novo com o link do Canva.',
+      key: `plan-${p.id}-volta-${Date.now()}`,
+    }) : undefined;
+    refresh();
+    return { ok: true, warning };
+  } catch (e) { return fail(e); }
+}
