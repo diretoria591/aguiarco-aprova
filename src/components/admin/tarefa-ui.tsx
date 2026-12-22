@@ -200,7 +200,7 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
         ) : resultado !== null ? (
           <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
             <label className="small" htmlFor={`res-${t.id}`}>{t.acao === 'perguntas_planejamento'
-              ? <><b>Respostas do cliente</b> <span className="muted">(cole aqui ou o link do documento; vão para o planejamento)</span></>
+              ? <><b>Perguntas e respostas do cliente</b> <span className="muted">(cole tudo aqui; fica salvo no planejamento e na página do cliente)</span></>
               : <><b>O que foi feito?</b> <span className="muted">(opcional, mas ajuda quem pediu)</span></>}</label>
             <textarea id={`res-${t.id}`} className="textarea" rows={3} value={resultado} autoFocus onChange={(e) => setResultado(e.target.value)}
               placeholder="Ex.: respondi 12 comentários · sem acesso à conta da Teresa · nada novo hoje" />
