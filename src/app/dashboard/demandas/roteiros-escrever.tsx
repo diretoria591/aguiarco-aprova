@@ -8,6 +8,7 @@ import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { EnviarLegenda, PedirTexto, type PedirClient } from '@/components/admin/pedir-texto';
 import { fmtDate, monthName, todayYMD } from '@/lib/format';
+import { NOME_PAIS } from '@/lib/datas-sazonais';
 import { dayLabel } from '@/lib/alteracoes';
 import { TIPOS, filledItems, materialEhLink, pedidoTitle, periodoLabel, roteiroAutonomo, soDoc, tipoOf, type PedidoRoteiro, type Writer } from '@/lib/pedidos-roteiro';
 import { DesignCard, DesignStatusTag, EnviarDesign } from '@/components/admin/design-ui';
@@ -148,6 +149,34 @@ function LembretePlano({ p }: { p: PedidoRoteiro }) {
   );
 }
 
+function DatasSazonais({ p }: { p: PedidoRoteiro }) {
+  const z = p.sazonais;
+  if (!z) return null;
+  const nomeMes = (ref: string) => { const m = monthName(ref).toLowerCase(); return `${m[0].toUpperCase()}${m.slice(1)}`; };
+  const grava = ['roteiro', 'stories'].includes(tipoOf(p.tipo));
+  const adiante = grava ? z.adiante.filter((a) => a.datas.length || a.campanhas.length) : [];
+  const lista = (xs: typeof z.mes) => xs.map((x) => <div key={x.dia + x.nome} style={{ marginTop: 3 }}>• <b>{x.dia}</b> {x.nome}{x.dica ? <span className="muted"> · {x.dica}</span> : null}</div>);
+  if (!z.mes.length && !adiante.length) return null;
+  return (
+    <div className="alt-ask sazonal-lembrete">
+      {!!z.mes.length && <><b>📆 Datas de {nomeMes(p.ref_month)} ({NOME_PAIS[z.pais] ?? z.pais}):</b>{lista(z.mes)}</>}
+      {!!adiante.length && (
+        <div style={{ marginTop: z.mes.length ? 10 : 0 }}>
+          <b>🎬 Já inclua roteiros para gravar agora e sair nos próximos meses</b> (a gente grava sempre adiantado, para ter fôlego e a campanha pronta com antecedência):
+          {adiante.map((a) => (
+            <div key={a.ref} style={{ marginTop: 6 }}>
+              <b>{nomeMes(a.ref)}:</b>
+              {lista(a.datas)}
+              {a.campanhas.map((t, i) => <div key={i} style={{ marginTop: 3, whiteSpace: 'pre-wrap' }}>• <b>Campanha do cliente:</b> {t}</div>)}
+            </div>
+          ))}
+        </div>
+      )}
+      <div style={{ marginTop: 8 }}><mark>✨ Isto é uma sugestão da inteligência artificial. Use a sua criatividade!</mark></div>
+    </div>
+  );
+}
+
 function DueStatus({ p, today }: { p: PedidoRoteiro; today: string }) {
   const late = !!p.due_date && p.due_date < today;
   const hoje = p.due_date === today;
@@ -211,6 +240,7 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
           <div className="alerta-grupo" role="alert"><b>⚠️ Atenção: leia o grupo com o cliente</b> antes de começar. Lá estão os pedidos, as datas e as novidades do cliente que precisam entrar.</div>
         )}
         {doing && p.plano && <LembretePlano p={p} />}
+        {doing && <DatasSazonais p={p} />}
         {doc0 && p.objetivo && <div className="alt-ask"><b>Objetivo:</b> {p.objetivo}</div>}
         {doc0 && (p.periodo_inicio || p.periodo_fim) && <div className="alt-ask"><b>Sequência:</b> {periodoLabel(p.periodo_inicio, p.periodo_fim)}</div>}
         {doc0 && p.links && <div className="alt-ask" style={{ whiteSpace: 'pre-wrap' }}><b>Material e links:</b> <Linkify text={p.links} /></div>}

@@ -1,23 +1,43 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { currentMonth } from './format';
+import { addMonths, currentMonth, todayYMD } from './format';
+import { datasDoMes } from './datas-sazonais';
 import { fixoPeriod, pedidoTitle, tipoOf, writerName, type PedidoRoteiro, type PlanoMes, type RoteiroFixo, type Writer } from './pedidos-roteiro';
 
-const SELECT = '*, clients(id, name, logo_url, roteiro_entrega)';
+const SELECT = '*, clients(id, name, logo_url, roteiro_entrega, pais, segment)';
 
 /**
  * Junta em cada pedido o mês do planejamento estratégico do cliente (o que foi prometido para aquele mês).
  * Nunca derruba a página: sem a tabela ou sem planejamento, o pedido fica sem lembrete.
  */
+/** Quantos meses à frente a equipe já grava (pedido da Kim: sempre adiantando, para ter fôlego nas campanhas). */
+const MESES_ADIANTE = 2;
+
 export async function comPlano(supabase: SupabaseClient, rows: PedidoRoteiro[]) {
   const alvo = rows.filter((r) => r.client_id && r.ref_month);
   if (!alvo.length) return rows;
+  const adiante = (ref: string) => Array.from({ length: MESES_ADIANTE }, (_, i) => addMonths(ref, i + 1));
+  let m = new Map<string, PlanoMes>();
   try {
+    const meses = [...new Set(alvo.flatMap((r) => [r.ref_month, ...adiante(r.ref_month)]))];
     const { data } = await supabase.from('planejamento_meses').select('client_id, ref_month, tema, objetivo, datas, campanhas, acoes, quadros, fonte_nome, fonte_url, briefing')
-      .in('client_id', [...new Set(alvo.map((r) => r.client_id!))]).in('ref_month', [...new Set(alvo.map((r) => r.ref_month))]);
-    const m = new Map(((data ?? []) as PlanoMes[]).map((x) => [`${x.client_id}|${x.ref_month}`, x]));
-    for (const r of alvo) r.plano = m.get(`${r.client_id}|${r.ref_month}`) ?? null;
+      .in('client_id', [...new Set(alvo.map((r) => r.client_id!))]).in('ref_month', meses);
+    m = new Map(((data ?? []) as PlanoMes[]).map((x) => [`${x.client_id}|${x.ref_month}`, x]));
   } catch { /* noop */ }
+  const briefingLiberado = todayYMD() >= '2027-01-01';
+  for (const r of alvo) {
+    r.plano = m.get(`${r.client_id}|${r.ref_month}`) ?? null;
+    // datas sazonais pelo país e segmento do cliente + campanhas que ele já informou para os próximos meses
+    const c = r.clients as { pais?: string | null; segment?: string | null } | null | undefined;
+    r.sazonais = {
+      mes: datasDoMes(r.ref_month, c?.pais, c?.segment), pais: c?.pais || 'BR',
+      adiante: adiante(r.ref_month).map((ref) => {
+        const pp = m.get(`${r.client_id}|${ref}`);
+        const campanhas = pp ? [pp.tema, pp.campanhas, pp.datas, briefingLiberado ? pp.briefing : ''].map((v) => (v ?? '').trim()).filter(Boolean) : [];
+        return { ref, datas: datasDoMes(ref, c?.pais, c?.segment), campanhas };
+      }),
+    };
+  }
   return rows;
 }
 
