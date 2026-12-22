@@ -74,6 +74,7 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   await run('segunda', () => clienteComFuso(admin, hoje, eq));
   await run('ponto', () => lembretePonto(admin, eq));
   await run('fixos', () => lembretesFixos(admin, eq));
+  await run('prioridade', () => prioridadeCliente(admin, hoje, eq));
   return out;
 }
 
@@ -443,6 +444,41 @@ async function lembretesFixos(admin: SupabaseClient, eq: Eq) {
     out.push(await enviarWhatsapp(admin, {
       chave, tipo: 'lembrete_fixo', modelo: 'tarefa_projeto', para: p.whatsapp, profileId: p.id,
       params: [nome(p), r.cliente, r.texto, 'todos os dias', `${site()}/dashboard/demandas`],
+      payloads: [`lembrete:fazendo:${chave}`, `lembrete:feito:${chave}`],
+    }));
+  }
+  return out;
+}
+
+/* ---------- Cliente prioritário: demanda atrasada vira aviso no WhatsApp (pedido da Kim: Brenda e a Suzane) ---------- */
+const PRIORIDADE_CLIENTE = [
+  { pessoa: 'Brenda', cliente: 'Suzane Bressan', motivo: 'ela está em outro fuso (Espanha, 4 horas à frente do Brasil) e é uma cliente nova' },
+];
+/**
+ * Nos dias de trabalho da pessoa (menos segunda, que já tem o aviso das 8h), a partir das 9h no horário dela:
+ * se tem demanda desse cliente com o prazo vencido, manda uma vez por dia pedindo prioridade.
+ * Usa o modelo já aprovado de lembrete (aprova_lembrete_tarefa_v2), com os botões "Tô fazendo" e "Feito".
+ */
+async function prioridadeCliente(admin: SupabaseClient, hoje: string, eq: Eq) {
+  const out: string[] = [];
+  let rows: Awaited<ReturnType<typeof loadEquipeAbertas>>['rows'] | null = null;
+  for (const r of PRIORIDADE_CLIENTE) {
+    const p = eq.ps.find((x) => chaveNome(x.nickname || x.name) === chaveNome(r.pessoa) || chaveNome(x.name).startsWith(chaveNome(r.pessoa)));
+    if (!p?.whatsapp) { out.push(`prioridade: ${r.pessoa} sem WhatsApp`); continue; }
+    const l = localDe(p);
+    if (l.dow === 1 || !(p.delivery_days?.length ? p.delivery_days : [1, 2, 3, 4, 5]).includes(l.dow)) continue;
+    if (l.hm < '09:00' || l.hm >= '16:00') continue;
+    rows ??= (await loadEquipeAbertas(admin, hoje)).rows;
+    const atrasadas = rows.filter((d) => d.estado === 'aberta' && d.paraIds?.includes(p.id) && chaveNome(d.cliente) === chaveNome(r.cliente) && d.due && d.due < l.ymd)
+      .sort((a, b) => a.due!.localeCompare(b.due!));
+    if (!atrasadas.length) continue;
+    const lista = atrasadas.slice(0, 3).map((d) => d.title.replace(new RegExp(`^${r.cliente}\\s*·\\s*`, 'i'), '')).join(' · ')
+      + (atrasadas.length > 3 ? ` e mais ${atrasadas.length - 3}` : '');
+    const chave = `prioridade:${p.id}:${chaveNome(r.cliente)}:${l.ymd}`;
+    out.push(await enviarWhatsapp(admin, {
+      chave, tipo: 'prioridade_cliente', modelo: 'tarefa_projeto', para: p.whatsapp, profileId: p.id,
+      params: [nome(p), r.cliente, `${nome(p)}, por favor, leve como prioridade: ${lista}. Entregue e envie para a aprovação da cliente, porque ${r.motivo}`,
+        `${dm(atrasadas[0].due!)} (atrasada)`, `${site()}/dashboard/demandas`],
       payloads: [`lembrete:fazendo:${chave}`, `lembrete:feito:${chave}`],
     }));
   }

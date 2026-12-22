@@ -112,7 +112,7 @@ export const INTERVALO_EQUIPE_MS = 2 * 3600e3;
 /** Saem na hora, sem fila: demanda urgente, ajuste pedido e a mensagem de cliente repassada para a Kim. */
 export const IMEDIATOS = new Set(['demanda_urgente', 'ajuste_pedido', 'resposta']);
 /** Avisos que só valem no dia: se a fila não conseguir mandar em 10 horas, perdem o sentido e não saem. */
-export const SO_NO_DIA = new Set(['lembrete_repost', 'lembrete_ponto', 'nao_agendado', 'radar_parado', 'revisar_entregas', 'alteracoes_dia', 'tarefa_projeto', 'email_sem_resposta', 'demanda_cliente_fuso', 'lembrete_fixo']);
+export const SO_NO_DIA = new Set(['lembrete_repost', 'lembrete_ponto', 'nao_agendado', 'radar_parado', 'revisar_entregas', 'alteracoes_dia', 'tarefa_projeto', 'email_sem_resposta', 'demanda_cliente_fuso', 'lembrete_fixo', 'prioridade_cliente']);
 
 /** Quando a última mensagem saiu para esta pessoa (null: nada nas últimas 2 horas). */
 export async function ultimaParaPessoa(admin: SupabaseClient, profileId: string): Promise<number | null> {
