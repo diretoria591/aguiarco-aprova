@@ -1,5 +1,7 @@
 'use client';
 
+import { EntregasCliente } from '@/components/admin/entregas-cliente';
+import type { EntregaCliente } from '@/lib/entregas-cliente-server';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -23,7 +25,7 @@ import { moverConteudos } from './actions';
 
 type Filter = 'todos' | PostStatus;
 
-export function ClientView({ client, posts, events, others = [] }: { client: Client; posts: Post[]; events: ActivityLog[]; others?: { id: string; name: string }[] }) {
+export function ClientView({ client, posts, events, others = [], entregas = [] }: { client: Client; posts: Post[]; events: ActivityLog[]; others?: { id: string; name: string }[]; entregas?: EntregaCliente[] }) {
   const { toast, confirm } = useUI();
   const router = useRouter();
   // seleção de conteúdos (cadastrou no cliente errado: mover ou apagar de uma vez)
@@ -58,7 +60,7 @@ export function ClientView({ client, posts, events, others = [] }: { client: Cli
   // organização por mês (mês de publicação; sem data, vale o mês de envio)
   const nowMonth = currentMonth();
   const [month, setMonth] = useState(nowMonth);
-  const months = Array.from(new Set([...posts.map(planMonth), nowMonth, addMonths(nowMonth, 1)])).sort();
+  const months = Array.from(new Set([...posts.map(planMonth), ...entregas.map((e) => e.dia.slice(0, 7)), nowMonth, addMonths(nowMonth, 1)])).sort();
   const monthList = posts.filter((p) => planMonth(p) === month);
   // o que o cliente enxerga hoje no link: enviados neste mês + pendências anteriores
   const clientSees = posts.filter((p) => p.status !== 'interno' && (sentMonth(p) === nowMonth || p.status === 'pending' || p.status === 'adjustment_requested'));
@@ -230,6 +232,7 @@ export function ClientView({ client, posts, events, others = [] }: { client: Cli
               {!ro && <button className="btn" onClick={() => setChoose(true)}><Icon name="upload" />Enviar material</button>}
             </div>
           )}
+          <EntregasCliente itens={entregas} month={month} />
         </section>
 
         <aside className="side" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 16 }}>

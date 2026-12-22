@@ -1735,3 +1735,15 @@ h1>svg,h2>svg,h3>svg,p>svg,li>svg,span.small>svg,small>svg{width:1em;height:1em;
 .ultima-selo { align-self: flex-start; display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; background: #e3f4e6; color: #22663a; font-size: 12.5px; font-weight: 600; line-height: 1.35; }
 .ultima-aviso { display: grid; gap: 4px; margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: #e9f7ec; border: 1px solid #bfe3c8; color: #22513a; font-size: 14px; line-height: 1.5; }
 .ultima-aviso b { color: #1d5c34; }
+
+/* Página do cliente: outras entregas do mês (além dos posts) */
+.ent-cli { margin-top: 18px; display: grid; gap: 12px; }
+.ent-cli h3 { margin: 0; }
+.ent-grupo h4 { margin: 0 0 6px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.ent-grupo h4 .n { font-size: 11.5px; background: var(--sand, #f1ebe3); border-radius: 999px; padding: 1px 8px; font-weight: 600; }
+.ent-grupo ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ent-grupo li { border-top: 1px solid var(--line); padding-top: 6px; }
+.ent-linha { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.ent-t { font-size: 14px; font-weight: 500; flex: 1 1 260px; min-width: 0; }
+.ent-det summary { cursor: pointer; color: var(--muted, #7a6f66); margin-top: 2px; }
+.ent-det div { white-space: pre-wrap; margin-top: 4px; padding: 8px 10px; background: var(--bg, #faf7f2); border-radius: 8px; }
