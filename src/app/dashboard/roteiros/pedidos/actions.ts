@@ -377,7 +377,7 @@ export async function passarPedido(input: { id: string; profileId: string; due: 
 }
 
 /** Recebido: quem pediu vai usar o texto (num material, por exemplo) e não precisa mandar ao cliente. */
-export async function concluirPedido(input: { id: string; itens?: RoteiroItem[] }): Promise<Result> {
+export async function concluirPedido(input: { id: string; itens?: RoteiroItem[]; cancelarArte?: boolean }): Promise<Result> {
   const u = await me();
   if (!u) return { ok: false, error: 'Faça login de novo.' };
   try {
@@ -391,8 +391,19 @@ export async function concluirPedido(input: { id: string; itens?: RoteiroItem[] 
       ...(input.itens?.length ? { itens: filledItems(input.itens) } : {}),
     }).eq('id', cur.id);
     if (error) throw error;
+    // "Cancelar envio automático e concluir": a arte que a esteira mandou para a designer é cancelada (se ela ainda não entregou)
+    let warning: string | undefined;
+    if (input.cancelarArte) {
+      const ids = [cur.depois?.design_id].filter((x): x is string => !!x);
+      const filtro = ids.length ? `pedido_id.eq.${cur.id},id.in.(${ids.join(',')})` : `pedido_id.eq.${cur.id}`;
+      const { data: canc, error: e2 } = await supabase.from('design_pedidos')
+        .update({ status: 'cancelado', updated_at: now })
+        .or(filtro).in('status', ['aguardando', 'fazendo']).select('id');
+      if (e2) throw e2;
+      if (!canc?.length) warning = 'A arte já tinha sido entregue (ou não existia), então não foi cancelada.';
+    }
     refresh();
-    return { ok: true };
+    return { ok: true, warning };
   } catch (e) { return fail(e); }
 }
 

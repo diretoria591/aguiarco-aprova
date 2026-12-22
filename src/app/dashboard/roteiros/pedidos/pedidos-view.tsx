@@ -122,6 +122,21 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
     toast(comArte && arte ? `Conferido. A arte segue com ${arte.designer}.` : 'Marcado como recebido');
     router.refresh();
   }
+  async function cancelarAuto() {
+    const ok = await confirm({
+      title: 'Cancelar o envio automático?',
+      text: `O pedido fica concluído e a arte que foi sozinha para ${arte?.designer ?? 'a designer'} é cancelada (sai do quadro dela). Use quando a demanda automática não era necessária.`,
+      okLabel: 'Cancelar envio e concluir',
+    });
+    if (!ok) return;
+    setBusy(true);
+    const r = await concluirPedido({ id: p.id, itens, cancelarArte: true });
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast(`Concluído. A arte de ${arte?.designer ?? 'a designer'} foi cancelada.`);
+    if (r.warning) toast(r.warning, 'err');
+    router.refresh();
+  }
   async function send() {
     const cheios = filledItems(itens);
     const unico = (cheios.length === 1 ? cheios[0].content : cheios.length ? '' : p.doc_url ?? '').trim();
@@ -235,6 +250,7 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
             <>
               <button className="btn" disabled={busy} onClick={done}><Icon name="check" />Conferido</button>
               <button className="btn line" disabled={busy} onClick={() => setBack('')}>Pedir ajuste</button>
+              <button className="btn line" disabled={busy} onClick={cancelarAuto}><Icon name="x" />Cancelar envio automático e concluir</button>
               <CancelBtn id={p.id} />
             </>
           ) : back === null ? (
