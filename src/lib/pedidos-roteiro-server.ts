@@ -24,17 +24,32 @@ export async function comPlano(supabase: SupabaseClient, rows: PedidoRoteiro[]) 
       .in('client_id', [...new Set(alvo.map((r) => r.client_id!))]).in('ref_month', meses);
     m = new Map(((data ?? []) as PlanoMes[]).map((x) => [`${x.client_id}|${x.ref_month}`, x]));
   } catch { /* noop */ }
+  // datas importantes que o próprio cliente preencheu na área de aprovação (aniversário da marca, família, imigração...)
+  const doCliente = new Map<string, { dia: number; mes: number; ano: number | null; descricao: string }[]>();
+  try {
+    const { data } = await supabase.from('cliente_datas').select('client_id, dia, mes, ano, descricao').in('client_id', [...new Set(alvo.map((r) => r.client_id!))]);
+    for (const x of (data ?? []) as { client_id: string; dia: number; mes: number; ano: number | null; descricao: string }[]) doCliente.set(x.client_id, [...(doCliente.get(x.client_id) ?? []), x]);
+  } catch { /* noop */ }
+  const comCliente = (cid: string, ref: string, base: ReturnType<typeof datasDoMes>) => {
+    const [ano, mes] = ref.split('-').map(Number);
+    const extra = (doCliente.get(cid) ?? []).filter((x) => x.mes === mes).map((x) => ({
+      dia: `${String(x.dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}`,
+      nome: `⭐ ${x.descricao}${x.ano && ano > x.ano ? ` (${ano - x.ano} anos)` : ''}`,
+      dica: 'data informada pelo cliente: pense em conteúdo ou campanha',
+    }));
+    return [...base, ...extra].sort((a, b) => (a.dia === 'o mês todo' ? 0 : +a.dia.slice(0, 2)) - (b.dia === 'o mês todo' ? 0 : +b.dia.slice(0, 2)));
+  };
   const briefingLiberado = todayYMD() >= '2027-01-01';
   for (const r of alvo) {
     r.plano = m.get(`${r.client_id}|${r.ref_month}`) ?? null;
     // datas sazonais pelo país e segmento do cliente + campanhas que ele já informou para os próximos meses
     const c = r.clients as { pais?: string | null; segment?: string | null } | null | undefined;
     r.sazonais = {
-      mes: datasDoMes(r.ref_month, c?.pais, c?.segment), pais: c?.pais || 'BR',
+      mes: comCliente(r.client_id!, r.ref_month, datasDoMes(r.ref_month, c?.pais, c?.segment)), pais: c?.pais || 'BR',
       adiante: adiante(r.ref_month).map((ref) => {
         const pp = m.get(`${r.client_id}|${ref}`);
         const campanhas = pp ? [pp.tema, pp.campanhas, pp.datas, briefingLiberado ? pp.briefing : ''].map((v) => (v ?? '').trim()).filter(Boolean) : [];
-        return { ref, datas: datasDoMes(ref, c?.pais, c?.segment), campanhas };
+        return { ref, datas: comCliente(r.client_id!, ref, datasDoMes(ref, c?.pais, c?.segment)), campanhas };
       }),
     };
   }

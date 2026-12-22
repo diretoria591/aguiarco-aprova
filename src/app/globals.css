@@ -1752,3 +1752,10 @@ h1>svg,h2>svg,h3>svg,p>svg,li>svg,span.small>svg,small>svg{width:1em;height:1em;
 
 .alt-ask.sazonal-lembrete{background:var(--warn-bg,#fdf6e7);border-left:3px solid var(--warn,#c79a2b)}
 .alt-ask.sazonal-lembrete b{color:var(--ink)}
+
+.pdatas{padding:20px;margin:14px 0;display:grid;gap:10px;border-left:4px solid var(--sand)}
+.pdatas h3{margin:0;font-size:19px;font-weight:400} .pdatas h3 b{font-weight:600}
+.pdatas p{margin:0;font-size:14px;line-height:1.55}
+.pdatas.mini{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;flex-wrap:wrap}
+.pdatas-lista{display:grid;gap:8px}
+.pdatas-linha{display:grid;grid-template-columns:90px 1fr auto;gap:6px;align-items:center}
