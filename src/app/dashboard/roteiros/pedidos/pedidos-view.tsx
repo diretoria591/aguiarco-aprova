@@ -119,7 +119,7 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
     const r = await concluirPedido({ id: p.id, itens });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
-    toast(comArte && arte ? `Conferido. A arte segue com ${arte.designer}.` : 'Marcado como recebido');
+    toast(comArte && arte ? `Conferido. A arte segue com ${arte.designer}.` : 'Conferido ✓ (conta no ranking)');
     router.refresh();
   }
   async function cancelarAuto() {
@@ -256,7 +256,7 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
           ) : back === null ? (
             <>
               {p.client_id && <button className="btn" disabled={busy || !total} onClick={send}><Icon name="send" />Enviar {qtdTipo(total, p.tipo)} para o cliente</button>}
-              <button className={`btn${p.client_id ? ' line' : ''}`} disabled={busy} onClick={done}><Icon name="check" />Recebido{p.client_id ? ', não enviar' : ''}</button>
+              <button className={`btn${p.client_id ? ' line' : ''}`} disabled={busy} onClick={done}><Icon name="check" />Conferido{p.client_id ? ', não enviar' : ''}</button>
               <button className="btn line" disabled={busy} onClick={() => setBack('')}>Pedir ajuste</button>
               <button className="btn line" disabled={busy} onClick={abrirPassar}><Icon name="users" />Passar para outra pessoa</button>
               <CancelBtn id={p.id} />

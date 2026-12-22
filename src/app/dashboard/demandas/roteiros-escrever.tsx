@@ -355,7 +355,7 @@ function PedidoFeitoCard({ p, today }: { p: PedidoRoteiro; today: string }) {
         <div className="row">
           {chegou && back === null && (
             <>
-              <button className="btn" disabled={busy} onClick={() => run(() => concluirPedido({ id: p.id }), 'Recebido ✓')}><Icon name="check" />Recebido</button>
+              <button className="btn" disabled={busy} onClick={() => run(() => concluirPedido({ id: p.id }), 'Conferido ✓')}><Icon name="check" />Conferido</button>
               <button className="btn line" disabled={busy} onClick={() => setBack('')}>Pedir ajuste</button>
             </>
           )}
