@@ -103,6 +103,28 @@ export type Envio = {
   adiar?: boolean;
 };
 
+/*
+ * Fila da equipe (pedido da Kim): ninguém recebe tudo de uma vez. Cada pessoa recebe no máximo
+ * 1 mensagem a cada 2 horas, e o resto espera na fila (status "adiado") e vai saindo ao longo do dia
+ * (enviarAdiados, na rotina de 10 em 10 minutos). Saem na hora só o que não pode esperar.
+ */
+export const INTERVALO_EQUIPE_MS = 2 * 3600e3;
+/** Saem na hora, sem fila: demanda urgente, ajuste pedido e a mensagem de cliente repassada para a Kim. */
+export const IMEDIATOS = new Set(['demanda_urgente', 'ajuste_pedido', 'resposta']);
+/** Avisos que só valem no dia: se a fila não conseguir mandar em 10 horas, perdem o sentido e não saem. */
+export const SO_NO_DIA = new Set(['lembrete_repost', 'lembrete_ponto', 'nao_agendado', 'radar_parado', 'revisar_entregas', 'alteracoes_dia', 'tarefa_projeto', 'email_sem_resposta', 'demanda_cliente_fuso']);
+
+/** Quando a última mensagem saiu para esta pessoa (null: nada nas últimas 2 horas). */
+export async function ultimaParaPessoa(admin: SupabaseClient, profileId: string): Promise<number | null> {
+  const desde = new Date(Date.now() - INTERVALO_EQUIPE_MS).toISOString();
+  const { data } = await admin.from('whatsapp_envios').select('enviado_em').eq('profile_id', profileId)
+    .gte('enviado_em', desde).order('enviado_em', { ascending: false }).limit(1);
+  const t = (data as { enviado_em: string }[] | null)?.[0]?.enviado_em;
+  return t ? Date.parse(t) : null;
+}
+const vaiParaFila = async (admin: SupabaseClient, e: Envio) =>
+  !!e.profileId && !IMEDIATOS.has(e.tipo) && (await ultimaParaPessoa(admin, e.profileId)) !== null;
+
 /**
  * Envia um modelo. Marca a chave antes de enviar (com a rotina rodando a cada 10 min, nunca sai repetido).
  * Nunca lança erro: devolve o que aconteceu, para quem chamou seguir com os outros.
@@ -113,16 +135,19 @@ export async function enviarWhatsapp(admin: SupabaseClient, e: Envio): Promise<s
   const destino = numeroWa(teste || e.para);
   if (!destino) return `${e.chave}: sem número`;
   const chave = teste ? `teste:${e.chave}` : e.chave;
+  // já recebeu algo nas últimas 2 horas: espera na fila
+  const fila = !e.adiar && (await vaiParaFila(admin, e).catch(() => false));
   const { data: claim } = await admin.from('whatsapp_envios').insert({
     chave, tipo: e.tipo, modelo: MODELOS[e.modelo].nome, para: destino, parametros: e.params,
-    client_id: e.clientId ?? null, profile_id: e.profileId ?? null, status: e.adiar ? 'adiado' : 'enviando',
+    client_id: e.clientId ?? null, profile_id: e.profileId ?? null, status: e.adiar || fila ? 'adiado' : 'enviando',
     modelo_key: e.modelo, payloads: e.payloads ?? [],
   }).select('id').maybeSingle();
   if (!claim) return `${e.chave}: já enviado`;
   if (e.adiar) return `${e.chave}: guardado para o expediente`;
+  if (fila) return `${e.chave}: na fila (sai até 2 horas depois da última)`;
   try {
     const waId = await enviarModeloRaw(destino, e.modelo, e.params, e.payloads);
-    await admin.from('whatsapp_envios').update({ status: teste ? 'teste' : 'enviado', wa_id: waId }).eq('id', claim.id);
+    await admin.from('whatsapp_envios').update({ status: teste ? 'teste' : 'enviado', wa_id: waId, enviado_em: new Date().toISOString() }).eq('id', claim.id);
     return `${e.chave}: ${teste ? 'enviado (teste)' : 'enviado'}`;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -144,7 +169,7 @@ export async function enviarGuardado(admin: SupabaseClient, id: string): Promise
   const teste = modoTeste();
   try {
     const waId = await enviarModeloRaw(r.para, r.modelo_key, r.parametros, r.payloads ?? []);
-    await admin.from('whatsapp_envios').update({ status: teste ? 'teste' : 'enviado', wa_id: waId }).eq('id', id);
+    await admin.from('whatsapp_envios').update({ status: teste ? 'teste' : 'enviado', wa_id: waId, enviado_em: new Date().toISOString() }).eq('id', id);
     return `${r.chave}: enviado (guardado)`;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
