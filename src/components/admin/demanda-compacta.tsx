@@ -13,8 +13,12 @@ import { EsperaBarra, EsperaSelo } from '@/components/admin/espera';
  * Demanda resumida (cor do cliente, tipo, título curto, prazo e "Abrir demanda").
  * Ao abrir, mostra a demanda inteira (briefing, links, botões) e dá para recolher de novo.
  */
-export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta = false, alvo, children }: {
+export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta = false, alvo, proximo, recesso = false, children }: {
   cliente: string; tipo: string; titulo: string; status?: ReactNode; cores?: CoresClientes;
+  /** passagem de bastão (calendário): quem vem depois desta demanda ('cliente' = é a última etapa). Mostra o aviso verde. */
+  proximo?: string | null;
+  /** precisa sair antes do recesso: o aviso fala de fechar o cliente e entrar em recesso */
+  recesso?: boolean;
   /** já abre aberta (ex.: devolvida para ajuste) */
   aberta?: boolean;
   /** chave(s) da demanda ("roteiro:id"): abre sozinha e rola até ela quando o link tem ?abrir=essa-chave (vindo do quadro) */
@@ -50,6 +54,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
           </span>
         </div>
         {eu && <AvisoEuropa />}
+        {proximo && <AvisoBastao proximo={proximo} recesso={recesso} />}
         <EsperaBarra chave={unica} />
         {children}
       </div>
@@ -60,6 +65,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
       <div className="dem-mini-info">
         <div className="dem-mini-top"><ClientePill nome={cliente} cores={cores} />{selo}<span className="subi-tag">{tipo}</span></div>
         <div className="dem-mini-t">{titulo}</div>
+        {proximo && <span className="ultima-selo">{seloBastao(proximo, recesso)}</span>}
       </div>
       <div className="dem-mini-act">
         <EsperaSelo chave={unica} />
@@ -68,6 +74,34 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
         <button type="button" className="btn sm" onClick={() => setOpen(true)}><Icon name="eye" />Abrir demanda</button>
       </div>
     </section>
+  );
+}
+
+/** Selo curto do cartão fechado. */
+function seloBastao(proximo: string, recesso: boolean) {
+  if (recesso) return proximo === 'cliente'
+    ? '🌴 Falta só você para fechar este cliente e entrar em recesso! Depois desta arte, vai para o cliente.'
+    : `🌴 Falta você para fechar este cliente antes do recesso! Depois vai para ${proximo} e para o cliente.`;
+  return proximo === 'cliente' ? '🌿 Falta só você! Depois desta arte, o conteúdo vai para o cliente.' : `🌿 Depois de você, vai para ${proximo} e então para o cliente.`;
+}
+
+/** Calendário passando de mão em mão: quem vem depois e por que vale adiantar (antes do recesso: bora fechar). */
+function AvisoBastao({ proximo, recesso }: { proximo: string; recesso: boolean }) {
+  const fim = proximo === 'cliente';
+  const passo = fim ? 'O texto já está pronto: só falta a sua arte para o conteúdo ir para o cliente aprovar.' : `Assim que você entregar, a arte vai sozinha para ${proximo} e, depois, o conteúdo vai para o cliente aprovar.`;
+  if (recesso) {
+    return (
+      <div className="ultima-aviso">
+        <b>🌴 Bora fechar este cliente e entrar em recesso!</b>
+        <span>{passo} Para todo mundo parar no recesso, os conteúdos deste cliente precisam estar entregues. Quanto antes você entregar, mais tempo o cliente tem para pedir alteração ainda antes do recesso, e ninguém fica com pendência.</span>
+      </div>
+    );
+  }
+  return (
+    <div className="ultima-aviso">
+      <b>{fim ? '🌿 Falta só você para concluir este cliente' : `🌿 Depois de você, vai para ${proximo}`}</b>
+      <span>{passo} Se puder, adiante. Quanto antes o cliente recebe, mais tempo sobra para alguma alteração e menos coisa volta para a equipe.</span>
+    </div>
   );
 }
 
