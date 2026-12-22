@@ -6,7 +6,7 @@ import { currentViewer } from '@/lib/auth';
 import { teamMail } from '@/lib/team-mail';
 import { checkCarga } from '@/lib/carga-server';
 import { firstName } from '@/lib/format';
-import { dayLabel } from '@/lib/alteracoes';
+import { addDays, dayLabel } from '@/lib/alteracoes';
 import { tipoOf, writerName } from '@/lib/pedidos-roteiro';
 import { loadWriters } from '@/lib/pedidos-roteiro-server';
 import { loadDesigners } from '@/lib/design-server';
@@ -171,6 +171,17 @@ export type EditDados = {
 
 type Pessoa = { id: string; name: string; days: number[] };
 
+/** Próximo dia de trabalho da pessoa, a partir de amanhã. Quem recebe uma demanda já atrasada
+ *  não pode recebê-la atrasada: o prazo vai para esse dia. */
+function proximoDiaDela(days: number[] | undefined): string {
+  const dias = days?.length ? days : [1, 2, 3, 4, 5];
+  let d = addDays(todayYMD(), 1);
+  for (let i = 0; i < 14; i++, d = addDays(d, 1)) {
+    if (dias.includes(new Date(`${d}T12:00:00Z`).getUTCDay())) return d;
+  }
+  return addDays(todayYMD(), 1);
+}
+
 /** Quem pode fazer cada tipo de demanda (as mesmas listas de quando a demanda é criada). */
 async function pessoasPara(supabase: Awaited<ReturnType<typeof createClient>>, kind: DemandaKind): Promise<Pessoa[]> {
   const list = kind === 'roteiro' ? await loadWriters(supabase)
@@ -268,10 +279,12 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
       for (const e of old.etapas ?? []) {
         if (e.feita) continue;
         const ve = v.etapas?.find((x) => x.id === e.id);
-        const nv = date(ve?.due) ?? e.due;
+        let nv = date(ve?.due) ?? e.due;
         // passar a etapa para outra pessoa
         const outra = ve?.profile_id && ve.profile_id !== e.profile_id ? (old.opcoes ?? []).find((p) => p.id === ve.profile_id) : undefined;
         if (ve?.profile_id && ve.profile_id !== e.profile_id && !outra) return { ok: false, error: 'Escolha alguém da lista.' };
+        // passou atrasada (prazo vencido e não mudado): não chega atrasada para quem recebe
+        if (outra && nv && nv === e.due && nv < todayYMD()) nv = proximoDiaDela(outra.days);
         if (nv === e.due && !outra) continue;
         const quem = outra ?? (e.profile_id ? { id: e.profile_id, name: e.name } : null);
         if (quem && nv) {
@@ -294,15 +307,21 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
       const set = (k: string, val: unknown, label: string, was: unknown) => {
         if (JSON.stringify(val ?? null) !== JSON.stringify(was ?? null)) { patch[k] = val; mudou.push(label); }
       };
-      const due = date(v.due);
+      let due = date(v.due);
       if (!due) return { ok: false, error: 'Escolha o prazo.' };
-      set('due_date', due, 'prazo', old.due);
-      set('nome', s(v.nome, 120), 'nome', old.nome ?? '');
       // passar para outra pessoa
       let novo: Pessoa | null = null;
+      /** o prazo foi empurrado sozinho porque a demanda passou atrasada */
+      let empurrado = false;
       if (v.assignee?.id && v.assignee.id !== old.assignee?.id) {
         novo = (old.opcoes ?? []).find((p) => p.id === v.assignee!.id) ?? null;
         if (!novo) return { ok: false, error: 'Escolha alguém da lista.' };
+        // passou atrasada (prazo vencido e não mudado): não chega atrasada para quem recebe
+        if (due === old.due && due < todayYMD()) { due = proximoDiaDela(novo.days); empurrado = true; }
+      }
+      set('due_date', due, 'prazo', old.due);
+      set('nome', s(v.nome, 120), 'nome', old.nome ?? '');
+      if (novo) {
         patch.profile_id = novo.id;
         patch[kind === 'design' ? 'designer_name' : 'assignee_name'] = novo.name;
         mudou.push(`quem faz (${old.assignee?.name || 'ninguém'} → ${novo.name})`);
@@ -329,7 +348,7 @@ export async function editDemanda(kind: DemandaKind, id: string, v: EditDados, u
         if (!fs.length) return { ok: false, error: 'Escolha o formato.' };
         const pub = date(v.publish_date);
         if (!pub) return { ok: false, error: 'Escolha a data de publicação.' };
-        if (due > pub) return { ok: false, error: 'O prazo da arte fica depois da publicação.' };
+        if (due > pub && !empurrado) return { ok: false, error: 'O prazo da arte fica depois da publicação.' };
         set('formatos', fs, 'formato', formatosDe(old));
         if (patch.formatos) patch.formato = fs[0];
         set('publish_date', pub, 'data de publicação', old.publish_date);
