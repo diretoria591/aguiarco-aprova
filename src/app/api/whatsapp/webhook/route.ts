@@ -98,6 +98,12 @@ export async function POST(req: NextRequest) {
       await enviarTextoRaw(m.from, t ? 'Boa! ✅ Repost de hoje marcado como feito no Aprova.' : 'Esse repost já estava marcado como feito. Confira no Aprova se precisar.').catch(() => undefined);
       continue;
     }
+    // lembrete fixo (ex.: grupo da Suzane): só registra (fica em whatsapp_recebidas) e agradece
+    if (payload.startsWith('lembrete:') && pessoa) {
+      const feito = payload.split(':')[1] === 'feito';
+      await enviarTextoRaw(m.from, feito ? 'Boa! ✅ Anotado no Aprova.' : 'Combinado! Quando terminar, toque em "Feito".').catch(() => undefined);
+      continue;
+    }
     if (payload.startsWith('ciente:') && pessoa) {
       const [, projetoId, threadId] = payload.split(':');
       await admin.from('projeto_emails').update({ dismissed_at: new Date().toISOString(), dismissed_by: `${pessoa.nickname || pessoa.name} (WhatsApp)` })

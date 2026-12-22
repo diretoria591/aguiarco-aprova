@@ -1017,6 +1017,8 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 .alt-trail .sep{color:var(--faint)}
 .alt-ask{background:var(--wait-bg);border-radius:var(--r-sm);padding:10px 12px;font-size:13.5px;white-space:pre-wrap}
 .alt-ask b{color:var(--wait)}
+.alt-ask.plano-lembrete{background:var(--ok-bg,#eef6ee);border-left:3px solid var(--ok,#3c7a4a)}
+.alt-ask.plano-lembrete b{color:var(--ink)}
 .alt-back{background:var(--late-bg);border-radius:var(--r-sm);padding:10px 12px;font-size:13.5px}
 .alt-back b{color:var(--late)}
 .alt-hand{background:var(--sand-2);border-radius:var(--r-sm);padding:10px 12px;font-size:13.5px}

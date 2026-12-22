@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { EnviarLegenda, PedirTexto, type PedirClient } from '@/components/admin/pedir-texto';
-import { fmtDate } from '@/lib/format';
+import { fmtDate, monthName } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
 import { TIPOS, filledItems, materialEhLink, pedidoTitle, periodoLabel, roteiroAutonomo, soDoc, tipoOf, type PedidoRoteiro, type Writer } from '@/lib/pedidos-roteiro';
 import { DesignCard, DesignStatusTag, EnviarDesign } from '@/components/admin/design-ui';
@@ -121,6 +121,21 @@ export const semCliente = (t: string) => t.split(' · ').slice(1).join(' · ') |
 /** Roteiro e calendário de conteúdo: antes de escrever, ler o grupo do cliente. */
 const lerGrupo = (p: PedidoRoteiro) => tipoOf(p.tipo) === 'roteiro' || /calend[aá]rio/i.test(`${p.nome ?? ''} ${p.material ?? ''}`);
 
+/** Lembrete do planejamento estratégico: o que foi prometido ao cliente para o mês desta demanda. */
+function LembretePlano({ p }: { p: PedidoRoteiro }) {
+  const x = p.plano!;
+  const mes = monthName(x.ref_month).toLowerCase();
+  const linhas = ([['Tema', x.tema], ['Objetivo', x.objetivo], ['Datas', x.datas], ['Campanhas', x.campanhas], ['Ações', x.acoes], ['Quadros fixos', x.quadros]] as const)
+    .filter(([, v]) => v.trim());
+  return (
+    <div className="alt-ask plano-lembrete">
+      <b>🎯 {mes[0].toUpperCase()}{mes.slice(1)}: de acordo com o planejamento estratégico, você prometeu para {p.clients?.name ?? 'o cliente'}:</b>
+      {linhas.map(([k, v]) => <div key={k} style={{ marginTop: 4, whiteSpace: 'pre-wrap' }}><b>{k}:</b> {v}</div>)}
+      {x.fonte_url && <div className="small" style={{ marginTop: 6 }}><a href={x.fonte_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Abrir o planejamento{x.fonte_nome ? ` (${x.fonte_nome})` : ''}</a></div>}
+    </div>
+  );
+}
+
 function DueStatus({ p, today }: { p: PedidoRoteiro; today: string }) {
   const late = !!p.due_date && p.due_date < today;
   const hoje = p.due_date === today;
@@ -183,6 +198,7 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
         {doing && lerGrupo(p) && (
           <div className="alerta-grupo" role="alert"><b>⚠️ Atenção: leia o grupo com o cliente</b> antes de começar. Lá estão os pedidos, as datas e as novidades do cliente que precisam entrar.</div>
         )}
+        {doing && p.plano && <LembretePlano p={p} />}
         {doc0 && p.objetivo && <div className="alt-ask"><b>Objetivo:</b> {p.objetivo}</div>}
         {doc0 && (p.periodo_inicio || p.periodo_fim) && <div className="alt-ask"><b>Sequência:</b> {periodoLabel(p.periodo_inicio, p.periodo_fim)}</div>}
         {doc0 && p.links && <div className="alt-ask" style={{ whiteSpace: 'pre-wrap' }}><b>Material e links:</b> <Linkify text={p.links} /></div>}
