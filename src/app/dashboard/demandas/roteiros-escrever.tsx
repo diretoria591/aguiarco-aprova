@@ -12,6 +12,7 @@ import { dayLabel } from '@/lib/alteracoes';
 import { TIPOS, filledItems, materialEhLink, pedidoTitle, periodoLabel, roteiroAutonomo, soDoc, tipoOf, type PedidoRoteiro, type Writer } from '@/lib/pedidos-roteiro';
 import { DesignCard, DesignStatusTag, EnviarDesign } from '@/components/admin/design-ui';
 import { DemandaCompacta } from '@/components/admin/demanda-compacta';
+import { antesDoRecesso } from '@/lib/recesso';
 import type { CoresClientes } from '@/lib/cliente-cor';
 import { designTitle } from '@/lib/design';
 import { Conversa } from '@/components/admin/conversa';
@@ -67,7 +68,7 @@ export function PedidosTexto({ rows, asked, today, month, meId, writers, clients
           <h2>Para escrever{vez ? ` · ${vez}` : ''}</h2>
           <div className="alt-list">{rows.map((p) => (
             <DemandaCompacta key={p.id} alvo={`roteiro:${p.id}`} cliente={p.clients?.name ?? 'Interno'} tipo={`${TIPOS[tipoOf(p.tipo)].label}${roteiroAutonomo(p) ? ' · autônoma' : ''}`} titulo={semCliente(pedidoTitle(p))} cores={cores}
-              proximo={p.status === 'fazendo' && p.depois && !p.depois.design_id ? (p.depois.designer_name || 'o design') : null}
+              proximo={p.status === 'fazendo' && p.depois && !p.depois.design_id ? (p.depois.designer_name || 'o design') : null} recesso={antesDoRecesso(p.due_date, today)}
               aberta={p.status === 'fazendo' && !!p.back_note} status={p.status === 'fazendo' ? <DueStatus p={p} today={today} /> : <span className="status alt-rev">Entregue</span>}>
               <EscreverCard p={p} today={today} meId={meId} design={design} ligadas={ligadas(p.id)} writers={writers} />
             </DemandaCompacta>

@@ -18,6 +18,8 @@ export type QuadroCard = {
   espera?: string;
   /** calendário passando de mão em mão: quem vem depois ('cliente' = última etapa) */
   proximo?: string | null;
+  /** precisa sair antes do recesso */
+  recesso?: boolean;
 };
 
 /** "Feito" mostra só os últimos dias. */

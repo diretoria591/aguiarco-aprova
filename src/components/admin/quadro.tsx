@@ -201,7 +201,7 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
                   <b>{c.titulo}</b>
                   <div className="quadro-tags"><ClientePill nome={c.cliente} cores={cores} /><span className="small muted">{c.tipo}</span></div>
                   {c.espera && <span className="espera-selo" style={{ alignSelf: 'flex-start' }}>⏳ {c.espera}</span>}
-                  {c.proximo && <span className="ultima-selo">{c.proximo === 'cliente' ? '🌿 Falta só você para ir ao cliente' : `🌿 Depois vai para ${c.proximo}`}</span>}
+                  {c.proximo && <span className="ultima-selo">{c.recesso ? (c.proximo === 'cliente' ? '🌴 Falta só você para fechar e entrar em recesso' : `🌴 Feche antes do recesso · depois vai para ${c.proximo}`) : c.proximo === 'cliente' ? '🌿 Falta só você para ir ao cliente' : `🌿 Depois vai para ${c.proximo}`}</span>}
                   <div className="quadro-meta">
                     <span className={c.late ? 'atrasado' : ''} suppressHydrationWarning>{prazo(c, today)}</span>
                     <Avatar id={c.quemId} name={c.quem} className="quadro-av" letras={1} />
