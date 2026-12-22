@@ -73,6 +73,7 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   await run('revisar', () => revisarEntregas(admin, eq));
   await run('segunda', () => clienteComFuso(admin, hoje, eq));
   await run('ponto', () => lembretePonto(admin, eq));
+  await run('fixos', () => lembretesFixos(admin, eq));
   return out;
 }
 
@@ -410,6 +411,30 @@ async function lembretePonto(admin: SupabaseClient, eq: Eq) {
     out.push(await enviarWhatsapp(admin, {
       chave: `ponto:${p.id}:${l.ymd}:${falta}`, tipo: 'lembrete_ponto', modelo: 'lembrete_ponto', para: p.whatsapp, profileId: p.id,
       params: [nome(p), falta === 'entrada' ? 'o início do expediente' : 'o fim do expediente', horario, `${site()}/dashboard/ponto`],
+    }));
+  }
+  return out;
+}
+
+/* ---------- Lembretes fixos combinados com a Kim (poucas vezes por semana, para não banalizar) ---------- */
+const LEMBRETES_FIXOS = [
+  {
+    pessoa: 'Renata', cliente: 'Suzane Bressan', dias: [2, 5], hora: '10:00', // terça e sexta, 10h no horário dela
+    texto: 'Olhe o grupo da Suzane e responda o que estiver pendente. Isso é para fazer todos os dias: este é só um lembrete',
+  },
+];
+async function lembretesFixos(admin: SupabaseClient, eq: Eq) {
+  const out: string[] = [];
+  for (const r of LEMBRETES_FIXOS) {
+    const p = eq.ps.find((x) => chaveNome(x.nickname || x.name) === chaveNome(r.pessoa) || chaveNome(x.name).startsWith(chaveNome(r.pessoa)));
+    if (!p?.whatsapp) { out.push(`fixo: ${r.pessoa} sem WhatsApp`); continue; }
+    const l = localDe(p);
+    if (!r.dias.includes(l.dow) || l.hm < r.hora || l.hm >= '13:00') continue;
+    const chave = `fixo:${p.id}:${chaveNome(r.cliente)}:${l.ymd}`;
+    out.push(await enviarWhatsapp(admin, {
+      chave, tipo: 'lembrete_fixo', modelo: 'tarefa_projeto', para: p.whatsapp, profileId: p.id,
+      params: [nome(p), r.cliente, r.texto, 'todos os dias', `${site()}/dashboard/demandas`],
+      payloads: [`lembrete:fazendo:${chave}`, `lembrete:feito:${chave}`],
     }));
   }
   return out;
