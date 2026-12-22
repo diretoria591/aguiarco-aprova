@@ -58,6 +58,8 @@ export async function loadNaoLidas(supabase: SupabaseClient, me: string) {
     const souCriador = c.creator_id === me && c.to_creator;
     const souQuemFaz = (c.assignee_ids ?? []).includes(me) && !c.to_creator;
     if (!souCriador && !souQuemFaz) continue;
+    // "✅ Concluído por aqui, não precisa de resposta." fecha a conversa: não conta como mensagem esperando resposta
+    if (/não precisa de resposta/i.test(c.body)) continue;
     const k = `${c.kind}:${c.ref_id}`;
     map[k] = (map[k] ?? 0) + 1;
     if (souCriador) pediu++; else faz++;
