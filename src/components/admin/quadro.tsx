@@ -218,7 +218,7 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
               {col.key === 'amanha' && list.length > 0 && (
                 <div className="quadro-bonus-msg">
                   <b>🚀 Quer subir no ranking?</b>
-                  <span>Entregou as demandas de hoje? Adiante uma destas: cada demanda entregue <b>antes do prazo</b> vale <b>+{PONTOS.antes} pontos</b> no ranking, e mais <b>+{PONTOS.semRetrabalho}</b> se não voltar para ajuste. (Agendamento, rotinas e postagens não contam.)</span>
+                  <span>Entregou as demandas de hoje? Adiante uma destas: cada demanda entregue <b>antes do prazo</b> vale <b>+{PONTOS.antes} pontos</b> no ranking, e mais <b>+{PONTOS.semRetrabalho}</b> se não voltar para ajuste. (Rotinas automáticas e tarefas de postar não contam.)</span>
                 </div>
               )}
               {borrado ? (
