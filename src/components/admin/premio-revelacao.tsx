@@ -24,7 +24,11 @@ export function PremioRevelacao({ profileId, owner, pausado }: { profileId: stri
     const hoje = todayYMD();
     const p = PREMIOS.find((x) => x.mes === hoje.slice(0, 7) && hoje >= (owner ? x.donaDesde : x.equipeDesde));
     if (!p) return;
-    try { if (localStorage.getItem(`premio:${p.mes}:${profileId}`)) return; } catch { /* sem storage: mostra */ }
+    // ?premio no link mostra de novo, mesmo para quem já viu
+    const deNovo = new URLSearchParams(window.location.search).has('premio');
+    if (!deNovo) {
+      try { if (localStorage.getItem(`premio:${p.mes}:${profileId}`)) return; } catch { /* sem storage: mostra */ }
+    }
     setPremio(p);
   }, [profileId, owner]);
 
