@@ -110,6 +110,10 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
       <div className="card" style={{ padding: '14px 16px', display: 'grid', gap: 8 }}>
         <b>{t.titulo}</b>
         {t.descricao && <p className="small" style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={t.descricao} /></p>}
+        {/* o link salvo na demanda (pasta do Drive, documento…) aparece sempre, a não ser quando a ação já mostra o dela */}
+        {t.link && t.acao !== 'legenda_capa' && !(t.descricao ?? '').includes(t.link) && (
+          <div><a className="btn sm line" href={t.link} target="_blank" rel="noopener noreferrer"><Icon name="link" />{/drive\.google\.com\/drive\/folders/.test(t.link) ? 'Abrir a pasta do Drive' : 'Abrir o link'}</a></div>
+        )}
         {!!t.resultado && <div className="alt-ask small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><b>O que foi feito:</b> <Linkify text={t.resultado} /></div>}
         <span className="small muted">Pedido por {t.created_by_name || 'Kim/João'}{t.due_date ? ` · prazo ${dayLabel(t.due_date, true)}` : ''}</span>
         {material && (
