@@ -10,7 +10,7 @@ import { RankingLive } from './ranking-live';
 import { Avatar } from '@/components/admin/foto';
 import { useUI } from '@/components/ui';
 
-import type { Premio } from '@/components/admin/premio-revelacao';
+import type { Premio } from '@/lib/premios';
 
 export type Ganhadora = { ref_month: string; profile_id: string | null; nome: string; pontos: number; premio: string; mesNome?: string };
 

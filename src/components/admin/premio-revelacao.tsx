@@ -3,21 +3,13 @@
 import { useEffect, useState } from 'react';
 import { todayYMD } from '@/lib/format';
 import { createClient } from '@/lib/supabase/client';
+import { PREMIOS, type Premio } from '@/lib/premios';
 
 /*
  * Revelação do prêmio do ranking: aparece assim que a pessoa abre o Aprova, uma vez por mês,
  * faltando 10 dias para o fim do mês. Cartões que viram para o lado ao tocar.
  * Para o próximo mês: acrescente um item em PREMIOS (a Kim vê antes, a partir de `donaDesde`).
  */
-export type Premio = { mes: string; equipeDesde: string; donaDesde: string; itens: string[]; obs: string };
-export const PREMIOS: Premio[] = [
-  {
-    mes: '2026-12', equipeDesde: '2026-12-23', donaDesde: '2026-12-23',
-    itens: ['Massagem relaxante: voucher de 60 minutos', '2 dias em Copacabana: Airbnb pago pela Aguiar&Co, para ir em casal (datas a combinar)'],
-    obs: 'Transporte e alimentação ficam por conta da ganhadora. Não dá para ir? Troca a viagem por um Pix, e a massagem continua.',
-  },
-];
-
 /** registra quem viu (e quem foi até o último cartão) */
 async function registrar(profileId: string, mes: string, terminou: boolean) {
   const db = createClient().from('premio_vistos');

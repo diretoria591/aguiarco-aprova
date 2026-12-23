@@ -6,7 +6,7 @@ import { addMonths, currentMonth, todayYMD } from '@/lib/format';
 import { calcular, detalhar, type Detalhe } from '@/lib/ranking';
 import { loadRanking, mesNome } from '@/lib/ranking-server';
 import { RankingView, type Ganhadora } from './ranking-view';
-import { PREMIOS } from '@/components/admin/premio-revelacao';
+import { PREMIOS } from '@/lib/premios';
 
 export const metadata: Metadata = { title: 'Ranking' };
 export const dynamic = 'force-dynamic';
