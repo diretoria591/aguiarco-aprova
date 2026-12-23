@@ -13,6 +13,7 @@ export const dynamic = 'force-dynamic';
  * GET: verificação da Meta (WHATSAPP_VERIFY_TOKEN). POST: mensagem recebida no número do Aprova.
  * O número do Aprova não é atendido por ninguém: quem escreve recebe uma resposta automática com o WhatsApp
  * da agência (WHATSAPP_ATENDIMENTO), e a mensagem de cliente é encaminhada para a Kim. Fica registrado no histórico do cliente.
+ * Variáveis no Vercel (Production): WHATSAPP_VERIFY_TOKEN e WHATSAPP_APP_SECRET. Depois de mudar, publicar de novo.
  */
 
 export async function GET(req: NextRequest) {
