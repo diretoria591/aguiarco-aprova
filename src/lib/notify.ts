@@ -17,7 +17,7 @@ const MAX_ATTEMPTS = 3;
 /** Aprovações do mesmo cliente esperam 2 min de calma (no máximo 10) e saem num e-mail só. */
 const QUIET_MS = 2 * 60e3;
 const MAX_WAIT_MS = 10 * 60e3;
-/** Aprovações (o e-mail para quem agenda): saem 30 min depois da primeira, com tudo o que o cliente aprovou nesse tempo (pedido da Kim). */
+/** Aprovações (o e-mail para quem agenda): saem 30 min depois da primeira, com tudo o que foi aprovado nesse tempo, de todos os clientes (pedido da Kim). */
 const APROVACAO_ESPERA_MS = 30 * 60e3;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -72,10 +72,10 @@ export async function dispatchNotifications(admin: SupabaseClient, siteUrl: stri
     }
   }
 
-  // aprovações: juntas por cliente, 30 min depois da primeira (cliente que aprova 5 stories seguidos gera 1 e-mail, não 5)
-  const byClient = new Map<string, OutboxRow[]>();
-  for (const r of all.filter(isApproval)) byClient.set(r.client_id, [...(byClient.get(r.client_id) ?? []), r]);
-  for (const list of byClient.values()) {
+  // aprovações: todas juntas (de todos os clientes), 30 min depois da primeira: quem agenda recebe um e-mail só,
+  // com uma seção por cliente (pedido da Kim)
+  const aprovacoes = all.filter(isApproval);
+  for (const list of aprovacoes.length ? [aprovacoes] : []) {
     if (!readyAprovacao(list)) { res.waiting += list.length; continue; }
     const claimed: OutboxRow[] = [];
     for (const r of list) if (await claim(admin, r)) claimed.push(r);
@@ -297,7 +297,9 @@ async function sendApprovalGroup(admin: SupabaseClient, rows: OutboxRow[], siteU
   }
   for (const g of groups.values()) {
     const client = g.posts[0].clients;
-    const mail = g.posts.length === 1 ? approvalEmail(g.posts[0], client, siteUrl) : approvalDigestEmail(g.posts, client, siteUrl);
+    const variosClientes = new Set(g.posts.map((p) => p.client_id)).size > 1;
+    const mail = variosClientes ? approvalMultiClientEmail(g.posts, siteUrl)
+      : g.posts.length === 1 ? approvalEmail(g.posts[0], client, siteUrl) : approvalDigestEmail(g.posts, client, siteUrl);
     // mesma chave = mesmo e-mail: nova tentativa nunca duplica
     const idem = `approval-${createHash('sha1').update(g.posts.map((p) => p.id).sort().join(',') + rows.map((r) => r.id).sort().join(',')).digest('hex')}`;
     await sendResend({ from, to: g.to, ...mail }, key, idem);
@@ -409,6 +411,36 @@ ${cn.html}
 }
 
 /** Vários conteúdos do mesmo cliente aprovados juntos: um e-mail só, com todos. */
+/** Aprovações de vários clientes num e-mail só: um resumo em cima e uma seção por cliente. */
+export function approvalMultiClientEmail(posts: (Post & { clients: ApprovalClient | null })[], siteUrl: string) {
+  const queue = `${siteUrl.replace(/\/$/, '')}/dashboard/agendamento`;
+  const porCliente = new Map<string, (Post & { clients: ApprovalClient | null })[]>();
+  for (const p of posts) porCliente.set(p.client_id, [...(porCliente.get(p.client_id) ?? []), p]);
+  const grupos = [...porCliente.values()].sort((a, b) => (a[0].clients?.name ?? '').localeCompare(b[0].clients?.name ?? '', 'pt-BR'));
+  const n = posts.length;
+  const anyWa = posts.some((p) => postBlock(p, p.clients).wa);
+  const subject = `${n} conteúdos aprovados de ${grupos.length} clientes, prontos para agendar${anyWa ? ' · leia as observações' : ''}`;
+  const resumo = `<ul style="margin:0 0 18px;padding-left:20px;font-size:14px">${grupos.map((g) => `<li><b>${esc(g[0].clients?.name ?? 'Cliente')}</b>: ${g.length} conteúdo${g.length === 1 ? '' : 's'}</li>`).join('')}</ul>`;
+  const secoes = grupos.map((g) => {
+    const client = g[0].clients;
+    const cn = clientNotes(client);
+    const blocks = g.map((p) => postBlock(p, client));
+    const html = `<div style="border-top:3px solid #2C2C2C;padding-top:16px;margin-top:24px">
+<p style="margin:0 0 12px;font-size:18px;font-weight:600">${esc(client?.name ?? 'Cliente')} <span style="font-size:13px;font-weight:400;color:#8C8781">· ${g.length} conteúdo${g.length === 1 ? '' : 's'}</span></p>
+${cn.html}
+${blocks.map((b, i) => `<div style="border-top:1px solid #E8E4E0;padding-top:16px;margin-top:${i ? 8 : 0}px"><p style="margin:0 0 6px;font-size:12px;color:#7A5A47;font-weight:600">${i + 1} de ${g.length}</p>${b.html}</div>`).join('\n')}
+</div>`;
+    const text = [`\n===== ${client?.name ?? 'Cliente'} (${g.length}) =====`, ...cn.text, ...blocks.map((b, i) => `\n— ${i + 1} de ${g.length} —\n${b.text}`)].join('\n');
+    return { html, text };
+  });
+  const html = shell(`<p style="margin:0 0 10px">Foram aprovados <b>${n} conteúdos</b> de <b>${grupos.length} clientes</b>. Já estão na fila de agendamento.</p>
+${resumo}
+${secoes.map((x) => x.html).join('\n')}
+<p style="margin:20px 0 0"><a href="${esc(queue)}" style="color:#7A5A47;font-weight:600">Abrir a fila de agendamento →</a></p>`, FOOT);
+  const text = [`Foram aprovados ${n} conteúdos de ${grupos.length} clientes. Já estão na fila de agendamento.`, ...grupos.map((g) => `• ${g[0].clients?.name ?? 'Cliente'}: ${g.length}`), ...secoes.map((x) => x.text), `\nFila de agendamento: ${queue}`].join('\n');
+  return { subject, html, text };
+}
+
 export function approvalDigestEmail(posts: Post[], client: ApprovalClient | null, siteUrl: string) {
   const cname = client?.name ?? 'Cliente';
   const queue = `${siteUrl.replace(/\/$/, '')}/dashboard/agendamento`;
