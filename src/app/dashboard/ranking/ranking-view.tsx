@@ -77,7 +77,7 @@ export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, a
           <div><b>📡 Radar parado: {PONTOS.radar}</b>A partir de janeiro, cada dia útil em que um aviso do radar fica à mostra sem você marcar &quot;Tô ciente&quot; ou &quot;Resolvido&quot;.</div>
           <div><b>🚫 Não conta</b>Só pontua o que foi entregue e <i>marcado como concluído</i> pela Kim ou pelo João. O que ainda não foi entregue, ou ainda não foi conferido, não conta.</div>
         </div>
-        <p className="small muted" style={{ margin: '10px 0 0' }}>Contam textos, artes, alterações, perfil, planejamento, relatórios e tarefas, pelo mês do prazo. Agendamento, rotinas e tarefas de postar (stories, TikTok…) não contam. Demanda que chegou para você já no dia do prazo ou atrasada (alguém passou) tem prazo até o seu próximo dia de entrega. Para concorrer ao prêmio, são pelo menos {MIN_ENTREGAS} entregas concluídas no mês.</p>
+        <p className="small muted" style={{ margin: '10px 0 0' }}>Contam textos, artes, alterações, perfil, planejamento, relatórios e tarefas, pelo mês do prazo. Rotinas e tarefas de postar (stories, TikTok…) não contam; a partir de janeiro de 2027, tarefas de agendar e de republicar também não. Demanda que chegou para você já no dia do prazo ou atrasada (alguém passou) tem prazo até o seu próximo dia de entrega. Para concorrer ao prêmio, são pelo menos {MIN_ENTREGAS} entregas concluídas no mês.</p>
         </details>
         {ganhadoras.length > 0 && (
           <div className="rk-gan">

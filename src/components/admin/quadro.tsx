@@ -10,7 +10,7 @@ import type { DemandaRow } from '@/lib/demandas';
 import { ClientePill } from '@/components/admin/filtros-demanda';
 import { addDays, dayLabel } from '@/lib/alteracoes';
 import { fmtDate } from '@/lib/format';
-import { PONTOS } from '@/lib/ranking';
+import { AGENDAR_FORA_DESDE, PONTOS } from '@/lib/ranking';
 import { FEITO_DIAS, type QuadroCard } from '@/lib/quadro';
 import { ehEuropa, type CoresClientes } from '@/lib/cliente-cor';
 import { Avatar } from '@/components/admin/foto';
@@ -218,7 +218,7 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
               {col.key === 'amanha' && list.length > 0 && (
                 <div className="quadro-bonus-msg">
                   <b>🚀 Quer subir no ranking?</b>
-                  <span>Entregou as demandas de hoje? Adiante uma destas: cada demanda entregue <b>antes do prazo</b> vale <b>+{PONTOS.antes} pontos</b> no ranking, e mais <b>+{PONTOS.semRetrabalho}</b> se não voltar para ajuste. (Rotinas automáticas e tarefas de postar não contam.)</span>
+                  <span>Entregou as demandas de hoje? Adiante uma destas: cada demanda entregue <b>antes do prazo</b> vale <b>+{PONTOS.antes} pontos</b> no ranking, e mais <b>+{PONTOS.semRetrabalho}</b> se não voltar para ajuste. {today.slice(0, 7) >= AGENDAR_FORA_DESDE ? '(Rotinas automáticas e tarefas de postar, agendar e republicar não contam.)' : '(Rotinas automáticas e tarefas de postar não contam.)'}</span>
                 </div>
               )}
               {borrado ? (
