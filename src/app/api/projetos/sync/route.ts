@@ -1,4 +1,5 @@
 import { radarViraDemanda } from '@/lib/radar-demanda';
+import { enviarLembretesParceiros } from '@/lib/lembretes-parceiros';
 import { timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -57,6 +58,8 @@ export async function POST(req: NextRequest) {
   // agenda dos clientes (agenda compartilhada do Google): lê e manda confirmação / lembretes
   const agenda = await sincronizarAgenda(admin).catch((e) => String(e));
   const whatsapp = [...[await dispararWhatsapp(admin).catch((e) => String(e))].flat(), ...(await dispararAgenda(admin).catch((e) => [`agenda: erro ${String(e)}`]))];
+  // lembretes para parceiros de fora da equipe (Patrick, Andrew…)
+  whatsapp.push(JSON.stringify(await enviarLembretesParceiros(admin).catch((e) => String(e))));
   if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp, radar, radarDemanda, agenda });
   const [result, reunioes, boletos] = await Promise.all([syncAll(admin), syncReunioes(admin).catch((e) => String(e)), syncBoletos(admin).catch((e) => String(e))]);
   return NextResponse.json({ result, reunioes, boletos, automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp, radar, radarDemanda, agenda });
