@@ -35,7 +35,7 @@ const driveVideo = (id: string) => ({
   url: `https://drive.google.com/file/d/${id}/preview`, path: null, type: 'embed/drive', name: `https://drive.google.com/file/d/${id}/view`,
 });
 
-export async function storeMedia(postId: string, m: Media, index: number): Promise<{ url: string; path: string | null; type: string; name: string }> {
+export async function storeMedia(postId: string, m: Media, index: number, ehVideo = false): Promise<{ url: string; path: string | null; type: string; name: string }> {
   if (m.src === 'local') {
     const path = safePath(`posts/${postId}`, m.file, index);
     const fileUrl = await uploadFile(path, m.file);
@@ -44,7 +44,8 @@ export async function storeMedia(postId: string, m: Media, index: number): Promi
   const res = await fetch('/api/scanner/arquivo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ postId, driveId: m.id, index }) });
   const data = await res.json().catch(() => ({}));
   // vídeo grande ou que não deu para copiar: entra pelo player do Drive (o arquivo está aberto para quem tem o link)
-  if (isVideo(m) && (!res.ok && (data.code === 'too_big' || data.code === 'fail' || res.status >= 500 || !data.error))) return driveVideo(m.id);
+  // ehVideo: o post é Reels/vídeo (o doc pode trazer só o link, sem o nome .mp4)
+  if ((isVideo(m) || ehVideo) && (!res.ok && (data.code === 'too_big' || data.code === 'fail' || res.status >= 500 || !data.error))) return driveVideo(m.id);
   if (!res.ok) throw new Error(`${m.name}: ${data.error || 'falha ao baixar do Drive.'}`);
   return data as { url: string; path: string; type: string; name: string };
 }
