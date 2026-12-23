@@ -236,6 +236,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   ]);
   const novidades = novidades0 ? { ...novidades0, conversas } : conversas.length ? { items: [], visto: null, conversas } : null;
   // Kim e quem revisa (João) acompanham o ranking; as participantes veem o delas
+  // revelação do prêmio: só quem disputa o ranking, a dona e o João (supervisão)
+  const premioRanking = !!real.owner || rankingIds.includes(real.id) || real.id === 'b2c17413-3138-476b-a718-2633f423f5ec';
   const rankingNav = !!view.owner || view.sections.includes('alteracoes') || rankingIds.includes(view.id);
 
   return (
@@ -249,7 +251,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           tutorial: !!doer.does_changes && !doer.tutorial_demandas_at && view.id === real.id,
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
-        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} concluidas72={concluidas72} rankingAviso={rankingAviso} radar={radar} responder={responder} organizacao={organizacao} rankingNav={rankingNav} bitrixAviso={bitrixAviso} tour={tour} videosProntos={videosProntos} fbMensal={fbMensal} fbRevisar={fbRevisar} boletos={boletos}
+        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} concluidas72={concluidas72} rankingAviso={rankingAviso} radar={radar} responder={responder} organizacao={organizacao} rankingNav={rankingNav} premioRanking={premioRanking} bitrixAviso={bitrixAviso} tour={tour} videosProntos={videosProntos} fbMensal={fbMensal} fbRevisar={fbRevisar} boletos={boletos}
         extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length + tarefasN, reunioes: rascunhosN }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
       </EsperaProvider>
