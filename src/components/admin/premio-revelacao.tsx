@@ -10,7 +10,7 @@ import { todayYMD } from '@/lib/format';
  */
 type Premio = { mes: string; equipeDesde: string; donaDesde: string };
 const PREMIOS: Premio[] = [
-  { mes: '2026-12', equipeDesde: '2026-12-24', donaDesde: '2026-12-23' },
+  { mes: '2026-12', equipeDesde: '2026-12-23', donaDesde: '2026-12-23' },
 ];
 
 const CONFETE = ['#ff5c8a', '#ffc94d', '#4dd4c6', '#9b7bff', '#e9dfb9', '#ffffff'];
