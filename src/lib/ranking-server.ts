@@ -4,7 +4,7 @@ import { addMonths, currentMonth, todayYMD, ymdOf } from './format';
 import { writerName } from './pedidos-roteiro';
 import { nextWorkday } from './alteracoes';
 import { teamMail } from './team-mail';
-import { AVISO_DIAS, calcular, paraPassar, pts, type RankItem, type RankLinha, type RankPessoa } from './ranking';
+import { AGENDAR_FORA_DESDE, AVISO_DIAS, calcular, paraPassar, pts, type RankItem, type RankLinha, type RankPessoa } from './ranking';
 
 type Cli = { name: string } | { name: string }[] | null;
 const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
@@ -50,6 +50,7 @@ export async function loadRanking(supabase: SupabaseClient, mes = currentMonth()
   };
   /** Postar (stories, TikTok, repost…) é rotina do dia: não entra no ranking. */
   const POSTAGEM = /\b(re)?postar\b|\bstories\b/i;
+  const AGENDAR = /\bagendar|\bagendamento|\brepublica/i;
   for (const r of (txt.data ?? []) as { id: string; profile_id: string; due_date: string; delivered_at: string | null; recebida_em: string | null; aguardando_desde: string | null; status: string; back_note: string | null; tipo: string; nome: string | null; clients: Cli }[])
     push(`t:${r.id}`, r.profile_id, r.due_date, dia(r.delivered_at), temNota(r.back_note), `${r.tipo === 'roteiro' ? 'roteiros' : r.tipo === 'texto' ? 'calendário' : 'copy'} de ${one(r.clients)?.name ?? 'cliente'}`, ['enviado', 'concluido'].includes(r.status), r.recebida_em, r.aguardando_desde);
   for (const r of (arte.data ?? []) as { id: string; profile_id: string; due_date: string; delivered_at: string | null; recebida_em: string | null; aguardando_desde: string | null; status: string; back_note: string | null; clients: Cli }[])
@@ -62,6 +63,8 @@ export async function loadRanking(supabase: SupabaseClient, mes = currentMonth()
     push(`p:${r.id}`, r.profile_id, r.due_date, dia(r.delivered_at), false, `planejamento de ${one(r.clients)?.name ?? 'cliente'}`, r.status === 'concluido', r.recebida_em);
   for (const r of (tar.data ?? []) as { id: string; profile_id: string; due_date: string; delivered_at: string | null; recebida_em: string | null; aguardando_desde: string | null; titulo: string }[]) {
     if (POSTAGEM.test(r.titulo ?? '')) continue;
+    // a partir de jan/2027, agendar e republicar também são do dia a dia (dezembro fica como estava)
+    if (mes >= AGENDAR_FORA_DESDE && AGENDAR.test(r.titulo ?? '')) continue;
     push(`k:${r.id}`, r.profile_id, r.due_date, dia(r.delivered_at), false, r.titulo || 'tarefa', true, r.recebida_em, r.aguardando_desde);
   }
   const dueRel = `${mes}-05`;

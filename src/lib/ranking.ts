@@ -6,7 +6,8 @@
  * O total do mês não fica abaixo de zero.
  * O que está aberto (no prazo ou atrasado) e o que foi entregue mas ainda espera conferir não aparece e não pontua.
  * Demanda que a pessoa recebeu no dia do prazo ou depois (passada por alguém, já atrasada) tem prazo até o próximo dia de entrega dela.
- * Conta a demanda no mês do prazo. Agendamento, rotinas e tarefas de postar (stories, TikTok…) não contam.
+ * Conta a demanda no mês do prazo. Rotinas e tarefas de postar (stories, TikTok…) não contam; a partir de jan/2027,
+ * tarefas de agendar e de republicar também não.
  * O mês fecha no último dia: o que for entregue a partir do dia 1º do mês seguinte não pontua mais (nem lá, nem cá).
  * A conferência da Kim/João pode sair depois (até o dia 5), mas a entrega precisa ser do mês. Dia 5 sai a ganhadora.
  */
@@ -16,6 +17,8 @@ export const MIN_ENTREGAS = 5;
 export const AVISO_DIAS = 3;
 /** Pontos de cada entrega concluída. */
 export const PONTOS = { antes: 15, noDia: 10, atrasada: -5, semRetrabalho: 5, radar: -5 } as const;
+/** Tarefas de agendar e de republicar param de pontuar a partir deste mês (como postar). */
+export const AGENDAR_FORA_DESDE = '2027-01';
 /** O desconto do radar vale a partir deste mês. */
 export const RADAR_DESDE = '2027-01';
 
