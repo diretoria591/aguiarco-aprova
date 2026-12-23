@@ -33,11 +33,16 @@ export async function enviarLembretesParceiros(admin: SupabaseClient) {
     if (!para) continue;
     const texto = r.texto.replace(/\{mes_seguinte\}/g, mesSeguinte(hoje)).replace(/[.!\s]+$/, '');
     try {
-      const waId = await enviarModeloRaw(para, 'lembrete_parceiro', [r.nome, texto]);
+      // o modelo próprio (aprova_lembrete_parceiro_v1) não foi aprovado pela Meta: vai no modelo de lembrete
+      // já aprovado ("Lembrete do projeto Aguiar&Co: … Prazo: hoje"), com os botões Tô fazendo / Feito
+      const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://aguiarco-aprova.vercel.app').replace(/\/$/, '');
+      const frase = texto.charAt(0).toUpperCase() + texto.slice(1);
+      const params = [r.nome, 'Aguiar&Co', frase, 'hoje', site];
+      const waId = await enviarModeloRaw(para, 'tarefa_projeto', params, [`parceiro:fazendo:${r.id}`, `parceiro:feito:${r.id}`]);
       const agora = new Date().toISOString();
       await admin.from('whatsapp_envios').insert({
-        chave: `parceiro:${r.id}:${hoje}`, tipo: 'lembrete_parceiro', modelo: 'aprova_lembrete_parceiro_v1', modelo_key: 'lembrete_parceiro',
-        para, parametros: [r.nome, texto], status: 'enviado', wa_id: waId, enviado_em: agora,
+        chave: `parceiro:${r.id}:${hoje}`, tipo: 'lembrete_parceiro', modelo: 'aprova_lembrete_tarefa_v2', modelo_key: 'tarefa_projeto',
+        para, parametros: params, status: 'enviado', wa_id: waId, enviado_em: agora,
       }).then(() => undefined, () => undefined);
       await admin.from('lembretes_parceiros').update({ ultimo_envio: hoje, ultimo_erro: null, ...(r.enviar_em ? { ativo: false } : {}) }).eq('id', r.id);
       enviados++;
