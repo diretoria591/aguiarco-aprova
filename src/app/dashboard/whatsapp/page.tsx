@@ -37,11 +37,12 @@ function textoDe(e: Envio) {
   return m.texto.replace(/\{\{(\d+)\}\}/g, (_, n) => params[Number(n) - 1] ?? '');
 }
 
-/** Todas as mensagens que o WhatsApp do Aprova mandou (ou tentou mandar), com o texto completo. Kim e João. */
+/** Todas as mensagens que o WhatsApp do Aprova mandou (ou tentou mandar), com o texto completo. Só a Kim. */
 export default async function WhatsappEnviadosPage({ searchParams }: { searchParams: Promise<{ dias?: string; pessoa?: string; status?: string }> }) {
   const v = await currentViewer();
   if (!v) redirect('/login');
-  if (!(v.view.owner || v.view.sections.includes('alteracoes'))) redirect('/dashboard');
+  // só a Kim (dona), na visão dela
+  if (!v.real.owner || !v.view.owner) redirect('/dashboard');
   const sp = await searchParams;
   const dias = [1, 3, 7, 30].includes(Number(sp.dias)) ? Number(sp.dias) : 3;
   const supabase = await createClient();

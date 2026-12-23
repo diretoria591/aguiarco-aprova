@@ -209,8 +209,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   links.splice(1, 0, { key: 'ranking', href: '/dashboard/ranking', label: 'Ranking', extra: null, show: rankingNav });
   // sexta: relatório da semana para os clientes (Kim e João)
   links.splice(1, 0, { key: 'semana', href: '/dashboard/semana', label: 'Relatório da semana', extra: null, show: reviewer || !!me.owner });
-  // tudo o que o WhatsApp do Aprova mandou, com o texto: Kim e João
-  links.splice(1, 0, { key: 'whatsapp', href: '/dashboard/whatsapp', label: 'WhatsApp enviados', extra: null, show: reviewer || !!me.owner });
+  // tudo o que o WhatsApp do Aprova mandou, com o texto: só a Kim, na visão dela
+  links.splice(1, 0, { key: 'whatsapp', href: '/dashboard/whatsapp', label: 'WhatsApp enviados', extra: null, show: !!me.owner && !me.viewingAs });
   // reuniões mensais e captações (agenda compartilhada do Google): Kim e João
   links.splice(1, 0, { key: 'agenda', href: '/dashboard/agenda', label: 'Agenda dos clientes', extra: null, show: reviewer || !!me.owner });
   // boletos e guias para pagar: só a Kim, na visão dela
