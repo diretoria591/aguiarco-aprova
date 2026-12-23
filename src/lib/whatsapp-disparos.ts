@@ -11,6 +11,7 @@ import { AUTO, type Projeto } from './projetos';
 import { ensureRotinas, loadPessoas } from './projetos-server';
 import { chegouHora, horaDoCliente, localDe, noExpediente } from './expediente';
 import { loadParaRevisar } from './novidades-server';
+import { REVELACOES } from './premios';
 import { loadEquipeAbertas } from './demandas-server';
 import { chaveNome } from './reunioes';
 
@@ -75,10 +76,33 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   await run('ponto', () => lembretePonto(admin, eq));
   await run('fixos', () => lembretesFixos(admin, eq));
   await run('prioridade', () => prioridadeCliente(admin, hoje, eq));
+  await run('revelacao', () => avisoRevelacao(admin, hoje, eq));
   return out;
 }
 
 type Eq = Awaited<ReturnType<typeof equipe>>;
+
+/* ---------- Revelação no Aprova (ex.: dicas do ranking): aviso curto no WhatsApp de quem disputa o ranking ---------- */
+async function avisoRevelacao(admin: SupabaseClient, hoje: string, eq: Eq) {
+  const out: string[] = [];
+  const kim = eq.ps.find((p) => p.owner);
+  for (const r of REVELACOES) {
+    if (!r.whatsapp || r.whatsapp.dia !== hoje) continue;
+    const { data } = await admin.from('profiles').select('id').eq('ranking', true);
+    for (const { id } of (data ?? []) as { id: string }[]) {
+      const p = eq.porId.get(id);
+      if (!p?.whatsapp) { out.push(`revelacao: ${p?.name ?? id} sem WhatsApp`); continue; }
+      // na hora em que o expediente dela começa (mesmo que hoje não seja dia de trabalho dela)
+      const l = localDe(p);
+      if (l.hm < l.ini || l.hm >= '20:00') continue;
+      out.push(await enviarWhatsapp(admin, {
+        chave: `revelacao:${r.id}:${id}`, tipo: 'revelacao', modelo: 'resposta', para: p.whatsapp, profileId: id,
+        params: [nome(p), kim ? nome(kim) : 'Kim', r.whatsapp.texto],
+      }));
+    }
+  }
+  return out;
+}
 
 /* ---------- Cliente: conteúdo novo para aprovar (um aviso por lote) ---------- */
 type Cli = { id: string; name: string; contact_name: string | null; whatsapp: string | null; access_token: string; situacao: string | null; strategist_id: string | null };
