@@ -17,6 +17,8 @@ const MAX_ATTEMPTS = 3;
 /** Aprovações do mesmo cliente esperam 2 min de calma (no máximo 10) e saem num e-mail só. */
 const QUIET_MS = 2 * 60e3;
 const MAX_WAIT_MS = 10 * 60e3;
+/** Aprovações (o e-mail para quem agenda): saem 30 min depois da primeira, com tudo o que o cliente aprovou nesse tempo (pedido da Kim). */
+const APROVACAO_ESPERA_MS = 30 * 60e3;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
@@ -70,11 +72,11 @@ export async function dispatchNotifications(admin: SupabaseClient, siteUrl: stri
     }
   }
 
-  // aprovações: juntas por cliente (cliente que aprova 5 stories seguidos gera 1 e-mail, não 5)
+  // aprovações: juntas por cliente, 30 min depois da primeira (cliente que aprova 5 stories seguidos gera 1 e-mail, não 5)
   const byClient = new Map<string, OutboxRow[]>();
   for (const r of all.filter(isApproval)) byClient.set(r.client_id, [...(byClient.get(r.client_id) ?? []), r]);
   for (const list of byClient.values()) {
-    if (!ready(list)) { res.waiting += list.length; continue; }
+    if (!readyAprovacao(list)) { res.waiting += list.length; continue; }
     const claimed: OutboxRow[] = [];
     for (const r of list) if (await claim(admin, r)) claimed.push(r);
     if (!claimed.length) continue;
@@ -102,6 +104,11 @@ function ready(list: OutboxRow[]) {
   const now = Date.now();
   const t = list.map((r) => new Date(r.created_at).getTime());
   return now - Math.max(...t) >= QUIET_MS || now - Math.min(...t) >= MAX_WAIT_MS;
+}
+
+/** Aprovações: 30 min desde a primeira da leva (o que chegar nesse tempo vai junto). */
+function readyAprovacao(list: OutboxRow[]) {
+  return Date.now() - Math.min(...list.map((r) => new Date(r.created_at).getTime())) >= APROVACAO_ESPERA_MS;
 }
 
 /** "Trava" a linha: se outra chamada já pegou, devolve false (evita e-mail duplicado). */
