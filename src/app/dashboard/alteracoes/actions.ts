@@ -503,3 +503,53 @@ export async function pedirAlteracaoEditora(input: { postId: string; editoraId: 
   refresh();
   return { ok: true };
 }
+
+/**
+ * A própria pessoa da equipe abre a alteração pedida pelo cliente, sem esperar a Kim ou o João encaminharem.
+ * Não duplica: se a alteração já existe, só leva para ela (ou avisa com quem está).
+ */
+export async function abrirAlteracaoEu(input: { postId: string }): Promise<{ ok: true; clientId: string; jaTinha: boolean } | { ok: false; error: string }> {
+  const u = await me();
+  if (!u) return { ok: false, error: 'Entre novamente.' };
+  const supabase = await createClient();
+  const { data: post } = await supabase.from('posts').select('*, comments(*)').eq('id', input.postId).maybeSingle();
+  if (!post) return { ok: false, error: 'Conteúdo não encontrado.' };
+
+  const { data: abertas } = await supabase.from('alteracoes').select('id, status, alteracao_etapas(*)')
+    .eq('post_id', input.postId).in('status', ['fazendo', 'revisao']);
+  const aberta = (abertas ?? [])[0] as { id: string; status: string; alteracao_etapas: Etapa[] } | undefined;
+  if (aberta) {
+    if (aberta.status === 'revisao') return { ok: false, error: 'Essa alteração já foi feita e está na revisão da Kim ou do João.' };
+    const vez = [...aberta.alteracao_etapas].sort((a, b) => a.ordem - b.ordem).find((e) => e.status === 'fazendo');
+    const minha = aberta.alteracao_etapas.some((e) => e.profile_id === u.id && e.status !== 'feita');
+    if (minha) return { ok: true, clientId: post.client_id, jaTinha: true };
+    return { ok: false, error: `Essa alteração já foi encaminhada${vez ? ` e está com ${vez.name}` : ''}.` };
+  }
+
+  const internal = post.status === 'interno';
+  if (!internal && post.status !== 'adjustment_requested') return { ok: false, error: 'O cliente não pediu alteração neste conteúdo.' };
+  const ask = internal ? null : [...((post.comments ?? []) as { author_role: string; kind: string; created_at: string; id: string; content: string }[])]
+    .filter((c) => c.author_role === 'client' && c.kind === 'adjustment').sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  const { data: p } = await supabase.from('profiles').select('id, name, nickname, email').eq('id', u.id).maybeSingle();
+  if (!p) return { ok: false, error: 'Seu perfil não foi encontrado.' };
+
+  const { data: alt, error } = await supabase.from('alteracoes').insert({
+    client_id: post.client_id, post_id: post.id, request_comment_id: ask?.id ?? null,
+    request_text: internal ? String(post.internal_request ?? '') : ask?.content ?? '', origem: internal ? 'equipe' : 'cliente',
+    publish_date: publishDateOf(post), created_by: u.id, created_by_name: u.name,
+    forward_note: `${doerName(p)} abriu esta alteração direto na página do cliente.`,
+  }).select('id').single();
+  if (error) return { ok: false, error: error.message };
+  const now = new Date().toISOString();
+  const { error: e2 } = await supabase.from('alteracao_etapas').insert({
+    alteracao_id: alt.id, ordem: 1, profile_id: p.id, name: doerName(p), email: p.email, due_date: todayYMD(), status: 'fazendo', started_at: now,
+  });
+  if (e2) { await supabase.from('alteracoes').delete().eq('id', alt.id); return { ok: false, error: e2.message }; }
+  await supabase.from('activity_logs').insert({
+    client_id: post.client_id, post_id: post.id, type: 'alteracao_encaminhada', actor: u.name,
+    action_text: `${u.name} abriu a alteração de ${post.title} para fazer`,
+  });
+  refresh();
+  revalidatePath(`/dashboard/clientes/${post.client_id}`);
+  return { ok: true, clientId: post.client_id, jaTinha: false };
+}
