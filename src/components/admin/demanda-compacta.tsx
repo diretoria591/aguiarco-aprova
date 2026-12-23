@@ -105,25 +105,29 @@ function seloBastao(proximo: string, recesso: boolean) {
   if (recesso) return proximo === 'cliente'
     ? '🌴 Falta só você para fechar este cliente e entrar em recesso! Depois desta arte, vai para o cliente.'
     : `🌴 Falta você para fechar este cliente antes do recesso! Depois vai para ${proximo} e para o cliente.`;
-  return proximo === 'cliente' ? '🌿 Falta só você! Depois desta arte, o conteúdo vai para o cliente.' : `🌿 Depois de você, vai para ${proximo} e então para o cliente.`;
+  return proximo === 'cliente' ? '🌿 Demanda automática: depois desta arte, vai para o cliente. Atrasar diminui o tempo dele aprovar.' : `🌿 Demanda automática: depois de você, vai para ${proximo}. Atrasar diminui o prazo dela.`;
 }
 
 /** Calendário passando de mão em mão: quem vem depois e por que vale adiantar (antes do recesso: bora fechar). */
 function AvisoBastao({ proximo, recesso }: { proximo: string; recesso: boolean }) {
   const fim = proximo === 'cliente';
   const passo = fim ? 'O texto já está pronto: só falta a sua arte para o conteúdo ir para o cliente aprovar.' : `Assim que você entregar, a arte vai sozinha para ${proximo} e, depois, o conteúdo vai para o cliente aprovar.`;
+  // demanda automática: o atraso de quem vem antes come o prazo de quem vem depois
+  const auto = fim
+    ? <> <b>Esta demanda é automática: se você atrasar, diminui o tempo do cliente aprovar e pedir alteração.</b></>
+    : <> <b>Esta demanda é automática: se você atrasar, diminui o prazo de {proximo} criar.</b></>;
   if (recesso) {
     return (
       <div className="ultima-aviso">
         <b>🌴 Bora fechar este cliente e entrar em recesso!</b>
-        <span>{passo} Para todo mundo parar no recesso, os conteúdos deste cliente precisam estar entregues. Quanto antes você entregar, mais tempo o cliente tem para pedir alteração ainda antes do recesso, e ninguém fica com pendência.</span>
+        <span>{passo}{auto} Para todo mundo parar no recesso, os conteúdos deste cliente precisam estar entregues. Quanto antes você entregar, mais tempo o cliente tem para pedir alteração ainda antes do recesso, e ninguém fica com pendência.</span>
       </div>
     );
   }
   return (
     <div className="ultima-aviso">
       <b>{fim ? '🌿 Falta só você para concluir este cliente' : `🌿 Depois de você, vai para ${proximo}`}</b>
-      <span>{passo} Se puder, adiante. Quanto antes o cliente recebe, mais tempo sobra para alguma alteração e menos coisa volta para a equipe.</span>
+      <span>{passo}{auto} Se puder, adiante. Quanto antes o cliente recebe, mais tempo sobra para alguma alteração e menos coisa volta para a equipe.</span>
     </div>
   );
 }
