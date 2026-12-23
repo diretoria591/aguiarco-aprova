@@ -14,10 +14,12 @@ import { EsperaBarra, EsperaSelo } from '@/components/admin/espera';
  * Demanda resumida (cor do cliente, tipo, título curto, prazo e "Abrir demanda").
  * Ao abrir, mostra a demanda inteira (briefing, links, botões) e dá para recolher de novo.
  */
-export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta = false, alvo, proximo, recesso = false, children }: {
+export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta = false, alvo, proximo, recesso = false, atraso = 0, children }: {
   cliente: string; tipo: string; titulo: string; status?: ReactNode; cores?: CoresClientes;
   /** passagem de bastão (calendário): quem vem depois desta demanda ('cliente' = é a última etapa). Mostra o aviso verde. */
   proximo?: string | null;
+  /** dias de atraso desta demanda (com `proximo`: troca o aviso verde pelo vermelho "fulana está esperando por você") */
+  atraso?: number;
   /** precisa sair antes do recesso: o aviso fala de fechar o cliente e entrar em recesso */
   recesso?: boolean;
   /** já abre aberta (ex.: devolvida para ajuste) */
@@ -57,7 +59,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
         </div>
         {eu && <AvisoEuropa />}
         {aviso && <div className="roxo-aviso"><b>{aviso.titulo}</b><span>{aviso.texto}</span></div>}
-        {proximo && <AvisoBastao proximo={proximo} recesso={recesso} />}
+        {proximo && (atraso > 0 ? <AvisoAtraso proximo={proximo} dias={atraso} /> : <AvisoBastao proximo={proximo} recesso={recesso} />)}
         <EsperaBarra chave={unica} />
         {children}
       </div>
@@ -68,7 +70,9 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
       <div className="dem-mini-info">
         <div className="dem-mini-top"><ClientePill nome={cliente} cores={cores} />{selo}{aviso && <span className="roxo-selo" title={aviso.texto}>💜 Veja o Instagram dela</span>}<span className="subi-tag">{tipo}</span></div>
         <div className="dem-mini-t">{titulo}</div>
-        {proximo && <span className="ultima-selo">{seloBastao(proximo, recesso)}</span>}
+        {proximo && (atraso > 0
+          ? <span className="atraso-selo">⏰ Atrasada: {proximo === 'cliente' ? 'o cliente está esperando por você' : `${proximo} está esperando por você`}</span>
+          : <span className="ultima-selo">{seloBastao(proximo, recesso)}</span>)}
       </div>
       <div className="dem-mini-act">
         <EsperaSelo chave={unica} />
@@ -80,30 +84,50 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
   );
 }
 
+/** Demanda automática atrasada: quem vem depois está esperando (para a pessoa entender o efeito do atraso e a outra poder cobrar). */
+function AvisoAtraso({ proximo, dias }: { proximo: string; dias: number }) {
+  const quem = proximo === 'cliente' ? 'o cliente' : proximo;
+  const quando = dias === 1 ? 'há 1 dia' : `há ${dias} dias`;
+  return (
+    <div className="atraso-aviso">
+      <b>⏰ Atrasada {quando}: {proximo === 'cliente' ? 'o cliente está esperando por você' : `${proximo} está esperando por você`}</b>
+      <span>
+        Esta demanda é automática: assim que você entregar, ela vai direto para {quem}{proximo === 'cliente' ? ' aprovar' : ''}.
+        {' '}<b>Quanto mais você atrasa, menos tempo você dá para {quem}</b>{proximo === 'cliente' ? ' aprovar e pedir alteração' : ' fazer a parte dela'}
+        {proximo === 'cliente' ? '.' : ', e o conteúdo também atrasa para o cliente.'} Entregue o quanto antes.
+      </span>
+    </div>
+  );
+}
+
 /** Selo curto do cartão fechado. */
 function seloBastao(proximo: string, recesso: boolean) {
   if (recesso) return proximo === 'cliente'
     ? '🌴 Falta só você para fechar este cliente e entrar em recesso! Depois desta arte, vai para o cliente.'
     : `🌴 Falta você para fechar este cliente antes do recesso! Depois vai para ${proximo} e para o cliente.`;
-  return proximo === 'cliente' ? '🌿 Falta só você! Depois desta arte, o conteúdo vai para o cliente.' : `🌿 Depois de você, vai para ${proximo} e então para o cliente.`;
+  return proximo === 'cliente' ? '🌿 Demanda automática: depois desta arte, vai para o cliente. Atrasar diminui o tempo dele aprovar.' : `🌿 Demanda automática: depois de você, vai para ${proximo}. Atrasar diminui o prazo dela.`;
 }
 
 /** Calendário passando de mão em mão: quem vem depois e por que vale adiantar (antes do recesso: bora fechar). */
 function AvisoBastao({ proximo, recesso }: { proximo: string; recesso: boolean }) {
   const fim = proximo === 'cliente';
   const passo = fim ? 'O texto já está pronto: só falta a sua arte para o conteúdo ir para o cliente aprovar.' : `Assim que você entregar, a arte vai sozinha para ${proximo} e, depois, o conteúdo vai para o cliente aprovar.`;
+  // demanda automática: o atraso de quem vem antes come o prazo de quem vem depois
+  const auto = fim
+    ? <> <b>Esta demanda é automática: se você atrasar, diminui o tempo do cliente aprovar e pedir alteração.</b></>
+    : <> <b>Esta demanda é automática: se você atrasar, diminui o prazo de {proximo} criar.</b></>;
   if (recesso) {
     return (
       <div className="ultima-aviso">
         <b>🌴 Bora fechar este cliente e entrar em recesso!</b>
-        <span>{passo} Para todo mundo parar no recesso, os conteúdos deste cliente precisam estar entregues. Quanto antes você entregar, mais tempo o cliente tem para pedir alteração ainda antes do recesso, e ninguém fica com pendência.</span>
+        <span>{passo}{auto} Para todo mundo parar no recesso, os conteúdos deste cliente precisam estar entregues. Quanto antes você entregar, mais tempo o cliente tem para pedir alteração ainda antes do recesso, e ninguém fica com pendência.</span>
       </div>
     );
   }
   return (
     <div className="ultima-aviso">
       <b>{fim ? '🌿 Falta só você para concluir este cliente' : `🌿 Depois de você, vai para ${proximo}`}</b>
-      <span>{passo} Se puder, adiante. Quanto antes o cliente recebe, mais tempo sobra para alguma alteração e menos coisa volta para a equipe.</span>
+      <span>{passo}{auto} Se puder, adiante. Quanto antes o cliente recebe, mais tempo sobra para alguma alteração e menos coisa volta para a equipe.</span>
     </div>
   );
 }
