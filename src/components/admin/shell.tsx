@@ -17,6 +17,7 @@ import { RankingBanner } from './ranking-banner';
 import { BitrixAviso } from './bitrix-aviso';
 import { RecessoAviso } from './recesso-aviso';
 import { NovidadesTour, type TourInfo } from './novidades-tour';
+import { PremioRevelacao } from './premio-revelacao';
 import type { RankingAviso } from '@/lib/ranking-server';
 import type { Novidades } from '@/lib/novidades-server';
 import { PontoTutorial } from './ponto-tutorial';
@@ -76,7 +77,7 @@ export type ShellExtra = {
   reunioes?: number;
 } | null;
 
-export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], responder = [], organizacao = null, rankingNav = false, bitrixAviso = false, tour = null, concluidas72 = [], videosProntos = [], fbMensal = [], fbRevisar = [], boletos = null }: {
+export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], responder = [], organizacao = null, rankingNav = false, premioRanking = false, bitrixAviso = false, tour = null, concluidas72 = [], videosProntos = [], fbMensal = [], fbRevisar = [], boletos = null }: {
   lembretes?: { month: string; items: { title: string; theme: string }[] } | null;
   /** reuniões com sugestões de demanda esperando revisão */
   reunioes?: { id: string; titulo: string; n: number }[];
@@ -98,6 +99,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   bitrixAviso?: boolean;
   /** mini tutorial das novidades (uma vez) */
   tour?: TourInfo | null;
+  /** vê a revelação do prêmio do ranking (quem disputa, a dona e o João) */
+  premioRanking?: boolean;
   /** Kim e João: concluídas pela equipe nas últimas 72 horas (na página de entrada) */
   concluidas72?: Concluida72[];
   /** vídeos que a editora entregou e esperam esta pessoa (enviar ao cliente ou subir a alteração) */
@@ -319,6 +322,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
         {tourOpen && tour && !tutorial && !tutPonto && (
           <NovidadesTour name={firstName(me.name)} profileId={me.id} info={tour} save onClose={() => { setTourOpen(false); router.refresh(); }} />
         )}
+        {/* revelação do prêmio do ranking: logo ao abrir o Aprova, uma vez por mês (não aparece no "Ver como") */}
+        {premioRanking && !me.viewingAs && <PremioRevelacao profileId={me.id} owner={!!me.owner} pausado={tourOpen || tutorial || tutPonto} />}
         {/* depois do tutorial de Demandas (se houver), o do Ponto */}
         {tutPonto && !tutorial && (
           <PontoTutorial name={firstName(me.name)} profileId={me.id} save
