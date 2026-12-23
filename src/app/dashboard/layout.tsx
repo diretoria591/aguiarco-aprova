@@ -237,7 +237,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const novidades = novidades0 ? { ...novidades0, conversas } : conversas.length ? { items: [], visto: null, conversas } : null;
   // Kim e quem revisa (João) acompanham o ranking; as participantes veem o delas
   // revelação do prêmio: só quem disputa o ranking, a dona e o João (supervisão)
-  const premioRanking = !!real.owner || rankingIds.includes(real.id) || real.id === 'b2c17413-3138-476b-a718-2633f423f5ec';
+  const premioRanking: 'dona' | 'ranking' | 'joao' | null = real.owner ? 'dona' : rankingIds.includes(real.id) ? 'ranking' : real.id === 'b2c17413-3138-476b-a718-2633f423f5ec' ? 'joao' : null;
   const rankingNav = !!view.owner || view.sections.includes('alteracoes') || rankingIds.includes(view.id);
 
   return (

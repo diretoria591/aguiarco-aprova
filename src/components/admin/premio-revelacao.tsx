@@ -1,56 +1,64 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { todayYMD } from '@/lib/format';
 import { createClient } from '@/lib/supabase/client';
-import { PREMIOS, type Premio } from '@/lib/premios';
+import { REVELACOES, type Cartao, type Publico, type Revelacao } from '@/lib/premios';
 
 /*
- * Revelação do prêmio do ranking: aparece assim que a pessoa abre o Aprova, uma vez por mês,
- * faltando 10 dias para o fim do mês. Cartões que viram para o lado ao tocar.
- * Para o próximo mês: acrescente um item em PREMIOS (a Kim vê antes, a partir de `donaDesde`).
+ * Revelações (prêmio do ranking, dicas…): cartões que aparecem assim que a pessoa abre o Aprova,
+ * uma vez por pessoa. Viram para o lado ao tocar. O conteúdo fica em lib/premios.ts.
+ * ?premio no endereço mostra de novo a do prêmio do mês; ?rever=<id> mostra qualquer uma.
  */
+const CONFETE = ['#ff5c8a', '#ffc94d', '#4dd4c6', '#9b7bff', '#e9dfb9', '#ffffff'];
+
 /** registra quem viu (e quem foi até o último cartão) */
-async function registrar(profileId: string, mes: string, terminou: boolean) {
+async function registrar(profileId: string, id: string, terminou: boolean) {
   const db = createClient().from('premio_vistos');
-  if (terminou) await db.upsert({ profile_id: profileId, mes, terminou: true });
-  else await db.upsert({ profile_id: profileId, mes }, { onConflict: 'profile_id,mes', ignoreDuplicates: true });
+  if (terminou) await db.upsert({ profile_id: profileId, mes: id, terminou: true });
+  else await db.upsert({ profile_id: profileId, mes: id }, { onConflict: 'profile_id,mes', ignoreDuplicates: true });
 }
 
-const CONFETE = ['#ff5c8a', '#ffc94d', '#4dd4c6', '#9b7bff', '#e9dfb9', '#ffffff'];
-const TOTAL = 4;
+/** **negrito** */
+function rico(t: string) {
+  return t.split(/\*\*(.+?)\*\*/g).map((p, i) => (i % 2 ? <b key={i} className="premio-forte">{p}</b> : <Fragment key={i}>{p}</Fragment>));
+}
 
-export function PremioRevelacao({ profileId, owner, pausado }: { profileId: string; owner: boolean; pausado?: boolean }) {
-  const [premio, setPremio] = useState<Premio | null>(null);
+export function PremioRevelacao({ profileId, publico, pausado }: { profileId: string; publico: Publico | null; pausado?: boolean }) {
+  const [fila, setFila] = useState<Revelacao[]>([]);
   const [c, setC] = useState(0);
 
   useEffect(() => {
+    if (!publico) return;
     const hoje = todayYMD();
-    const p = PREMIOS.find((x) => x.mes === hoje.slice(0, 7) && hoje >= (owner ? x.donaDesde : x.equipeDesde));
-    if (!p) return;
-    // ?premio no link mostra de novo, mesmo para quem já viu
-    const deNovo = new URLSearchParams(window.location.search).has('premio');
-    if (!deNovo) {
-      try {
-        if (localStorage.getItem(`premio:${p.mes}:${profileId}`)) {
-          // já tinha visto antes do registro existir: conta como visto
-          registrar(profileId, p.mes, false).catch(() => {});
-          return;
-        }
-      } catch { /* sem storage: mostra */ }
+    const q = new URLSearchParams(window.location.search);
+    const rever = q.get('rever') ?? (q.has('premio') ? hoje.slice(0, 7) : null);
+    const lista: Revelacao[] = [];
+    for (const r of REVELACOES) {
+      if (!r.publico.includes(publico)) continue;
+      if (hoje < (publico === 'dona' ? r.donaDesde : r.desde) || hoje > r.ate) continue;
+      let visto = false;
+      try { visto = !!localStorage.getItem(`premio:${r.id}:${profileId}`); } catch { /* sem storage: mostra */ }
+      // já tinha visto (antes do registro existir): conta como visto
+      if (visto) registrar(profileId, r.id, false).catch(() => {});
+      if (!visto || r.id === rever) lista.push(r);
     }
-    registrar(profileId, p.mes, false).catch(() => {});
-    setPremio(p);
-  }, [profileId, owner]);
+    setFila(lista);
+  }, [profileId, publico]);
 
-  if (!premio || pausado) return null;
+  const atual = fila[0];
+  const atualId = atual?.id;
+  useEffect(() => { if (atualId && !pausado) registrar(profileId, atualId, false).catch(() => {}); }, [atualId, pausado, profileId]);
+  if (!atual || pausado) return null;
+  const total = atual.cartoes.length;
   const fechar = () => {
-    try { localStorage.setItem(`premio:${premio.mes}:${profileId}`, '1'); } catch { /* ok */ }
-    setPremio(null);
+    try { localStorage.setItem(`premio:${atual.id}:${profileId}`, '1'); } catch { /* ok */ }
+    setC(0);
+    setFila(fila.slice(1));
   };
   const prox = () => {
-    if (c >= TOTAL - 1) return fechar();
-    if (c + 1 === TOTAL - 1) registrar(profileId, premio.mes, true).catch(() => {});
+    if (c >= total - 1) return fechar();
+    if (c + 1 === total - 1) registrar(profileId, atual.id, true).catch(() => {});
     setC(c + 1);
   };
   const st = (i: number): React.CSSProperties => {
@@ -58,59 +66,38 @@ export function PremioRevelacao({ profileId, owner, pausado }: { profileId: stri
     const k = i - c;
     return { transform: `translateY(${k * 30}px) scale(${1 - k * 0.05})`, opacity: k > 2 ? 0 : 1, zIndex: 10 - i };
   };
-  const tipo = (i: number) => (i === c ? 'premio-type' : 'premio-done');
+  const cartao = (k: Cartao, i: number) => (
+    <button key={i} type="button" onClick={prox} className={`premio-card premio-${k.tema}`} style={st(i)}>
+      <div className="premio-corpo">
+        <span className="premio-eyebrow">{k.eyebrow}</span>
+        {k.icone === 'flor' && (
+          <div className={`premio-icone${c === i ? ' premio-pop' : ''}`}>
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#380f15" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21c-4-2-7-5-7-9 2 0 4 1 5 3 0-4 1-7 2-9 1 2 2 5 2 9 1-2 3-3 5-3 0 4-3 7-7 9z" /></svg>
+          </div>
+        )}
+        {k.serif
+          ? <h2 className="premio-serif">{k.serif}</h2>
+          : <h2 className="premio-h">{k.digitado && <span className={i === c ? 'premio-type' : 'premio-done'}>{k.digitado}</span>}{k.digitado && k.titulo && <br />}{k.titulo}</h2>}
+        {k.textos.map((t, j) => <p key={j}>{rico(t)}</p>)}
+        {k.mini && <p className="premio-mini">{rico(k.mini)}</p>}
+      </div>
+      <span className="premio-dica">{i === total - 1 ? 'Toque para fechar' : 'Toque para virar →'}</span>
+    </button>
+  );
 
   return (
-    <div className="premio-fundo" role="dialog" aria-modal="true" aria-label="Prêmio do ranking de dezembro">
+    <div className="premio-fundo" role="dialog" aria-modal="true" aria-label={atual.nome}>
       <div className="premio-box">
         <div className="premio-topo">
           <span>Ranking Aguiar&amp;Co</span>
-          <span>{c + 1} / {TOTAL}</span>
+          <span>{c + 1} / {total}</span>
           <button type="button" className="premio-x" onClick={fechar} aria-label="Fechar">×</button>
         </div>
-        <div className="premio-pilha">
-          <button type="button" onClick={prox} className="premio-card premio-escuro" style={st(0)}>
-            <div className="premio-corpo">
-              <span className="premio-eyebrow">Faltam 10 dias</span>
-              <h2 className="premio-h"><span className={tipo(0)}>Chegou a hora</span><br />de revelar o prêmio.</h2>
-              <p>O mês está acabando e o ranking está pegando fogo. Quer saber o que a ganhadora de dezembro vai levar?</p>
-            </div>
-            <span className="premio-dica">Toque para virar →</span>
-          </button>
-          <button type="button" onClick={prox} className="premio-card premio-creme" style={st(1)}>
-            <div className="premio-corpo">
-              <span className="premio-eyebrow">Antes, um recado</span>
-              <h2 className="premio-h"><span className={tipo(1)}>Dezembro foi</span><br />um mês cansativo.</h2>
-              <p>Muita entrega, muito prazo, cliente pedindo tudo para ontem. E vocês deram conta.</p>
-              <p>Por isso, o prêmio deste mês é especial: é para descansar.</p>
-            </div>
-            <span className="premio-dica">Toque para virar →</span>
-          </button>
-          <button type="button" onClick={prox} className="premio-card premio-branco" style={st(2)}>
-            <div className="premio-corpo">
-              <span className="premio-eyebrow">O prêmio de dezembro</span>
-              <div className={`premio-icone${c === 2 ? ' premio-pop' : ''}`}>
-                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#380f15" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21c-4-2-7-5-7-9 2 0 4 1 5 3 0-4 1-7 2-9 1 2 2 5 2 9 1-2 3-3 5-3 0 4-3 7-7 9z" /></svg>
-              </div>
-              <h2 className="premio-serif">Uma massagem relaxante</h2>
-              <p>Voucher de <b>60 minutos</b> para a ganhadora começar janeiro renovada, leve e descansada.</p>
-            </div>
-            <span className="premio-dica">Toque para virar →</span>
-          </button>
-          <button type="button" onClick={prox} className="premio-card premio-escuro" style={st(3)}>
-            <div className="premio-corpo">
-              <span className="premio-eyebrow">E tem mais</span>
-              <h2 className="premio-h"><span className={tipo(3)}>2 dias em</span><br />Copacabana</h2>
-              <p>Um Airbnb em Copacabana pago pela Aguiar&amp;Co, <b className="premio-forte">para ir em casal</b>: leve mais uma pessoa. As datas a gente combina.</p>
-              <p className="premio-mini">Transporte e alimentação ficam por conta da ganhadora. Não dá para ir? Sem problema: troca a viagem por um Pix, e a massagem continua.</p>
-            </div>
-            <span className="premio-dica">Boa sorte! Toque para fechar</span>
-          </button>
-        </div>
+        <div className="premio-pilha">{atual.cartoes.map(cartao)}</div>
         <div className="premio-pontos" aria-hidden="true">
-          {Array.from({ length: TOTAL }, (_, i) => <span key={i} className={i === c ? 'on' : ''} />)}
+          {atual.cartoes.map((_, i) => <span key={i} className={i === c ? 'on' : ''} />)}
         </div>
-        {c === 3 && (
+        {c === total - 1 && (
           <div className="premio-confete" aria-hidden="true">
             {Array.from({ length: 24 }, (_, i) => (
               <span key={i} style={{ left: `${(i * 41) % 100}%`, background: CONFETE[i % CONFETE.length], animationDelay: `${((i * 0.37) % 2.4).toFixed(2)}s` }} />
