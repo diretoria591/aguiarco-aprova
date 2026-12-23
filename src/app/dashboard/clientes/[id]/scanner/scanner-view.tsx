@@ -129,11 +129,11 @@ export function ScannerView({ client, initialUrl = '', deArte = false, arteId = 
       .select('id').single();
     if (error) throw error;
     const rows: { post_id: string; file_url: string; storage_path: string | null; file_type: string; file_name: string; order_index: number }[] = [];
-    const put = (m: Media, index: number) => storeMedia(post.id, m, index);
+    const put = (m: Media, index: number, video = false) => storeMedia(post.id, m, index, video);
     try {
       for (let i = 0; i < it.media.length; i++) {
         set('run', `Baixando ${i + 1} de ${it.media.length}${it.cover ? ' (+ capa)' : ''}…`);
-        const r = await put(it.media[i], i);
+        const r = await put(it.media[i], i, it.format === 'reels' || it.format === 'video');
         rows.push({ post_id: post.id, file_url: r.url, storage_path: r.path, file_type: r.type, file_name: r.name, order_index: i });
       }
       if (it.cover && COVER_FORMATS.includes(it.format)) {

@@ -305,7 +305,8 @@ export function parseCalendar(mdOriginal: string, today = new Date(), aprovadoEh
     if (state === 'ok' && folders.length) flags.push('Os arquivos vêm de uma pasta: confira a ordem');
     if (state === 'ok' && material.length && cards.length && missingCards.length) flags.push('Confira se a pasta tem a arte final dos cards');
 
-    const firstLine = caption.split('\n').find((l) => l.trim()) ?? '';
+    // legenda em duas línguas ("EN" / "PT" em cima): o título usa a primeira frase de verdade
+    const firstLine = caption.split('\n').find((l) => l.trim() && !/^\s*(en|pt|pt-?br|english|ingl[eê]s|portugu[eê]s)\s*[:\-]?\s*$/i.test(l)) ?? '';
     const short = firstLine.length > 42 ? `${firstLine.slice(0, 40).trim()}…` : firstLine;
     const title = `${FORMAT_LABEL[format]} ${pad(day)}/${pad(mon)}${short ? ` · ${short}` : ''}`;
     return {
