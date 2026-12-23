@@ -14,10 +14,12 @@ import { EsperaBarra, EsperaSelo } from '@/components/admin/espera';
  * Demanda resumida (cor do cliente, tipo, título curto, prazo e "Abrir demanda").
  * Ao abrir, mostra a demanda inteira (briefing, links, botões) e dá para recolher de novo.
  */
-export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta = false, alvo, proximo, recesso = false, children }: {
+export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta = false, alvo, proximo, recesso = false, atraso = 0, children }: {
   cliente: string; tipo: string; titulo: string; status?: ReactNode; cores?: CoresClientes;
   /** passagem de bastão (calendário): quem vem depois desta demanda ('cliente' = é a última etapa). Mostra o aviso verde. */
   proximo?: string | null;
+  /** dias de atraso desta demanda (com `proximo`: troca o aviso verde pelo vermelho "fulana está esperando por você") */
+  atraso?: number;
   /** precisa sair antes do recesso: o aviso fala de fechar o cliente e entrar em recesso */
   recesso?: boolean;
   /** já abre aberta (ex.: devolvida para ajuste) */
@@ -57,7 +59,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
         </div>
         {eu && <AvisoEuropa />}
         {aviso && <div className="roxo-aviso"><b>{aviso.titulo}</b><span>{aviso.texto}</span></div>}
-        {proximo && <AvisoBastao proximo={proximo} recesso={recesso} />}
+        {proximo && (atraso > 0 ? <AvisoAtraso proximo={proximo} dias={atraso} /> : <AvisoBastao proximo={proximo} recesso={recesso} />)}
         <EsperaBarra chave={unica} />
         {children}
       </div>
@@ -68,7 +70,9 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
       <div className="dem-mini-info">
         <div className="dem-mini-top"><ClientePill nome={cliente} cores={cores} />{selo}{aviso && <span className="roxo-selo" title={aviso.texto}>💜 Veja o Instagram dela</span>}<span className="subi-tag">{tipo}</span></div>
         <div className="dem-mini-t">{titulo}</div>
-        {proximo && <span className="ultima-selo">{seloBastao(proximo, recesso)}</span>}
+        {proximo && (atraso > 0
+          ? <span className="atraso-selo">⏰ Atrasada: {proximo === 'cliente' ? 'o cliente está esperando por você' : `${proximo} está esperando por você`}</span>
+          : <span className="ultima-selo">{seloBastao(proximo, recesso)}</span>)}
       </div>
       <div className="dem-mini-act">
         <EsperaSelo chave={unica} />
@@ -77,6 +81,22 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
         <button type="button" className="btn sm" onClick={() => setOpen(true)}><Icon name="eye" />Abrir demanda</button>
       </div>
     </section>
+  );
+}
+
+/** Demanda automática atrasada: quem vem depois está esperando (para a pessoa entender o efeito do atraso e a outra poder cobrar). */
+function AvisoAtraso({ proximo, dias }: { proximo: string; dias: number }) {
+  const quem = proximo === 'cliente' ? 'o cliente' : proximo;
+  const quando = dias === 1 ? 'há 1 dia' : `há ${dias} dias`;
+  return (
+    <div className="atraso-aviso">
+      <b>⏰ Atrasada {quando}: {proximo === 'cliente' ? 'o cliente está esperando por você' : `${proximo} está esperando por você`}</b>
+      <span>
+        Esta demanda é automática: assim que você entregar, ela vai direto para {quem}{proximo === 'cliente' ? ' aprovar' : ''}.
+        {' '}<b>Quanto mais você atrasa, menos tempo você dá para {quem}</b>{proximo === 'cliente' ? ' aprovar e pedir alteração' : ' fazer a parte dela'}
+        {proximo === 'cliente' ? '.' : ', e o conteúdo também atrasa para o cliente.'} Entregue o quanto antes.
+      </span>
+    </div>
   );
 }
 

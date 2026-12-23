@@ -1762,3 +1762,7 @@ h1>svg,h2>svg,h3>svg,p>svg,li>svg,span.small>svg,small>svg{width:1em;height:1em;
 /* lembrete fixo do cliente para quem cria (ex.: Suzane: olhar o Instagram, não só o Drive) */
 .roxo-aviso{display:grid;gap:6px;background:#F1E8FB;border:1px solid #CDB4EE;border-left:5px solid #7B3FC4;border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.5;color:#3B1A66}
 .roxo-selo{display:inline-flex;align-items:center;gap:4px;background:#EFE4FB;color:#5B2A9E;border:1px solid #CDB4EE;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600}
+/* demanda automática atrasada: quem vem depois está esperando */
+.atraso-selo { align-self: flex-start; display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; background: #fde3e1; color: #8e1b1b; font-size: 12.5px; font-weight: 700; line-height: 1.35; }
+.atraso-aviso { display: grid; gap: 4px; margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: #fdecea; border: 1px solid #f1b9b3; border-left: 5px solid #c62828; color: #5f1414; font-size: 14px; line-height: 1.5; }
+.atraso-aviso b { color: #8e1b1b; }
