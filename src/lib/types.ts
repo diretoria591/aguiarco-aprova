@@ -162,6 +162,8 @@ export interface Profile {
   agenda_stories?: boolean;
   agenda_resto?: boolean;
   agenda_clientes?: string[] | null;
+  /** reels destes clientes vêm para esta pessoa (o resto do cliente segue a regra normal) */
+  agenda_reels_clientes?: string[] | null;
   /** limite de entregas no mesmo dia (null = sem limite) */
   max_por_dia?: number | null;
   nickname?: string;
