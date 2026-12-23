@@ -66,12 +66,29 @@ function nameFrom(disposition: string | null): string {
   return plain ? plain[1].trim() : '';
 }
 
+/**
+ * O arquivo está aberto para quem tem o link? A página do arquivo responde 200 quando está aberto
+ * e 401/403 quando pede login. Serve para não chamar de "fechado" um download que o Google só recusou na hora.
+ */
+export async function driveAberto(fileId: string): Promise<boolean> {
+  try {
+    const res = await fetch(`https://drive.google.com/file/d/${encodeURIComponent(fileId)}/view`, {
+      headers: { 'User-Agent': UA }, redirect: 'manual', cache: 'no-store',
+    });
+    return res.status === 200;
+  } catch {
+    return false;
+  }
+}
+
 /** Baixa um arquivo público do Drive. */
 export async function downloadDriveFile(fileId: string, maxBytes: number) {
   const res = await fetch(`https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=t`, {
     headers: { 'User-Agent': UA }, redirect: 'follow', cache: 'no-store',
   });
   if (!res.ok || looksHtml(res.headers.get('content-type'))) {
+    // o Google às vezes devolve uma página em vez do arquivo (muito download seguido): se o arquivo está aberto, não é "fechado"
+    if (await driveAberto(fileId)) throw new DriveError('O Google não entregou o arquivo agora (ele está aberto para quem tem o link). Tente de novo em instantes.', 'fail');
     throw new DriveError('Esse arquivo do Drive não está aberto para quem tem o link (ou foi apagado).');
   }
   const len = Number(res.headers.get('content-length') || 0);
