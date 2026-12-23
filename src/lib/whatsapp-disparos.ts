@@ -452,6 +452,8 @@ async function lembretesFixos(admin: SupabaseClient, eq: Eq) {
 
 /* ---------- Início do dia: clientes da Europa primeiro (pedido da Kim: Brenda, Suzane e os outros clientes de fora) ---------- */
 const PRIORIDADE_EUROPA = ['Brenda'];
+/** Trocar para true quando a Meta aprovar o modelo aprova_prioridade_europa_v1. */
+const MODELO_EUROPA_APROVADO = false;
 /**
  * Nos dias de trabalho da pessoa, logo no início do expediente dela (até 2h depois):
  * se ela tem demanda aberta de cliente de fora do Brasil (clients.pais) com prazo hoje ou atrasada,
@@ -487,8 +489,13 @@ async function prioridadeCliente(admin: SupabaseClient, hoje: string, eq: Eq) {
     const atrasada = delas[0].due! < l.ymd;
     const chave = `prioridade:${p.id}:${l.ymd}`;
     out.push(await enviarWhatsapp(admin, {
-      chave, tipo: 'prioridade_cliente', modelo: 'prioridade_europa', para: p.whatsapp, profileId: p.id,
-      params: [nome(p), lista, atrasada ? `${dm(delas[0].due!)} (atrasada)` : 'hoje', `${site()}/dashboard/demandas`],
+      // modelo espaçado (aprova_prioridade_europa_v1) ainda em aprovação na Meta: até aprovar, vai no lembrete já aprovado
+      ...(MODELO_EUROPA_APROVADO
+        ? { modelo: 'prioridade_europa' as const, params: [nome(p), lista, atrasada ? `${dm(delas[0].due!)} (atrasada)` : 'hoje', `${site()}/dashboard/demandas`] }
+        : { modelo: 'tarefa_projeto' as const, params: [nome(p), 'clientes da Europa',
+            `${nome(p)}, comece o dia por elas: ${lista}. Entregue e envie para a aprovação da cliente, porque elas estão em outro fuso (3 a 4 horas à frente do Brasil)`,
+            atrasada ? `${dm(delas[0].due!)} (atrasada)` : 'hoje', `${site()}/dashboard/demandas`] }),
+      chave, tipo: 'prioridade_cliente', para: p.whatsapp, profileId: p.id,
       payloads: [`lembrete:fazendo:${chave}`, `lembrete:feito:${chave}`],
     }));
   }
