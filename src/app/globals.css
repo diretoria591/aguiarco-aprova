@@ -1759,3 +1759,6 @@ h1>svg,h2>svg,h3>svg,p>svg,li>svg,span.small>svg,small>svg{width:1em;height:1em;
 .pdatas.mini{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;flex-wrap:wrap}
 .pdatas-lista{display:grid;gap:8px}
 .pdatas-linha{display:grid;grid-template-columns:90px 1fr auto;gap:6px;align-items:center}
+/* lembrete fixo do cliente para quem cria (ex.: Suzane: olhar o Instagram, não só o Drive) */
+.roxo-aviso{display:grid;gap:6px;background:#F1E8FB;border:1px solid #CDB4EE;border-left:5px solid #7B3FC4;border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.5;color:#3B1A66}
+.roxo-selo{display:inline-flex;align-items:center;gap:4px;background:#EFE4FB;color:#5B2A9E;border:1px solid #CDB4EE;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600}

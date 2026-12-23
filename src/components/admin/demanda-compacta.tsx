@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { ClientePill } from '@/components/admin/filtros-demanda';
 import { cardCor, ehEuropa, type CoresClientes } from '@/lib/cliente-cor';
+import { avisoCriar } from '@/lib/avisos-cliente';
 import { DriveBtn } from '@/components/admin/cliente-drive';
 import { useNaoLidas } from '@/components/admin/conversa';
 import { copyText, useUI } from '@/components/ui';
@@ -40,6 +41,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
   }, [chaves]);
   // Europa: dourado, selo de prioridade e sobe para o topo da lista (fuso horário)
   const eu = ehEuropa(cliente, cores);
+  const aviso = avisoCriar(cliente);
   // "Aguardando retorno": só em cartão de uma demanda (o de várias alterações juntas abre cada uma por dentro)
   const unica = chaves && !chaves.includes('|') ? chaves : undefined;
   const selo = eu ? <span className="eu-selo" title="Cliente da Europa: entregar primeiro por causa do fuso">⭐ Europa · prioridade</span> : null;
@@ -54,6 +56,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
           </span>
         </div>
         {eu && <AvisoEuropa />}
+        {aviso && <div className="roxo-aviso"><b>{aviso.titulo}</b><span>{aviso.texto}</span></div>}
         {proximo && <AvisoBastao proximo={proximo} recesso={recesso} />}
         <EsperaBarra chave={unica} />
         {children}
@@ -63,7 +66,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
   return (
     <section className={`card dem-mini cli-cor${eu ? ' europa' : ''}`} style={cardCor(cliente, cores)}>
       <div className="dem-mini-info">
-        <div className="dem-mini-top"><ClientePill nome={cliente} cores={cores} />{selo}<span className="subi-tag">{tipo}</span></div>
+        <div className="dem-mini-top"><ClientePill nome={cliente} cores={cores} />{selo}{aviso && <span className="roxo-selo" title={aviso.texto}>💜 Veja o Instagram dela</span>}<span className="subi-tag">{tipo}</span></div>
         <div className="dem-mini-t">{titulo}</div>
         {proximo && <span className="ultima-selo">{seloBastao(proximo, recesso)}</span>}
       </div>
