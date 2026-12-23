@@ -213,15 +213,22 @@ export function ClientView({ client, posts, events, others = [], entregas = [] }
             </div>
           )}
           {list.length ? (
-            <div className="mats">
-              {list.map((m) => (
-                <MaterialCard
-                  key={m.id}
-                  m={m}
-                  link={link}
-                  picked={sel ? sel.has(m.id) : undefined}
-                  onOpen={() => (sel ? toggle(m.id) : setDetailId(m.id))}
-                />
+            <div className="mats-secoes">
+              {secoes(list).map(([titulo, itens]) => (
+                <div key={titulo} className="mats-secao">
+                  <h4 className="mats-secao-t">{titulo}<span className="n">{itens.length}</span></h4>
+                  <div className="mats">
+                    {itens.map((m) => (
+                      <MaterialCard
+                        key={m.id}
+                        m={m}
+                        link={link}
+                        picked={sel ? sel.has(m.id) : undefined}
+                        onOpen={() => (sel ? toggle(m.id) : setDetailId(m.id))}
+                      />
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           ) : posts.length ? (
@@ -818,4 +825,11 @@ function NotifyForm({ client, posts, link, onClose }: { client: Client; posts: P
       </p>
     </Modal>
   );
+}
+
+/** Separa os conteúdos em seções (Feed, Stories, Destaques, Textos), só para a equipe diferenciar. */
+function secoes<T extends { format: string; is_roteiro?: boolean | null }>(lista: T[]): [string, T[]][] {
+  const grupo = (p: T) => (p.is_roteiro ? 'Roteiros' : p.format === 'stories' ? 'Stories' : p.format === 'destaque' ? 'Destaques' : p.format === 'texto' ? 'Textos' : 'Feed');
+  const ordem = ['Feed', 'Stories', 'Destaques', 'Roteiros', 'Textos'];
+  return ordem.map((g) => [g, lista.filter((p) => grupo(p) === g)] as [string, T[]]).filter(([, itens]) => itens.length);
 }
