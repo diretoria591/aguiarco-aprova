@@ -231,10 +231,22 @@ export async function createPedido(input: {
  */
 async function soltarArte(supabase: Supa, p: PedidoRoteiro, d: DepoisDesign, by: string): Promise<string | undefined> {
   try {
+    // o texto chegou atrasado: a arte não pode nascer vencida (nem para hoje) para a designer.
+    // Vai para o próximo dia útil dela.
+    const hoje = todayYMD();
+    let due = d.due_date;
+    if (due <= hoje) {
+      const { data: pd } = await supabase.from('profiles').select('delivery_days').eq('id', d.profile_id).maybeSingle();
+      const dias = (pd as { delivery_days?: number[] | null } | null)?.delivery_days;
+      const ds = dias?.length ? dias : [1, 2, 3, 4, 5];
+      // próximo dia útil dela que ainda tem espaço (limite por dia)
+      due = nextWorkday(ds, hoje);
+      for (let i = 0; i < 10 && (await checkCarga(supabase, [{ profileId: d.profile_id, due, name: d.designer_name }], false)); i++) due = nextWorkday(ds, due);
+    }
     const { data, error } = await supabase.from('design_pedidos').insert({
       pedido_id: p.id, client_id: p.client_id, doc_url: p.doc_url,
       profile_id: d.profile_id, designer_name: d.designer_name, nome: (p.nome ?? '').trim().slice(0, 120),
-      formato: d.formatos[0], formatos: d.formatos, publish_date: d.publish_date, due_date: d.due_date,
+      formato: d.formatos[0], formatos: d.formatos, publish_date: d.publish_date, due_date: due,
       referencias: '', observacoes: [d.observacoes, p.briefing ? `Briefing do texto: ${p.briefing}` : ''].filter(Boolean).join('\n\n').slice(0, 4000),
       created_by: p.created_by, created_by_name: p.created_by_name || by,
     }).select(DESIGN_SELECT).single();
