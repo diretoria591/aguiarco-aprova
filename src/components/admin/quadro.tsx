@@ -216,6 +216,13 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
             <section key={col.key} className={`quadro-col${col.hot ? ' hot' : ''}${borrado ? ' foco' : ''}`} aria-label={col.label}>
               <h3><span>{col.label}</span><span className="cnt">{list.length}</span></h3>
               {!list.length && <p className="small muted" style={{ margin: '4px 6px' }}>{col.vazio}</p>}
+              {col.key === 'hoje' && list.length > 0 && (
+                <div className="quadro-hoje-msg">
+                  <b>⏰ Não deixe para amanhã o que vence hoje!</b>
+                  <span>Entregando hoje, cada demanda vale <b>+{PONTOS.noDia} pontos</b> no ranking (e mais <b>+{PONTOS.semRetrabalho}</b> se não voltar para ajuste). Se atrasar, você <b>perde {Math.abs(PONTOS.atrasada)} pontos</b>.</span>
+                  <Link href="/dashboard/ranking" className="quadro-bonus-link">Confira na aba Ranking quais demandas pontuam →</Link>
+                </div>
+              )}
               {col.key === 'amanha' && list.length > 0 && (
                 <div className="quadro-bonus-msg">
                   <b>🚀 Quer subir no ranking?</b>
