@@ -45,7 +45,10 @@ export async function storeMedia(postId: string, m: Media, index: number, ehVide
   const data = await res.json().catch(() => ({}));
   // vídeo grande ou que não deu para copiar: entra pelo player do Drive (o arquivo está aberto para quem tem o link)
   // ehVideo: o post é Reels/vídeo (o doc pode trazer só o link, sem o nome .mp4)
-  if ((isVideo(m) || ehVideo) && (!res.ok && (data.code === 'too_big' || data.code === 'fail' || res.status >= 500 || !data.error))) return driveVideo(m.id);
+  // post Reels/vídeo: se o Google não entregou o arquivo ao servidor (bloqueio temporário, arquivo grande…),
+  // entra pelo player do Drive do mesmo jeito
+  if (ehVideo && !res.ok) return driveVideo(m.id);
+  if (isVideo(m) && (!res.ok && (data.code === 'too_big' || data.code === 'fail' || res.status >= 500 || !data.error))) return driveVideo(m.id);
   if (!res.ok) throw new Error(`${m.name}: ${data.error || 'falha ao baixar do Drive.'}`);
   return data as { url: string; path: string; type: string; name: string };
 }
