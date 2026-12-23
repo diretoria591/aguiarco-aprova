@@ -12,7 +12,7 @@ import { PrintCliente } from '@/components/admin/print-cliente';
 import { TYPES } from '@/lib/constants';
 import { firstName } from '@/lib/format';
 import { splitMedia } from '@/lib/media';
-import { dayLabel, etapasOf, prazoAviso, STAGED_PREFIX, type Alteracao, type Etapa } from '@/lib/alteracoes';
+import { dayLabel, etapasOf, prazoAviso, STAGED_PREFIX, type Alteracao, type Etapa, type Plan, type PlanRef } from '@/lib/alteracoes';
 import type { Client, Post, PostFormat, PostMedia } from '@/lib/types';
 import { finishEtapa } from '../alteracoes/actions';
 import { DemandasTutorial } from '@/components/admin/demandas-tutorial';
@@ -227,6 +227,24 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
   const first = items[0] ?? null;
   const [view, setView] = useState(false);
   const [ask, setAsk] = useState(false);
+  // pedido de alteração sem necessidade (erro nosso): conclui sem mudar nada, com o motivo
+  const [semMudar, setSemMudar] = useState(false);
+  const [motivo, setMotivo] = useState('');
+  const [busySem, setBusySem] = useState(false);
+  async function resolverSemMudar() {
+    const m = motivo.trim();
+    if (!m) { toast('Escreva por que não precisava mudar.', 'err'); return; }
+    const ref = (x: PostMedia): PlanRef => (x.id.startsWith(STAGED_PREFIX) ? { src: 'staged', id: x.id.slice(STAGED_PREFIX.length) } : { src: 'live', id: x.id });
+    const sp = splitMedia([...material.post_media].sort((x, y) => x.order_index - y.order_index));
+    const plan: Plan = { caption: material.caption ?? '', items: sp.items.map(ref), cover: sp.cover ? ref(sp.cover) : null };
+    setBusySem(true);
+    const r = await finishEtapa({ etapaId: etapa.id, plan, note: `✅ Resolvido sem mudar nada: ${m}`, summary: 'Sem alteração: não precisava mudar.' });
+    setBusySem(false);
+    if (!r.ok) { toast(r.error, 'err'); return; }
+    setSemMudar(false);
+    toast(next ? `Resolvido sem mudar · passou para ${next.name}` : 'Resolvido sem mudar · foi para a revisão');
+    if (r.warning) toast(r.warning, 'err');
+  }
   // o print mostra o que o cliente viu quando pediu (a versão publicada, não a que está sendo montada)
   const seen = useMemo(() => splitMedia([...a.posts.post_media].sort((x, y) => x.order_index - y.order_index)).items, [a.posts.post_media]);
   const fmt = TYPES[a.posts.format as PostFormat]?.label ?? a.posts.format;
@@ -279,8 +297,23 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
                 <Icon name="edit" />Fazer a alteração
               </button>
             )}
+            {state === 'vez' && !semMudar && (
+              <button type="button" className="btn line sm" onClick={() => setSemMudar(true)} title="O pedido de alteração foi um engano: conclui sem mexer no material">
+                <Icon name="check" />Resolvido sem mudar nada
+              </button>
+            )}
             {seesClients && <Link className="btn line sm" href={`/dashboard/clientes/${a.client_id}?post=${a.post_id}`}><Icon name="eye" />Ver conteúdo e conversa</Link>}
           </div>
+          {state === 'vez' && semMudar && (
+            <div className="alt-unclear" style={{ display: 'grid', gap: 8 }}>
+              <span><b>Resolvido sem mudar nada</b> · use quando o pedido de alteração foi um engano e o material já está certo. Ele segue {next ? <>para <b>{next.name}</b></> : <>para a <b>revisão da Kim ou do João</b></>} do jeito que está.</span>
+              <textarea className="input" rows={2} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Por que não precisava mudar? Ex.: a Kim confirmou que foi engano, o texto já estava certo…" />
+              <div className="row">
+                <button type="button" className="btn sm" disabled={busySem} onClick={resolverSemMudar}><Icon name="check" />{busySem ? 'Salvando…' : 'Confirmar: resolvido sem mudar'}</button>
+                <button type="button" className="btn ghost sm" disabled={busySem} onClick={() => setSemMudar(false)}>Voltar</button>
+              </div>
+            </div>
+          )}
           {/* conversa com quem encaminhou (Kim ou João) */}
           <Conversa kind="alteracao" id={a.id} label={`Bate-papo com ${firstName(a.created_by_name || 'quem pediu')}`} />
           {state === 'vez' && (
