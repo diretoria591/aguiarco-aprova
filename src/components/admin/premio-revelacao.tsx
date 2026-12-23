@@ -2,16 +2,28 @@
 
 import { useEffect, useState } from 'react';
 import { todayYMD } from '@/lib/format';
+import { createClient } from '@/lib/supabase/client';
 
 /*
  * Revelação do prêmio do ranking: aparece assim que a pessoa abre o Aprova, uma vez por mês,
  * faltando 10 dias para o fim do mês. Cartões que viram para o lado ao tocar.
  * Para o próximo mês: acrescente um item em PREMIOS (a Kim vê antes, a partir de `donaDesde`).
  */
-type Premio = { mes: string; equipeDesde: string; donaDesde: string };
-const PREMIOS: Premio[] = [
-  { mes: '2026-12', equipeDesde: '2026-12-23', donaDesde: '2026-12-23' },
+export type Premio = { mes: string; equipeDesde: string; donaDesde: string; itens: string[]; obs: string };
+export const PREMIOS: Premio[] = [
+  {
+    mes: '2026-12', equipeDesde: '2026-12-23', donaDesde: '2026-12-23',
+    itens: ['Massagem relaxante: voucher de 60 minutos', '2 dias em Copacabana: Airbnb pago pela Aguiar&Co, para ir em casal (datas a combinar)'],
+    obs: 'Transporte e alimentação ficam por conta da ganhadora. Não dá para ir? Troca a viagem por um Pix, e a massagem continua.',
+  },
 ];
+
+/** registra quem viu (e quem foi até o último cartão) */
+async function registrar(profileId: string, mes: string, terminou: boolean) {
+  const db = createClient().from('premio_vistos');
+  if (terminou) await db.upsert({ profile_id: profileId, mes, terminou: true });
+  else await db.upsert({ profile_id: profileId, mes }, { onConflict: 'profile_id,mes', ignoreDuplicates: true });
+}
 
 const CONFETE = ['#ff5c8a', '#ffc94d', '#4dd4c6', '#9b7bff', '#e9dfb9', '#ffffff'];
 const TOTAL = 4;
@@ -27,8 +39,15 @@ export function PremioRevelacao({ profileId, owner, pausado }: { profileId: stri
     // ?premio no link mostra de novo, mesmo para quem já viu
     const deNovo = new URLSearchParams(window.location.search).has('premio');
     if (!deNovo) {
-      try { if (localStorage.getItem(`premio:${p.mes}:${profileId}`)) return; } catch { /* sem storage: mostra */ }
+      try {
+        if (localStorage.getItem(`premio:${p.mes}:${profileId}`)) {
+          // já tinha visto antes do registro existir: conta como visto
+          registrar(profileId, p.mes, false).catch(() => {});
+          return;
+        }
+      } catch { /* sem storage: mostra */ }
     }
+    registrar(profileId, p.mes, false).catch(() => {});
     setPremio(p);
   }, [profileId, owner]);
 
@@ -37,7 +56,11 @@ export function PremioRevelacao({ profileId, owner, pausado }: { profileId: stri
     try { localStorage.setItem(`premio:${premio.mes}:${profileId}`, '1'); } catch { /* ok */ }
     setPremio(null);
   };
-  const prox = () => (c >= TOTAL - 1 ? fechar() : setC(c + 1));
+  const prox = () => {
+    if (c >= TOTAL - 1) return fechar();
+    if (c + 1 === TOTAL - 1) registrar(profileId, premio.mes, true).catch(() => {});
+    setC(c + 1);
+  };
   const st = (i: number): React.CSSProperties => {
     if (i < c) return { transform: 'translateX(-140%) rotate(-14deg)', opacity: 0, zIndex: 10 - i };
     const k = i - c;

@@ -10,13 +10,16 @@ import { RankingLive } from './ranking-live';
 import { Avatar } from '@/components/admin/foto';
 import { useUI } from '@/components/ui';
 
+import type { Premio } from '@/components/admin/premio-revelacao';
+
 export type Ganhadora = { ref_month: string; profile_id: string | null; nome: string; pontos: number; premio: string; mesNome?: string };
 
 const MEDALHA = ['🥇', '🥈', '🥉'];
 
-export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, anterior, proximo, meId, dona, ganhadoras }: {
+export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, anterior, proximo, meId, dona, ganhadoras, premio = null, vistos = null }: {
   linhas: RankLinha[]; detalhes: Record<string, Detalhe[]>; mes: string; mesNome: string; atual: boolean; proxNome: string; anterior: string; proximo: string | null;
   meId: string; dona: boolean; ganhadoras: Ganhadora[];
+  premio?: Premio | null; vistos?: { nome: string; terminou: boolean; em: string }[] | null;
 }) {
   const g = ganhadoras.find((x) => x.ref_month === mes);
   const [aberto, setAberto] = useState<string | null>(null);
@@ -30,6 +33,22 @@ export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, a
           {proximo && <Link className="btn line sm" href={`/dashboard/ranking?mes=${proximo}`}>Próximo mês →</Link>}
         </div>
       </div>
+      {premio && (
+        <div className="card premio-rk" style={{ maxWidth: 940 }}>
+          <div className="premio-rk-topo">
+            <div><p className="eyebrow">🎁 Prêmio de {mesNome}</p><h2>O que a ganhadora leva</h2></div>
+            <a className="btn sm" href={`/dashboard/ranking?mes=${mes}&premio`}>Ver a revelação de novo</a>
+          </div>
+          <ul>{premio.itens.map((t) => <li key={t}>{t}</li>)}</ul>
+          <p className="small muted" style={{ margin: 0 }}>{premio.obs}</p>
+          {vistos && (
+            <p className="small" style={{ margin: '10px 0 0' }}>
+              <b>Quem já viu:</b> {vistos.length ? vistos.map((x) => `${x.nome}${x.terminou ? ' ✓' : ''}`).join(' · ') : 'ninguém ainda'}
+              <span className="muted"> (✓ foi até o último cartão)</span>
+            </p>
+          )}
+        </div>
+      )}
       <div className="card rk" style={{ maxWidth: 940 }}>
         <p className="muted" style={{ marginTop: 0 }}>
           {atual ? <>Atualiza sozinho. O mês fecha no último dia: o que for entregue a partir de 1º de {proxNome} não conta mais para {mesNome}. No dia 5 de {proxNome} sai a ganhadora, que leva o presente do mês. 🎁</> : g ? <>🏆 Ganhadora: <b>{g.nome}</b>, com {g.pontos} pontos.</> : <>O mês fechou no dia 1º de {proxNome}. A ganhadora sai no dia 5.</>}
