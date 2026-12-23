@@ -60,11 +60,11 @@ async function loadAgendar(supabase: SupabaseClient, meId: string): Promise<Agen
   const ags = toAgendadores((team ?? []) as Parameters<typeof toAgendadores>[0]);
   if (!ags.some((a) => a.id === meId)) return [];
   const { data, error } = await supabase.from('posts')
-    .select('id, client_id, title, format, scheduled_date, publish_at, approved_at, schedule_note, clients(name, stories_manual)')
+    .select('id, client_id, title, format, scheduled_date, publish_at, approved_at, schedule_note, agendar_ate, clients(name, stories_manual)')
     .eq('status', 'approved').eq('is_roteiro', false).is('scheduled_at', null)
     .order('scheduled_date', { ascending: true, nullsFirst: false });
   if (error) return [];
-  type Row = { id: string; client_id: string; title: string; format: string; scheduled_date: string | null; publish_at: string | null; approved_at: string | null; schedule_note: string | null; clients: { name: string; stories_manual?: boolean } | { name: string; stories_manual?: boolean }[] | null };
+  type Row = { id: string; client_id: string; title: string; format: string; scheduled_date: string | null; publish_at: string | null; approved_at: string | null; schedule_note: string | null; agendar_ate?: string | null; clients: { name: string; stories_manual?: boolean } | { name: string; stories_manual?: boolean }[] | null };
   const hoje = todayYMD();
   return ((data ?? []) as Row[]).filter((p) => quemAgenda(p, ags).includes(meId)).flatMap((p) => {
     const cli = Array.isArray(p.clients) ? p.clients[0] : p.clients;
@@ -74,10 +74,14 @@ async function loadAgendar(supabase: SupabaseClient, meId: string): Promise<Agen
     // stories publicados na mão (ex.: JAH): um por dia, no próprio dia; os dos próximos dias só aparecem no dia deles; fim de semana é com a Kim
     const manual = !!cli?.stories_manual && p.format === 'stories';
     if (manual && publish && publish > hoje) return [];
+    // story manual sem data: não dá para saber o dia, não entra no agendar (a data aparece quando alguém colocar)
+    if (manual && !publish) return [];
     // sábado e domingo quem publica é a Kim
     if (manual && publish && [0, 6].includes(new Date(`${publish}T12:00:00Z`).getUTCDay())) return [];
     let due = publish ? (manual ? publish : addDays(publish, -1)) : null;
     if (due && aprovado && due < aprovado) due = aprovado;
+    // a Kim pode jogar o prazo de agendar para outro dia
+    if (p.agendar_ate) due = p.agendar_ate;
     return [{
       id: p.id, client_id: p.client_id, cliente: cli?.name ?? 'Cliente', title: p.title || 'Post', format: p.format,
       publish, publish_at: p.publish_at, due, note: p.schedule_note ?? '', manual,
