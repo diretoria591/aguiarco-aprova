@@ -105,7 +105,8 @@ function blocks(md: string): { title: string; blocks: Block[] } {
   let cur: Block | null = null;
   let field: Field | null = null;
   for (const ln of lines) {
-    if (ln.hr) { field = null; continue; }
+    // linha "____" dentro da legenda separa as línguas (EN / PT): a legenda continua. Entre posts, a data seguinte abre o próximo.
+    if (ln.hr) { if (field?.name === 'legenda') field.lines.push({ ...ln, text: '', hr: false }); else field = null; continue; }
     if (!ln.text && !ln.links.length) { if (field) field.lines.push(ln); continue; }
     // status antes da data: "(APROVADO) 04/12" vira "04/12 (APROVADO)" (o status segue valendo)
     const pre = ln.text.match(/^\s*\(([^()]{1,80})\)\s*(\d{1,2}\s*\/\s*\d{1,2}(?![\d/]).*)$/);

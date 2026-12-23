@@ -138,7 +138,10 @@ export function ScannerView({ client, initialUrl = '', deArte = false, arteId = 
       }
       if (it.cover && COVER_FORMATS.includes(it.format)) {
         set('run', 'Baixando a capa…');
-        const r = await put(it.cover, 999);
+        const r = await put(it.cover, 999).catch((e: unknown) => {
+          // deixa claro que o problema é a capa (o vídeo deu certo)
+          throw new Error(`Capa: ${(e instanceof Error ? e.message : String(e)).replace(/^[^:]*:\s*/, '')}`);
+        });
         rows.push({ post_id: post.id, file_url: r.url, storage_path: r.path, file_type: `${COVER_PREFIX}${r.type}`, file_name: r.name, order_index: -1 });
       }
       if (rows.length) {
