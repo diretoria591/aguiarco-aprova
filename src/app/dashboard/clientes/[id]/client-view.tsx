@@ -20,6 +20,7 @@ import { UploadForm } from '@/components/admin/upload-form';
 import { LiveRefresh } from '@/components/admin/live-refresh';
 import { OnboardingCard } from '@/components/admin/onboarding-card';
 import { useMe } from '@/components/admin/me';
+import { abrirAlteracaoEu } from '@/app/dashboard/alteracoes/actions';
 import { isWhatsappNote, noteBody } from '@/lib/whatsapp-note';
 import { moverConteudos } from './actions';
 
@@ -413,6 +414,17 @@ function PostDetail({ m, limit, avisoLegal = false, link, onClose, onNewVersion 
   const [sending, setSending] = useState(false);
   const threadEnd = useRef<HTMLDivElement>(null);
   const t = TYPES[m.format] ?? { label: m.format };
+  // a pessoa da equipe abre a alteração sozinha (sem esperar a Kim ou o João encaminharem)
+  const podeAbrirAlt = me.role !== 'admin' && (m.status === 'adjustment_requested' || (m.status === 'interno' && !!m.internal_request));
+  const [abrindo, setAbrindo] = useState(false);
+  async function abrirAlteracao() {
+    setAbrindo(true);
+    const r = await abrirAlteracaoEu({ postId: m.id });
+    setAbrindo(false);
+    if (!r.ok) { toast(r.error, 'err'); return; }
+    toast(r.jaTinha ? 'Essa alteração já está com você' : 'Alteração aberta: agora é só fazer');
+    router.push(`/dashboard/demandas?cliente=${r.clientId}`);
+  }
 
   useEffect(() => {
     const th = threadEnd.current?.querySelector('.thread');
@@ -623,6 +635,12 @@ function PostDetail({ m, limit, avisoLegal = false, link, onClose, onNewVersion 
                 onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(); }} />
               <button className="btn" onClick={send} disabled={sending} aria-label="Enviar"><Icon name="send" /></button>
             </div>}
+            {podeAbrirAlt && (
+              <div className="alt-unclear" style={{ display: 'grid', gap: 8 }}>
+                <span><b>Você é quem faz essa alteração?</b> Abra e faça agora, sem esperar a Kim ou o João passarem para você. Se ela já foi encaminhada para alguém, o Aprova avisa e não duplica.</span>
+                <div><button className="btn" onClick={abrirAlteracao} disabled={abrindo}><Icon name="edit" />{abrindo ? 'Abrindo…' : 'Abrir a alteração'}</button></div>
+              </div>
+            )}
             {me.role === 'scheduler' ? (
               <p className="small muted" style={{ marginTop: 'auto' }}>Só visualização. Alterações chegam para você em Minhas demandas.</p>
             ) : <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'auto', paddingTop: 6 }}>
