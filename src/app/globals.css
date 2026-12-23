@@ -1737,7 +1737,10 @@ h1>svg,h2>svg,h3>svg,p>svg,li>svg,span.small>svg,small>svg{width:1em;height:1em;
 .quadro-bonus-msg{display:grid;gap:6px;background:#1F4D35;color:#fff;border-radius:var(--r);padding:12px 14px;margin:0 0 10px;font-size:13px;line-height:1.5}
 .quadro-bonus-msg span{color:#DCEBE2}
 .quadro-bonus-msg span b{color:#fff}
-.quadro-bonus-msg .quadro-bonus-link{color:#fff;font-weight:600;text-decoration:underline;text-underline-offset:3px;justify-self:start}
+.quadro-hoje-msg{display:grid;gap:6px;background:#6E2A35;color:#fff;border-radius:var(--r);padding:12px 14px;margin:0 0 10px;font-size:13px;line-height:1.5}
+.quadro-hoje-msg span{color:#F1DADE}
+.quadro-hoje-msg span b{color:#fff}
+.quadro-hoje-msg .quadro-bonus-link,.quadro-bonus-msg .quadro-bonus-link{color:#fff;font-weight:600;text-decoration:underline;text-underline-offset:3px;justify-self:start}
 .quadro-borrado{filter:blur(5px);opacity:.55;pointer-events:none;user-select:none;max-height:420px;overflow:hidden}
 
 /* Arte de calendário: última etapa antes do cliente ("falta só você") */
