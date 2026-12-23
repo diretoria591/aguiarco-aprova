@@ -68,6 +68,11 @@ function cleanLine(raw: string): Line {
     return text;
   });
   s = s.replace(/<(https?:\/\/[^>\s]+)>/g, (_, u: string) => { links.push({ text: u, url: u }); return u; });
+  // link colado como texto puro (sem virar link no doc): também vale
+  for (const m of s.matchAll(/https?:\/\/[^\s<>()\[\]"]+/g)) {
+    const u = m[0].replace(/[.,;:!?*]+$/, '');
+    if (!links.some((l) => l.url === u)) links.push({ text: u, url: u });
+  }
   const t0 = s.trim();
   const bold = /^\*\*[\s\S]+\*\*$/.test(t0) || /^#{1,6}\s/.test(t0);
   s = s.replace(/^\s*#{1,6}\s+/, '').replace(/^\s*[*-]\s+(?=\S)/, '').replace(/\*+/g, '');
@@ -198,7 +203,26 @@ function classifyStatus(s: string, aprovadoEhTexto = false): { state: ScanState 
  * `aprovadoEhTexto`: o calendário vem da arte que a designer entregou. Ali "(APROVADO)" quer dizer que o cliente
  * aprovou o texto, e a arte ainda vai para ele aprovar: o post não fica de fora.
  */
-export function parseCalendar(md: string, today = new Date(), aprovadoEhTexto = false): ScanResult {
+/**
+ * Outros jeitos de escrever o mesmo calendário (ex.: doc da Teresa Mello):
+ * - "Data: 06/01/2027", "Data; 17/01", "Data: 02:01/2027" → "**06/01**" (começo do post, sem o ano)
+ * - "06/01/2027" no começo da linha → "06/01"
+ * - "VIDEO 1: <link>" → "Formato: Reels" + "Material: <link>"
+ */
+export function normalizarCalendario(md: string): string {
+  return md.split(/\r?\n/).map((linha) => {
+    const data = linha.match(/^[\s*_#>-]*data\s*[:;.\-]?\s*(\d{1,2})\s*[/:.\-]\s*(\d{1,2})(?:\s*[/.\-]\s*\d{2,4})?(?!\d)[\s*_]*(.*)$/i);
+    if (data) return `**${data[1].padStart(2, '0')}/${data[2].padStart(2, '0')}**${data[3] ? ` ${data[3]}` : ''}`;
+    const ano = linha.match(/^([\s*_#>-]*\d{1,2}\s*\/\s*\d{1,2})\s*\/\s*\d{2,4}(?!\d)(.*)$/);
+    if (ano) return `${ano[1]}${ano[2]}`;
+    const video = linha.match(/^[\s*_#>-]*v[ií]deo\s*\d*\s*[:;.\-]?\s*@?\s*(.*)$/i);
+    if (video && !/^[\s*_#>-]*v[ií]deo\s+final/i.test(linha)) return `Formato: Reels\nMaterial: ${video[1].replace(/^[*_\s]+/, '')}`;
+    return linha;
+  }).join('\n');
+}
+
+export function parseCalendar(mdOriginal: string, today = new Date(), aprovadoEhTexto = false): ScanResult {
+  const md = normalizarCalendario(mdOriginal);
   const { title, blocks: bs } = blocks(md);
   const month = detectMonth(title, md, today);
   const [by, bm] = month.split('-').map(Number);
