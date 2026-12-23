@@ -23,7 +23,7 @@ import { chaveNome } from './reunioes';
  *  - 9h–19h (dias úteis): conteúdo novo para aprovar (um aviso por lote, 45 min depois do último envio)
  *  - 15h (todo dia): post aprovado para hoje e ainda não agendado → quem agenda · radar aberto (a partir de jan/2027):
  *    "resolva até o fim do dia ou perde 5 pontos" (o desconto em si: radar-penalidade.ts)
- *  - 17h (dias úteis): alterações pedidas hoje, em lote, para a estrategista
+ *  - (alterações pedidas hoje para a estrategista: desligado a pedido da Kim)
  *  - 9h–20h (todo dia): e-mail de projeto (ex.: JAH) sem resposta há mais de 24h → Kim, uma vez por dia por conversa,
  *    até alguém responder ou ela tocar em "Estou ciente" (webhook)
  *  - 9h (dias de trabalho da pessoa): tarefas fixas dos projetos (ex.: as da Cintia no JAH) a partir do prazo, todo dia,
@@ -67,7 +67,7 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   if (whatsappClientes() && hm >= '04:00' && hm < '19:00') await run('lembrete', () => lembretesAprovacao(admin, hoje, eq));
   if (hm >= '08:00') await run('agendar', () => naoAgendados(admin, hoje, eq));
   if (hm >= '08:00' && hoje.slice(0, 7) >= RADAR_DESDE) await run('radar', () => radarParado(admin, hoje, eq));
-  if (util && hm >= '08:00') await run('alteracoes', () => alteracoesDoDia(admin, hoje, eq));
+  // alterações do dia para a estrategista: desligado (pedido da Kim: quem decide quem faz é a Kim/João, não a estrategista)
   if (hm >= '06:00') await run('emails', () => emailsSemResposta(admin, hoje, eq));
   await run('tarefas', () => tarefasDeProjeto(admin, hoje, eq));
   await run('revisar', () => revisarEntregas(admin, eq));
@@ -181,7 +181,8 @@ async function naoAgendados(admin: SupabaseClient, hoje: string, eq: Eq) {
 }
 
 /* ---------- Estrategista: alterações pedidas hoje pelos clientes, em lote (17h) ---------- */
-async function alteracoesDoDia(admin: SupabaseClient, hoje: string, eq: Eq) {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export async function alteracoesDoDia(admin: SupabaseClient, hoje: string, eq: Eq) {
   const { data } = await admin.from('comments').select('post_id, posts!inner(client_id, clients!inner(id, name, strategist_id))')
     .eq('author_role', 'client').eq('kind', 'adjustment').gte('created_at', inicioDoDia(hoje));
   type C = { id: string; name: string; strategist_id: string | null };
