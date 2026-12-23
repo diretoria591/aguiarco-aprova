@@ -10,6 +10,7 @@ import type { DemandaRow } from '@/lib/demandas';
 import { ClientePill } from '@/components/admin/filtros-demanda';
 import { addDays, dayLabel } from '@/lib/alteracoes';
 import { fmtDate } from '@/lib/format';
+import { PONTOS } from '@/lib/ranking';
 import { FEITO_DIAS, type QuadroCard } from '@/lib/quadro';
 import { ehEuropa, type CoresClientes } from '@/lib/cliente-cor';
 import { Avatar } from '@/components/admin/foto';
@@ -214,6 +215,12 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
             <section key={col.key} className={`quadro-col${col.hot ? ' hot' : ''}${borrado ? ' foco' : ''}`} aria-label={col.label}>
               <h3><span>{col.label}</span><span className="cnt">{list.length}</span></h3>
               {!list.length && <p className="small muted" style={{ margin: '4px 6px' }}>{col.vazio}</p>}
+              {col.key === 'amanha' && list.length > 0 && (
+                <div className="quadro-bonus-msg">
+                  <b>🚀 Quer subir no ranking?</b>
+                  <span>Entregou as demandas de hoje? Adiante uma destas: cada demanda entregue <b>antes do prazo</b> vale <b>+{PONTOS.antes} pontos</b> no ranking, e mais <b>+{PONTOS.semRetrabalho}</b> se não voltar para ajuste. (Agendamento, rotinas e postagens não contam.)</span>
+                </div>
+              )}
               {borrado ? (
                 <>
                   <div className="quadro-foco-msg">
