@@ -33,7 +33,12 @@ export async function enviarLembretesParceiros(admin: SupabaseClient) {
     if (!para) continue;
     const texto = r.texto.replace(/\{mes_seguinte\}/g, mesSeguinte(hoje)).replace(/[.!\s]+$/, '');
     try {
-      await enviarModeloRaw(para, 'lembrete_parceiro', [r.nome, texto]);
+      const waId = await enviarModeloRaw(para, 'lembrete_parceiro', [r.nome, texto]);
+      const agora = new Date().toISOString();
+      await admin.from('whatsapp_envios').insert({
+        chave: `parceiro:${r.id}:${hoje}`, tipo: 'lembrete_parceiro', modelo: 'aprova_lembrete_parceiro_v1', modelo_key: 'lembrete_parceiro',
+        para, parametros: [r.nome, texto], status: 'enviado', wa_id: waId, enviado_em: agora,
+      }).then(() => undefined, () => undefined);
       await admin.from('lembretes_parceiros').update({ ultimo_envio: hoje, ultimo_erro: null, ...(r.enviar_em ? { ativo: false } : {}) }).eq('id', r.id);
       enviados++;
     } catch (e) {
