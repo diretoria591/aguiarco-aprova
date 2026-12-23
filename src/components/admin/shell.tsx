@@ -17,6 +17,7 @@ import { RankingBanner } from './ranking-banner';
 import { BitrixAviso } from './bitrix-aviso';
 import { RecessoAviso } from './recesso-aviso';
 import { NovidadesTour, type TourInfo } from './novidades-tour';
+import { PremioRevelacao } from './premio-revelacao';
 import type { RankingAviso } from '@/lib/ranking-server';
 import type { Novidades } from '@/lib/novidades-server';
 import { PontoTutorial } from './ponto-tutorial';
@@ -319,6 +320,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
         {tourOpen && tour && !tutorial && !tutPonto && (
           <NovidadesTour name={firstName(me.name)} profileId={me.id} info={tour} save onClose={() => { setTourOpen(false); router.refresh(); }} />
         )}
+        {/* revelação do prêmio do ranking: logo ao abrir o Aprova, uma vez por mês (não aparece no "Ver como") */}
+        {!me.viewingAs && <PremioRevelacao profileId={me.id} owner={!!me.owner} pausado={tourOpen || tutorial || tutPonto} />}
         {/* depois do tutorial de Demandas (se houver), o do Ponto */}
         {tutPonto && !tutorial && (
           <PontoTutorial name={firstName(me.name)} profileId={me.id} save
