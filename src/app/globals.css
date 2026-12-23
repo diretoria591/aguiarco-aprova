@@ -1807,3 +1807,5 @@ h1>svg,h2>svg,h3>svg,p>svg,li>svg,span.small>svg,small>svg{width:1em;height:1em;
 @keyframes premioCaret{50%{border-color:transparent}}
 @keyframes premioPop{from{transform:scale(.6);opacity:0}}
 @keyframes premioFall{to{transform:translateY(900px) rotate(540deg)}}
+.premio-escuro .premio-forte{color:#fff}
+.premio-corpo p.premio-mini{font-size:14px;line-height:21px;opacity:.9}

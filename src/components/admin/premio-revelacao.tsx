@@ -67,22 +67,23 @@ export function PremioRevelacao({ profileId, owner, pausado }: { profileId: stri
             </div>
             <span className="premio-dica">Toque para virar →</span>
           </button>
-          <button type="button" onClick={prox} className="premio-card premio-escuro" style={st(2)}>
+          <button type="button" onClick={prox} className="premio-card premio-branco" style={st(2)}>
             <div className="premio-corpo">
               <span className="premio-eyebrow">O prêmio de dezembro</span>
-              <h2 className="premio-h"><span className={tipo(2)}>+ bônus em</span><br />dinheiro</h2>
-              <p>O valor é surpresa! A gente revela junto com o nome da ganhadora, no fim do mês.</p>
-            </div>
-            <span className="premio-dica">Toque para virar →</span>
-          </button>
-          <button type="button" onClick={prox} className="premio-card premio-branco" style={st(3)}>
-            <div className="premio-corpo">
-              <span className="premio-eyebrow">E tem mais</span>
-              <div className={`premio-icone${c === 3 ? ' premio-pop' : ''}`}>
+              <div className={`premio-icone${c === 2 ? ' premio-pop' : ''}`}>
                 <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#380f15" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21c-4-2-7-5-7-9 2 0 4 1 5 3 0-4 1-7 2-9 1 2 2 5 2 9 1-2 3-3 5-3 0 4-3 7-7 9z" /></svg>
               </div>
               <h2 className="premio-serif">Uma massagem relaxante</h2>
               <p>Voucher de <b>60 minutos</b> para a ganhadora começar janeiro renovada, leve e descansada.</p>
+            </div>
+            <span className="premio-dica">Toque para virar →</span>
+          </button>
+          <button type="button" onClick={prox} className="premio-card premio-escuro" style={st(3)}>
+            <div className="premio-corpo">
+              <span className="premio-eyebrow">E tem mais</span>
+              <h2 className="premio-h"><span className={tipo(3)}>2 dias em</span><br />Copacabana</h2>
+              <p>Um Airbnb em Copacabana pago pela Aguiar&amp;Co, <b className="premio-forte">para ir em casal</b>: leve mais uma pessoa. As datas a gente combina.</p>
+              <p className="premio-mini">Transporte e alimentação ficam por conta da ganhadora. Não dá para ir? Sem problema: troca a viagem por um Pix, e a massagem continua.</p>
             </div>
             <span className="premio-dica">Boa sorte! Toque para fechar</span>
           </button>
