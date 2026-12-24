@@ -794,7 +794,7 @@ function FeedbackClienteBanner({ items, viewing }: { items: { id: string; client
   );
 }
 
-type RadarItem = { id: string; titulo: string; detalhe: string; ciente_n: number; created_by_name: string; feito_label: string; repetir_dias?: number | null; repetir_dia?: number | null; repetir_mes_dia?: number | null };
+type RadarItem = { id: string; titulo: string; detalhe: string; ciente_n: number; created_by_name: string; feito_label: string; aviso?: boolean | null; repetir_dias?: number | null; repetir_dia?: number | null; repetir_mes_dia?: number | null };
 
 /** Radar: não é demanda. "Tô ciente" esconde por uns dias úteis; volta até marcar como resolvido. */
 function RadarBanner({ items, name, viewing }: { items: RadarItem[]; name: string; viewing: boolean }) {
@@ -809,6 +809,26 @@ function RadarBanner({ items, name, viewing }: { items: RadarItem[]; name: strin
     if (!r.ok) return setErro(r.error);
     router.refresh();
   }
+  // aviso da Kim: em destaque, com um "OK" só (some quando a pessoa lê)
+  const avisos = items.filter((i) => i.aviso);
+  const lembretes = items.filter((i) => !i.aviso);
+  return (
+    <>
+    {avisos.map((i) => (
+      <div key={i.id} className="aviso-kim" role="alert">
+        <b>⚠️ {i.titulo}</b>
+        {i.detalhe && <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><Linkify text={i.detalhe} /></div>}
+        <small className="muted">Aviso de {i.created_by_name || 'Kim'}</small>
+        <div><button className="btn sm" disabled={viewing || busy === i.id} onClick={() => marcar(i.id, true)}><Icon name="check" />OK, li</button></div>
+        {erro && <small style={{ color: 'var(--late)' }}>{erro}</small>}
+      </div>
+    ))}
+    {lembretes.length > 0 && <RadarLista items={lembretes} name={name} viewing={viewing} busy={busy} erro={erro} marcar={marcar} />}
+    </>
+  );
+}
+
+function RadarLista({ items, name, viewing, busy, erro, marcar }: { items: RadarItem[]; name: string; viewing: boolean; busy: string | null; erro: string; marcar: (id: string, resolvido: boolean) => void }) {
   return (
     <div className="task-banner hello-banner rev-banner">
       <span>
