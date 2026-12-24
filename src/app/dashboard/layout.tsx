@@ -182,9 +182,9 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     // ranking: quem participa (o link no menu)
     rankingIdsP,
     // radar: avisos fixos (não são demanda) até a pessoa marcar como resolvido
-    supabase.from('radar').select('id, titulo, detalhe, ciente_n, created_by_name, feito_label, repetir_dias, repetir_dia, repetir_mes_dia').eq('profile_id', view.id).eq('status', 'aberto')
+    supabase.from('radar').select('id, titulo, detalhe, ciente_n, created_by_name, feito_label, repetir_dias, repetir_dia, repetir_mes_dia, aviso').eq('profile_id', view.id).eq('status', 'aberto')
       .lte('mostrar_em', todayYMD()).order('created_at')
-      .then((r) => (r.data ?? []) as { id: string; titulo: string; detalhe: string; ciente_n: number; created_by_name: string; feito_label: string; repetir_dias: number | null; repetir_dia: number | null; repetir_mes_dia: number | null }[], () => []),
+      .then((r) => (r.data ?? []) as { id: string; titulo: string; detalhe: string; ciente_n: number; created_by_name: string; feito_label: string; repetir_dias: number | null; repetir_dia: number | null; repetir_mes_dia: number | null; aviso: boolean | null }[], () => []),
     // aviso do ranking no "Bom dia"
     rankingIdsP.then((ids) => (ids.includes(view.id) ? loadRankingAviso(supabase, view.id) : null)).catch(() => null),
     // uma vez só, em dezembro: lançar o que foi entregue pelo Bitrix
