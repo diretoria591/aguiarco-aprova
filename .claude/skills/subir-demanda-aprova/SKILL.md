@@ -33,6 +33,8 @@ Clientes: `select id, name from clients where name ilike '%termo%'`.
 - **`alteracoes` + `alteracao_etapas`** — pedidos de ajuste do cliente. Para passar para outra pessoa, mude a etapa: `profile_id, name, email` (do profiles), `due_date`, `started_at=null`.
 - **`radar`** — lembretes/avisos para uma pessoa (não é demanda e não conta carga): `profile_id, titulo, detalhe, mostrar_em, status`, e opcionalmente `repetir_dias`, `repetir_dia` (semana), `repetir_mes_dia` (dia do mês), `feito_label`.
 
+**TikTok: sempre 1 vídeo por dia.** Pedido para subir/agendar/postar vários vídeos no TikTok vira uma `tarefa` por vídeo, uma em cada dia de trabalho da pessoa (seguidos, sem pular dia útil, sem fim de semana e feriado), com título `Cliente · Postar no TikTok o vídeo N de T` e o link do vídeo em `link`. Nunca dois vídeos do mesmo cliente no mesmo dia. Enquanto a conta do cliente não tiver o registro comercial no TikTok (pede o comprovante de CNPJ da Receita), a postagem é manual.
+
 Quando a demanda mistura coisas (ex.: legenda + capa), prefira uma `tarefa` única com tudo descrito, a menos que a Kim peça separado.
 
 ## Escolher o dia (carga)
