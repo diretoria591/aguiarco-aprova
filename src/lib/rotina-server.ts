@@ -1,3 +1,4 @@
+import { aindaNaoLibera } from './agendar-janela';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addMonths, currentMonth, todayYMD, ymdOf } from './format';
@@ -78,6 +79,8 @@ async function loadAgendar(supabase: SupabaseClient, meId: string): Promise<Agen
     if (manual && !publish) return [];
     // sábado e domingo quem publica é a Kim
     if (manual && publish && [0, 6].includes(new Date(`${publish}T12:00:00Z`).getUTCDay())) return [];
+    // o Instagram ainda não libera a data (agenda só até 29 dias antes): volta no dia em que liberar
+    if (!manual && aindaNaoLibera(publish, hoje)) return [];
     let due = publish ? (manual ? publish : addDays(publish, -1)) : null;
     if (due && aprovado && due < aprovado) due = aprovado;
     // a Kim pode jogar o prazo de agendar para outro dia

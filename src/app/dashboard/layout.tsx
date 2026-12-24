@@ -29,6 +29,7 @@ import { quemAgenda, toAgendadores } from '@/lib/agenda-divisao';
 import { loadEsperas } from '@/lib/espera-server';
 import { tituloBoleto } from '@/lib/boletos';
 import { EsperaProvider } from '@/components/admin/espera';
+import { aindaNaoLibera } from '@/lib/agendar-janela';
 
 export const dynamic = 'force-dynamic';
 
@@ -63,14 +64,14 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     real.owner
       ? supabase.from('profiles').select('id,name,role').order('name').then((r) => (r.data ?? []) as { id: string; name: string; role: TeamRole | null }[])
       : Promise.resolve(null),
-    supabase.from('posts').select('client_id, format').eq('status', 'approved').is('scheduled_at', null).eq('is_roteiro', false),
+    supabase.from('posts').select('client_id, format, scheduled_date').eq('status', 'approved').is('scheduled_at', null).eq('is_roteiro', false),
     supabase.from('profiles').select('*').eq('does_scheduling', true),
     ensureFixos(supabase),
   ]);
   const ags = toAgendadores((agsRows ?? []) as Parameters<typeof toAgendadores>[0]);
   const soMinhas = !view.owner && !view.sections.includes('alteracoes') && ags.some((a) => a.id === view.id);
-  const queueCount = ((fila ?? []) as { client_id: string | null; format: string }[])
-    .filter((p) => !soMinhas || quemAgenda(p, ags).includes(view.id)).length;
+  const queueCount = ((fila ?? []) as { client_id: string | null; format: string; scheduled_date: string | null }[])
+    .filter((p) => !aindaNaoLibera(p.scheduled_date) && (!soMinhas || quemAgenda(p, ags).includes(view.id))).length;
   const role = view.role;
   // quantos clientes estão para cobrar (número na aba Cobrar hoje); quem só agenda não vê a aba
   const [cobrarCount, tasks, pautas, entregas, altCounts, doer, rotCounts, feedback, designCounts, planCounts, subiCounts, naoLidas, perfilCounts, rotina] = await Promise.all([
