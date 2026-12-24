@@ -4,7 +4,8 @@ import { envioDireto } from '@/lib/envio-direto';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { assuntoUrgente, vaiParaResumo } from '@/lib/email-politica';
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient, createClient } from '@/lib/supabase/server';
+import { enfileirarEmail } from '@/lib/email-fila';
 import { currentViewer } from '@/lib/auth';
 import { sendResendEmail } from '@/lib/ideias-email';
 import { desviarDoEmail } from '@/lib/aviso-equipe';
@@ -87,6 +88,9 @@ ${o.extra ? `<div style="background:#FFF3E0;border-radius:10px;padding:10px 12px
 </td></tr></table></td></tr></table></body></html>`;
   const text = [`Oi, ${writerName(who)}!`, '', o.lead, o.extra ?? '', '', `${o.button}: ${url}`].filter(Boolean).join('\n');
   try {
+    // pela fila: e-mails seguidos viram um só e, fora do expediente, esperam a pessoa começar
+    const admin = createAdminClient();
+    if (admin && await enfileirarEmail(admin, { profileId, to: who.email, tag: o.tag, subject: o.subject, html, text, key: `${o.key}-${Date.now()}` })) return undefined;
     await sendResendEmail({ to: [who.email], subject: o.subject, html, text }, `${o.key}-${Date.now()}`);
     return undefined;
   } catch (e) {

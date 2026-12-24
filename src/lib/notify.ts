@@ -7,7 +7,7 @@ import { materialsOf } from './media';
 import { quemAgenda, toAgendadores } from './agenda-divisao';
 import type { Client, Post } from './types';
 import { isWhatsappNote } from './whatsapp-note';
-import { enviarFilaEmails } from './email-fila';
+import { entregarNoExpediente, enviarFilaEmails } from './email-fila';
 
 type OutboxKind = 'approval' | 'adjustment' | 'rejection' | 'comment';
 type OutboxRow = { id: string; post_id: string; client_id: string; channel: 'email' | 'whatsapp'; attempts: number; kind?: OutboxKind; comment_id?: string | null; created_at: string };
@@ -164,7 +164,9 @@ async function sendClientMessages(admin: SupabaseClient, rows: OutboxRow[], site
   }
   if (!parts.length) return;
   const mail = parts.length === 1 ? clientMessageEmail(parts[0]) : clientMessagesDigestEmail(parts, siteUrl);
-  await sendResend({ from, to, ...mail }, key, rows.length === 1 ? `client-msg-${rows[0].id}` : `client-msg-${createHash('sha1').update(rows.map((r) => r.id).sort().join(',')).digest('hex')}`);
+  const idem = rows.length === 1 ? `client-msg-${rows[0].id}` : `client-msg-${createHash('sha1').update(rows.map((r) => r.id).sort().join(',')).digest('hex')}`;
+  // fora do expediente, a pessoa recebe quando começar a trabalhar (junto com o resto)
+  await entregarNoExpediente(admin, to, { tag: 'CLIENTE', ...mail, key: idem }, (agora) => sendResend({ from, to: agora, ...mail }, key, `${idem}-${agora.join(',').length}`));
 }
 
 type ClientMsg = Parameters<typeof clientMessageEmail>[0] & { clientId: string };
@@ -302,7 +304,7 @@ async function sendApprovalGroup(admin: SupabaseClient, rows: OutboxRow[], siteU
       : g.posts.length === 1 ? approvalEmail(g.posts[0], client, siteUrl) : approvalDigestEmail(g.posts, client, siteUrl);
     // mesma chave = mesmo e-mail: nova tentativa nunca duplica
     const idem = `approval-${createHash('sha1').update(g.posts.map((p) => p.id).sort().join(',') + rows.map((r) => r.id).sort().join(',')).digest('hex')}`;
-    await sendResend({ from, to: g.to, ...mail }, key, idem);
+    await entregarNoExpediente(admin, g.to, { tag: 'APROVADO', ...mail, key: idem }, (agora) => sendResend({ from, to: agora, ...mail }, key, `${idem}-${agora.join(',').length}`));
   }
 }
 
