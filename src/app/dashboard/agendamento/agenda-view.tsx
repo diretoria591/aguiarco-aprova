@@ -14,16 +14,17 @@ import { LiveRefresh } from '@/components/admin/live-refresh';
 import { useMe } from '@/components/admin/me';
 import { MockupModal } from './mockup';
 import { isWhatsappNote } from '@/lib/whatsapp-note';
+import { aindaNaoLibera, JANELA_AGENDAR_DIAS, liberaEm } from '@/lib/agendar-janela';
 
 export type AgendaPost = Post & {
   client: Pick<Client, 'id' | 'name' | 'logo_url' | 'instagram' | 'segment' | 'collab_ig' | 'aviso_agendar'>;
   scheduled_by_name: string | null;
   client_notified_by_name: string | null;
 };
-type Filter = 'queue' | 'scheduled' | 'done';
+type Filter = 'queue' | 'later' | 'scheduled' | 'done';
 
 const stateOf = (p: AgendaPost): Filter =>
-  !p.scheduled_at ? 'queue' : !p.client_notified_at ? 'scheduled' : 'done';
+  !p.scheduled_at ? (aindaNaoLibera(p.scheduled_date) ? 'later' : 'queue') : !p.client_notified_at ? 'scheduled' : 'done';
 
 /** Dias até a publicação prevista, no fuso da agência (null = sem data). */
 function dueDays(ymd: string | null): number | null {
@@ -47,7 +48,7 @@ export function AgendaView({ posts, error }: { posts: AgendaPost[]; error: strin
   const [mockup, setMockup] = useState<AgendaPost[] | null>(null);
 
   const by = (f: Filter) => posts.filter((p) => stateOf(p) === f);
-  const counts = { queue: by('queue').length, scheduled: by('scheduled').length, done: by('done').length };
+  const counts = { queue: by('queue').length, later: by('later').length, scheduled: by('scheduled').length, done: by('done').length };
 
   // um cliente por vez: cliente com a publicação mais próxima primeiro
   const groups = (() => {
@@ -97,7 +98,7 @@ export function AgendaView({ posts, error }: { posts: AgendaPost[]; error: strin
     setBusy(null);
   }
 
-  const tabs: [Filter, string][] = [['queue', 'Fila'], ['scheduled', 'Agendados · sem aviso'], ['done', 'Concluídos']];
+  const tabs: [Filter, string][] = [['queue', 'Fila'], ...(counts.later ? [['later', 'Ainda não liberados no Instagram'] as [Filter, string]] : []), ['scheduled', 'Agendados · sem aviso'], ['done', 'Concluídos']];
   const empty = {
     queue: (
       <div className="card celebrate">
@@ -107,6 +108,7 @@ export function AgendaView({ posts, error }: { posts: AgendaPost[]; error: strin
       </div>
     ),
     scheduled: <div className="card empty"><p style={{ margin: 0 }}>Nenhum conteúdo esperando aviso ao cliente.</p></div>,
+    later: <div className="card empty"><p style={{ margin: 0 }}>Nenhum conteúdo esperando o Instagram liberar a data.</p></div>,
     done: <div className="card empty"><p style={{ margin: 0 }}>Nada concluído nos últimos 30 dias.</p></div>,
   }[filter];
 
@@ -149,6 +151,11 @@ export function AgendaView({ posts, error }: { posts: AgendaPost[]; error: strin
         </div>
       )}
 
+      {filter === 'later' && counts.later > 0 && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <p style={{ margin: 0 }}><b>O Instagram só deixa agendar até {JANELA_AGENDAR_DIAS} dias antes da publicação.</b> Estes posts já estão aprovados e voltam sozinhos para a Fila no dia em que a data liberar. Não precisa fazer nada agora.</p>
+        </div>
+      )}
       <div className="groups">
         {shown.length ? shown.map((ps) => {
           const c = ps[0].client;
@@ -162,7 +169,9 @@ export function AgendaView({ posts, error }: { posts: AgendaPost[]; error: strin
                 <div className="gtitle">
                   <h2><b>{c.name}</b></h2>
                   <div className="gsub" suppressHydrationWarning>
-                    {filter === 'queue'
+                    {filter === 'later'
+                      ? `${ps.length} aprovado${ps.length > 1 ? 's' : ''} · o primeiro libera para agendar em ${fmtDay(liberaEm(ps[0].scheduled_date ?? ''))}`
+                      : filter === 'queue'
                       ? `${ps.length} para agendar${next !== null ? ` · próxima publicação ${next <= 0 ? 'hoje' : next === 1 ? 'amanhã' : fmtDay(ps[0].scheduled_date)}` : ''}`
                       : `${ps.length} conteúdo${ps.length > 1 ? 's' : ''}`}
                     {c.segment === 'beleza' && <span className="seg-tag"><Icon name="at" />Área da beleza</span>}
@@ -355,6 +364,9 @@ function Row({ p, busy, selected, onToggle, onSchedule, onNotified, onView, who 
       </div>
 
       <div className="sact" suppressHydrationWarning>
+        {st === 'later' && p.scheduled_date && (
+          <div className="who"><Icon name="calendar" />O Instagram libera para agendar em <b>{fmtDay(liberaEm(p.scheduled_date))}</b>.<br />Volta sozinho para a Fila nesse dia.</div>
+        )}
         {st === 'queue' && (
           <>
             <button className="btn ok2" onClick={onSchedule} disabled={busy || travado}><Icon name="calendar" />Marcar como Agendado</button>
