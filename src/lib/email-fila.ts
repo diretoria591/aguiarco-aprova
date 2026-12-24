@@ -2,13 +2,48 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { sendResendEmail } from './ideias-email';
+import { noExpediente, type Expediente } from './expediente';
 
 /*
  * Fila dos e-mails da equipe (pedido da Kim: chega de e-mail um atrás do outro).
  * O que sai "na hora" (ajuste pedido, demanda urgente, mensagens sem resposta…) entra aqui e espera
  * 2 minutos sem outro e-mail para a mesma pessoa (no máximo 10). Um só: vai como era. Vários: viram um e-mail só.
  * Quem esvazia a fila: /api/notify/dispatch, chamado pelo banco a cada 2 min quando tem algo esperando.
+ *
+ * Fora do expediente da pessoa (pedido da Kim): o e-mail espera na fila e sai quando ela começa a trabalhar,
+ * tudo junto num e-mail só (ex.: cliente aprovou às 21h → a Carol recebe às 13h do dia seguinte).
+ * Kim e João (admin) recebem na hora, como antes.
  */
+
+type Pessoa = Expediente & { id: string; email: string | null; role: string | null };
+
+/** Quem é da equipe (não admin) e está fora do horário agora: o e-mail dela espera. */
+async function pessoasFora(admin: SupabaseClient) {
+  const { data } = await admin.from('profiles').select('id, email, role, whatsapp, delivery_days, delivery_hours');
+  const porEmail = new Map<string, Pessoa>();
+  const fora = new Set<string>();
+  for (const p of (data ?? []) as Pessoa[]) {
+    if (p.email) porEmail.set(p.email.trim().toLowerCase(), p);
+    if (p.role !== 'admin' && !noExpediente(p)) fora.add(p.id);
+  }
+  return { porEmail, fora };
+}
+
+/**
+ * Entrega um aviso para vários endereços: quem está no expediente (ou não é da equipe) recebe agora, por send;
+ * quem está fora do horário fica na fila e recebe junto com o resto quando começar a trabalhar.
+ */
+export async function entregarNoExpediente(admin: SupabaseClient, to: string[], m: { tag: string; subject: string; html: string; text: string; key: string },
+  send: (to: string[]) => Promise<void>) {
+  const { porEmail, fora } = await pessoasFora(admin);
+  const agora: string[] = [];
+  for (const e of to) {
+    const p = porEmail.get(e.trim().toLowerCase());
+    if (p && fora.has(p.id) && await enfileirarEmail(admin, { profileId: p.id, to: e, tag: m.tag, subject: m.subject, html: m.html, text: m.text, key: `${m.key}:${e.toLowerCase()}` })) continue;
+    agora.push(e);
+  }
+  if (agora.length) await send(agora);
+}
 
 const QUIET_MS = 2 * 60e3;
 const MAX_WAIT_MS = 10 * 60e3;
@@ -43,8 +78,11 @@ export async function enviarFilaEmails(admin: SupabaseClient) {
     .or(`status.eq.pending,and(status.eq.failed,tentativas.lt.${MAX_TENTATIVAS})`).order('created_at').limit(200);
   if (error) throw error;
 
+  const { fora } = await pessoasFora(admin);
   const porPessoa = new Map<string, Item[]>();
   for (const it of (data ?? []) as Item[]) {
+    // fora do expediente: espera (sai tudo junto quando a pessoa começar)
+    if (it.profile_id && fora.has(it.profile_id)) { res.waiting++; continue; }
     const k = it.para.toLowerCase();
     porPessoa.set(k, [...(porPessoa.get(k) ?? []), it]);
   }
