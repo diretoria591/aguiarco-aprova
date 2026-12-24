@@ -1814,3 +1814,12 @@ h1>svg,h2>svg,h3>svg,p>svg,li>svg,span.small>svg,small>svg{width:1em;height:1em;
 .premio-rk .eyebrow,.premio-rk .muted{color:#e9dfb9;opacity:.85}
 .premio-rk ul{margin:12px 0;padding-left:20px;line-height:1.6}
 .premio-rk-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+/* observação para quem agenda: grande e com "Li" obrigatório */
+.note.grande{font-size:15px;line-height:1.5;padding:14px 16px;box-shadow:0 0 0 4px rgba(196,48,48,.12);animation:notePisca 1.6s ease-in-out 3}
+.note.grande .h{font-size:13px}
+.note.grande.lida{animation:none;box-shadow:none;opacity:.85}
+.note-li{display:flex;align-items:center;gap:8px;margin-top:6px;font-weight:700;font-size:14px;cursor:pointer;white-space:normal}
+.note-li input{width:20px;height:20px;accent-color:var(--late)}
+.obs-tag{display:inline-flex;align-items:center;gap:4px;margin-right:8px;padding:2px 9px;border-radius:999px;background:var(--late);color:#fff;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;vertical-align:middle}
+.obs-tag svg{width:12px;height:12px}
+@keyframes notePisca{50%{box-shadow:0 0 0 8px rgba(196,48,48,.28)}}

@@ -249,6 +249,9 @@ function Row({ p, busy, selected, onToggle, onSchedule, onNotified, onView, who 
   const beauty = p.client.segment === 'beleza';
   const approvedAt = p.approved_at ?? p.decided_at;
   const noteEdited = !!p.schedule_note_updated_at && (!approvedAt || p.schedule_note_updated_at > approvedAt);
+  // observação da Kim ou da cliente: só dá para agendar depois de marcar que leu
+  const [li, setLi] = useState(false);
+  const travado = !!note && st === 'queue' && !li;
 
   async function copyCaption() {
     const ok = await copyText(p.caption);
@@ -275,10 +278,10 @@ function Row({ p, busy, selected, onToggle, onSchedule, onNotified, onView, who 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <span className="type-badge" style={{ background: 'var(--line-2)' }}><Icon name={t.icon} />{t.label}</span>
           {st === 'queue' && (
-            <label className="selbox"><input type="checkbox" checked={selected} onChange={onToggle} />Selecionar para o mockup</label>
+            <label className="selbox"><input type="checkbox" checked={selected} onChange={onToggle} disabled={travado && !selected} />Selecionar para o mockup</label>
           )}
         </div>
-        <h3>{p.title}</h3>
+        <h3>{note && st !== 'done' && <span className="obs-tag"><Icon name="alert" />Tem observação</span>}{p.title}</h3>
         <div className="smeta" suppressHydrationWarning>
           <DueLabel ymd={p.scheduled_date} />
           {note
@@ -289,7 +292,9 @@ function Row({ p, busy, selected, onToggle, onSchedule, onNotified, onView, who 
         </div>
 
         {note && st !== 'done' && (
-          <div className={`note${wa ? ' red' : ''}`}><span className="h"><Icon name="alert" />{wa ? 'Atenção: combinado pelo WhatsApp. Agende exatamente assim' : 'Antes de agendar, leia'}</span>{noteEdited && <small style={{ fontWeight: 600 }} suppressHydrationWarning>Atualizada{p.schedule_note_updated_by ? ` por ${p.schedule_note_updated_by}` : ''} · {fmtAgo(p.schedule_note_updated_at)}</small>}<Linkified text={note} /></div>
+          <div className={`note grande red${li ? ' lida' : ''}`}><span className="h"><Icon name="alert" />{wa ? 'Atenção: combinado pelo WhatsApp. Agende exatamente assim' : 'Observação: leia antes de agendar'}</span>{noteEdited && <small style={{ fontWeight: 600 }} suppressHydrationWarning>Atualizada{p.schedule_note_updated_by ? ` por ${p.schedule_note_updated_by}` : ''} · {fmtAgo(p.schedule_note_updated_at)}</small>}<Linkified text={note} />
+            {st === 'queue' && <label className="note-li"><input type="checkbox" checked={li} onChange={(e) => setLi(e.target.checked)} />Li a observação e vou seguir</label>}
+          </div>
         )}
 
         {p.client.aviso_agendar && st !== 'done' && (
@@ -352,7 +357,8 @@ function Row({ p, busy, selected, onToggle, onSchedule, onNotified, onView, who 
       <div className="sact" suppressHydrationWarning>
         {st === 'queue' && (
           <>
-            <button className="btn ok2" onClick={onSchedule} disabled={busy}><Icon name="calendar" />Marcar como Agendado</button>
+            <button className="btn ok2" onClick={onSchedule} disabled={busy || travado}><Icon name="calendar" />Marcar como Agendado</button>
+            {travado && <div className="small" style={{ color: 'var(--late)', fontWeight: 600 }}>Leia a observação e marque &quot;Li&quot; para liberar</div>}
             <div className="steps"><span className="step">Agendado</span><span className="step">Cliente avisado</span></div>
           </>
         )}
