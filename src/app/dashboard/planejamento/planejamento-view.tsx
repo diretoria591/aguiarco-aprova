@@ -7,6 +7,7 @@ import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { CargaAviso, nextFreeDay, useCarga } from '@/components/admin/carga';
 import { createClient } from '@/lib/supabase/client';
+import { liveRefresh } from '@/lib/live-refresh';
 import { addMonths, fmtDate, monthLabel } from '@/lib/format';
 import { dayLabel } from '@/lib/alteracoes';
 import { diaCheio } from '@/lib/carga';
@@ -34,11 +35,9 @@ function PlanLive() {
   const router = useRouter();
   useEffect(() => {
     const supabase = createClient();
-    let t: ReturnType<typeof setTimeout> | null = null;
-    const refresh = () => { if (t) clearTimeout(t); t = setTimeout(() => router.refresh(), 500); };
+    const { refresh, parar } = liveRefresh(() => router.refresh());
     const ch = supabase.channel('live-planejamento').on('postgres_changes', { event: '*', schema: 'public', table: 'planejamentos' }, refresh).subscribe();
-    window.addEventListener('focus', refresh);
-    return () => { window.removeEventListener('focus', refresh); if (t) clearTimeout(t); supabase.removeChannel(ch); };
+    return () => { parar(); supabase.removeChannel(ch); };
   }, [router]);
   return null;
 }

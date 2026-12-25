@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { liveRefresh } from '@/lib/live-refresh';
 import { Icon } from '@/components/icon';
 import { useUI } from '@/components/ui';
 import { useMe } from '@/components/admin/me';
@@ -28,16 +29,14 @@ const ABAS: { key: Aba; label: string }[] = [
 /** Atualiza a página quando alguém mexe numa tarefa ou chega e-mail. */
 function Live({ projetoId }: { projetoId: string }) {
   const router = useRouter();
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     const supabase = createClient();
-    const refresh = () => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => router.refresh(), 600); };
+    const { refresh, parar } = liveRefresh(() => router.refresh());
     const ch = supabase.channel(`live-projeto-${projetoId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'projeto_tarefas', filter: `projeto_id=eq.${projetoId}` }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'projeto_emails', filter: `projeto_id=eq.${projetoId}` }, refresh)
       .subscribe();
-    window.addEventListener('focus', refresh);
-    return () => { window.removeEventListener('focus', refresh); if (timer.current) clearTimeout(timer.current); supabase.removeChannel(ch); };
+    return () => { parar(); supabase.removeChannel(ch); };
   }, [router, projetoId]);
   return null;
 }
