@@ -281,7 +281,7 @@ export function DestaquesView({ client, kind = 'destaque' }: { client: Pick<Clie
 
   return (
     <div className="sc">
-      <Link className="back" href={`/dashboard/clientes/${client.id}`}><Icon name="left" />{client.name}</Link>
+      <Link prefetch={false} className="back" href={`/dashboard/clientes/${client.id}`}><Icon name="left" />{client.name}</Link>
       <h1 className="sc-h1">{T.h1} <b>pelo scanner</b></h1>
       <ol className="sc-steps">
         {['Colar o link', via === 'docs' ? 'Ler o doc' : 'Ler a pasta', 'Revisar', 'Importar', 'Pronto'].map((l, i) => (
@@ -413,8 +413,8 @@ export function DestaquesView({ client, kind = 'destaque' }: { client: Pick<Clie
           </div>
           {step === 'done' && (
             <div className="sc-actions" style={{ marginTop: 16 }}>
-              <Link className="btn" href={`/dashboard/clientes/${client.id}?avisar=1`}><Icon name="bell" />Voltar e avisar o cliente</Link>
-              <Link className="btn line" href={`/dashboard/clientes/${client.id}`}>Voltar para {client.name}</Link>
+              <Link prefetch={false} className="btn" href={`/dashboard/clientes/${client.id}?avisar=1`}><Icon name="bell" />Voltar e avisar o cliente</Link>
+              <Link prefetch={false} className="btn line" href={`/dashboard/clientes/${client.id}`}>Voltar para {client.name}</Link>
               {errN > 0 && <button className="btn line" onClick={() => { setItems((cur) => cur.map((it) => ({ ...it, sel: prog[it.key]?.state === 'err' }))); setChecked(false); setStep('review'); }}>Revisar os que deram erro</button>}
             </div>
           )}

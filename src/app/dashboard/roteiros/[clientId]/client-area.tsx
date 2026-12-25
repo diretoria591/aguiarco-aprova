@@ -83,7 +83,7 @@ export function ClientArea({ client, team, selfRecord, justSaved, roteiros, init
   return (
     <>
       <RoteirosLive />
-      <Link href="/dashboard/roteiros" className="rt-back"><Icon name="left" />Todos os clientes</Link>
+      <Link prefetch={false} href="/dashboard/roteiros" className="rt-back"><Icon name="left" />Todos os clientes</Link>
       <div className="rt-head">
         <Mono name={client.name} logo={client.logo_url} />
         <div>
@@ -91,7 +91,7 @@ export function ClientArea({ client, team, selfRecord, justSaved, roteiros, init
           <h1>{client.name}</h1>
           <div className="rt-sub">{selfRecord ? 'Grava: o próprio cliente' : team ? `Grava: ${team.name}` : 'Sem equipe de gravação definida'} · {roteiros.length} roteiros no total</div>
         </div>
-        <Link className="btn sand" href={`/dashboard/roteiros/novo?cliente=${client.id}&mes=${mo}`}><Icon name="plus" />Novo roteiro</Link>
+        <Link prefetch={false} className="btn sand" href={`/dashboard/roteiros/novo?cliente=${client.id}&mes=${mo}`}><Icon name="plus" />Novo roteiro</Link>
       </div>
 
       {team && !selfRecord && (

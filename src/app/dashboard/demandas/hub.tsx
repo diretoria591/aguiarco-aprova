@@ -89,11 +89,11 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
     <DriveProvider value={drives}>
       <div className="hello">
         <div><p className="eyebrow">Tudo num lugar só</p><h1><b>Demandas</b></h1></div>
-        {aba !== 'nova' && <Link className="btn" href="/dashboard/demandas?aba=nova"><Icon name="plus" />Nova demanda</Link>}
+        {aba !== 'nova' && <Link prefetch={false} className="btn" href="/dashboard/demandas?aba=nova"><Icon name="plus" />Nova demanda</Link>}
       </div>
       <div className="tabs" role="tablist">
         {abas.map((k) => (
-          <Link key={k} href={`/dashboard/demandas?aba=${k}`} className={`tab${k === aba || (k === 'quadro' && aba === 'fazer') ? ' on' : ''}`} role="tab" aria-selected={k === aba}>
+          <Link prefetch={false} key={k} href={`/dashboard/demandas?aba=${k}`} className={`tab${k === aba || (k === 'quadro' && aba === 'fazer') ? ' on' : ''}`} role="tab" aria-selected={k === aba}>
             {k === 'quadro' && !reviewer ? 'Meu quadro' : ABAS[k].label}
           </Link>
         ))}
@@ -106,7 +106,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
       {aba === 'fazer' && fazer && (
         <>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap', margin: '-4px 0 14px' }}>
-            <Link className="btn sm line" href="/dashboard/demandas?aba=quadro"><Icon name="left" />Voltar para o {reviewer ? 'quadro' : 'meu quadro'}</Link>
+            <Link prefetch={false} className="btn sm line" href="/dashboard/demandas?aba=quadro"><Icon name="left" />Voltar para o {reviewer ? 'quadro' : 'meu quadro'}</Link>
           </div>
           {!achou && (
             <div className="card empty"><p style={{ margin: 0 }}>Esta demanda não está mais com você: já foi entregue ou mudou de pessoa. Volte para o quadro para ver o que está aberto.</p></div>
@@ -199,7 +199,7 @@ function Concluidas({ c, reviewer, today, cores }: { c: NonNullable<Parameters<t
       <div className="chips" style={{ marginBottom: 10, alignItems: 'center' }} role="group" aria-label="Período">
         <span className="small muted">Período:</span>
         {PERIODOS.map((n) => (
-          <Link key={n} href={`/dashboard/demandas?aba=concluidas${n === 7 ? '' : `&dias=${n}`}`} scroll={false} className={`chip-opt${c.dias === n ? ' on' : ''}`}>Últimos {n} dias</Link>
+          <Link prefetch={false} key={n} href={`/dashboard/demandas?aba=concluidas${n === 7 ? '' : `&dias=${n}`}`} scroll={false} className={`chip-opt${c.dias === n ? ' on' : ''}`}>Últimos {n} dias</Link>
         ))}
       </div>
       {reviewer && quem.length > 1 && (
@@ -272,11 +272,11 @@ function Nova({ nova, reviewer, meId, today, novo, editora }: {
           {cur.key === 'planejamento' && <NovoPlan estrategistas={nova.estrategistas} clients={nova.planClients} today={today} month={nova.month} onDone={done} />}
         </section>
       )}
-      {!cur && <p className="small muted" style={{ margin: 0 }}>Depois de pedir, acompanhe em <Link href="/dashboard/demandas?aba=pedi">Que eu pedi</Link>: prazo, entrega, editar e mensagens.</p>}
+      {!cur && <p className="small muted" style={{ margin: 0 }}>Depois de pedir, acompanhe em <Link prefetch={false} href="/dashboard/demandas?aba=pedi">Que eu pedi</Link>: prazo, entrega, editar e mensagens.</p>}
       {reviewer && (
         <p className="small muted" style={{ margin: '10px 0 0' }}>
-          Calendários e roteiros que sobem sozinhos todo mês: <Link href="/dashboard/automaticas">Demandas do mês</Link>
-          {' · '}<Link href="/dashboard/roteiros/pedidos?aba=enviados">Textos enviados e recebidos</Link>
+          Calendários e roteiros que sobem sozinhos todo mês: <Link prefetch={false} href="/dashboard/automaticas">Demandas do mês</Link>
+          {' · '}<Link prefetch={false} href="/dashboard/roteiros/pedidos?aba=enviados">Textos enviados e recebidos</Link>
         </p>
       )}
     </>
@@ -290,7 +290,7 @@ function Conferir({ c, today, meId }: { c: NonNullable<Parameters<typeof Demanda
       {!total && <div className="card empty"><p style={{ margin: 0 }}>Nada esperando conferência agora.</p></div>}
       {c.alteracoes > 0 && (
         <div className="alt-back" style={{ marginBottom: 14 }}>
-          <b>{c.alteracoes} alteraç{c.alteracoes > 1 ? 'ões' : 'ão'} de post para revisar.</b> <Link href="/dashboard/alteracoes">Abrir Alterações</Link>
+          <b>{c.alteracoes} alteraç{c.alteracoes > 1 ? 'ões' : 'ão'} de post para revisar.</b> <Link prefetch={false} href="/dashboard/alteracoes">Abrir Alterações</Link>
         </div>
       )}
       {c.textos.length > 0 && (
@@ -413,7 +413,7 @@ function AgendarItem({ g, today, cores }: { g: AgendarGrupo; today: string; core
           );
         })}
         <p className="small muted" style={{ margin: 0 }}>Os arquivos, as legendas e o botão <b>Agendado</b> ficam na aba Agendamento. Cada conteúdo marcado como Agendado sai daqui.</p>
-        <div><Link className="btn sm" href="/dashboard/agendamento"><Icon name="calendar" />Abrir no Agendamento</Link></div>
+        <div><Link prefetch={false} className="btn sm" href="/dashboard/agendamento"><Icon name="calendar" />Abrir no Agendamento</Link></div>
       </div>
     </DemandaCompacta>
   );
@@ -429,7 +429,7 @@ function RelatorioItem({ r, today, cores }: { r: RelatorioDemanda; today: string
         <b>Relatório de {monthName(r.month)} · {r.cliente}</b>
         <span className="small muted">Prazo: <b>{dayLabel(r.due, true)}</b> (todo dia 5). {r.numeros ? 'A Duda já preencheu os números do Instagram.' : 'Os números do Instagram ainda não foram preenchidos pela Duda.'}</span>
         <p className="small muted" style={{ margin: 0 }}>Quando você marcar o relatório como pronto, ele sai daqui. Depois, marque a reunião com o cliente.</p>
-        <div><Link className="btn sm" href={`/dashboard/relatorios/${r.client_id}?mes=${r.month}`}><Icon name="doc" />Abrir o relatório</Link></div>
+        <div><Link prefetch={false} className="btn sm" href={`/dashboard/relatorios/${r.client_id}?mes=${r.month}`}><Icon name="doc" />Abrir o relatório</Link></div>
       </div>
     </DemandaCompacta>
   );

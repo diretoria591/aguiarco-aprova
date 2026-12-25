@@ -52,7 +52,7 @@ export function RankingBanner({ data, name, profileId, viewing }: { data: Rankin
     <div className="task-banner hello-banner ok rk-banner">
       <span><b>{um ? '🥇' : '🏆'} {greet()}, {name}!</b> {msg}</span>
       <div className="hello-actions">
-        <Link className="btn sm line" href="/dashboard/ranking">Ver o ranking</Link>
+        <Link prefetch={false} className="btn sm line" href="/dashboard/ranking">Ver o ranking</Link>
         <button className="btn sm" disabled={busy} onClick={ciente}>Já vi, tô ciente</button>
       </div>
     </div>

@@ -87,7 +87,7 @@ export function ProjetoView({ projeto, pessoas, tarefas, emails, error, gmail, a
 
       <div className="tabs" role="tablist">
         {ABAS.map((t) => (
-          <Link key={t.key} href={href(t.key, t.key === 'minhas' && quem ? `&quem=${quem}` : '')} className={`tab${t.key === aba ? ' on' : ''}`} role="tab" aria-selected={t.key === aba}>
+          <Link prefetch={false} key={t.key} href={href(t.key, t.key === 'minhas' && quem ? `&quem=${quem}` : '')} className={`tab${t.key === aba ? ' on' : ''}`} role="tab" aria-selected={t.key === aba}>
             {t.label}{counts[t.key] ? <span className="n hot">{counts[t.key]}</span> : null}
           </Link>
         ))}
@@ -162,8 +162,8 @@ function Agora({ ctx, tarefas, threads, emails, onOpen, href }: {
   const n = (s: string) => tarefas.filter((t) => t.status === s).length;
   return (
     <>
-      {sextaTarde && <div className="task-banner late" style={{ margin: '0 0 14px' }}><span><b>O relatório de sexta ainda não saiu.</b> Já passou do meio-dia em {projeto.timezone.split('/')[1]}.</span><Link className="btn sm" href={href('sexta')}>Abrir o relatório</Link></div>}
-      {threads.length > 0 && <div className="task-banner" style={{ margin: '0 0 14px' }}><span><b>{threads.length} e-mail{threads.length > 1 ? 's' : ''} esperando resposta</b> ({threads.slice(0, 3).map((t) => t.last.from_name || t.last.from_email).join(', ')}).</span><Link className="btn sm" href={href('emails')}>Responder</Link></div>}
+      {sextaTarde && <div className="task-banner late" style={{ margin: '0 0 14px' }}><span><b>O relatório de sexta ainda não saiu.</b> Já passou do meio-dia em {projeto.timezone.split('/')[1]}.</span><Link prefetch={false} className="btn sm" href={href('sexta')}>Abrir o relatório</Link></div>}
+      {threads.length > 0 && <div className="task-banner" style={{ margin: '0 0 14px' }}><span><b>{threads.length} e-mail{threads.length > 1 ? 's' : ''} esperando resposta</b> ({threads.slice(0, 3).map((t) => t.last.from_name || t.last.from_email).join(', ')}).</span><Link prefetch={false} className="btn sm" href={href('emails')}>Responder</Link></div>}
       <div className="pj-tiles">
         <div className="pj-tile"><b>{n('a_fazer')}</b><span>A fazer</span></div>
         <div className="pj-tile"><b>{n('andamento')}</b><span>Em andamento</span></div>
@@ -237,7 +237,7 @@ function Minhas({ ctx, tarefas, alvo, viewId, isOwner, threads, onOpen, href }: 
     <>
       {isOwner && (
         <div className="chips" style={{ marginBottom: 14 }}>
-          {ctx.pessoas.map((p) => <Link key={p.id} href={href('minhas', `&quem=${p.id}`)} className={`chip-opt${alvo.id === p.id ? ' on' : ''}`}>{nomeDe(p)}</Link>)}
+          {ctx.pessoas.map((p) => <Link prefetch={false} key={p.id} href={href('minhas', `&quem=${p.id}`)} className={`chip-opt${alvo.id === p.id ? ' on' : ''}`}>{nomeDe(p)}</Link>)}
         </div>
       )}
       <p className="muted small" style={{ margin: '-6px 0 14px' }}>
@@ -252,7 +252,7 @@ function Minhas({ ctx, tarefas, alvo, viewId, isOwner, threads, onOpen, href }: 
       {mine && threads.length > 0 && (
         <div className="task-banner late" style={{ margin: '0 0 14px' }}>
           <span><b>{threads.length} e-mail{threads.length > 1 ? 's' : ''} para responder:</b> {threads.slice(0, 3).map((t) => `${t.last.from_name || t.last.from_email} (${t.last.subject})`).join('; ')}.</span>
-          <Link className="btn sm" href={href('emails')}>Ver e responder</Link>
+          <Link prefetch={false} className="btn sm" href={href('emails')}>Ver e responder</Link>
         </div>
       )}
       <Section title="Atrasadas" tone="late">{late.map((t) => <TarefaCard key={t.id} t={t} ctx={ctx} onOpen={onOpen} />)}</Section>

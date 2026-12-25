@@ -32,9 +32,9 @@ export function NumerosView({ month, rows, error }: { month: string; rows: Numer
       <div className="hello">
         <div><p className="eyebrow">Instagram · Meta Business</p><h1>Números <b>do mês</b></h1></div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <Link className="btn line sm" href={`/dashboard/numeros?mes=${addMonths(month, -1)}`}>←</Link>
+          <Link prefetch={false} className="btn line sm" href={`/dashboard/numeros?mes=${addMonths(month, -1)}`}>←</Link>
           <b suppressHydrationWarning>{label}</b>
-          <Link className="btn line sm" href={`/dashboard/numeros?mes=${addMonths(month, 1)}`} style={month >= now ? { visibility: 'hidden' } : undefined}>→</Link>
+          <Link prefetch={false} className="btn line sm" href={`/dashboard/numeros?mes=${addMonths(month, 1)}`} style={month >= now ? { visibility: 'hidden' } : undefined}>→</Link>
         </div>
       </div>
       <div className="numeros" style={{ display: 'grid', gap: 12, maxWidth: 980 }}>

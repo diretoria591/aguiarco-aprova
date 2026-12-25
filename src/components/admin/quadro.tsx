@@ -220,14 +220,14 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
                 <div className="quadro-hoje-msg">
                   <b>⏰ Não deixe para amanhã o que vence hoje!</b>
                   <span>Entregando hoje, cada demanda vale <b>+{PONTOS.noDia} pontos</b> no ranking (e mais <b>+{PONTOS.semRetrabalho}</b> se não voltar para ajuste). Se atrasar, você <b>perde {Math.abs(PONTOS.atrasada)} pontos</b>.</span>
-                  <Link href="/dashboard/ranking" className="quadro-bonus-link">Confira na aba Ranking quais demandas pontuam →</Link>
+                  <Link prefetch={false} href="/dashboard/ranking" className="quadro-bonus-link">Confira na aba Ranking quais demandas pontuam →</Link>
                 </div>
               )}
               {col.key === 'amanha' && list.length > 0 && (
                 <div className="quadro-bonus-msg">
                   <b>🚀 Quer subir no ranking?</b>
                   <span>Entregou as demandas de hoje? Adiante uma destas: cada demanda entregue <b>antes do prazo</b> vale <b>+{PONTOS.antes} pontos</b> no ranking, e mais <b>+{PONTOS.semRetrabalho}</b> se não voltar para ajuste. </span>
-                  <Link href="/dashboard/ranking" className="quadro-bonus-link">Confira na aba Ranking quais demandas pontuam →</Link>
+                  <Link prefetch={false} href="/dashboard/ranking" className="quadro-bonus-link">Confira na aba Ranking quais demandas pontuam →</Link>
                 </div>
               )}
               {borrado ? (

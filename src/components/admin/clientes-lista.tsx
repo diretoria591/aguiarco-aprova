@@ -83,8 +83,8 @@ export function ClientesLista({ clients, mes }: { clients: ClientCard[]; mes: st
               </div>
               <div className="row" style={{ marginTop: 16, flexWrap: 'wrap', gap: 8 }}>
                 <IniciarConversa clientId={sel.id} clientName={sel.name} novas={sel.novasConversa ?? 0} />
-                <Link className="btn sm line" href={`/dashboard/relatorios/${sel.id}`}><Icon name="doc" />Relatórios</Link>
-                <Link className="btn sm" href={`/dashboard/clientes/${sel.id}`}><Icon name="eye" />Abrir cliente</Link>
+                <Link prefetch={false} className="btn sm line" href={`/dashboard/relatorios/${sel.id}`}><Icon name="doc" />Relatórios</Link>
+                <Link prefetch={false} className="btn sm" href={`/dashboard/clientes/${sel.id}`}><Icon name="eye" />Abrir cliente</Link>
               </div>
             </aside>
           )}

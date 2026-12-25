@@ -41,14 +41,14 @@ export function PedidosView({ aba, board, writers, clients, counts, today, month
   return (
     <>
       <RoteirosLive />
-      <Link href="/dashboard/roteiros" className="rt-back"><Icon name="left" />Roteiros</Link>
+      <Link prefetch={false} href="/dashboard/roteiros" className="rt-back"><Icon name="left" />Roteiros</Link>
       <div className="hello">
         <div><p className="eyebrow">Roteiro, copy, legenda e texto</p><h1>Pedidos para a <b>equipe</b></h1></div>
       </div>
       {board.error && <div className="card empty" style={{ marginBottom: 16 }}><p style={{ margin: 0 }}>Não foi possível carregar: {board.error}. Rode a migration <code>2026-11-26_pedidos_roteiro.sql</code> no Supabase.</p></div>}
       <div className="tabs" role="tablist">
         {ABAS.map((t) => (
-          <Link key={t.key} href={`/dashboard/roteiros/pedidos?aba=${t.key}`} className={`tab${t.key === aba ? ' on' : ''}`} role="tab" aria-selected={t.key === aba}>
+          <Link prefetch={false} key={t.key} href={`/dashboard/roteiros/pedidos?aba=${t.key}`} className={`tab${t.key === aba ? ' on' : ''}`} role="tab" aria-selected={t.key === aba}>
             {t.label}{n(t.key) !== null && <span className={`n${hot(t.key) ? ' hot' : ''}`}>{n(t.key)}</span>}
           </Link>
         ))}
@@ -56,7 +56,7 @@ export function PedidosView({ aba, board, writers, clients, counts, today, month
       <p className="muted small" style={{ margin: '-8px 0 14px' }}>{ABAS.find((t) => t.key === aba)!.hint}</p>
       {late > 0 && aba !== 'equipe' && (
         <div className="alt-back" style={{ marginBottom: 14 }}>
-          <b>{late} pedido{late > 1 ? 's' : ''} com prazo vencido.</b> <Link href="/dashboard/roteiros/pedidos?aba=equipe">Ver em Com a equipe</Link>
+          <b>{late} pedido{late > 1 ? 's' : ''} com prazo vencido.</b> <Link prefetch={false} href="/dashboard/roteiros/pedidos?aba=equipe">Ver em Com a equipe</Link>
         </div>
       )}
 
@@ -353,7 +353,7 @@ function EnviadoCard({ p }: { p: PedidoRoteiro }) {
         <Head p={p} status={<span className="status aprovado">{p.status === 'concluido' ? `Recebido ${fmtDate(p.done_at)}` : `Enviado ${fmtDate(p.sent_at)}`}</span>} />
         <div className="small muted">
           {filledItems(p.itens).map((i) => i.title).filter(Boolean).join(' · ')}
-          {p.sent_by ? ` · por ${p.sent_by}` : ''}{p.status === 'enviado' && p.client_id ? <> · <Link href={`/dashboard/clientes/${p.client_id}`}>Ver no cliente</Link></> : null}
+          {p.sent_by ? ` · por ${p.sent_by}` : ''}{p.status === 'enviado' && p.client_id ? <> · <Link prefetch={false} href={`/dashboard/clientes/${p.client_id}`}>Ver no cliente</Link></> : null}
         </div>
       </div>
     </section>

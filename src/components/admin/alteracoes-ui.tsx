@@ -19,7 +19,7 @@ export function ClientTabs({ clients, current, hrefFor }: {
   return (
     <nav className="alt-clients" aria-label="Clientes">
       {clients.map((c) => (
-        <Link key={c.id} href={hrefFor(c.id)} scroll={false} className={`alt-cl${c.id === current ? ' on' : ''}`} aria-current={c.id === current ? 'page' : undefined}>
+        <Link prefetch={false} key={c.id} href={hrefFor(c.id)} scroll={false} className={`alt-cl${c.id === current ? ' on' : ''}`} aria-current={c.id === current ? 'page' : undefined}>
           <Mono name={c.name} logo={c.logo_url} className="alt-mono" />
           <span className="nm">{c.name}</span>
           <span className={`n${c.late ? ' late' : ''}`}>{c.n}</span>

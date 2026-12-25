@@ -29,8 +29,8 @@ export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, a
       <div className="hello">
         <div><p className="eyebrow">Ranking da equipe</p><h1>Ranking de <b>{mesNome}</b></h1></div>
         <div className="row" style={{ gap: 6 }}>
-          <Link className="btn line sm" href={`/dashboard/ranking?mes=${anterior}`}>← Mês anterior</Link>
-          {proximo && <Link className="btn line sm" href={`/dashboard/ranking?mes=${proximo}`}>Próximo mês →</Link>}
+          <Link prefetch={false} className="btn line sm" href={`/dashboard/ranking?mes=${anterior}`}>← Mês anterior</Link>
+          {proximo && <Link prefetch={false} className="btn line sm" href={`/dashboard/ranking?mes=${proximo}`}>Próximo mês →</Link>}
         </div>
       </div>
       {premio && (

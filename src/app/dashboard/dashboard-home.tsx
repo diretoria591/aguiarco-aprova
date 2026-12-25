@@ -63,10 +63,10 @@ export function DashboardHome({ clients, recent, error, month, now }: { clients:
       {error && <div className="card empty" style={{ marginBottom: 24 }}><h3>Algo não <b>carregou</b></h3><p>{error}</p></div>}
 
       <div className="month-nav">
-        <Link href={href(addMonths(month, -1))} className="icon-btn" aria-label="Mês anterior" scroll={false}><Icon name="left" /></Link>
+        <Link prefetch={false} href={href(addMonths(month, -1))} className="icon-btn" aria-label="Mês anterior" scroll={false}><Icon name="left" /></Link>
         <b>{monthLabel(month)}</b>
-        {month === now ? <span className="pill">mês atual</span> : <Link href="/dashboard" className="small">voltar para o mês atual</Link>}
-        <Link href={href(addMonths(month, 1))} className="icon-btn" aria-label="Próximo mês" scroll={false}><Icon name="right" /></Link>
+        {month === now ? <span className="pill">mês atual</span> : <Link prefetch={false} href="/dashboard" className="small">voltar para o mês atual</Link>}
+        <Link prefetch={false} href={href(addMonths(month, 1))} className="icon-btn" aria-label="Próximo mês" scroll={false}><Icon name="right" /></Link>
         <span className="muted small">Os números e os cartões mostram só os conteúdos de {mes}.</span>
       </div>
 
@@ -85,7 +85,7 @@ export function DashboardHome({ clients, recent, error, month, now }: { clients:
           </p>
           <div className="zero-list">
             {zerados.map((c) => (
-              <Link key={c.id} href={`/dashboard/clientes/${c.id}`} className="zero-chip">
+              <Link prefetch={false} key={c.id} href={`/dashboard/clientes/${c.id}`} className="zero-chip">
                 <Mono name={c.name} logo={c.logo_url} className="alt-mono" />{c.name}
               </Link>
             ))}
@@ -115,7 +115,7 @@ export function DashboardHome({ clients, recent, error, month, now }: { clients:
           <div className="clients">
             {clients.map((c) => (
               <div key={c.id} className="card ccard ccard-wrap">
-              <Link className="ccard-link" href={`/dashboard/clientes/${c.id}`}>
+              <Link prefetch={false} className="ccard-link" href={`/dashboard/clientes/${c.id}`}>
                 <div className="cover" style={c.cover ? { backgroundImage: `url("${c.cover}")` } : undefined}>
                   <Mono name={c.name} logo={c.logo_url} />
                 </div>

@@ -32,9 +32,9 @@ export default async function RodadasPage({ searchParams }: { searchParams: Prom
       <div className="hello">
         <div><p className="eyebrow">Para cobrar à parte</p><h1>Rodadas <b>extras</b></h1></div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <Link className="btn line sm" href={`/dashboard/rodadas?mes=${addMonths(month, -1)}`}>←</Link>
+          <Link prefetch={false} className="btn line sm" href={`/dashboard/rodadas?mes=${addMonths(month, -1)}`}>←</Link>
           <b suppressHydrationWarning>{monthLabel(month)}</b>
-          <Link className="btn line sm" href={`/dashboard/rodadas?mes=${addMonths(month, 1)}`} aria-disabled={month >= now} style={month >= now ? { visibility: 'hidden' } : undefined}>→</Link>
+          <Link prefetch={false} className="btn line sm" href={`/dashboard/rodadas?mes=${addMonths(month, 1)}`} aria-disabled={month >= now} style={month >= now ? { visibility: 'hidden' } : undefined}>→</Link>
         </div>
       </div>
       <div style={{ display: 'grid', gap: 14, maxWidth: 820 }}>
