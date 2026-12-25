@@ -54,7 +54,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           <b>{TIPO[c.kind] ?? 'Comentou'} · {fmtDate(c.created_at)}:</b> <Linkify text={c.content} />
         </div>
       )) : <p className="muted">Nada por aqui.</p>}
-      <p className="small muted" style={{ margin: 0 }}><Link href="/dashboard/demandas">← Voltar para as demandas</Link></p>
+      <p className="small muted" style={{ margin: 0 }}><Link prefetch={false} href="/dashboard/demandas">← Voltar para as demandas</Link></p>
     </div>
   );
 }

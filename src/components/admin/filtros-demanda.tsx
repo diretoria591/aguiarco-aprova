@@ -24,7 +24,7 @@ export function ClienteChips({ itens, valor, cores, on, href }: {
   if (itens.length < 2 && !valor) return null;
   const total = itens.reduce((s, i) => s + i.n, 0);
   const Btn = ({ chave, children, className, style }: { chave: string; children: React.ReactNode; className: string; style?: React.CSSProperties }) =>
-    href ? <Link href={href(chave)} scroll={false} className={className} style={style} aria-current={valor === chave ? 'true' : undefined}>{children}</Link>
+    href ? <Link prefetch={false} href={href(chave)} scroll={false} className={className} style={style} aria-current={valor === chave ? 'true' : undefined}>{children}</Link>
       : <button type="button" className={className} style={style} aria-pressed={valor === chave} onClick={() => on?.(chave)}>{children}</button>;
   return (
     <nav className="cli-chips" aria-label="Filtrar por cliente">
@@ -50,7 +50,7 @@ export function MesNav({ valor, atual, on, href, dica }: {
 }) {
   const base = valor || atual;
   const Btn = ({ m, children, label, className }: { m: string; children: React.ReactNode; label?: string; className?: string }) =>
-    href ? <Link href={href(m)} scroll={false} aria-label={label} className={className}>{children}</Link>
+    href ? <Link prefetch={false} href={href(m)} scroll={false} aria-label={label} className={className}>{children}</Link>
       : <button type="button" aria-label={label} className={className} onClick={() => on?.(m)}>{children}</button>;
   return (
     <div className="mes-nav">

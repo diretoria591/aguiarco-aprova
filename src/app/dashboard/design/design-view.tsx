@@ -30,10 +30,10 @@ export function DesignView({ aba, reviewer, rows, mine, designers, clients, clie
       {error && <div className="card empty" style={{ marginBottom: 16 }}><p style={{ margin: 0 }}>Não foi possível carregar: {error}. Rode a migration <code>2026-11-30_design_pedidos.sql</code> no Supabase.</p></div>}
       {reviewer && (
         <div className="tabs" role="tablist">
-          <Link href="/dashboard/design?aba=fila" className={`tab${aba === 'fila' ? ' on' : ''}`} role="tab" aria-selected={aba === 'fila'}>
+          <Link prefetch={false} href="/dashboard/design?aba=fila" className={`tab${aba === 'fila' ? ' on' : ''}`} role="tab" aria-selected={aba === 'fila'}>
             Minha fila<span className="n">{filaN}</span>
           </Link>
-          <Link href="/dashboard/design?aba=todas" className={`tab${aba === 'todas' ? ' on' : ''}`} role="tab" aria-selected={aba === 'todas'}>
+          <Link prefetch={false} href="/dashboard/design?aba=todas" className={`tab${aba === 'todas' ? ' on' : ''}`} role="tab" aria-selected={aba === 'todas'}>
             Todas<span className={`n${rows.some(late) ? ' hot' : ''}`}>{abertas}</span>
           </Link>
         </div>

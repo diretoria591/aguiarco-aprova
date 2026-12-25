@@ -82,12 +82,12 @@ export default async function WhatsappEnviadosPage({ searchParams }: { searchPar
         “Enviado” quer dizer que a Meta aceitou a mensagem.
       </p>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        {[1, 3, 7, 30].map((d) => <Link key={d} href={url({ dias: d })} className={`btn sm ${d === dias ? '' : 'line'}`}>{d === 1 ? '24 horas' : `${d} dias`}</Link>)}
+        {[1, 3, 7, 30].map((d) => <Link prefetch={false} key={d} href={url({ dias: d })} className={`btn sm ${d === dias ? '' : 'line'}`}>{d === 1 ? '24 horas' : `${d} dias`}</Link>)}
       </div>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <Link href={url({ pessoa: '' })} className={`btn sm ${!sp.pessoa ? '' : 'line'}`}>Todos</Link>
-        {pessoas.map((p) => <Link key={p.id} href={url({ pessoa: p.id })} className={`btn sm ${sp.pessoa === p.id ? '' : 'line'}`}>{p.name.split(' ')[0]}</Link>)}
-        <Link href={url({ status: sp.status === 'falhou' ? '' : 'falhou' })} className={`btn sm ${sp.status === 'falhou' ? '' : 'line'}`}>Só falhas</Link>
+        <Link prefetch={false} href={url({ pessoa: '' })} className={`btn sm ${!sp.pessoa ? '' : 'line'}`}>Todos</Link>
+        {pessoas.map((p) => <Link prefetch={false} key={p.id} href={url({ pessoa: p.id })} className={`btn sm ${sp.pessoa === p.id ? '' : 'line'}`}>{p.name.split(' ')[0]}</Link>)}
+        <Link prefetch={false} href={url({ status: sp.status === 'falhou' ? '' : 'falhou' })} className={`btn sm ${sp.status === 'falhou' ? '' : 'line'}`}>Só falhas</Link>
       </div>
       {!grupos.length && <div className="card"><p className="muted" style={{ margin: 0 }}>Nenhuma mensagem nesse período.</p></div>}
       {grupos.map((g) => (

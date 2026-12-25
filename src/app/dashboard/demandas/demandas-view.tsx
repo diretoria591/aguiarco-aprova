@@ -302,7 +302,7 @@ function DemandaCard({ a, etapa, state, meId, today }: { a: AltRow; etapa: Etapa
                 <Icon name="check" />Resolvido sem mudar nada
               </button>
             )}
-            {seesClients && <Link className="btn line sm" href={`/dashboard/clientes/${a.client_id}?post=${a.post_id}`}><Icon name="eye" />Ver conteúdo e conversa</Link>}
+            {seesClients && <Link prefetch={false} className="btn line sm" href={`/dashboard/clientes/${a.client_id}?post=${a.post_id}`}><Icon name="eye" />Ver conteúdo e conversa</Link>}
           </div>
           {state === 'vez' && semMudar && (
             <div className="alt-unclear" style={{ display: 'grid', gap: 8 }}>

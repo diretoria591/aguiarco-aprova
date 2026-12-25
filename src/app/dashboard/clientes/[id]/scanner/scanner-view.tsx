@@ -399,7 +399,7 @@ export function ScannerView({ client, initialUrl = '', deArte = false, arteId = 
 
   return (
     <div className="sc">
-      <Link className="back" href={`/dashboard/clientes/${client.id}`}><Icon name="left" />{client.name}</Link>
+      <Link prefetch={false} className="back" href={`/dashboard/clientes/${client.id}`}><Icon name="left" />{client.name}</Link>
       <h1 className="sc-h1">Cadastrar <b>pelo scanner</b></h1>
       <ol className="sc-steps">
         {['Colar o link', 'Ler o doc', 'Revisar', 'Importar', 'Pronto'].map((l, i) => (
@@ -549,15 +549,15 @@ export function ScannerView({ client, initialUrl = '', deArte = false, arteId = 
                     ? <p className="small" style={{ margin: 0, color: 'var(--ok)' }}>✓ Encaminhado</p>
                     : doers === null ? <p className="small muted" style={{ margin: 0 }}>Carregando a equipe…</p>
                     : doers.length ? <ForwardPicker postId={teamPosts[it.key]} publish={it.date} doers={doers} today={today} onDone={() => setForwarded((f) => ({ ...f, [it.key]: true }))} />
-                    : <p className="small muted" style={{ margin: 0 }}>Ficou em <Link href={`/dashboard/alteracoes?aba=encaminhar&cliente=${client.id}`}>Alterações › Para encaminhar</Link> para a Kim ou o João escolherem quem faz.</p>}
+                    : <p className="small muted" style={{ margin: 0 }}>Ficou em <Link prefetch={false} href={`/dashboard/alteracoes?aba=encaminhar&cliente=${client.id}`}>Alterações › Para encaminhar</Link> para a Kim ou o João escolherem quem faz.</p>}
                 </div>
               ))}
             </div>
           )}
           {step === 'done' && (
             <div className="sc-actions" style={{ marginTop: 16 }}>
-              <Link className="btn" href={`/dashboard/clientes/${client.id}?avisar=1`}><Icon name="bell" />Voltar e avisar o cliente</Link>
-              <Link className="btn line" href={`/dashboard/clientes/${client.id}`}>Voltar para {client.name}</Link>
+              <Link prefetch={false} className="btn" href={`/dashboard/clientes/${client.id}?avisar=1`}><Icon name="bell" />Voltar e avisar o cliente</Link>
+              <Link prefetch={false} className="btn line" href={`/dashboard/clientes/${client.id}`}>Voltar para {client.name}</Link>
               {errN > 0 && <button className="btn line" onClick={() => { setItems((cur) => cur.map((it) => ({ ...it, sel: prog[it.key]?.state === 'err' }))); setChecked(false); setStep('review'); }}>Revisar os que deram erro</button>}
             </div>
           )}

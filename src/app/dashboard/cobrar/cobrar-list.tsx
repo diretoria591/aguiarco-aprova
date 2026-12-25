@@ -102,7 +102,7 @@ function Row({ item }: { item: CobrarItem }) {
       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
         <Mono name={c.name} logo={c.logo_url} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <Link href={`/dashboard/clientes/${c.id}`} style={{ fontWeight: 600 }}>{c.name}</Link>
+          <Link prefetch={false} href={`/dashboard/clientes/${c.id}`} style={{ fontWeight: 600 }}>{c.name}</Link>
           <div className="small muted" suppressHydrationWarning>
             {item.posts.length} aguardando · o mais antigo enviado {days(item.oldestDays)}
             {' · '}
@@ -184,7 +184,7 @@ function Reuniao({ g }: { g: CobrarReuniao }) {
       <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6 }}>
         {g.clientes.map((c) => (
           <li key={c.client_id} className="small">
-            <Link href={`/dashboard/relatorios/${c.client_id}?mes=${c.mes}`} style={{ fontWeight: 500 }}>{c.cliente}</Link>
+            <Link prefetch={false} href={`/dashboard/relatorios/${c.client_id}?mes=${c.mes}`} style={{ fontWeight: 500 }}>{c.cliente}</Link>
             <span className="muted" suppressHydrationWarning>{c.pronto ? ` · pronto ${fmtAgo(c.pronto)}` : ''}{c.cobrado ? ` · cobrada ${fmtAgo(c.cobrado)}` : ''}</span>
             {' '}<button className="btn line sm" style={{ marginLeft: 6 }} disabled={busy} onClick={() => marcada(c.client_id, c.cliente)}><Icon name="check" />Já foi marcada</button>
           </li>

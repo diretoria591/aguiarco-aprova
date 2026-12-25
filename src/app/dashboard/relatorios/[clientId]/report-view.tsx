@@ -118,7 +118,7 @@ export function ReportView({ client, month, posts, report, prevMetrics, error }:
   return (
     <>
       <div className="rp-bar no-print">
-        <Link className="btn line sm" href={`/dashboard/relatorios?mes=${month}`}>← Relatórios</Link>
+        <Link prefetch={false} className="btn line sm" href={`/dashboard/relatorios?mes=${month}`}>← Relatórios</Link>
         {status === 'pronto'
           ? <span className="status aprovado">Pronto{report?.reviewed_by ? ` · ${report.reviewed_by}` : ''}</span>
           : <span className="status pendente">Rascunho</span>}
@@ -200,8 +200,8 @@ export function ReportView({ client, month, posts, report, prevMetrics, error }:
           <p className="small muted no-print" style={{ margin: '8px 0 0' }} suppressHydrationWarning>
             {report?.metrics_at
               ? `Números preenchidos por ${report.metrics_by || 'equipe'} em ${fmtDate(report.metrics_at, false)} (tela Números). Dá para ajustar aqui se precisar.`
-              : <>A Duda preenche estes números na tela <Link href={`/dashboard/numeros?mes=${month}`}>Números</Link> até o dia 3.</>}
-            {!Object.values(prevMetrics).some((x) => (x ?? '').trim()) && <> Os números de {prevLabel.toLowerCase()} (para comparar) também entram pela tela <Link href={`/dashboard/numeros?mes=${month}`}>Números</Link>.</>}
+              : <>A Duda preenche estes números na tela <Link prefetch={false} href={`/dashboard/numeros?mes=${month}`}>Números</Link> até o dia 3.</>}
+            {!Object.values(prevMetrics).some((x) => (x ?? '').trim()) && <> Os números de {prevLabel.toLowerCase()} (para comparar) também entram pela tela <Link prefetch={false} href={`/dashboard/numeros?mes=${month}`}>Números</Link>.</>}
           </p>
         </section>
 

@@ -82,7 +82,7 @@ export function NewForm({ clients, initialClient, initialMonth, error }: {
 
   return (
     <>
-      <Link href="/dashboard/roteiros" className="rt-back"><Icon name="left" />Roteiros</Link>
+      <Link prefetch={false} href="/dashboard/roteiros" className="rt-back"><Icon name="left" />Roteiros</Link>
       <div className="hello"><div><p className="eyebrow">Cadastro</p><h1>Novos <b>roteiros</b></h1></div></div>
       {error && <div className="card empty"><h3>Algo não <b>carregou</b></h3><p>{error}</p></div>}
       {!error && clients.length === 0 && <div className="card empty"><h3>Nenhum cliente em <b>Roteiros</b></h3><p>Um admin precisa escolher os clientes em “Equipes e clientes”.</p></div>}

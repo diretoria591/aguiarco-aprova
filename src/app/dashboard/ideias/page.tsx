@@ -50,16 +50,16 @@ export default async function IdeiasPage({ searchParams }: { searchParams: Promi
         </p>
 
         <div className="chips">
-          <Link className={`chip-opt ${!area ? 'on' : ''}`} href={href('', '')}>Todas ({ideas.length})</Link>
+          <Link prefetch={false} className={`chip-opt ${!area ? 'on' : ''}`} href={href('', '')}>Todas ({ideas.length})</Link>
           {SEGMENTS.filter(([k]) => areaCount(k)).map(([k, l]) => (
-            <Link key={k} className={`chip-opt ${area === k ? 'on' : ''}`} href={href(k, '')}>{l} ({areaCount(k)})</Link>
+            <Link prefetch={false} key={k} className={`chip-opt ${area === k ? 'on' : ''}`} href={href(k, '')}>{l} ({areaCount(k)})</Link>
           ))}
-          {areaCount('sem') > 0 && <Link className={`chip-opt ${area === 'sem' ? 'on' : ''}`} href={href('sem', '')}>Sem área ({areaCount('sem')})</Link>}
+          {areaCount('sem') > 0 && <Link prefetch={false} className={`chip-opt ${area === 'sem' ? 'on' : ''}`} href={href('sem', '')}>Sem área ({areaCount('sem')})</Link>}
         </div>
         {formats.length > 1 && (
           <div className="chips">
-            <Link className={`chip-opt ${!formato ? 'on' : ''}`} href={href(area, '')}>Todos os formatos</Link>
-            {formats.map(([k, l]) => <Link key={k} className={`chip-opt ${formato === k ? 'on' : ''}`} href={href(area, k)}>{l}</Link>)}
+            <Link prefetch={false} className={`chip-opt ${!formato ? 'on' : ''}`} href={href(area, '')}>Todos os formatos</Link>
+            {formats.map(([k, l]) => <Link prefetch={false} key={k} className={`chip-opt ${formato === k ? 'on' : ''}`} href={href(area, k)}>{l}</Link>)}
           </div>
         )}
 
@@ -86,7 +86,7 @@ export default async function IdeiasPage({ searchParams }: { searchParams: Promi
                   </div>
                   <div className="rp-meta" suppressHydrationWarning>{i.formatLabel} · {monthLabel(i.month)}</div>
                   <b>{i.title}</b>
-                  <Link className="small" href={`/dashboard/relatorios/${i.clientId}?mes=${i.month}`} style={{ color: 'var(--brown)' }}>{i.clientName}</Link>
+                  <Link prefetch={false} className="small" href={`/dashboard/relatorios/${i.clientId}?mes=${i.month}`} style={{ color: 'var(--brown)' }}>{i.clientName}</Link>
                   {i.caption && <p>{i.caption}</p>}
                   {i.why && (
                     <details className="small" style={{ marginTop: 4 }}>

@@ -129,10 +129,10 @@ export function PontoView({ rows, error, month, today, owner, people, canPunch }
           )}
 
           <div className="month-nav" style={{ margin: 0 }}>
-            <Link className="btn sm line" href={`/dashboard/ponto?mes=${addMonths(month, -1)}`} aria-label="Mês anterior">‹</Link>
+            <Link prefetch={false} className="btn sm line" href={`/dashboard/ponto?mes=${addMonths(month, -1)}`} aria-label="Mês anterior">‹</Link>
             <b suppressHydrationWarning>{monthLabel(month)}</b>
-            {!isCurrent && <Link className="btn sm line" href={`/dashboard/ponto?mes=${addMonths(month, 1)}`} aria-label="Próximo mês">›</Link>}
-            {!isCurrent && <Link className="btn sm ghost" href="/dashboard/ponto">Voltar para hoje</Link>}
+            {!isCurrent && <Link prefetch={false} className="btn sm line" href={`/dashboard/ponto?mes=${addMonths(month, 1)}`} aria-label="Próximo mês">›</Link>}
+            {!isCurrent && <Link prefetch={false} className="btn sm ghost" href="/dashboard/ponto">Voltar para hoje</Link>}
           </div>
 
           {owner && people.length > 0 && <Resumo month={month} today={today} people={people} byPerson={byPerson} />}

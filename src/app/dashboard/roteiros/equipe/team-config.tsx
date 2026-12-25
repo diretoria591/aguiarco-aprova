@@ -73,7 +73,7 @@ export function TeamConfig({ clients, allClients, roteiros, teams, error }: {
 
   return (
     <>
-      <Link href="/dashboard/roteiros" className="rt-back"><Icon name="left" />Roteiros</Link>
+      <Link prefetch={false} href="/dashboard/roteiros" className="rt-back"><Icon name="left" />Roteiros</Link>
       <div className="hello"><div><p className="eyebrow">Só admin</p><h1>Equipes e <b>clientes</b></h1></div></div>
       {error && <div className="card empty" style={{ marginBottom: 20 }}><h3>Algo não <b>carregou</b></h3><p>{error}</p></div>}
 

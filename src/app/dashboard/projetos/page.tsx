@@ -20,7 +20,7 @@ export default async function ProjetosPage() {
       {error && <div className="card empty"><p style={{ margin: 0 }}>Não foi possível carregar: {error.message}. Rode a migration <code>2026-11-27_projetos.sql</code>.</p></div>}
       {!error && !list.length && <div className="card empty"><p style={{ margin: 0 }}>Nenhum projeto cadastrado ainda.</p></div>}
       <div className="alt-list">
-        {list.map((p) => <Link key={p.slug} href={`/dashboard/projetos/${p.slug}`} className="card alt-card" style={{ textDecoration: 'none', color: 'inherit' }}><b>{p.name}</b></Link>)}
+        {list.map((p) => <Link prefetch={false} key={p.slug} href={`/dashboard/projetos/${p.slug}`} className="card alt-card" style={{ textDecoration: 'none', color: 'inherit' }}><b>{p.name}</b></Link>)}
       </div>
     </>
   );

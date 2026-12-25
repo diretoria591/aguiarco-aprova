@@ -97,9 +97,9 @@ export function RoteirosHome({ clients, roteiros, teams, error }: {
           <h1 suppressHydrationWarning>{greet()}, <b>{firstName(me.name)}</b></h1>
         </div>
         <div className="rt-actions">
-          {(me.sections ?? []).includes('alteracoes') && <Link className="btn line" href="/dashboard/roteiros/pedidos"><Icon name="pen" />Pedir roteiro ou copy</Link>}
-          {admin && <Link className="btn line" href="/dashboard/roteiros/equipe"><Icon name="users" />Equipes e clientes</Link>}
-          <Link className="btn" href="/dashboard/roteiros/novo"><Icon name="plus" />Novos roteiros</Link>
+          {(me.sections ?? []).includes('alteracoes') && <Link prefetch={false} className="btn line" href="/dashboard/roteiros/pedidos"><Icon name="pen" />Pedir roteiro ou copy</Link>}
+          {admin && <Link prefetch={false} className="btn line" href="/dashboard/roteiros/equipe"><Icon name="users" />Equipes e clientes</Link>}
+          <Link prefetch={false} className="btn" href="/dashboard/roteiros/novo"><Icon name="plus" />Novos roteiros</Link>
         </div>
       </div>
 
@@ -112,7 +112,7 @@ export function RoteirosHome({ clients, roteiros, teams, error }: {
             <div className="d">“{r.title}” chegou como <Pill tone="br">vídeo bruto</Pill>. Inclua no calendário de conteúdo e sinalize a Brenda para editar.</div>
             <div className="rt-row">
               <button className="btn sm" disabled={busy === r.id} onClick={() => signalBrenda(r)}>Sinalizei a Brenda</button>
-              <Link className="btn sm line" href={href(r)}>Abrir roteiro</Link>
+              <Link prefetch={false} className="btn sm line" href={href(r)}>Abrir roteiro</Link>
             </div>
           </div>
         </div>
@@ -123,7 +123,7 @@ export function RoteirosHome({ clients, roteiros, teams, error }: {
           <div className="sec-head"><h2>{admin ? <>Pendências da <b>operação</b></> : <>Seu <b>planejamento</b></>}</h2></div>
           <div className="rt-alerts">
             {alerts.map((a) => (
-              <Link key={a.key} href={a.href} className={`rt-alert ${a.tone}`}>
+              <Link prefetch={false} key={a.key} href={a.href} className={`rt-alert ${a.tone}`}>
                 <div><div className="t">{a.title}</div><div className="d">{a.text}</div></div>
                 <Icon name="right" />
               </Link>
@@ -150,7 +150,7 @@ export function RoteirosHome({ clients, roteiros, teams, error }: {
           const lt = mine.filter((r) => levelOf(r) === 'late').length;
           const team = teamOf.get(c.client_id);
           return (
-            <Link key={c.client_id} href={`/dashboard/roteiros/${c.client_id}`} className="card rt-ccard">
+            <Link prefetch={false} key={c.client_id} href={`/dashboard/roteiros/${c.client_id}`} className="card rt-ccard">
               <div className="rt-ctop">
                 <Mono name={c.clients!.name} logo={c.clients!.logo_url} />
                 <div className="rt-cname"><h3>{c.clients!.name}</h3><span className="muted small">{c.self_record ? 'Grava: o próprio cliente' : team ? `Grava: ${team.name}` : 'Sem equipe de gravação'}</span></div>

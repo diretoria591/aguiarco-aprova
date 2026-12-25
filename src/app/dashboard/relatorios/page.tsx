@@ -52,9 +52,9 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
       <div className="hello">
         <div><p className="eyebrow">Reunião de desempenho</p><h1>Relatórios <b>mensais</b></h1></div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <Link className="btn line sm" href={`/dashboard/relatorios?mes=${addMonths(month, -1)}`}>←</Link>
+          <Link prefetch={false} className="btn line sm" href={`/dashboard/relatorios?mes=${addMonths(month, -1)}`}>←</Link>
           <b suppressHydrationWarning>{monthLabel(month)}</b>
-          <Link className="btn line sm" href={`/dashboard/relatorios?mes=${addMonths(month, 1)}`} style={month >= now ? { visibility: 'hidden' } : undefined}>→</Link>
+          <Link prefetch={false} className="btn line sm" href={`/dashboard/relatorios?mes=${addMonths(month, 1)}`} style={month >= now ? { visibility: 'hidden' } : undefined}>→</Link>
         </div>
       </div>
       <div style={{ display: 'grid', gap: 12, maxWidth: 820 }}>
@@ -67,7 +67,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
               {' '}O rascunho chega no dia 1. Os números do Instagram vêm da Duda (tela Números, até o dia 3). <b>Prazo: relatórios prontos até o dia 5</b> e reunião marcada com cada cliente para apresentar o planejamento estratégico.
             </p>
             {clients.map((c) => (
-              <Link key={c.id} href={`/dashboard/relatorios/${c.id}?mes=${month}`} className="card"
+              <Link prefetch={false} key={c.id} href={`/dashboard/relatorios/${c.id}?mes=${month}`} className="card"
                 style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12, textDecoration: 'none', opacity: c.n ? 1 : 0.6 }}>
                 <Mono name={c.name} logo={c.logo_url} />
                 <div style={{ flex: 1, minWidth: 0 }}>

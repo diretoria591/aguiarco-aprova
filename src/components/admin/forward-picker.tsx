@@ -115,7 +115,7 @@ export function ForwardPicker({ postId, publish, doers, editoras = [], today, on
   }
 
   if (!doers.length) {
-    return <p className="small muted alt-pick">Ninguém está marcado para fazer alterações. Marque na aba <Link href="/dashboard/equipe">Equipe</Link>.</p>;
+    return <p className="small muted alt-pick">Ninguém está marcado para fazer alterações. Marque na aba <Link prefetch={false} href="/dashboard/equipe">Equipe</Link>.</p>;
   }
 
   return (

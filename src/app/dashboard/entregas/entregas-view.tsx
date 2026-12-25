@@ -24,9 +24,9 @@ export function EntregasView({ month, progress, rows, error }: {
       <div className="hello">
         <div><p className="eyebrow">Contrato × entregue</p><h1>Termômetro de <b>entregas</b></h1></div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <Link className="btn line sm" href={`/dashboard/entregas?mes=${addMonths(month, -1)}`}>←</Link>
+          <Link prefetch={false} className="btn line sm" href={`/dashboard/entregas?mes=${addMonths(month, -1)}`}>←</Link>
           <b suppressHydrationWarning>{monthLabel(month)}</b>
-          <Link className="btn line sm" href={`/dashboard/entregas?mes=${addMonths(month, 1)}`} style={month >= now ? { visibility: 'hidden' } : undefined}>→</Link>
+          <Link prefetch={false} className="btn line sm" href={`/dashboard/entregas?mes=${addMonths(month, 1)}`} style={month >= now ? { visibility: 'hidden' } : undefined}>→</Link>
         </div>
       </div>
       {error && <div className="card empty" style={{ marginBottom: 16 }}><p style={{ margin: 0 }}>Não foi possível carregar: {error}</p></div>}
@@ -52,7 +52,7 @@ export function EntregasView({ month, progress, rows, error }: {
               <div className="ent-head">
                 <Mono name={r.name} logo={r.logo_url} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <Link href={`/dashboard/clientes/${r.id}`} style={{ fontWeight: 600, textDecoration: 'none' }}>{r.name}</Link>
+                  <Link prefetch={false} href={`/dashboard/clientes/${r.id}`} style={{ fontWeight: 600, textDecoration: 'none' }}>{r.name}</Link>
                   <div className="small muted">{r.strategist ? `Estratégia: ${r.strategist} · ` : ''}{r.obs || 'Sem meta cadastrada'}</div>
                 </div>
                 {info.cls ? <span className={`status ${info.cls}`}>{info.label}</span> : <span className="muted small">{info.label}</span>}

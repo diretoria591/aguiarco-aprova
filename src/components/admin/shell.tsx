@@ -241,7 +241,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
               <Icon name="left" />
             </button>
           )}
-          <Link className="brand" href={home}>
+          <Link prefetch={false} className="brand" href={home}>
             <span className="wm">Aguiar<b>&amp;co</b></span>
             <span className="tag">Aprova</span>
           </Link>
@@ -270,7 +270,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
           <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Fechar menu"><Icon name="x" /></button>
         </div>
         {links.filter((l) => l.show).map((l) => (
-          <Link key={l.key} href={l.href} className={section === l.key ? 'on' : ''}>{l.label}{l.extra}</Link>
+          <Link prefetch={false} key={l.key} href={l.href} className={section === l.key ? 'on' : ''}>{l.label}{l.extra}</Link>
         ))}
       </nav>
       {open && <div className="nav-overlay" onClick={() => setOpen(false)} />}
@@ -287,7 +287,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
           <div className="task-banner hello-banner" role="alert" style={{ borderLeftColor: '#B3261E' }}>
             <span><b>💳 {boletos.urgentes.length === 1 ? 'Boleto' : `${boletos.urgentes.length} boletos`} para pagar até hoje:</b>{' '}
               {boletos.urgentes.map((b) => `${b.titulo}${b.valor != null ? ` (${b.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})` : ''}${b.vencimento < todayYMD() ? ' · vencido' : ''}`).join(' · ')}</span>
-            <Link className="btn sm" href="/dashboard/boletos">Ver boletos</Link>
+            <Link prefetch={false} className="btn sm" href="/dashboard/boletos">Ver boletos</Link>
           </div>
         )}
         <EsperaBanner name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
@@ -344,7 +344,7 @@ function TaskBanner({ tasks, numbers, reports, name, section }: { tasks: ShellTa
       <div className={`task-banner${tasks.day >= 2 ? ' late' : ''}`}>
         <span><b>{name}, {tasks.day === 1 ? 'hoje é dia de preencher' : 'faltam preencher'} os números do Instagram de {mes}:</b>{' '}
           {tasks.numbersMissing} cliente{tasks.numbersMissing > 1 ? 's' : ''}. A Renata precisa deles para o relatório.</span>
-        <Link className="btn sm" href={`/dashboard/numeros?mes=${tasks.month}`}>Preencher agora</Link>
+        <Link prefetch={false} className="btn sm" href={`/dashboard/numeros?mes=${tasks.month}`}>Preencher agora</Link>
       </div>
     );
   }
@@ -354,7 +354,7 @@ function TaskBanner({ tasks, numbers, reports, name, section }: { tasks: ShellTa
       <span><b>Relatórios de {mes}: {tasks.reportsReady} de {tasks.reportsTotal} prontos</b> · prazo dia 5
         {tasks.numbersMissing ? ` · números da Duda: faltam ${tasks.numbersMissing}` : ' · números da Duda completos'}.
         {' '}Marque a reunião com cada cliente.</span>
-      <Link className="btn sm" href={`/dashboard/relatorios?mes=${tasks.month}`}>Abrir relatórios</Link>
+      <Link prefetch={false} className="btn sm" href={`/dashboard/relatorios?mes=${tasks.month}`}>Abrir relatórios</Link>
     </div>
   );
 }
@@ -383,7 +383,7 @@ function ReunioesBanner({ data, name }: { data: { id: string; titulo: string; n:
         {total} {total === 1 ? 'sugestão' : 'sugestões'} para revisar e passar para a equipe.
       </span>
       <span className="row" style={{ gap: 6 }}>
-        <Link className="btn sm" href="/dashboard/reunioes">Revisar sugestões</Link>
+        <Link prefetch={false} className="btn sm" href="/dashboard/reunioes">Revisar sugestões</Link>
         <button className="btn sm line" onClick={depois}>Depois</button>
       </span>
     </div>
@@ -412,7 +412,7 @@ function LembretesBanner({ data, name }: { data: { month: string; items: { title
         {data.items.map((l) => l.title).join(', ')}.
       </span>
       <span className="row" style={{ gap: 6 }}>
-        <Link className="btn sm" href="/dashboard/lembretes">Ver lembretes</Link>
+        <Link prefetch={false} className="btn sm" href="/dashboard/lembretes">Ver lembretes</Link>
         <button className="btn sm line" onClick={ok}><Icon name="check" />Já estou preparando</button>
       </span>
     </div>
@@ -466,7 +466,7 @@ function EntregasBanner({ data, name }: { data: ShellEntregas; name: string }) {
         {over ? <> · {over} acima do contrato</> : null}
         {late || warn ? '. Acesse agora o termômetro.' : '.'}
       </span>
-      <Link className="btn sm" href="/dashboard/entregas">Abrir termômetro</Link>
+      <Link prefetch={false} className="btn sm" href="/dashboard/entregas">Abrir termômetro</Link>
     </div>
   );
 }
@@ -485,12 +485,12 @@ function RevisarBanner({ items, name }: { items: Novidades['items']; name: strin
       <span suppressHydrationWarning>
         <b>{greet()}, {name}!</b> {items.length === 1 ? 'Tem 1 entrega para revisar:' : `Tem ${items.length} entregas para revisar:`}
         <ul className="rev-lista">
-          {vis.map((i) => <li key={i.id}><Link href={i.href}>{i.texto}</Link> <small className="muted">{fmtAgo(i.quando)}</small></li>)}
+          {vis.map((i) => <li key={i.id}><Link prefetch={false} href={i.href}>{i.texto}</Link> <small className="muted">{fmtAgo(i.quando)}</small></li>)}
         </ul>
         {items.length > 3 && <button type="button" className="linklike small" onClick={() => setMais(!mais)}>{mais ? 'Ver menos' : `Ver mais ${items.length - 3}`}</button>}
       </span>
       <div className="hello-actions">
-        <Link className="btn sm" href="/dashboard/demandas?aba=conferir">Conferir agora</Link>
+        <Link prefetch={false} className="btn sm" href="/dashboard/demandas?aba=conferir">Conferir agora</Link>
       </div>
     </div>
   );
@@ -546,7 +546,7 @@ function FeedbackRevisarBanner({ items, name }: { items: { id: string; titulo: s
           {items.map((i) => <li key={i.id}><b>{i.quem}</b> · {i.titulo}</li>)}
         </ul>
       </span>
-      <div className="hello-actions"><Link className="btn sm" href="/dashboard/radar#feedback">Conferir</Link></div>
+      <div className="hello-actions"><Link prefetch={false} className="btn sm" href="/dashboard/radar#feedback">Conferir</Link></div>
     </div>
   );
 }
@@ -560,11 +560,11 @@ function VideosProntos({ items, name }: { items: { id: string; titulo: string }[
       <span>
         <b>{name}, {um ? 'tem 1 vídeo pronto' : `tem ${items.length} vídeos prontos`} esperando você!</b> A Letícia entregou: confira e mande para o cliente.
         <ul className="rev-lista">
-          {items.map((i) => <li key={i.id}><Link href={`/dashboard/demandas?aba=fazer&abrir=tarefa:${i.id}`}>{i.titulo}</Link></li>)}
+          {items.map((i) => <li key={i.id}><Link prefetch={false} href={`/dashboard/demandas?aba=fazer&abrir=tarefa:${i.id}`}>{i.titulo}</Link></li>)}
         </ul>
       </span>
       <div className="hello-actions">
-        <Link className="btn sm" href={`/dashboard/demandas?aba=fazer&abrir=${items.map((i) => `tarefa:${i.id}`).join(',')}`}>Abrir {um ? 'o vídeo' : 'os vídeos'}</Link>
+        <Link prefetch={false} className="btn sm" href={`/dashboard/demandas?aba=fazer&abrir=${items.map((i) => `tarefa:${i.id}`).join(',')}`}>Abrir {um ? 'o vídeo' : 'os vídeos'}</Link>
       </div>
     </div>
   );
@@ -587,12 +587,12 @@ function Concluidas72({ items }: { items: Concluida72[] }) {
     <section className="card c72" aria-label="Concluídas nas últimas 72 horas">
       <div className="c72-top">
         <b><Icon name="check" />Concluídas nas últimas 72 horas <span className="muted">· {items.length}</span></b>
-        <Link className="small" href="/dashboard/demandas?aba=concluidas">Ver mais dias</Link>
+        <Link prefetch={false} className="small" href="/dashboard/demandas?aba=concluidas">Ver mais dias</Link>
       </div>
       <ol className="c72-lista">
         {vis.map((i) => (
           <li key={i.key}>
-            <Link href={i.href} className="c72-item">
+            <Link prefetch={false} href={i.href} className="c72-item">
               <span className="c72-quando" suppressHydrationWarning>{hora(i.quando)}</span>
               <span className="c72-o-que"><b>{i.quem}</b> concluiu <b>{i.titulo}</b><small className="muted"> · {i.cliente} · {i.tipo}</small>
                 {i.auto && <small className="c72-auto">⚙️ Automático: {i.auto}. Não precisa pedir de novo.</small>}</span>
@@ -618,7 +618,7 @@ function ApresentacaoBanner({ items, name }: { items: Novidades['items']; name: 
         </ul>
       </span>
       <div className="hello-actions">
-        <Link className="btn sm" href="/dashboard/relatorios">Ver relatórios</Link>
+        <Link prefetch={false} className="btn sm" href="/dashboard/relatorios">Ver relatórios</Link>
       </div>
     </div>
   );
@@ -666,8 +666,8 @@ function HelloBanner({ alt, name, section, greeted }: { alt: ShellAlt | null; na
         {filaTxt ? <>{mine ? 'Na revisão: ' : 'Tem '}{filaTxt}</> : null}
       </span>
       <div className="hello-actions">
-        {showMine && <Link className="btn sm" href={`/dashboard/demandas${target?.clientId ? `?cliente=${target.clientId}` : ''}`}>{late.length ? 'Fazer agora' : 'Ver minhas demandas'}</Link>}
-        {showFila && <Link className={`btn sm${showMine ? ' line' : ''}`} href="/dashboard/alteracoes">Abrir alterações</Link>}
+        {showMine && <Link prefetch={false} className="btn sm" href={`/dashboard/demandas${target?.clientId ? `?cliente=${target.clientId}` : ''}`}>{late.length ? 'Fazer agora' : 'Ver minhas demandas'}</Link>}
+        {showFila && <Link prefetch={false} className={`btn sm${showMine ? ' line' : ''}`} href="/dashboard/alteracoes">Abrir alterações</Link>}
       </div>
     </div>
   );
@@ -705,8 +705,8 @@ function RoteirosBanner({ data, name, section }: { data: ShellAlt['roteiros'] | 
     <div className={`task-banner hello-banner ${tone}`}>
       <span><b>{name}, </b>{parts.map((p, i) => <span key={i}>{i > 0 ? ' ' : ''}{p}</span>)}</span>
       <div className="hello-actions">
-        {(showMine || showRec) && <Link className="btn sm" href="/dashboard/demandas">{showMine ? 'Escrever agora' : 'Ver o que chegou'}</Link>}
-        {(showRev || showLate) && <Link className={`btn sm${showMine || showRec ? ' line' : ''}`} href={`/dashboard/roteiros/pedidos?aba=${showRev ? 'revisar' : 'equipe'}`}>{showRev ? 'Revisar' : 'Ver atrasados'}</Link>}
+        {(showMine || showRec) && <Link prefetch={false} className="btn sm" href="/dashboard/demandas">{showMine ? 'Escrever agora' : 'Ver o que chegou'}</Link>}
+        {(showRev || showLate) && <Link prefetch={false} className={`btn sm${showMine || showRec ? ' line' : ''}`} href={`/dashboard/roteiros/pedidos?aba=${showRev ? 'revisar' : 'equipe'}`}>{showRev ? 'Revisar' : 'Ver atrasados'}</Link>}
       </div>
     </div>
   );
@@ -759,7 +759,7 @@ function NumerosBanner({ data, name, viewerId }: { data: { month: string; by: st
         <b>{name}, {firstName(data.by)} já atualizou os números de {monthName(data.month)}. Agora é sua vez!</b>{' '}
         {n} cliente{n > 1 ? 's' : ''}: {lista}.
       </span>
-      <Link className="btn sm ok" href={`/dashboard/relatorios?mes=${data.month}`} onClick={ok}>Fazer os relatórios</Link>
+      <Link prefetch={false} className="btn sm ok" href={`/dashboard/relatorios?mes=${data.month}`} onClick={ok}>Fazer os relatórios</Link>
       <button className="btn sm line" onClick={ok}>Ok, já vi</button>
     </div>
   );
@@ -785,7 +785,7 @@ function FeedbackClienteBanner({ items, viewing }: { items: { id: string; client
           <div className="fb-meta"><b>{f.cliente}</b>{f.author ? ` · ${f.author}` : ''} · <span suppressHydrationWarning>{fmtAgo(f.at)}</span></div>
           <p>“{f.body}”</p>
           <div className="fb-act">
-            <Link className="btn sm line" href={`/dashboard/clientes/${f.client_id}`}>Abrir o cliente</Link>
+            <Link prefetch={false} className="btn sm line" href={`/dashboard/clientes/${f.client_id}`}>Abrir o cliente</Link>
             <button className="btn sm" disabled={viewing || busy === f.id} title={viewing ? 'No “Ver como” não marca como lido' : undefined} onClick={() => lido(f.id)}>Ok, li</button>
           </div>
         </div>
@@ -904,7 +904,7 @@ function OrganizacaoBanner({ data, name }: { data: { titulo: string; dica: strin
         <b>{name}, {data.titulo.charAt(0).toLowerCase()}{data.titulo.slice(1)}</b> {data.dica}
       </span>
       <div className="hello-actions">
-        <Link className="btn sm" href="/dashboard/demandas">Organizar meu dia</Link>
+        <Link prefetch={false} className="btn sm" href="/dashboard/demandas">Organizar meu dia</Link>
       </div>
     </div>
   );

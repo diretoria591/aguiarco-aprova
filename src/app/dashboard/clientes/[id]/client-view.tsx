@@ -145,7 +145,7 @@ export function ClientView({ client, posts, events, others = [], entregas = [] }
   return (
     <>
       <LiveRefresh clientId={client.id} />
-      <Link className="back" href="/dashboard"><Icon name="left" />Todos os clientes</Link>
+      <Link prefetch={false} className="back" href="/dashboard"><Icon name="left" />Todos os clientes</Link>
       <div className="chead">
         <Mono name={client.name} logo={client.logo_url} />
         <div>
@@ -282,18 +282,18 @@ export function ClientView({ client, posts, events, others = [], entregas = [] }
               <span className="t">Cadastrar <b>manualmente</b></span>
               <span className="d">Você sobe os arquivos, escreve a legenda e escolhe a data.</span>
             </button>
-            <Link className="send-choice" href={`/dashboard/clientes/${client.id}/scanner`} onClick={() => setChoose(false)}>
+            <Link prefetch={false} className="send-choice" href={`/dashboard/clientes/${client.id}/scanner`} onClick={() => setChoose(false)}>
               <span className="tag">Vários posts de uma vez</span>
               <span className="t">Cadastrar <b>pelo scanner</b></span>
               <span className="d">Cole o link do calendário no Google Docs e o Aprova monta os posts sozinho.</span>
               <span className="warn"><b>Exige mais atenção.</b> O scanner pode ler algo errado. Você vai conferir post por post antes de enviar.</span>
             </Link>
-            <Link className="send-choice" href={`/dashboard/clientes/${client.id}/scanner/destaques`} onClick={() => setChoose(false)}>
+            <Link prefetch={false} className="send-choice" href={`/dashboard/clientes/${client.id}/scanner/destaques`} onClick={() => setChoose(false)}>
               <span className="tag">Destaques</span>
               <span className="t">Destaques <b>pelo scanner</b></span>
               <span className="d">Cole o link da pasta de destaques no Drive, ou do doc de destaques no Google Docs, e o Aprova monta cada destaque com a capa e os stories na ordem.</span>
             </Link>
-            <Link className="send-choice" href={`/dashboard/clientes/${client.id}/scanner/stories`} onClick={() => setChoose(false)}>
+            <Link prefetch={false} className="send-choice" href={`/dashboard/clientes/${client.id}/scanner/stories`} onClick={() => setChoose(false)}>
               <span className="tag">Stories</span>
               <span className="t">Stories <b>pelo scanner</b></span>
               <span className="d">Cole o link da pasta de stories no Drive, ou do doc de stories no Google Docs, e o Aprova monta cada sequência com a data e os stories na ordem.</span>
@@ -590,7 +590,7 @@ function PostDetail({ m, limit, avisoLegal = false, link, onClose, onNewVersion 
               <div className="note" style={{ margin: 0 }}>
                 <span className="h"><Icon name="alert" />O cliente ainda não vê este conteúdo</span>
                 {m.internal_request && <>Alteração pedida{m.internal_request_by ? ` por ${m.internal_request_by}` : ''}: “{m.internal_request}”<br /></>}
-                Ele vai para o cliente quando a revisão der “Tudo certo” em <Link href="/dashboard/alteracoes">Alterações</Link>.
+                Ele vai para o cliente quando a revisão der “Tudo certo” em <Link prefetch={false} href="/dashboard/alteracoes">Alterações</Link>.
               </div>
             )}
             <div className="facts" suppressHydrationWarning>

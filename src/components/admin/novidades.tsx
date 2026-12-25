@@ -44,7 +44,7 @@ export function Sino({ data, profileId, viewing }: { data: Novidades | null; pro
       <li key={i.id} className={cls}>
         {i.externo
           ? <a href={i.href} target="_blank" rel="noreferrer" className="sino-item" onClick={() => setOpen(false)}>{conteudo}</a>
-          : <Link href={i.href} className="sino-item" onClick={() => setOpen(false)}>{conteudo}</Link>}
+          : <Link prefetch={false} href={i.href} className="sino-item" onClick={() => setOpen(false)}>{conteudo}</Link>}
       </li>
     );
   };
@@ -84,7 +84,7 @@ export function Sino({ data, profileId, viewing }: { data: Novidades | null; pro
                 <ul>
                   {conversas.map((c) => (
                     <li key={c.key} className={c.novas ? 'novo' : undefined}>
-                      <Link href={c.href} className="sino-item" onClick={() => setOpen(false)}>
+                      <Link prefetch={false} href={c.href} className="sino-item" onClick={() => setOpen(false)}>
                         <span><b>{c.autor}</b>{c.novas > 1 ? ` · ${c.novas} mensagens novas` : ''}</span>
                         <small className="sino-chat-t">{c.titulo}</small>
                         <small className="sino-chat-msg">“{c.texto}”</small>

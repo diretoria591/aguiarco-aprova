@@ -23,7 +23,7 @@ export function DesempenhoView({ month, months, current, people, queueStuck, err
       {error && <div className="card empty" style={{ marginBottom: 16 }}><p style={{ margin: 0 }}>Não foi possível carregar tudo: {error}</p></div>}
       <div className="tabs" role="tablist">
         {months.map((m) => (
-          <Link key={m} href={`/dashboard/desempenho?mes=${m}`} className={`tab${m === month ? ' on' : ''}`} role="tab" aria-selected={m === month}>
+          <Link prefetch={false} key={m} href={`/dashboard/desempenho?mes=${m}`} className={`tab${m === month ? ' on' : ''}`} role="tab" aria-selected={m === month}>
             {monthLabel(m)}{m === months[0] ? ' (até agora)' : ''}
           </Link>
         ))}
@@ -34,7 +34,7 @@ export function DesempenhoView({ month, months, current, people, queueStuck, err
       </p>
       {queueStuck > 0 && current && (
         <div className="alt-back" style={{ marginBottom: 14 }}>
-          <b>{queueStuck} post{queueStuck > 1 ? 's' : ''} aprovado{queueStuck > 1 ? 's' : ''} há mais de 2 dias</b> ainda sem agendar. <Link href="/dashboard/agendamento">Ver a fila</Link>
+          <b>{queueStuck} post{queueStuck > 1 ? 's' : ''} aprovado{queueStuck > 1 ? 's' : ''} há mais de 2 dias</b> ainda sem agendar. <Link prefetch={false} href="/dashboard/agendamento">Ver a fila</Link>
         </div>
       )}
       <div className="alt-list">

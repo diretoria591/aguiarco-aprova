@@ -63,7 +63,7 @@ export function AlteracoesView({ aba, cliente, board, doers, editoras = [], toda
 
       <div className="tabs" role="tablist">
         {ABAS.map((t) => (
-          <Link key={t.key} href={href(t.key)} className={`tab${t.key === aba ? ' on' : ''}`} role="tab" aria-selected={t.key === aba}>
+          <Link prefetch={false} key={t.key} href={href(t.key)} className={`tab${t.key === aba ? ' on' : ''}`} role="tab" aria-selected={t.key === aba}>
             {t.label}<span className={`n${counts[t.key] && t.key !== 'equipe' ? ' hot' : ''}`}>{counts[t.key]}</span>
           </Link>
         ))}
@@ -178,7 +178,7 @@ function PedidoCard({ p, doers, editoras, today }: { p: Pedido; doers: Doer[]; e
           <div className="small muted">
             {p.ask ? <>Pedido {fmtDate(p.ask.created_at)} por {p.ask.author_name}</> : p.internal ? <>Cadastrado {fmtDate(p.post.created_at)}</> : null}
             {p.publish ? <> · Publicação <b>{dayLabel(p.publish, true)}</b></> : <> · Sem data de publicação</>}
-            {' · '}<Link href={`/dashboard/clientes/${p.client.id}?post=${p.post.id}`}>Ver conteúdo e conversa</Link>
+            {' · '}<Link prefetch={false} href={`/dashboard/clientes/${p.client.id}?post=${p.post.id}`}>Ver conteúdo e conversa</Link>
           </div>
           <AskBox text={p.ask?.content ?? ''} by={p.internal ? p.ask?.author_name ?? 'Equipe' : null} />
           <Material post={p.post} />
@@ -281,7 +281,7 @@ function EquipeCard({ a, today }: { a: AltRow; today: string }) {
           <ObsBox text={a.forward_note} by={a.created_by_name} />
           {a.review_note && <div className="alt-back"><b>Recado da revisão:</b> <Linkify text={a.review_note} /></div>}
           <div className="row">
-            <Link className="btn line sm" href={`/dashboard/clientes/${a.client_id}?post=${a.post_id}`}><Icon name="eye" />Ver conteúdo e conversa</Link>
+            <Link prefetch={false} className="btn line sm" href={`/dashboard/clientes/${a.client_id}?post=${a.post_id}`}><Icon name="eye" />Ver conteúdo e conversa</Link>
             <button type="button" className="btn line sm" onClick={cancel}><Icon name="x" />Cancelar encaminhamento</button>
           </div>
         </div>
@@ -365,7 +365,7 @@ function RevisarCard({ a, today }: { a: AltRow; today: string }) {
     <section className="card alt-card">
       <div className="alt-body">
         <PostHead post={a.posts} status={<span className="status alt-rev">{internal ? 'Para revisar · o cliente ainda não viu' : 'Para revisar'}</span>} />
-        <div className="small muted">{a.publish_date ? <>Publicação <b>{dayLabel(a.publish_date, true)}</b> · </> : null}<Link href={`/dashboard/clientes/${a.client_id}?post=${a.post_id}`}>Ver conteúdo e conversa</Link></div>
+        <div className="small muted">{a.publish_date ? <>Publicação <b>{dayLabel(a.publish_date, true)}</b> · </> : null}<Link prefetch={false} href={`/dashboard/clientes/${a.client_id}?post=${a.post_id}`}>Ver conteúdo e conversa</Link></div>
         <Trail etapas={a.alteracao_etapas} review today={today} />
         <AskBox text={a.request_text} by={askBy(a)} />
         <ObsBox text={a.forward_note} by={a.created_by_name} />
