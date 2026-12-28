@@ -31,6 +31,11 @@ export function MarcarReuniaoView({ meId, hoje, equipe, livres, reunioes, client
   const [quem, setQuem] = useState<string[]>([]);
   const [dia, setDia] = useState('');
   const [hora, setHora] = useState('10:00');
+  // outro dia (fora dos dias livres): precisa confirmar com a equipe e com o cliente antes
+  const [outroDia, setOutroDia] = useState(false);
+  const [combinado, setCombinado] = useState('');
+  const [okEquipe, setOkEquipe] = useState(false);
+  const [okCliente, setOkCliente] = useState(false);
   const [feita, setFeita] = useState<{ cliente: string; dia: string; hora: string; assunto: string; participantes: string[]; whatsapp: string | null } | null>(null);
 
   const participantes = Array.from(new Set([meId, ...quem]));
@@ -57,14 +62,17 @@ export function MarcarReuniaoView({ meId, hoje, equipe, livres, reunioes, client
   function salvar() {
     if (!cliente) return toast('Escolha o cliente.', 'err');
     if (!dia) return toast('Escolha um dia da lista.', 'err');
+    const fora = !comuns.includes(dia);
+    if (fora && (!okEquipe || !okCliente)) return toast('Confirme com a equipe e com o cliente antes de marcar.', 'err');
+    if (fora && combinado.trim().length < 10) return toast('Escreva com quem você já confirmou.', 'err');
     const p = pendentes.find((x) => x.ref === ref);
     const assunto = p?.assunto ?? 'outro';
     start(async () => {
-      const r = await marcarReuniao({ clientId: cliente, assunto, ref: p ? p.ref : null, participantes, dia, hora });
+      const r = await marcarReuniao({ clientId: cliente, assunto, ref: p ? p.ref : null, participantes, dia, hora, combinado: comuns.includes(dia) ? '' : combinado });
       if (!r.ok) { toast(r.error, 'err'); return; }
       const c = clientes.find((x) => x.id === cliente);
       setFeita({ cliente: c?.name ?? 'Cliente', dia, hora, assunto: assuntoLabel(assunto), participantes, whatsapp: c?.whatsapp ?? null });
-      setDia(''); setRef('');
+      setDia(''); setRef(''); setOutroDia(false); setCombinado(''); setOkEquipe(false); setOkCliente(false);
       toast('Reunião marcada no Aprova.');
       router.refresh();
     });
@@ -149,6 +157,28 @@ export function MarcarReuniaoView({ meId, hoje, equipe, livres, reunioes, client
             </div>
           ) : (
             <span className="muted">Nenhum dia em comum nos próximos 60 dias. Peça para cada pessoa marcar os dias livres dela aqui embaixo.</span>
+          )}
+          {!outroDia ? (
+            <div><button type="button" className="btn sm line" onClick={() => { setOutroDia(true); setDia(''); }}><Icon name="calendar" />Marcar em outro dia (já combinei com todos)</button></div>
+          ) : (
+            <div className="alt-unclear" style={{ display: 'grid', gap: 8 }}>
+              <span><b>Outro dia, fora dos dias livres.</b> Só marque depois de falar com {participantes.filter((p) => p !== meId).map(nome).join(', ') || 'a equipe'} e com a cliente.</span>
+              <label className="small"><b>Dia</b>
+                <input className="input" type="date" min={hoje} value={dia} onChange={(e) => setDia(e.target.value)} style={{ maxWidth: 200 }} />
+              </label>
+              <label className="small" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input type="checkbox" checked={okEquipe} onChange={(e) => setOkEquipe(e.target.checked)} />
+                Já confirmei com {participantes.filter((p) => p !== meId).map(nome).join(', ') || 'a equipe'} que podem nesse dia e horário
+              </label>
+              <label className="small" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input type="checkbox" checked={okCliente} onChange={(e) => setOkCliente(e.target.checked)} />
+                Já confirmei com a cliente
+              </label>
+              <label className="small"><b>Recado</b> <span className="muted">(com quem você falou e o que ficou combinado)</span>
+                <textarea className="input" rows={2} value={combinado} onChange={(e) => setCombinado(e.target.value)} placeholder="Ex.: falei com a Kim e a Renata pelo WhatsApp e a cliente confirmou para quarta às 10h." />
+              </label>
+              <div><button type="button" className="btn sm ghost" onClick={() => { setOutroDia(false); setDia(''); }}>Voltar para os dias livres</button></div>
+            </div>
           )}
         </div>
         {dia && (
