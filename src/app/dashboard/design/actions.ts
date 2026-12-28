@@ -267,6 +267,17 @@ export async function passarDesign(input: { id: string; profileId: string; due: 
     const pessoa = (await equipeToda(supabase)).find((w) => w.id === input.profileId);
     if (!pessoa) return { ok: false, error: 'Escolha alguém da lista.' };
     const nome = pessoa.nome;
+    // trava: arte de conteúdo do cliente não pula a aprovação dele. "Passar" é só para outra DESIGNER continuar a arte;
+    // agendar vem depois que o cliente aprova (Enviar para o cliente). Só a Kim passa por cima.
+    if ((cur.pedido_id || cur.publish_date) && !u.owner) {
+      const { data: alvo } = await supabase.from('profiles').select('does_design').eq('id', input.profileId).maybeSingle();
+      if (!(alvo as { does_design?: boolean } | null)?.does_design) {
+        return { ok: false, error: `${nome} não faz arte: “Passar” é só para outra designer continuar. Conteúdo do cliente vai primeiro para ele aprovar (Enviar para o cliente) e só depois para o agendamento.` };
+      }
+      if (/agend/i.test(input.note)) {
+        return { ok: false, error: 'Conteúdo do cliente não vai para agendamento antes de ele aprovar. Use “Enviar para o cliente”.' };
+      }
+    }
     const cheio = await checkCarga(supabase, [{ profileId: input.profileId, due: input.due, name: nome }], false);
     if (cheio) return { ok: false, error: cheio };
     const quem = cur.designer_name || 'a designer';
