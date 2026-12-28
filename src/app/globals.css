@@ -431,6 +431,11 @@ main{max-width:1240px;margin:0 auto;padding:36px 28px 80px}
 
 /* ---------- Organização por mês ---------- */
 .pmonth{display:inline-block;margin-top:4px;font-size:13px;font-weight:500;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 14px}
+.pmeses{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.pmes{cursor:pointer;font:inherit;font-size:13px;font-weight:500;color:inherit;display:inline-flex;align-items:center;gap:6px}
+.pmes.on{background:var(--ink,#222);color:#fff;border-color:transparent}
+.pmes .n{font-size:11px;background:var(--line);color:var(--ink,#222);border-radius:999px;padding:1px 7px}
+.pmes.on .n{background:rgba(255,255,255,.25);color:#fff}
 .pprog{padding:16px 18px;margin-bottom:14px}
 .pprog p{margin:0;font-size:14px;line-height:1.5;color:var(--ink-2)} .pprog p b{color:var(--ink);font-weight:600}
 .pprog .bar,.mchip .bar{height:8px;background:var(--line-2);border-radius:999px;margin-top:12px;overflow:hidden}
