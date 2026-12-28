@@ -145,6 +145,13 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
             <div className="bar"><i style={{ width: `${(cAll.aprovado / toPublish) * 100}%` }} /></div>
           </section>
         )}
+        {/* estratégia por trás do calendário (texto da equipe, por cliente) */}
+        {data.client.estrategia && (
+          <details className="card pestrategia">
+            <summary><span className="ic"><Icon name="sparkle" /></span><b>Estratégia por trás do calendário de conteúdo</b><span className="ver">Ler</span></summary>
+            <div className="txt">{data.client.estrategia}</div>
+          </details>
+        )}
         {/* datas importantes do cliente: só a partir de janeiro (volta do recesso) */}
         {new Date().toISOString().slice(0, 10) >= '2027-01-01' && <DatasImportantes token={token} supabase={supabase} askName={askName} />}
         {data.client.collab_ig && (

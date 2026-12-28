@@ -1613,6 +1613,15 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 .rk-zap{background:#FBEDEA;border:1px solid #F0CFC9;color:var(--ink);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5;margin:0 0 14px}
 
 /* recado da equipe em destaque no card do post (link do cliente) */
+.pestrategia{margin:0 0 14px;padding:0;overflow:hidden;border:1.5px solid #D4B46A;background:linear-gradient(160deg,#FFF8E6 0%,#FBF0D2 55%,#F6E4B5 100%);box-shadow:0 6px 18px rgba(176,138,60,.16)}
+.pestrategia summary{display:flex;align-items:center;gap:12px;padding:16px 18px;cursor:pointer;list-style:none;font-size:15px;color:#6B4E12}
+.pestrategia summary::-webkit-details-marker{display:none}
+.pestrategia summary .ic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#E9CD82,#C79A3C);color:#fff;box-shadow:0 2px 6px rgba(176,138,60,.35)}
+.pestrategia summary .ic svg{width:17px;height:17px}
+.pestrategia summary b{flex:1;font-weight:600;line-height:1.35}
+.pestrategia summary .ver{flex:none;font-size:13px;font-weight:600;color:#fff;background:#B8892F;border-radius:99px;padding:5px 14px}
+.pestrategia[open] summary .ver{display:none}
+.pestrategia .txt{margin:0 18px 18px;padding-top:14px;border-top:1px solid rgba(184,137,47,.3);white-space:pre-line;font-size:14px;line-height:1.65;color:#4A3A1C}
 .precado{display:flex;gap:10px;align-items:flex-start;margin:0 16px 12px;padding:12px 14px;border-radius:12px;background:#FDE3E1;border:1px solid #E8A39C;color:#8E1B1B;font-size:14px;line-height:1.45}
 .precado b{font-weight:600}
 .precado svg{flex:none;width:18px;height:18px;margin-top:1px}
