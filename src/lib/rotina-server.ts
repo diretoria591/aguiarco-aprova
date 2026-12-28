@@ -1,5 +1,6 @@
 import { aindaNaoLibera } from './agendar-janela';
 import 'server-only';
+import { RECESSO } from './recesso';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addMonths, currentMonth, todayYMD, ymdOf } from './format';
 import { addDays } from './alteracoes';
@@ -83,6 +84,8 @@ async function loadAgendar(supabase: SupabaseClient, meId: string): Promise<Agen
     if (!manual && aindaNaoLibera(publish, hoje)) return [];
     let due = publish ? (manual ? publish : addDays(publish, -1)) : null;
     if (due && aprovado && due < aprovado) due = aprovado;
+    // recesso da equipe: o que o Instagram já libera precisa ficar agendado até o último dia antes do recesso (31/12)
+    if (!manual && due && hoje < RECESSO.inicio && due >= RECESSO.inicio && due < RECESSO.volta) due = addDays(RECESSO.inicio, -1);
     // a Kim pode jogar o prazo de agendar para outro dia
     if (p.agendar_ate) due = p.agendar_ate;
     return [{
