@@ -156,32 +156,32 @@ export const MODELOS = {
   },
   grupo_cliente: {
     nome: 'aprova_grupo_cliente_v1',
-    texto: 'Oi, {{1}}! 💬\n\nO cliente *{{2}}* mandou mensagem no grupo às {{3}} e ainda está sem resposta.\n\nResponda ou marque no grupo a pessoa responsável. Nenhuma mensagem de cliente fica sem resposta.',
+    texto: 'Oi, {{1}}! 💬\n\nO cliente *{{2}}* mandou mensagem no grupo às {{3}} e ainda está sem resposta.\n\nResponda ou marque no grupo a pessoa responsável.\n\nNenhuma mensagem de cliente fica sem resposta.',
     exemplo: ['Renata', 'Suzane Bressan', '9h40'],
   },
   material_cliente: {
     nome: 'aprova_material_cliente_v1',
-    texto: 'Oi, {{1}}! 📁\n\nO cliente {{2}} enviou material novo: {{3}}.\n\nJá está na pasta do Drive: {{4}}\n\nAviso automático do Aprova.',
+    texto: 'Oi, {{1}}! 📁\n\nO cliente *{{2}}* enviou material novo:\n\n{{3}}.\n\nJá está na pasta do Drive: {{4}}\n\nAviso automático do Aprova.',
     exemplo: ['Brenda', 'Espaço Hi Beleza', '12 fotos do salão', 'https://drive.google.com/drive/folders/abc'],
   },
   reuniao: {
     nome: 'aprova_reuniao_v1',
-    texto: 'Oi, {{1}}! 📅\n\nTemos reunião {{2}} às {{3}} sobre {{4}}.\n\n*Etiqueta de reunião Aguiar&Co:*\n✔️ Câmera sempre aberta\n✔️ Esteja apresentável: nada de moletom ou roupa de ficar em casa\n✔️ Entre 2 minutos antes, em lugar silencioso e com boa luz\n✔️ Microfone no mudo quando não estiver falando\n✔️ Tenha em mãos o que vai apresentar\n\nSomos uma empresa boutique: a primeira impressão é a que fica para o cliente.',
+    texto: 'Oi, {{1}}! 📅\n\nTemos reunião {{2}} às {{3}} sobre {{4}}.\n\n*Etiqueta de reunião Aguiar&Co:*\n✔️ Câmera sempre aberta\n✔️ Esteja apresentável: nada de moletom ou roupa de ficar em casa\n✔️ Entre 2 minutos antes, em lugar silencioso e com boa luz\n✔️ Microfone no mudo quando não estiver falando\n✔️ Tenha em mãos o que vai apresentar\n\nSomos uma empresa boutique.\n\nA primeira impressão é a que fica para o cliente.',
     exemplo: ['Duda', 'amanhã (29/12)', '10h', 'o planejamento de janeiro da Teresa Mello'],
   },
   pos_reuniao: {
     nome: 'aprova_demandas_pos_reuniao_v1',
-    texto: 'Oi, {{1}}! 📝\n\nDepois da reunião com {{2}}, surgiram estas demandas: {{3}}.\n\nConfira se faltou alguma. Se faltou, responda esta mensagem com o que precisa entrar.',
+    texto: 'Oi, {{1}}! 📝\n\nDepois da reunião com {{2}}, surgiram estas demandas: {{3}}.\n\nConfira se faltou alguma.\n\nSe faltou, responda esta mensagem com o que precisa entrar.',
     exemplo: ['Kimberly', 'Teresa Mello', 'Reels sobre TPM (Duda) · Arte do evento (Carol) · Relatório de janeiro (João)'],
   },
   captacao: {
     nome: 'aprova_captacao_conteudo_v1',
-    texto: 'Oi, {{1}}! 🎥\n\nLembrete da captação de conteúdo do cliente *{{2}}*: {{3}}, às {{4}}, em {{5}}.\n\nAntes de sair, confira: bateria carregada, memória livre, roteiro em mãos e estabilizador. Chegue 10 minutos antes.',
+    texto: 'Oi, {{1}}! 🎥\n\nLembrete da captação de conteúdo do cliente *{{2}}*: {{3}}, às {{4}}, em {{5}}.\n\n*Antes de sair, confira:*\n✔️ Bateria carregada\n✔️ Memória livre\n✔️ Roteiro em mãos\n✔️ Estabilizador\n\nChegue 10 minutos antes.',
     exemplo: ['Renata', 'Espaço Hi Beleza', 'quarta (30/12)', '14h', 'Rua da Mooca, 1000'],
   },
   influencers: {
     nome: 'aprova_influencers_parcerias_v1',
-    texto: 'Oi, {{1}}! 🤝\n\nLembrete do mês: precisamos de influencers e parcerias locais para *{{2}}*.\n\nAté {{3}}, traga {{4}}.\n\nRegistre tudo no Aprova para a Kim acompanhar.',
+    texto: 'Oi, {{1}}! 🤝\n\n*Lembrete do mês*\n\nPrecisamos de influencers e parcerias locais para *{{2}}*.\n\nAté {{3}}, traga {{4}}.\n\nRegistre tudo no Aprova para a Kim acompanhar.',
     exemplo: ['João', 'Espaço Hi Beleza', '10/01', 'ao menos 3 influencers e 2 ações com parceiros locais'],
   },
   aviso_geral: {
