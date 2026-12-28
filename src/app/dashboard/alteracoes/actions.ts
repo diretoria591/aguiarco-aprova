@@ -423,6 +423,35 @@ export async function declinarMaterial(input: { postId: string; note?: string })
   return { ok: true };
 }
 
+/**
+ * Na revisão: o cliente não vai usar este material. Ou reprovou pelo WhatsApp, ou postou outro
+ * conteúdo do jeito dele. A alteração é encerrada, o post fica como reprovado e sai das filas.
+ */
+export async function encerrarSemUsar(input: { alteracaoId: string; motivo: 'reprovou' | 'postou_outro' }): Promise<Result> {
+  const u = await me();
+  if (!u?.reviewer) return { ok: false, error: 'Só a Kim e o João revisam.' };
+  const supabase = await createClient();
+  const alt = await loadAlt(supabase, input.alteracaoId);
+  if (!alt || !['fazendo', 'revisao'].includes(alt.status)) return { ok: false, error: 'Essa alteração não está mais aberta.' };
+  const motivo = input.motivo === 'postou_outro' ? 'cliente postou outro conteúdo do jeito dele' : 'cliente reprovou pelo WhatsApp';
+  const paths = (alt.alteracao_media ?? []).map((m) => m.storage_path).filter((p): p is string => !!p);
+  if (paths.length) await supabase.storage.from(MEDIA_BUCKET).remove(paths);
+  await supabase.from('alteracao_media').delete().eq('alteracao_id', alt.id);
+  const { error } = await supabase.from('posts').update({
+    status: 'rejected', decided_at: new Date().toISOString(), decided_by: `${u.name} (${motivo})`,
+    schedule_note: `Não vai ser usado: ${motivo}. Marcado por ${u.name}.`,
+  }).eq('id', alt.post_id);
+  if (error) return { ok: false, error: error.message };
+  await supabase.from('alteracoes').update({ status: 'cancelada', sent_at: new Date().toISOString(), sent_by: `${u.name} (${motivo})` }).eq('id', alt.id);
+  await supabase.from('activity_logs').insert({
+    client_id: alt.client_id, post_id: alt.post_id, type: 'material_declinado', actor: u.name,
+    action_text: `${u.name} encerrou a alteração de ${alt.posts.title}: ${motivo}`,
+  });
+  refresh();
+  revalidatePath(`/dashboard/clientes/${alt.client_id}`);
+  return { ok: true };
+}
+
 /** Material que estava com a equipe (pedido interno) vai para o cliente do jeito que está. */
 export async function sendInternalToClient(postId: string): Promise<Result> {
   const u = await me();

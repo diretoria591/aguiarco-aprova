@@ -324,13 +324,11 @@ export async function sendBackPedido(id: string, note: string): Promise<Result> 
 }
 
 /**
- * Clientes em que o roteiro de vídeo é conferido pela Kim e depois volta para quem escreveu
- * mandar para a cliente aprovar, numa demanda nova no dia útil seguinte.
+ * Roteiro de vídeo conferido (Kim ou João concluem) volta para quem escreveu mandar para a cliente aprovar,
+ * numa demanda nova no dia útil seguinte. Vale para todos os clientes. Se já foi enviado por mensagem, não cria.
  */
-const CONFERE_E_ENVIA: string[] = ['9c1440ad-9b3b-45fc-b2f3-7a6eb92b4088' /* Suzane Bressan */];
-
 async function demandaEnviarCliente(supabase: Supa, cur: PedidoRoteiro, u: Me) {
-  if (!cur.client_id || !cur.profile_id || !CONFERE_E_ENVIA.includes(cur.client_id) || tipoOf(cur.tipo) !== 'roteiro') return;
+  if (!cur.client_id || !cur.profile_id || tipoOf(cur.tipo) !== 'roteiro') return;
   const { data: pf } = await supabase.from('profiles').select('name, delivery_days').eq('id', cur.profile_id).maybeSingle();
   const pessoa = pf as { name: string; delivery_days: number[] | null } | null;
   const hoje = todayYMD();

@@ -120,7 +120,7 @@ export function RevisarCard({ p }: { p: PedidoRoteiro }) {
     const r = await concluirPedido({ id: p.id, itens });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
-    toast(comArte && arte ? `Conferido. A arte segue com ${arte.designer}.` : 'Conferido ✓ (conta no ranking)');
+    toast(comArte && arte ? `Conferido. A arte segue com ${arte.designer}.` : tipoOf(p.tipo) === 'roteiro' && p.client_id && p.assignee_name ? `Conferido ✓. ${p.assignee_name} recebeu a demanda de enviar para a cliente aprovar.` : 'Conferido ✓ (conta no ranking)');
     router.refresh();
   }
   async function cancelarAuto() {
