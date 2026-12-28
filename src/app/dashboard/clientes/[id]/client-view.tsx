@@ -20,7 +20,7 @@ import { UploadForm } from '@/components/admin/upload-form';
 import { LiveRefresh } from '@/components/admin/live-refresh';
 import { OnboardingCard } from '@/components/admin/onboarding-card';
 import { useMe } from '@/components/admin/me';
-import { abrirAlteracaoEu } from '@/app/dashboard/alteracoes/actions';
+import { abrirAlteracaoEu, tirarDoCliente } from '@/app/dashboard/alteracoes/actions';
 import { isWhatsappNote, noteBody } from '@/lib/whatsapp-note';
 import { moverConteudos } from './actions';
 
@@ -535,6 +535,22 @@ function PostDetail({ m, limit, avisoLegal = false, link, onClose, onNewVersion 
     onClose();
     router.refresh();
   }
+  // Kim/João: tirar da aprovação do cliente e pedir alteração para a equipe (volta como nova versão)
+  const podeTirar = me.role === 'admin' && (m.status === 'pending' || (m.status === 'approved' && !m.scheduled_at));
+  const [tirarOpen, setTirarOpen] = useState(false);
+  const [tirarTxt, setTirarTxt] = useState('');
+  const [tirarBusy, setTirarBusy] = useState(false);
+  async function tirar() {
+    if (!tirarTxt.trim()) return toast('Escreva o que a equipe precisa alterar.', 'err');
+    setTirarBusy(true);
+    const r = await tirarDoCliente({ postId: m.id, pedido: tirarTxt });
+    setTirarBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast('Saiu da tela do cliente. Encaminhe para quem vai alterar em Alterações.');
+    setTirarOpen(false);
+    onClose();
+    router.push('/dashboard/alteracoes');
+  }
   async function markAdjusted() {
     setAdjBusy(true);
     const { error } = await createClient().rpc('team_approve_with_note', { p_post_id: m.id, p_extra: adjNote.trim() || null });
@@ -661,6 +677,11 @@ function PostDetail({ m, limit, avisoLegal = false, link, onClose, onNewVersion 
                   <Icon name="chat" />Cliente aprovou no WhatsApp
                 </button>
               )}
+              {podeTirar && (
+                <button className="btn line" onClick={() => { setTirarTxt(''); setTirarOpen(true); }} title="O cliente deixa de ver; a equipe altera e volta para ele como nova versão">
+                  <Icon name="edit" />Tirar do cliente e pedir alteração à equipe
+                </button>
+              )}
               {/* link avulso: o cliente abre só este conteúdo (e vê embaixo quantos outros faltam aprovar) */}
               {m.status !== 'interno' && (
                 <button className="btn line" onClick={async () => toast(await copyText(`${link}?post=${m.id}`) ? 'Link deste conteúdo copiado. Mande para o cliente.' : 'Não foi possível copiar.')}
@@ -704,6 +725,28 @@ function PostDetail({ m, limit, avisoLegal = false, link, onClose, onNewVersion 
             <textarea id="note-edit" className="textarea" rows={6} value={noteText} onChange={(e) => setNoteText(e.target.value)} autoFocus
               placeholder="Ex.: usar a versão instrumental e marcar a maquiadora Amanda." />
             {!curWa && <span className="hint">Deixe vazio para tirar a observação.</span>}
+          </div>
+        </Modal>
+      )}
+      {tirarOpen && (
+        <Modal
+          title={<>Tirar do cliente e pedir <b>alteração à equipe</b></>}
+          onClose={() => setTirarOpen(false)}
+          foot={
+            <>
+              <button className="btn line" onClick={() => setTirarOpen(false)}>Cancelar</button>
+              <button className="btn" onClick={tirar} disabled={tirarBusy || !tirarTxt.trim()}><Icon name="edit" />{tirarBusy ? 'Tirando…' : 'Tirar do cliente'}</button>
+            </>
+          }
+        >
+          <p className="muted" style={{ margin: '0 0 14px' }}>
+            O cliente deixa de ver “{m.title}” agora. O pedido vai para <b>Alterações</b>, onde você escolhe quem faz e o prazo.
+            Depois da sua revisão, ele volta para o cliente como <b>nova versão</b>.
+          </p>
+          <div className="field">
+            <label htmlFor="tirar-txt">O que a equipe precisa alterar</label>
+            <textarea id="tirar-txt" className="textarea" rows={5} value={tirarTxt} onChange={(e) => setTirarTxt(e.target.value)} autoFocus
+              placeholder="Ex.: trocar a foto da capa e tirar a frase final da legenda." />
           </div>
         </Modal>
       )}

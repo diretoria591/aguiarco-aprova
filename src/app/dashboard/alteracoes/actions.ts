@@ -253,12 +253,12 @@ export async function approveAlteracao(input: { alteracaoId: string; message: st
   await supabase.from('alteracao_media').delete().eq('alteracao_id', alt.id);
 
   if (input.semEnviar) {
-    const interno = alt.origem === 'equipe' || post.status === 'interno';
+    const interno = (alt.origem === 'equipe' || post.status === 'interno') && !(post as { retirado_do_cliente_em?: string | null }).retirado_do_cliente_em;
     const v = interno ? post.version : post.version + 1;
     const nota = input.message.trim().slice(0, 1500);
     const { data: done, error: e5 } = await supabase.from('posts').update({
       version: v, caption: plan.caption, status: 'approved', decided_at: new Date().toISOString(),
-      decided_by: `${u.name} (resolvido com o cliente fora do Aprova)`,
+      decided_by: `${u.name} (resolvido com o cliente fora do Aprova)`, retirado_do_cliente_em: null,
       schedule_note: [`Alteração feita e combinada com o cliente fora do Aprova (WhatsApp). Marcado como feito por ${u.name} (v${v}).`, nota ? `Recado de ${u.name}: ${nota}` : ''].filter(Boolean).join('\n\n'),
     }).eq('id', post.id).select('approved_at').maybeSingle();
     if (e5) return { ok: false, error: e5.message };
@@ -277,8 +277,10 @@ export async function approveAlteracao(input: { alteracaoId: string; message: st
     return { ok: true, warning };
   }
 
-  // pedido da equipe antes de enviar: o cliente recebe a primeira versão (sem "nova versão")
-  if (alt.origem === 'equipe' || post.status === 'interno') {
+  // pedido da equipe antes de enviar: o cliente recebe a primeira versão (sem "nova versão").
+  // Se o post foi tirado do cliente (retirado_do_cliente_em), ele já viu: volta como nova versão.
+  const retirado = !!(post as { retirado_do_cliente_em?: string | null }).retirado_do_cliente_em;
+  if ((alt.origem === 'equipe' || post.status === 'interno') && !retirado) {
     const { error: e4 } = await supabase.from('posts').update({
       caption: plan.caption, status: 'pending', sent_at: new Date().toISOString(),
       first_viewed_at: null, decided_at: null, decided_by: null,
@@ -300,7 +302,7 @@ export async function approveAlteracao(input: { alteracaoId: string; message: st
   const v = post.version + 1;
   const { error: e3 } = await supabase.from('posts').update({
     version: v, caption: plan.caption, status: 'pending', sent_at: new Date().toISOString(),
-    first_viewed_at: null, decided_at: null, decided_by: null,
+    first_viewed_at: null, decided_at: null, decided_by: null, retirado_do_cliente_em: null,
   }).eq('id', post.id);
   if (e3) return { ok: false, error: e3.message };
   const parts = [...new Set(etapasOf(alt).map((e) => summaryPart(e.summary)).filter(Boolean))];
@@ -317,6 +319,30 @@ export async function approveAlteracao(input: { alteracaoId: string; message: st
   });
   refresh();
   revalidatePath(`/dashboard/clientes/${alt.client_id}`);
+  return { ok: true };
+}
+
+/** Kim/João: o post já está com o cliente, mas precisa de alteração da equipe antes. Sai da tela do cliente e vira pedido interno. */
+export async function tirarDoCliente(input: { postId: string; pedido: string }): Promise<Result> {
+  const u = await me();
+  if (!u?.reviewer) return { ok: false, error: 'Só a Kim e o João tiram um conteúdo do cliente.' };
+  const pedido = String(input.pedido ?? '').trim().slice(0, 3000);
+  if (!pedido) return { ok: false, error: 'Escreva o que a equipe precisa alterar.' };
+  const supabase = await createClient();
+  const { count } = await supabase.from('alteracoes').select('id', { count: 'exact', head: true })
+    .eq('post_id', input.postId).in('status', ['fazendo', 'revisao']);
+  if (count) return { ok: false, error: 'Esse conteúdo já tem uma alteração em andamento com a equipe.' };
+  const { data: post, error } = await supabase.from('posts')
+    .update({ status: 'interno', internal_request: pedido, internal_request_by: u.name, retirado_do_cliente_em: new Date().toISOString(), decided_at: null, decided_by: null })
+    .eq('id', input.postId).in('status', ['pending', 'approved']).is('scheduled_at', null).select('client_id, title').maybeSingle();
+  if (error) return { ok: false, error: error.message };
+  if (!post) return { ok: false, error: 'Esse conteúdo não está mais aguardando o cliente (ou já foi agendado).' };
+  await supabase.from('activity_logs').insert({
+    client_id: post.client_id, post_id: input.postId, type: 'retirado_do_cliente', actor: u.name,
+    action_text: `${u.name} tirou ${post.title} da aprovação do cliente e pediu alteração para a equipe: ${pedido.slice(0, 200)}`,
+  });
+  refresh();
+  revalidatePath(`/dashboard/clientes/${post.client_id}`);
   return { ok: true };
 }
 
