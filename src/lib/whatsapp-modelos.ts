@@ -118,6 +118,83 @@ export const MODELOS = {
     exemplo: ['Carol', 'Espaço Hi Beleza, Ellen Amadi e Oper Lead', 'https://aguiarco-aprova.vercel.app/dashboard/demandas'],
     botoes: ['Já repostei'],
   },
+  // ---- níveis de mensagem (28/12): urgente só com post em risco; o resto em modelos próprios ----
+  orientacao_equipe: {
+    nome: 'aprova_orientacao_equipe_v1',
+    texto: 'Oi, {{1}}! 💬\n\nUm combinado novo da Aguiar&Co sobre *{{2}}*:\n\n{{3}}\n\nVale a partir de {{4}}.\n\nQualquer dúvida, fale com a Kim.',
+    exemplo: ['Renata', 'o grupo da Suzane Bressan', 'responda tudo o que a cliente mandar no grupo e, quando não for da sua parte, marque a pessoa responsável', 'hoje'],
+  },
+  demanda_nova: {
+    nome: 'aprova_demanda_nova_v1',
+    texto: 'Oi, {{1}}!\n\nChegou uma demanda nova para você: {{2}}, do cliente {{3}}.\n\nPrazo: {{4}}.\n\nDetalhes no Aprova: {{5}}\n\nAviso automático do Aprova.',
+    exemplo: ['Carol', 'Carrossel de janeiro', 'Ellen Amadi', 'quinta (31/12)', 'https://aguiarco-aprova.vercel.app/dashboard/demandas'],
+  },
+  vence_hoje: {
+    nome: 'aprova_vence_hoje_v1',
+    texto: 'Oi, {{1}}! ⏳\n\nLembrete: *{{2}}*, do cliente {{3}}, vence hoje.\n\nAbra no Aprova: {{4}}\n\nSe tiver algum impedimento, avise a Kim ainda pela manhã.',
+    exemplo: ['Brenda', 'Arte do calendário de janeiro', 'Neu Professional', 'https://aguiarco-aprova.vercel.app/dashboard/demandas'],
+  },
+  atrasada: {
+    nome: 'aprova_atrasada_v1',
+    texto: 'Oi, {{1}}.\n\nA demanda *{{2}}*, do cliente {{3}}, venceu em {{4}} e ainda não foi entregue.\n\nAbra no Aprova: {{5}}\n\nResponda esta mensagem dizendo até que horas você entrega.',
+    exemplo: ['Brenda', 'Site da Suzane', 'Suzane Bressan', '23/12', 'https://aguiarco-aprova.vercel.app/dashboard/demandas'],
+  },
+  resumo_dia: {
+    nome: 'aprova_resumo_do_dia_v1',
+    texto: 'Bom dia, {{1}}! ☀️\n\nHoje você tem *{{2}}*.\n\nPrioridade do dia: {{3}}.\n\nLista completa no Aprova: {{4}}\n\nBom trabalho!',
+    exemplo: ['Carol', '5 demandas, 1 delas atrasada', 'Carrossel 19/01 da Mega Hair', 'https://aguiarco-aprova.vercel.app/dashboard/demandas'],
+  },
+  resumo_semana: {
+    nome: 'aprova_resumo_semana_v1',
+    texto: 'Oi, {{1}}! 📊\n\nSeu resumo da semana: {{2}}.\n\nEm aberto para a próxima semana: {{3}}.\n\nObrigada pelo trabalho! Equipe Aguiar&Co',
+    exemplo: ['Renata', '12 entregas, 11 no prazo', '3 demandas'],
+  },
+  reconhecimento: {
+    nome: 'aprova_reconhecimento_v1',
+    texto: 'Oi, {{1}}! 💚\n\nPassando para agradecer: {{2}}.\n\nIsso faz diferença para a Aguiar&Co. Obrigada!',
+    exemplo: ['Carol', 'o carrossel da Mega Hair ficou lindo e a cliente aprovou de primeira'],
+  },
+  grupo_cliente: {
+    nome: 'aprova_grupo_cliente_v1',
+    texto: 'Oi, {{1}}! 💬\n\nO cliente *{{2}}* mandou mensagem no grupo às {{3}} e ainda está sem resposta.\n\nResponda ou marque no grupo a pessoa responsável. Nenhuma mensagem de cliente fica sem resposta.',
+    exemplo: ['Renata', 'Suzane Bressan', '9h40'],
+  },
+  material_cliente: {
+    nome: 'aprova_material_cliente_v1',
+    texto: 'Oi, {{1}}! 📁\n\nO cliente {{2}} enviou material novo: {{3}}.\n\nJá está na pasta do Drive: {{4}}\n\nAviso automático do Aprova.',
+    exemplo: ['Brenda', 'Espaço Hi Beleza', '12 fotos do salão', 'https://drive.google.com/drive/folders/abc'],
+  },
+  reuniao: {
+    nome: 'aprova_reuniao_v1',
+    texto: 'Oi, {{1}}! 📅\n\nTemos reunião {{2}} às {{3}} sobre {{4}}.\n\n*Etiqueta de reunião Aguiar&Co:*\n✔️ Câmera sempre aberta\n✔️ Esteja apresentável: nada de moletom ou roupa de ficar em casa\n✔️ Entre 2 minutos antes, em lugar silencioso e com boa luz\n✔️ Microfone no mudo quando não estiver falando\n✔️ Tenha em mãos o que vai apresentar\n\nSomos uma empresa boutique: a primeira impressão é a que fica para o cliente.',
+    exemplo: ['Duda', 'amanhã (29/12)', '10h', 'o planejamento de janeiro da Teresa Mello'],
+  },
+  pos_reuniao: {
+    nome: 'aprova_demandas_pos_reuniao_v1',
+    texto: 'Oi, {{1}}! 📝\n\nDepois da reunião com {{2}}, surgiram estas demandas: {{3}}.\n\nConfira se faltou alguma. Se faltou, responda esta mensagem com o que precisa entrar.',
+    exemplo: ['Kimberly', 'Teresa Mello', 'Reels sobre TPM (Duda) · Arte do evento (Carol) · Relatório de janeiro (João)'],
+  },
+  captacao: {
+    nome: 'aprova_captacao_conteudo_v1',
+    texto: 'Oi, {{1}}! 🎥\n\nLembrete da captação de conteúdo do cliente *{{2}}*: {{3}}, às {{4}}, em {{5}}.\n\nAntes de sair, confira: bateria carregada, memória livre, roteiro em mãos e estabilizador. Chegue 10 minutos antes.',
+    exemplo: ['Renata', 'Espaço Hi Beleza', 'quarta (30/12)', '14h', 'Rua da Mooca, 1000'],
+  },
+  influencers: {
+    nome: 'aprova_influencers_parcerias_v1',
+    texto: 'Oi, {{1}}! 🤝\n\nLembrete do mês: precisamos de influencers e parcerias locais para *{{2}}*.\n\nAté {{3}}, traga {{4}}.\n\nRegistre tudo no Aprova para a Kim acompanhar.',
+    exemplo: ['João', 'Espaço Hi Beleza', '10/01', 'ao menos 3 influencers e 2 ações com parceiros locais'],
+  },
+  aviso_geral: {
+    nome: 'aprova_aviso_geral_v1',
+    texto: 'Oi, {{1}}! 📣\n\nRecado da Aguiar&Co: {{2}}.\n\nQualquer dúvida, fale com a Kim.',
+    exemplo: ['Carol', 'estaremos de recesso de 01 a 07/01 e voltamos na sexta, 08/01'],
+  },
+  confirmar_leitura: {
+    nome: 'aprova_confirmar_leitura_v1',
+    texto: 'Oi, {{1}}!\n\nPreciso que você confirme que viu isto: {{2}}.\n\nToque em *Ok, vi* para confirmar.',
+    exemplo: ['Brenda', 'a partir de hoje, toda entrega de arte precisa ter o link da pasta das artes, e não o Doc do calendário'],
+    botoes: ['Ok, vi'],
+  },
 } satisfies Record<string, Modelo>;
 
 export type ModeloKey = keyof typeof MODELOS;
