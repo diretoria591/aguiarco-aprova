@@ -12,7 +12,7 @@ import { fmtDate } from '@/lib/format';
 import { isLooseLink, splitMedia } from '@/lib/media';
 import { currentEtapa, dayLabel, etapasOf, type Alteracao, type Doer } from '@/lib/alteracoes';
 import type { Client, Post, PostFormat, PostMedia } from '@/lib/types';
-import { approveAlteracao, cancelAlteracao, declinarMaterial, editarRevisao, sendBack, sendInternalToClient, validarReeditado } from './actions';
+import { approveAlteracao, cancelAlteracao, declinarMaterial, encerrarSemUsar, editarRevisao, sendBack, sendInternalToClient, validarReeditado } from './actions';
 import { ForwardPicker } from '@/components/admin/forward-picker';
 import { baseMaterial } from '@/app/dashboard/demandas/demandas-view';
 import { Linkify } from '@/components/linkify';
@@ -350,6 +350,18 @@ function RevisarCard({ a, today }: { a: AltRow; today: string }) {
     if (r.warning) toast(r.warning, 'err');
     router.refresh();
   }
+  async function semUsar(motivo: 'reprovou' | 'postou_outro') {
+    const ok = await confirm(motivo === 'reprovou'
+      ? { title: 'O cliente reprovou pelo WhatsApp?', text: 'A alteração é encerrada e o conteúdo fica como reprovado. Ele não vai para o cliente nem para o agendamento.', okLabel: 'Marcar como reprovado', danger: true }
+      : { title: 'O cliente postou outro do jeito dele?', text: 'A alteração é encerrada e este conteúdo fica como reprovado (não vai ser usado). Ele não vai para o cliente nem para o agendamento.', okLabel: 'Encerrar este conteúdo', danger: true });
+    if (!ok) return;
+    setBusy(true);
+    const r = await encerrarSemUsar({ alteracaoId: a.id, motivo });
+    setBusy(false);
+    if (!r.ok) return toast(r.error, 'err');
+    toast('Encerrado. O conteúdo ficou como reprovado.');
+    router.refresh();
+  }
   async function sendBackTo() {
     if (!back) return;
     setBusy(true);
@@ -416,6 +428,8 @@ function RevisarCard({ a, today }: { a: AltRow; today: string }) {
         <div className="row">
           <button type="button" className="btn ok2" disabled={busy} onClick={approve}><Icon name="check" />Tudo certo, enviar ao cliente</button>
           <button type="button" className="btn line" disabled={busy} onClick={feitoSemEnviar} title="Já resolvido com o cliente pelo WhatsApp"><Icon name="check" />Tudo certo, não enviar (já feito)</button>
+          <button type="button" className="btn line" disabled={busy} onClick={() => semUsar('reprovou')}>Cliente reprovou (WhatsApp)</button>
+          <button type="button" className="btn line" disabled={busy} onClick={() => semUsar('postou_outro')}>Cliente postou outro do jeito dele</button>
           {etapas.map((e) => (
             <button key={e.id} type="button" className={`btn line${back === e.id ? ' on' : ''}`} disabled={busy} onClick={() => setBack(back === e.id ? null : e.id)}>
               Voltar para {e.name}
