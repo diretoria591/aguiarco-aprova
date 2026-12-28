@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { addDays } from './alteracoes';
+import { addDays, worksOn } from './alteracoes';
 import { firstName, nowHM, todayYMD } from './format';
 import { diaSemana } from './rotinas';
 import { quemAgenda, toAgendadores } from './agenda-divisao';
@@ -77,6 +77,7 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   await run('fixos', () => lembretesFixos(admin, eq));
   await run('prioridade', () => prioridadeCliente(admin, hoje, eq));
   await run('revelacao', () => avisoRevelacao(admin, hoje, eq));
+  await run('espera', () => cobrarEsperas(admin, hoje, eq));
   return out;
 }
 
@@ -522,6 +523,77 @@ async function prioridadeCliente(admin: SupabaseClient, hoje: string, eq: Eq) {
             atrasada ? `${dm(delas[0].due!)} (atrasada)` : 'hoje', `${site()}/dashboard/demandas`] }),
       chave, tipo: 'prioridade_cliente', para: p.whatsapp, profileId: p.id,
       payloads: [`lembrete:fazendo:${chave}`, `lembrete:feito:${chave}`],
+    }));
+  }
+  return out;
+}
+
+/* ---------- "Aguardando retorno": no máximo 2 dias úteis (regra da Kim, 28/12) ----------
+ * 1º e 2º dia útil depois de marcar: WhatsApp para a pessoa, uma vez por dia, "cobre fulano".
+ * 3º dia útil: a espera acaba sozinha e a demanda volta como normal, com prazo hoje; se não entregar, amanhã já é atrasada.
+ * A reabertura roda em vencerEsperas (chamada pela rotina, mesmo com o WhatsApp desligado). */
+const ESPERA_TABELAS = [
+  { t: 'tarefas', titulo: 'titulo', aberta: (q: any) => q.eq('status', 'fazendo') },
+  { t: 'design_pedidos', titulo: 'nome', aberta: (q: any) => q.in('status', ['aguardando', 'fazendo']) },
+  { t: 'roteiro_pedidos', titulo: 'nome', aberta: (q: any) => q.eq('status', 'fazendo') },
+  { t: 'alteracao_etapas', titulo: 'name', aberta: (q: any) => q.eq('status', 'fazendo') },
+] as const;
+type EsperaRow = { id: string; profile_id: string | null; aguardando_de: string; aguardando_desde: string | null; titulo: string; tabela: string };
+
+/** Dias úteis da pessoa entre o dia em que marcou (exclusive) e hoje (inclusive). */
+function diasUteisEsperando(desde: string | null, hoje: string, dias: number[]) {
+  if (!desde) return 99;
+  let n = 0;
+  for (let d = addDays(desde, 1); d <= hoje && n < 99; d = addDays(d, 1)) if (worksOn(dias, d)) n++;
+  return n;
+}
+
+async function esperasAbertas(admin: SupabaseClient): Promise<EsperaRow[]> {
+  const out: EsperaRow[] = [];
+  for (const x of ESPERA_TABELAS) {
+    const sel = x.t === 'alteracao_etapas' ? 'id, profile_id, aguardando_de, aguardando_desde, alteracoes(posts(title), clients(name))' : `id, profile_id, aguardando_de, aguardando_desde, ${x.titulo}, clients(name)`;
+    const { data } = await x.aberta(admin.from(x.t).select(sel).not('aguardando_de', 'is', null));
+    for (const r of (data ?? []) as Record<string, any>[]) {
+      const a = one(r.alteracoes) as { posts: unknown; clients: unknown } | null;
+      const cli = (one((a ? a.clients : r.clients) as { name: string } | null) as { name: string } | null)?.name;
+      const tit = x.t === 'alteracao_etapas' ? `Alteração · ${(one(a?.posts as { title: string } | null) as { title: string } | null)?.title ?? ''}` : String(r[x.titulo] ?? '');
+      out.push({ id: r.id, profile_id: r.profile_id, aguardando_de: String(r.aguardando_de).trim(), aguardando_desde: r.aguardando_desde, titulo: `${tit.trim()}${cli ? ` (${cli})` : ''}`, tabela: x.t });
+    }
+  }
+  return out;
+}
+
+/** 3º dia útil de espera: tira o "aguardando" e a demanda volta com prazo hoje. */
+export async function vencerEsperas(admin: SupabaseClient) {
+  const hoje = todayYMD();
+  const { data: ps } = await admin.from('profiles').select('id, delivery_days');
+  const dias = new Map(((ps ?? []) as { id: string; delivery_days: number[] | null }[]).map((p) => [p.id, p.delivery_days?.length ? p.delivery_days : [1, 2, 3, 4, 5]]));
+  const out: string[] = [];
+  for (const r of await esperasAbertas(admin)) {
+    const dd = dias.get(r.profile_id ?? '') ?? [1, 2, 3, 4, 5];
+    if (!worksOn(dd, hoje) || diasUteisEsperando(r.aguardando_desde, hoje, dd) < 3) continue;
+    const { error } = await admin.from(r.tabela).update({ aguardando_de: null, aguardando_desde: null, aguardando_cobrado: null, due_date: hoje }).eq('id', r.id).not('aguardando_de', 'is', null);
+    if (error) { out.push(`espera ${r.id}: ${error.message}`); continue; }
+    await admin.from('activity_logs').insert({ type: 'espera_vencida', actor: 'Aprova', action_text: `${r.titulo}: passou 2 dias úteis aguardando ${r.aguardando_de}. A demanda voltou como normal, com prazo hoje.` });
+    out.push(`espera reaberta: ${r.titulo}`);
+  }
+  return out;
+}
+
+async function cobrarEsperas(admin: SupabaseClient, hoje: string, eq: Eq) {
+  const out: string[] = [];
+  for (const r of await esperasAbertas(admin)) {
+    const p = r.profile_id ? eq.porId.get(r.profile_id) : null;
+    if (!p?.whatsapp || !noExpediente(p)) continue;
+    const dd = p.delivery_days?.length ? p.delivery_days : [1, 2, 3, 4, 5];
+    const dia = localDe(p).ymd;
+    if (!worksOn(dd, dia)) continue;
+    const n = diasUteisEsperando(r.aguardando_desde, dia, dd);
+    if (n < 1 || n > 2) continue;
+    const quando = n === 2 ? 'amanhã ela volta a contar normal, com prazo no dia' : 'você ainda tem mais 1 dia útil de espera';
+    out.push(await enviarWhatsapp(admin, {
+      chave: `espera:${r.id}:${dia}`, tipo: 'espera_cobrar', modelo: 'lembrete_parceiro', para: p.whatsapp, profileId: p.id,
+      params: [nome(p), `a demanda "${r.titulo}" está aguardando ${r.aguardando_de} desde ${dm(r.aguardando_desde ?? dia)}. Cobre ${r.aguardando_de} hoje. Se o retorno não chegar, ${quando}`],
     }));
   }
   return out;

@@ -13,7 +13,7 @@ import { completarPosts } from '@/lib/completar-posts';
 import { fecharRanking } from '@/lib/ranking-server';
 import { gerarReprovados } from '@/lib/reprovados-server';
 import { enviarResumos, lembrarMensagens } from '@/lib/resumo-server';
-import { dispararWhatsapp, garantirRotinas } from '@/lib/whatsapp-disparos';
+import { dispararWhatsapp, garantirRotinas, vencerEsperas } from '@/lib/whatsapp-disparos';
 import { dispararAgenda, sincronizarAgenda } from '@/lib/agenda-clientes';
 import { penalizarRadar } from '@/lib/radar-penalidade';
 
@@ -55,12 +55,14 @@ export async function POST(req: NextRequest) {
   // WhatsApp do Aprova: só os avisos importantes, cada um no seu horário (ver whatsapp-disparos)
   // tarefas fixas dos projetos (ex.: as da Cintia no JAH): nascem mesmo sem ninguém abrir o projeto
   await garantirRotinas(admin).catch(() => undefined);
+  // "aguardando retorno": no 3º dia útil a demanda volta sozinha, com prazo no dia
+  const esperas = await vencerEsperas(admin).catch((e) => String(e));
   // agenda dos clientes (agenda compartilhada do Google): lê e manda confirmação / lembretes
   const agenda = await sincronizarAgenda(admin).catch((e) => String(e));
   const whatsapp = [...[await dispararWhatsapp(admin).catch((e) => String(e))].flat(), ...(await dispararAgenda(admin).catch((e) => [`agenda: erro ${String(e)}`]))];
   // lembretes para parceiros de fora da equipe (Patrick, Andrew…)
   whatsapp.push(JSON.stringify(await enviarLembretesParceiros(admin).catch((e) => String(e))));
-  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp, radar, radarDemanda, agenda });
+  if (!googleConfigured()) return NextResponse.json({ skipped: 'GOOGLE_CLIENT_ID/SECRET não configurados.', automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp, radar, radarDemanda, agenda, esperas });
   const [result, reunioes, boletos] = await Promise.all([syncAll(admin), syncReunioes(admin).catch((e) => String(e)), syncBoletos(admin).catch((e) => String(e))]);
-  return NextResponse.json({ result, reunioes, boletos, automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp, radar, radarDemanda, agenda });
+  return NextResponse.json({ result, reunioes, boletos, automaticas, rotinas, semanaCheia, completar, ranking, reprovados, resumos, mensagens, whatsapp, radar, radarDemanda, agenda, esperas });
 }
