@@ -148,7 +148,7 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
         {/* estratégia por trás do calendário (texto da equipe, por cliente) */}
         {data.client.estrategia && (
           <details className="card pestrategia">
-            <summary><Icon name="sparkle" /><b>Estratégia por trás do calendário de conteúdo</b><span className="ver">Ler</span></summary>
+            <summary><span className="ic"><Icon name="sparkle" /></span><b>Estratégia por trás do calendário de conteúdo</b><span className="ver">Ler</span></summary>
             <div className="txt">{data.client.estrategia}</div>
           </details>
         )}
