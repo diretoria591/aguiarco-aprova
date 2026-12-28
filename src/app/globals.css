@@ -1613,6 +1613,14 @@ p a:not([class]),li a:not([class]),.small a:not([class]),.hint a:not([class]){te
 .rk-zap{background:#FBEDEA;border:1px solid #F0CFC9;color:var(--ink);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5;margin:0 0 14px}
 
 /* recado da equipe em destaque no card do post (link do cliente) */
+.pestrategia{margin:0 0 14px;padding:0;overflow:hidden}
+.pestrategia summary{display:flex;align-items:center;gap:10px;padding:14px 16px;cursor:pointer;list-style:none;font-size:15px}
+.pestrategia summary::-webkit-details-marker{display:none}
+.pestrategia summary svg{flex:none;width:18px;height:18px;color:#B08A5B}
+.pestrategia summary b{flex:1;font-weight:600}
+.pestrategia summary .ver{font-size:13px;color:var(--ink-2);text-decoration:underline}
+.pestrategia[open] summary .ver{display:none}
+.pestrategia .txt{padding:0 16px 16px;white-space:pre-line;font-size:14px;line-height:1.6;color:var(--ink-2)}
 .precado{display:flex;gap:10px;align-items:flex-start;margin:0 16px 12px;padding:12px 14px;border-radius:12px;background:#FDE3E1;border:1px solid #E8A39C;color:#8E1B1B;font-size:14px;line-height:1.45}
 .precado b{font-weight:600}
 .precado svg{flex:none;width:18px;height:18px;margin-top:1px}
