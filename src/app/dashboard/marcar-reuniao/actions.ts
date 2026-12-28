@@ -38,7 +38,7 @@ export async function setDiaLivre(dia: string, livre: boolean): Promise<Result> 
 }
 
 /** Marca a reunião: confere que todos estão livres e sem outra reunião no dia; liga ao planejamento ou relatório. */
-export async function marcarReuniao(input: { clientId: string; assunto: 'planejamento' | 'relatorio' | 'outro'; ref: string | null; participantes: string[]; dia: string; hora: string }): Promise<Result> {
+export async function marcarReuniao(input: { clientId: string; assunto: 'planejamento' | 'relatorio' | 'outro'; ref: string | null; participantes: string[]; dia: string; hora: string; combinado?: string }): Promise<Result> {
   const v = await currentViewer();
   if (!v) return { ok: false, error: 'Faça login de novo.' };
   const me = v.real.id;
@@ -55,15 +55,27 @@ export async function marcarReuniao(input: { clientId: string; assunto: 'planeja
     ]);
     const mapa: Record<string, string[]> = {};
     for (const l of (livres ?? []) as { profile_id: string; dia: string }[]) (mapa[l.profile_id] ??= []).push(l.dia);
-    if (!diasComuns([input.dia], participantes, mapa, (marcadas ?? []) as ReuniaoMarcada[]).length)
-      return { ok: false, error: 'Neste dia alguém não está livre ou já tem reunião. Escolha outro dia da lista.' };
+    // fora dos dias livres: vale se quem marcou já combinou com todos e com o cliente (recado obrigatório)
+    const combinado = String(input.combinado ?? '').trim().slice(0, 1000);
+    if (!diasComuns([input.dia], participantes, mapa, (marcadas ?? []) as ReuniaoMarcada[]).length) {
+      if (combinado.length < 10) return { ok: false, error: 'Neste dia alguém não marcou que está livre. Escreva com quem você já confirmou (equipe e cliente).' };
+      const ocupado = ((marcadas ?? []) as ReuniaoMarcada[]).find((r) => r.hora === input.hora && r.participantes.some((p) => participantes.includes(p)));
+      if (ocupado) return { ok: false, error: 'Nesse dia e horário alguém já tem outra reunião. Escolha outro horário.' };
+    }
     const ref = input.ref && /^(plan|rel):[0-9a-f-]{36}$/i.test(input.ref) ? input.ref : null;
     const assunto = ref?.startsWith('plan:') ? 'planejamento' : ref?.startsWith('rel:') ? 'relatorio' : input.assunto;
     const { data, error } = await supabase.from('reunioes_marcadas').insert({
       client_id: input.clientId, dia: input.dia, hora: input.hora, duracao_min: DURACAO_MIN, participantes, assunto, ref,
       titulo: `${assuntoLabel(assunto)} · ${(cli as { name: string } | null)?.name ?? 'cliente'}`, criado_por: me, criado_por_nome: v.real.name,
+      combinado: combinado || null,
     }).select('id').single();
     if (error) throw error;
+    if (combinado) {
+      await supabase.from('activity_logs').insert({
+        client_id: input.clientId, type: 'reuniao_marcada', actor: v.real.name,
+        action_text: `${v.real.name} marcou reunião (${input.dia} às ${input.hora}) fora dos dias livres: ${combinado.slice(0, 300)}`,
+      });
+    }
     // planejamento / relatório: registra a reunião (fecha o aviso do radar e a demanda de marcar)
     if (ref?.startsWith('plan:')) {
       const { error: e2 } = await supabase.from('planejamentos').update({ apresentacao: 'reuniao', meeting_date: input.dia, whatsapp_date: null, updated_at: new Date().toISOString() }).eq('id', ref.slice(5)).eq('status', 'entregue');
