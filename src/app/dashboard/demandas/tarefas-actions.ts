@@ -223,3 +223,19 @@ export async function devolverTarefa(id: string, recado: string, due = ''): Prom
   revalidatePath('/dashboard', 'layout');
   return warning ? { ok: false, error: `Voltou para ajuste, mas ${warning}` } : { ok: true };
 }
+
+/** "Mostrar para o cliente": a tarefa aparece no "Em andamento" da área de aprovação (com o prazo + 3 dias úteis). */
+export async function mostrarClienteTarefa(id: string, mostrar: boolean): Promise<Result> {
+  const v = await currentViewer();
+  if (!v) return { ok: false, error: 'Faça login de novo.' };
+  const supabase = await createClient();
+  const { data: t } = await supabase.from('tarefas').select('profile_id, created_by, client_id').eq('id', id).maybeSingle();
+  if (!t) return { ok: false, error: 'Tarefa não encontrada.' };
+  if (!t.client_id) return { ok: false, error: 'Ligue a tarefa a um cliente primeiro.' };
+  const reviewer = v.real.owner || v.real.sections.includes('alteracoes');
+  if (t.profile_id !== v.real.id && t.created_by !== v.real.id && !reviewer) return { ok: false, error: 'Só quem faz ou quem pediu a tarefa muda isso.' };
+  const { error } = await supabase.from('tarefas').update({ mostrar_cliente: mostrar, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath('/dashboard', 'layout');
+  return { ok: true };
+}

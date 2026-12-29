@@ -12,7 +12,7 @@ import { Conversa } from '@/components/admin/conversa';
 import { DemandaCompacta } from '@/components/admin/demanda-compacta';
 import { dayLabel } from '@/lib/alteracoes';
 import type { CoresClientes } from '@/lib/cliente-cor';
-import { concluirTarefa, devolverTarefa, entregarLegendaCapa, ligarClienteTarefa, passarLegendaCapa, tarefaEnviadaCliente } from '@/app/dashboard/demandas/tarefas-actions';
+import { concluirTarefa, devolverTarefa, entregarLegendaCapa, ligarClienteTarefa, mostrarClienteTarefa, passarLegendaCapa, tarefaEnviadaCliente } from '@/app/dashboard/demandas/tarefas-actions';
 import { safePath, uploadFile } from '@/lib/upload';
 import { diasUteis } from '@/lib/rotinas';
 import { MAX_UPLOAD_MB } from '@/lib/constants';
@@ -34,6 +34,8 @@ export type Tarefa = {
   /** rotina que criou a tarefa (sazonais: botão "Sem vídeos novos") */
   rotinas?: { tipo: string } | null;
   client_id?: string | null;
+  /** aparece no "Em andamento" da área de aprovação do cliente */
+  mostrar_cliente?: boolean | null;
   /** 'direcionar_edicao': botões para pedir a edição; 'enviar_cliente': enviar o vídeo para o cliente aprovar */
   acao?: string | null;
   link?: string | null;
@@ -117,6 +119,7 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
         )}
         {!!t.resultado && <div className="alt-ask small" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><b>O que foi feito:</b> <Linkify text={t.resultado} /></div>}
         <span className="small muted">Pedido por {t.created_by_name || 'Kim/João'}{t.due_date ? ` · prazo ${dayLabel(t.due_date, true)}` : ''}</span>
+        {t.client_id && t.origem !== 'rotina' && t.status === 'fazendo' && <MostrarCliente t={t} />}
         {material && (
           <div className="alt-ask" style={{ display: 'grid', gap: 8 }}>
             <span className="small"><b>Mensagem para {t.clients?.name ?? 'o cliente'}</b> (dá para mudar antes):</span>
@@ -450,5 +453,27 @@ function LegendaCapa({ t }: { t: Tarefa }) {
       </div>
       <div><button className="btn sm" disabled={busy || subindo || !legenda.trim()} onClick={entregar}><Icon name="send" />{busy ? 'Entregando…' : `Entregar para ${t.created_by_name.split(' ')[0] || 'a Kim'}`}</button></div>
     </div>
+  );
+}
+
+/** "Mostrar para o cliente": a tarefa entra no "Em andamento" da área de aprovação, com o prazo + 3 dias úteis. */
+function MostrarCliente({ t }: { t: Tarefa }) {
+  const router = useRouter();
+  const { toast } = useUI();
+  const [on, setOn] = useState(!!t.mostrar_cliente);
+  const [busy, setBusy] = useState(false);
+  async function trocar(v: boolean) {
+    setBusy(true); setOn(v);
+    const r = await mostrarClienteTarefa(t.id, v);
+    setBusy(false);
+    if (!r.ok) { setOn(!v); return toast(r.error, 'err'); }
+    toast(v ? 'Aparece para o cliente em "Em andamento".' : 'Não aparece mais para o cliente.');
+    router.refresh();
+  }
+  return (
+    <label className="small" style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
+      <input type="checkbox" checked={on} disabled={busy} onChange={(e) => trocar(e.target.checked)} />
+      Mostrar para o cliente <span className="muted">(aparece em “Em andamento” no link dele, com o prazo + 3 dias úteis)</span>
+    </label>
   );
 }
