@@ -19,6 +19,7 @@ import { ClientForm, errMsg } from '@/components/admin/client-form';
 import { UploadForm } from '@/components/admin/upload-form';
 import { LiveRefresh } from '@/components/admin/live-refresh';
 import { OnboardingCard } from '@/components/admin/onboarding-card';
+import { ContratoCard } from '@/components/admin/contrato-card';
 import { useMe } from '@/components/admin/me';
 import { abrirAlteracaoEu, tirarDoCliente } from '@/app/dashboard/alteracoes/actions';
 import { isWhatsappNote, noteBody } from '@/lib/whatsapp-note';
@@ -167,6 +168,7 @@ export function ClientView({ client, posts, events, others = [], entregas = [] }
       </div>
 
       <OnboardingCard client={client} />
+      <ContratoCard client={client} />
 
       <div className="layout">
         <section>

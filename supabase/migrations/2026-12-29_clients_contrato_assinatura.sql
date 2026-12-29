@@ -1,0 +1,1 @@
+alter table public.clients add column if not exists contract_sign_url text, add column if not exists contract_sent_at timestamptz, add column if not exists contract_signed_at timestamptz; -- contrato para assinar (Autentique)
