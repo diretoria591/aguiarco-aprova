@@ -3,8 +3,11 @@ import { createClient as createPlainClient, type SupabaseClient } from '@supabas
 import { supabaseEnv } from './supabase/env';
 import type { Post, PostVersion } from './types';
 
-export type PortalClient = { name: string; contact_name: string; logo_url: string | null; revision_limit: number; collab_ig?: string | null; estrategia?: string | null; agenda?: string | null; avisoRecesso?: boolean };
+export type PortalClient = { name: string; contact_name: string; logo_url: string | null; revision_limit: number; collab_ig?: string | null; estrategia?: string | null; agenda?: string | null; avisoRecesso?: boolean; calendarios?: boolean };
 export type PortalData = { client: PortalClient; posts: Post[] };
+
+/** Pedido da Kim: os calendários (do mês no fim da página e o calendário de conteúdo no "Em andamento") só para estes clientes (Suzane). */
+export const CALENDARIOS_PORTAL = new Set(['9c1440ad-9b3b-45fc-b2f3-7a6eb92b4088']);
 
 export const TOKEN_RE = /^[A-Za-z0-9_-]{32,128}$/;
 
@@ -39,7 +42,7 @@ export async function fetchPortal(supabase: SupabaseClient): Promise<PortalData 
   const byPost = new Map<string, PostVersion[]>();
   for (const v of (vers ?? []) as PostVersion[]) byPost.set(v.post_id, [...(byPost.get(v.post_id) ?? []), v]);
   return {
-    client: { name: client.name, contact_name: client.contact_name, logo_url: client.logo_url, revision_limit: client.revision_limit ?? 2, collab_ig: client.collab_ig ?? null, estrategia: client.estrategia_portal ?? null, agenda: client.agenda_portal ?? null, avisoRecesso: !PLANTAO_RECESSO.has(client.id) },
+    client: { name: client.name, contact_name: client.contact_name, logo_url: client.logo_url, revision_limit: client.revision_limit ?? 2, collab_ig: client.collab_ig ?? null, estrategia: client.estrategia_portal ?? null, agenda: client.agenda_portal ?? null, avisoRecesso: !PLANTAO_RECESSO.has(client.id), calendarios: CALENDARIOS_PORTAL.has(client.id) },
     posts: ((posts ?? []) as Post[]).map((p) => ({
       ...p,
       post_media: [...p.post_media].sort((a, b) => a.order_index - b.order_index),

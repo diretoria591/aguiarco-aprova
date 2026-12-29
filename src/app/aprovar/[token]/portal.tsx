@@ -52,7 +52,7 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
   const [opened, setOpened] = useState<Set<Kind>>(() => new Set([firstKind(monthPosts(initial.posts))]));
   const [mesEscolhido, setMesEscolhido] = useState<string | null>(null);
   // "Em andamento": o que a equipe está preparando (prazo interno + 3 dias úteis)
-  const andamento = useAndamento(token, supabase, initial.client.name);
+  const andamento = useAndamento(token, supabase, initial.client.name, !!initial.client.calendarios);
   const [askingName, setAskingName] = useState<((v: string | null) => void) | null>(null);
   const myName = useRef('');
   const seen = useRef(new Set<string>());
@@ -263,7 +263,7 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
         )}
         <EmAndamento itens={andamento} />
         {/* calendário do mês com os dias de post (pedido da Kim): sempre no fim da página */}
-        <CalendarioPosts posts={data.posts} mesInicial={month} podeVer={(m) => base.some((x) => x.id === m.id)} onVer={verPost} />
+        {data.client.calendarios && <CalendarioPosts posts={data.posts} mesInicial={month} podeVer={(m) => base.some((x) => x.id === m.id)} onVer={verPost} />}
         <footer className="pfoot">
           <Wordmark />
           <div>Inovação através da criatividade.</div>
