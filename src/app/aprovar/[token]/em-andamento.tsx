@@ -10,14 +10,14 @@ const ddmm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 const dia = (ymd: string) => DIAS[new Date(`${ymd}T12:00:00Z`).getUTCDay()];
 
 /** Carrega o "Em andamento" do cliente (o que a equipe está preparando e quando ele recebe). */
-export function useAndamento(token: string, supabase: ReturnType<typeof portalSupabase>, cliente: string) {
+export function useAndamento(token: string, supabase: ReturnType<typeof portalSupabase>, cliente: string, calendarios = true) {
   const [itens, setItens] = useState<AndamentoItem[] | null>(null);
   useEffect(() => {
     supabase.rpc('portal_andamento', { p_token: token }).then(({ data, error }) => {
       if (error) return setItens([]);
-      setItens(montarAndamento((data ?? []) as AndamentoRow[], cliente, todayYMD()));
+      setItens(montarAndamento((data ?? []) as AndamentoRow[], cliente, todayYMD(), calendarios));
     }, () => setItens([]));
-  }, [supabase, token, cliente]);
+  }, [supabase, token, cliente, calendarios]);
   return itens;
 }
 

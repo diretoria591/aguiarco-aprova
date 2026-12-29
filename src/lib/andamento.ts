@@ -58,8 +58,10 @@ export function limparTitulo(titulo: string, cliente: string) {
   return { titulo: t.charAt(0).toUpperCase() + t.slice(1), marca };
 }
 
-export function montarAndamento(rows: AndamentoRow[], cliente: string, hoje: string): AndamentoItem[] {
-  return rows.map((r) => {
+export function montarAndamento(rows: AndamentoRow[], cliente: string, hoje: string, calendarios = true): AndamentoItem[] {
+  // calendário de conteúdo só para quem tem os calendários liberados (Suzane)
+  const ehCalendario = (r: AndamentoRow) => r.sub === 'calendario' || /^\s*(⚠️\s*)?(prioridade\s*·\s*)?calend[aá]rio de conte[uú]do/i.test(r.titulo);
+  return rows.filter((r) => calendarios || !ehCalendario(r)).map((r) => {
     if (r.tipo === 'ajustes') {
       return { emoji: '✏️', titulo: 'Ajustes que você pediu nas publicações', sub: `${r.n} pedido${r.n > 1 ? 's' : ''} de ajuste`, data: r.due };
     }
