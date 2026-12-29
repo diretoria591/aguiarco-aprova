@@ -14,12 +14,14 @@ import { EsperaBarra, EsperaSelo } from '@/components/admin/espera';
  * Demanda resumida (cor do cliente, tipo, título curto, prazo e "Abrir demanda").
  * Ao abrir, mostra a demanda inteira (briefing, links, botões) e dá para recolher de novo.
  */
-export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta = false, alvo, proximo, recesso = false, atraso = 0, children }: {
+export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta = false, alvo, proximo, recesso = false, atraso = 0, multa = false, children }: {
   cliente: string; tipo: string; titulo: string; status?: ReactNode; cores?: CoresClientes;
   /** passagem de bastão (calendário): quem vem depois desta demanda ('cliente' = é a última etapa). Mostra o aviso verde. */
   proximo?: string | null;
   /** dias de atraso desta demanda (com `proximo`: troca o aviso verde pelo vermelho "fulana está esperando por você") */
   atraso?: number;
+  /** 4+ dias úteis de atraso: faixa vermelha "ESTAMOS SUJEITOS A MULTA" (some quando entrega) */
+  multa?: boolean;
   /** precisa sair antes do recesso: o aviso fala de fechar o cliente e entrar em recesso */
   recesso?: boolean;
   /** já abre aberta (ex.: devolvida para ajuste) */
@@ -57,6 +59,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
             <button type="button" className="btn sm ghost" onClick={() => setOpen(false)}><Icon name="x" />Recolher</button>
           </span>
         </div>
+        {multa && <div className="multa-aviso"><b>🔴 ESTAMOS SUJEITOS A MULTA</b><span>Esta demanda está atrasada há 4 dias úteis ou mais. O cliente paga por este serviço: entregue hoje.</span></div>}
         {eu && <AvisoEuropa />}
         {aviso && <div className="roxo-aviso"><b>{aviso.titulo}</b><span>{aviso.texto}</span></div>}
         {proximo && (atraso > 0 ? <AvisoAtraso proximo={proximo} dias={atraso} /> : <AvisoBastao proximo={proximo} recesso={recesso} />)}
@@ -69,7 +72,7 @@ export function DemandaCompacta({ cliente, tipo, titulo, status, cores, aberta =
     <section className={`card dem-mini cli-cor${eu ? ' europa' : ''}`} style={cardCor(cliente, cores)}>
       <div className="dem-mini-info">
         <div className="dem-mini-top"><ClientePill nome={cliente} cores={cores} />{selo}{aviso && <span className="roxo-selo" title={aviso.texto}>💜 Veja o Instagram dela</span>}<span className="subi-tag">{tipo}</span></div>
-        <div className="dem-mini-t">{titulo}</div>
+        <div className="dem-mini-t">{multa && <span className="multa-selo">🔴 ESTAMOS SUJEITOS A MULTA</span>}{titulo}</div>
         {proximo && (atraso > 0
           ? <span className="atraso-selo">⏰ Atrasada: {proximo === 'cliente' ? 'o cliente está esperando por você' : `${proximo} está esperando por você`}</span>
           : <span className="ultima-selo">{seloBastao(proximo, recesso)}</span>)}

@@ -1849,6 +1849,10 @@ button.sum.dark.clicavel{color:#fff}
 .sum-lista .t{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sum-n{font-size:12px;font-weight:600;background:var(--line);border-radius:999px;padding:1px 8px;margin-left:2px}
 
+/* demanda com 4+ dias úteis de atraso (pedido da Kim) */
+.multa-selo{display:block;width:fit-content;margin:0 0 4px;padding:3px 9px;border-radius:6px;background:#C62828;color:#fff;font-size:12px;font-weight:800;letter-spacing:.02em}
+.multa-aviso{display:grid;gap:2px;padding:10px 14px;border-radius:10px;background:#FDECEA;border:1.5px solid #C62828;color:#8E1B1B;font-size:13.5px}
+.multa-aviso b{font-size:14.5px;font-weight:800;color:#C62828}
 /* histórico do pedido de texto */
 .rp-hist{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--surface)}
 .rp-hist summary{cursor:pointer;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}

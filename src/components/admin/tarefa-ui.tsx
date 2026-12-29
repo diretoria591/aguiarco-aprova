@@ -1,4 +1,5 @@
 'use client';
+import { sujeitoMulta } from '@/lib/recesso';
 
 import { avisoEnviarCliente } from '@/components/admin/enviar-cliente-aviso';
 import { useMe } from '@/components/admin/me';
@@ -105,7 +106,7 @@ export function TarefaItem({ t, today, cores, ctx }: { t: Tarefa; today: string;
   const fone = (t.clients?.whatsapp ?? '').replace(/\D/g, '');
   const fechar = () => { setAvisar(false); router.refresh(); };
   return (
-    <DemandaCompacta alvo={`tarefa:${t.id}`} cliente={t.clients?.name ?? 'Interno'} tipo={t.origem === 'reuniao' ? 'Tarefa · reunião' : t.origem === 'rotina' ? 'Rotina' : 'Tarefa'} titulo={t.titulo} cores={cores}
+    <DemandaCompacta alvo={`tarefa:${t.id}`} cliente={t.clients?.name ?? 'Interno'} tipo={t.origem === 'reuniao' ? 'Tarefa · reunião' : t.origem === 'rotina' ? 'Rotina' : 'Tarefa'} titulo={t.titulo} cores={cores} multa={t.status === 'fazendo' && sujeitoMulta(t.due_date, today)}
       status={<span className={`status ${late ? 'atraso' : 'ajustes'}`}>{t.due_date ? (late ? `Atrasada · era ${dayLabel(t.due_date)}` : t.due_date === today ? 'Hoje' : dayLabel(t.due_date)) : 'Sem prazo'}</span>}>
       <div className="card" style={{ padding: '14px 16px', display: 'grid', gap: 8 }}>
         <b>{t.titulo}</b>
