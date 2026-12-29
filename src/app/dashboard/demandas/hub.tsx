@@ -22,7 +22,7 @@ import type { CoresClientes } from '@/lib/cliente-cor';
 import { BuscaDemandas } from '@/components/admin/busca-demandas';
 import { DriveProvider, type DrivesClientes } from '@/components/admin/cliente-drive';
 import { DemandaCompacta } from '@/components/admin/demanda-compacta';
-import { antesDoRecesso, diasAtraso } from '@/lib/recesso';
+import { antesDoRecesso, diasAtraso, sujeitoMulta } from '@/lib/recesso';
 import { DesignStatusTag } from '@/components/admin/design-ui';
 import { defaultDesigner, designTitle, designerName } from '@/lib/design';
 import { colunaOf, dataApresentacao, planTitle } from '@/lib/planejamento';
@@ -135,7 +135,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
               <h2>{reviewer ? 'Artes' : 'Artes para fazer'}</h2>
               <div className="alt-list">{fazer.artes.map((d) => (
                 <DemandaCompacta key={d.id} alvo={`design:${d.id}`} cliente={d.clients?.name ?? 'Cliente'} tipo="Arte" titulo={designTitle(d).split(' · ').slice(1).join(' · ')} cores={cores}
-                  proximo={!reviewer && !!d.pedido_id && ['aguardando', 'fazendo'].includes(d.status) ? 'cliente' : null} recesso={antesDoRecesso(d.due_date, today)} atraso={diasAtraso(d.due_date, today)}
+                  proximo={!reviewer && !!d.pedido_id && ['aguardando', 'fazendo'].includes(d.status) ? 'cliente' : null} recesso={antesDoRecesso(d.due_date, today)} atraso={diasAtraso(d.due_date, today)} multa={['aguardando', 'fazendo'].includes(d.status) && sujeitoMulta(d.due_date, today)}
                   aberta={d.status === 'fazendo' && !!d.back_note} status={<DesignStatusTag d={d} today={today} />}>
                   <DesignCard d={d} today={today} meId={meId} reviewer={reviewer} />
                 </DemandaCompacta>
@@ -149,7 +149,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
                 const late = p.status === 'fazendo' && !!p.due_date && p.due_date < today;
                 const quando = dataApresentacao(p);
                 return (
-                  <DemandaCompacta key={p.id} alvo={`planejamento:${p.id}`} cliente={p.clients?.name ?? 'Cliente'} tipo="Planejamento" titulo={planTitle(p)} cores={cores}
+                  <DemandaCompacta key={p.id} alvo={`planejamento:${p.id}`} cliente={p.clients?.name ?? 'Cliente'} tipo="Planejamento" titulo={planTitle(p)} cores={cores} multa={p.status === 'fazendo' && sujeitoMulta(p.due_date, today)}
                     status={colunaOf(p) === 'fazer'
                       ? <span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(p.due_date)}` : `Prazo ${dayLabel(p.due_date)}`}</span>
                       : <span className="status alt-rev">{quando ? `Apresentar ${dayLabel(quando)}` : 'Marcar apresentação'}</span>}>

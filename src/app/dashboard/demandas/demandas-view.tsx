@@ -1,4 +1,5 @@
 'use client';
+import { sujeitoMulta } from '@/lib/recesso';
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -132,7 +133,7 @@ export function DemandasView({ rows, error, meId, name, cliente, today, days, ho
           const item = ({ a, etapa, state }: Item) => {
             const late = state === 'vez' && !!etapa.due_date && etapa.due_date < today;
             return (
-              <DemandaCompacta key={a.id} alvo={`alteracao:${a.id}`} cliente={a.clients.name} tipo="Alteração" titulo={a.nome?.trim() || a.posts.title} cores={cores} aberta={state === 'vez' && !!etapa.back_note}
+              <DemandaCompacta key={a.id} alvo={`alteracao:${a.id}`} cliente={a.clients.name} tipo="Alteração" titulo={a.nome?.trim() || a.posts.title} cores={cores} multa={state === 'vez' && sujeitoMulta(etapa.due_date, today)} aberta={state === 'vez' && !!etapa.back_note}
                 status={state === 'vez' ? <span className={`status ${late ? 'atraso' : 'ajustes'}`}>{late ? `Atrasado · era ${dayLabel(etapa.due_date)}` : etapa.due_date ? `Prazo ${dayLabel(etapa.due_date)}` : 'Sua vez'}</span>
                   : state === 'depois' ? <span className="status">Depois · {dayLabel(etapa.due_date)}</span> : <span className="status aprovado">Entregue</span>}>
                 <DemandaCard a={a} etapa={etapa} state={state} meId={meId} today={today} />
@@ -146,7 +147,7 @@ export function DemandasView({ rows, error, meId, name, cliente, today, days, ho
           const late = !!due && due < today;
           const cli = g[0].a.clients.name;
           return (
-            <DemandaCompacta key={`g:${g[0].a.client_id}`} alvo={g.map((x) => `alteracao:${x.a.id}`)} cliente={cli} tipo="Alterações" cores={cores}
+            <DemandaCompacta key={`g:${g[0].a.client_id}`} alvo={g.map((x) => `alteracao:${x.a.id}`)} cliente={cli} tipo="Alterações" cores={cores} multa={sujeitoMulta(due, today)}
               titulo={`Alterações ${cli} · ${g.length} conteúdo${g.length > 1 ? 's' : ''}`}
               aberta={vez.some((x) => !!x.etapa.back_note)}
               status={vez.length

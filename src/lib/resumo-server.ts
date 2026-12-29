@@ -4,6 +4,7 @@ import { nowHM, todayYMD } from './format';
 import { diaSemana, diasUteis } from './rotinas';
 import { loadBatePapo, loadEquipeAbertas, loadParaResponder, textoOrganizacao } from './demandas-server';
 import { teamMail } from './team-mail';
+import { MULTA_TXT, sujeitoMulta } from './recesso';
 import { jaMandouHoje } from './email-fila';
 import type { DemandaRow } from './demandas';
 
@@ -16,7 +17,7 @@ export function inicioExpediente(h: string | null | undefined) {
   return `${m[1].padStart(2, '0')}:${m[2] ?? '00'}`;
 }
 const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-const linha = (r: DemandaRow) => `• ${r.title}${r.cliente && !r.title.startsWith(r.cliente) ? ` · ${r.cliente}` : ''} · ${r.tipo}${r.due ? ` · prazo ${dm(r.due)}` : ''}`;
+const linha = (r: DemandaRow) => `• ${r.due && sujeitoMulta(r.due, todayYMD()) ? `${MULTA_TXT} · ` : ''}${r.title}${r.cliente && !r.title.startsWith(r.cliente) ? ` · ${r.cliente}` : ''} · ${r.tipo}${r.due ? ` · prazo ${dm(r.due)}` : ''}`;
 
 /**
  * Resumo do dia: um e-mail por pessoa, no começo do expediente dela (nos dias em que trabalha), com
