@@ -1848,3 +1848,10 @@ button.sum.dark.clicavel{color:#fff}
 .sum-lista{margin:0 0 20px;padding:16px 18px;display:grid;gap:10px}
 .sum-lista .t{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sum-n{font-size:12px;font-weight:600;background:var(--line);border-radius:999px;padding:1px 8px;margin-left:2px}
+
+/* histórico do pedido de texto */
+.rp-hist{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--surface)}
+.rp-hist summary{cursor:pointer;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.rp-hist ol{margin:10px 0 0;padding-left:18px;display:grid;gap:10px;font-size:13px}
+.rp-hist li.ajuste b{color:var(--late)}
+.rp-hist .txt{white-space:pre-wrap;margin-top:2px}

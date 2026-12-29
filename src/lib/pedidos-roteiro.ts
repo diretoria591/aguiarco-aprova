@@ -57,6 +57,8 @@ export interface PedidoRoteiro {
   entrega_note: string;
   delivered_at: string | null;
   back_note: string;
+  /** cada ajuste pedido e cada entrega, em ordem */
+  historico?: HistoricoItem[] | null;
   created_by_name: string;
   created_at: string;
   sent_at: string | null;
@@ -146,3 +148,5 @@ export function pedidoTitle(p: Pick<PedidoRoteiro, 'tipo' | 'quantidade' | 'ref_
     URL_RE.test(p.material.trim()) ? '' : p.material.trim(),
   ].filter(Boolean).join(' · ');
 }
+
+export type HistoricoItem = { tipo: 'ajuste' | 'entrega'; quem: string; texto: string; em: string | null };

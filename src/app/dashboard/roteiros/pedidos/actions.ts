@@ -284,6 +284,7 @@ export async function savePedido(input: { id: string; itens: RoteiroItem[]; docU
     const now = new Date().toISOString();
     const values = {
       itens: soDoc(cur.tipo) ? [] : itens, doc_url: doc, entrega_note: (input.note ?? '').trim().slice(0, 2000), updated_at: now,
+      ...(input.deliver ? { historico: [...(cur.historico ?? []), { tipo: 'entrega' as const, quem: u.name, texto: (input.note ?? '').trim().slice(0, 2000), em: now }] } : {}),
       // roteiro autônomo: não passa pela revisão, quem escreveu já envia para o cliente
       ...(input.deliver ? (roteiroAutonomo(cur) && !cur.peer && cur.client_id ? { status: 'enviado' as const, delivered_at: now, sent_at: now } : { status: 'revisao' as const, delivered_at: now }) : {}),
     };
@@ -315,7 +316,10 @@ export async function sendBackPedido(id: string, note: string): Promise<Result> 
     if (!canReview(u, cur)) return { ok: false, error: 'Só quem pediu confere este pedido.' };
     const back = note.trim().slice(0, 2000);
     const { error } = await supabase.from('roteiro_pedidos')
-      .update({ status: 'fazendo', back_note: back, updated_at: new Date().toISOString() }).eq('id', id);
+      .update({
+        status: 'fazendo', back_note: back, updated_at: new Date().toISOString(),
+        historico: [...(cur.historico ?? []), { tipo: 'ajuste' as const, quem: u.name, texto: back, em: new Date().toISOString() }],
+      }).eq('id', id);
     if (error) throw error;
     const warning = await notifyWriter(supabase, { ...cur, back_note: back }, 'volta', u.name);
     refresh();
