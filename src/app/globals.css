@@ -1859,3 +1859,48 @@ button.sum.dark.clicavel{color:#fff}
 .rp-hist ol{margin:10px 0 0;padding-left:18px;display:grid;gap:10px;font-size:13px}
 .rp-hist li.ajuste b{color:var(--late)}
 .rp-hist .txt{white-space:pre-wrap;margin-top:2px}
+
+/* calendário de conteúdo no fim da área de aprovação (pedido da Kim) */
+.pcal{padding:18px 16px;margin-top:18px}
+.pcal-hd{display:flex;align-items:center;justify-content:space-between;margin:2px 0 12px}
+.pcal-hd h2{font-size:21px}
+.pcal-nav{display:flex;gap:6px}
+.pcal-nav button{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font-size:16px;cursor:pointer}
+.pcal-nav button:disabled{opacity:.35;cursor:default}
+.pcal-resumo{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.pcal-resumo span{font-size:11.5px;padding:3px 9px;border-radius:999px;background:var(--sand-3);border:1px solid var(--line);color:var(--ink-2)}
+.pcal-resumo b{color:var(--ink)}
+.pcal-sem,.pcal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.pcal-sem{font-size:10.5px;color:var(--muted);text-align:center;margin-bottom:4px;font-weight:500}
+.pcal-g .d{min-height:62px;border-radius:9px;background:var(--sand-3);padding:4px 3px;display:flex;flex-direction:column;gap:3px;align-items:stretch;border:1px solid transparent;font:inherit;cursor:default}
+.pcal-g .d.vazio{background:none}
+.pcal-g .d.fds{background:#F4F1EE}
+.pcal-g .d b{font-size:11px;font-weight:500;color:var(--muted);text-align:center;line-height:1.3}
+.pcal-g .d.tem{background:var(--surface);border-color:var(--line);cursor:pointer}
+.pcal-g .d.tem b{color:var(--ink);font-weight:600}
+.pcal-g .d.hoje b{text-decoration:underline;text-underline-offset:2px}
+.pcal-g .d.sel{border:2px solid var(--brown);box-shadow:0 0 0 3px var(--sand-2)}
+.pcal .ch{display:flex;align-items:center;justify-content:center;gap:2px;font-size:8.5px;font-weight:600;border-radius:5px;padding:2px 1px;line-height:1.2;color:#fff;position:relative;white-space:nowrap;overflow:visible}
+.pcal .ch.carrossel{font-size:7.2px;letter-spacing:-.3px}
+.pcal .ch.feed{background:#B8957E}.pcal .ch.carrossel{background:#7A5A47}.pcal .ch.reels{background:#2C2C2C}
+.pcal .ch.story{background:#fff;color:#9B3E6B;border:1px solid #E7C3D4}
+.pcal .ring{width:7px;height:7px;border-radius:50%;background:conic-gradient(#F58529,#DD2A7B,#8134AF,#F58529);display:inline-block;flex:none}
+.pcal .ch::after{content:"";position:absolute;top:-4px;right:-3px;width:7px;height:7px;border-radius:50%;border:1.5px solid #fff}
+.pcal .ch.ok::after{background:var(--ok)}.pcal .ch.wait::after{background:#E3A008}.pcal .ch.fix::after{background:var(--fix)}.pcal .ch.off::after{background:var(--faint)}
+.pcal .mais{font-size:9px;color:var(--muted);text-align:center;font-weight:600}
+.pcal-leg{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink-2)}
+.pcal-leg div{display:flex;align-items:center;gap:6px}
+.pcal-leg .sq{width:22px;height:13px;border-radius:4px}
+.pcal-leg .sq.carrossel{background:#7A5A47}.pcal-leg .sq.reels{background:#2C2C2C}.pcal-leg .sq.feed{background:#B8957E}.pcal-leg .sq.story{background:#fff;border:1px solid #E7C3D4}
+.pcal-leg .dot{width:9px;height:9px;border-radius:50%}
+.pcal-leg .dot.ok{background:var(--ok)}.pcal-leg .dot.wait{background:#E3A008}.pcal-leg .dot.fix{background:var(--fix)}
+.pcal-dia{margin-top:14px}
+.pcal-dia h3{margin:0 0 8px;font-size:14px;font-weight:600}
+.pcal-dia .it{display:flex;gap:10px;align-items:center;padding:9px;border:1px solid var(--line);border-radius:12px;margin-bottom:6px;background:var(--surface)}
+.pcal-dia .it>div{flex:1;min-width:0}
+.pcal-dia .th{width:44px;height:44px;border-radius:8px;flex:none;background:linear-gradient(135deg,#E1CABA,#B8957E) center/cover}
+.pcal-dia .th.story{border-radius:50%;border:3px solid transparent;background-origin:border-box}
+.pcal-dia .t{font-weight:500;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcal-dia .m{font-size:11.5px;color:var(--muted)}
+.pcal-dia .st.ok{color:var(--ok)}.pcal-dia .st.wait{color:var(--wait)}.pcal-dia .st.fix{color:var(--fix)}
+.pcal-dia .go{font-size:11.5px;font-weight:600;padding:5px 12px;border-radius:999px;background:var(--ink);color:#fff;border:0;cursor:pointer}

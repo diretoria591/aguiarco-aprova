@@ -10,6 +10,7 @@ import { Icon } from '@/components/icon';
 import { Modal, Viewer, Wordmark, useUI } from '@/components/ui';
 import { Thread } from '@/components/thread';
 import { DatasImportantes } from './datas-importantes';
+import { CalendarioPosts } from './calendario';
 import { roundsUsed } from '@/lib/rounds';
 
 type Tab = 'todos' | PostStatus;
@@ -102,6 +103,12 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
     setOpened((o) => new Set(o).add(k));
     setTab(firstTab(allPosts.filter((m) => kindOf(m) === k)));
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  /** calendário: abre o post (mês, aba e filtro certos) e rola até ele */
+  function verPost(m: Post) {
+    const k = kindOf(m);
+    setMesEscolhido(planMonth(m)); setKind(k); setOpened((o) => new Set(o).add(k)); setTab('todos');
+    setTimeout(() => document.querySelector(`.post[data-id="${m.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
   }
   const name = data.client.contact_name ? data.client.contact_name.split(/\s+/)[0] : data.client.name;
   const list = posts.filter((m) => tab === 'todos' || m.status === tab);
@@ -247,6 +254,8 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
         {allPosts.length > 0 && (
           <FeedbackBox token={token} supabase={supabase} askName={askName} />
         )}
+        {/* calendário do mês com os dias de post (pedido da Kim): sempre no fim da página */}
+        <CalendarioPosts posts={data.posts} mesInicial={month} podeVer={(m) => base.some((x) => x.id === m.id)} onVer={verPost} />
         <footer className="pfoot">
           <Wordmark />
           <div>Inovação através da criatividade.</div>
