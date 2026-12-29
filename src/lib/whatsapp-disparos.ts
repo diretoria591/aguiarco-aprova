@@ -80,6 +80,7 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   await run('prioridade', () => prioridadeCliente(admin, hoje, eq));
   await run('revelacao', () => avisoRevelacao(admin, hoje, eq));
   await run('espera', () => cobrarEsperas(admin, hoje, eq));
+  await run('reuniao', () => reunioesEquipe(admin, hoje, hm, eq));
   return out;
 }
 
@@ -620,6 +621,38 @@ async function cobrarEsperas(admin: SupabaseClient, hoje: string, eq: Eq) {
       chave: `espera:${r.id}:${dia}`, tipo: 'espera_cobrar', modelo: 'lembrete_parceiro', para: p.whatsapp, profileId: p.id,
       params: [nome(p), `a demanda "${r.titulo}" está aguardando ${r.aguardando_de} desde ${dm(r.aguardando_desde ?? dia)}. Cobre ${r.aguardando_de} hoje. Se o retorno não chegar, ${quando}`],
     }));
+  }
+  return out;
+}
+
+/* ---------- Reuniões marcadas no Aprova: etiqueta de reunião para a equipe (pedido da Kim) ----------
+ * 3 momentos por pessoa: quando a reunião é marcada, às 8h do dia e 30 min antes (horário de Brasília).
+ * Ligado em REUNIAO_DESDE: o aviso de "marcada" só sai para reuniões criadas depois disso (não manda tudo de uma vez).
+ * Só para a equipe (nunca para o cliente); a Kim não recebe. */
+const REUNIAO_DESDE = '2026-12-29T20:30:00Z';
+const menos30 = (hm: string) => { const [h, m] = hm.split(':').map(Number); const t = Math.max(0, h * 60 + m - 30); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+const horaTxt = (hm: string) => `${hm.replace(':00', 'h').replace(':', 'h')} (horário de Brasília)`;
+async function reunioesEquipe(admin: SupabaseClient, hoje: string, hm: string, eq: Eq) {
+  const { data } = await admin.from('reunioes_marcadas').select('id, dia, hora, titulo, participantes, created_at')
+    .eq('status', 'marcada').gte('dia', hoje).lte('dia', addDays(hoje, 60));
+  type R = { id: string; dia: string; hora: string; titulo: string; participantes: string[]; created_at: string };
+  const out: string[] = [];
+  for (const r of (data ?? []) as R[]) {
+    const hora = r.hora.slice(0, 5);
+    let momento: 'marcada' | 'dia' | 'antes' | null = null;
+    if (r.dia === hoje && hm >= menos30(hora) && hm < hora) momento = 'antes';
+    else if (r.dia === hoje && hm >= '08:00' && hm < menos30(hora)) momento = 'dia';
+    else if (r.created_at >= REUNIAO_DESDE && Date.now() - Date.parse(r.created_at) < 3 * 3600e3 && r.dia > hoje) momento = 'marcada';
+    if (!momento) continue;
+    const quando = momento === 'antes' ? 'daqui a pouco, hoje' : r.dia === hoje ? 'hoje' : r.dia === addDays(hoje, 1) ? `amanhã (${dm(r.dia)})` : `no dia ${dm(r.dia)}`;
+    for (const id of r.participantes) {
+      const p = eq.porId.get(id);
+      if (!p?.whatsapp || p.owner) continue;
+      out.push(await enviarWhatsapp(admin, {
+        chave: `reuniao:${r.id}:${id}:${momento}`, tipo: 'reuniao', modelo: 'reuniao', para: p.whatsapp, profileId: id,
+        params: [nome(p), quando, horaTxt(hora), r.titulo],
+      }));
+    }
   }
   return out;
 }
