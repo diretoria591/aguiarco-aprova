@@ -95,11 +95,13 @@ export function ForwardPicker({ postId, publish, doers, editoras = [], today, on
   }
   if (pb && dueB) {
     const list = dueWarnings({ who: doerName(pb), days: pb.days, due: dueB, publish, today });
-    if (dueA && dueB <= dueA) list.unshift({ kind: 'off', text: `O prazo de ${doerName(pb)} precisa ser depois do prazo de ${pa ? doerName(pa) : 'quem vem antes'} (${dayLabel(dueA)}).` });
+    if (dueA && dueB < dueA) list.unshift({ kind: 'off', text: `O prazo de ${doerName(pb)} precisa ser no mesmo dia ou depois do prazo de ${pa ? doerName(pa) : 'quem vem antes'} (${dayLabel(dueA)}).` });
+    // mesmo dia (ex.: fim de ano): pode, mas a segunda pessoa depende de a primeira entregar cedo
+    else if (dueA && dueB === dueA) list.unshift({ kind: 'tight', text: `${doerName(pb)} e ${pa ? doerName(pa) : 'quem vem antes'} no mesmo dia (${dayLabel(dueA)}): ${pa ? doerName(pa) : 'a primeira'} precisa entregar cedo.` });
     const s = suggest(pb, dueA || today);
     if (list.length) warns.push({ who: doerName(pb), list, fix: () => setDueB(s), fixLabel: `Usar ${dayLabel(s)} para ${doerName(pb)}` });
   }
-  const blocking = !!(pb && dueA && dueB && dueB <= dueA) || ((cheioA || cheioB) && !urgente);
+  const blocking = !!(pb && dueA && dueB && dueB < dueA) || ((cheioA || cheioB) && !urgente);
 
   async function go() {
     if (!pa) return toast('Escolha quem altera primeiro.', 'err');
