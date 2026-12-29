@@ -47,6 +47,12 @@ export function DashboardHome({ clients, recent, error, month, now }: { clients:
   const mes = monthName(month);
   // clientes mensais sem nenhum conteúdo no mês: "calendário zerado"
   const zerados = clients.filter((c) => c.client_type !== 'pontual' && monthTotal(c.counts) === 0);
+  // clicar no número mostra quais clientes estão nele
+  const [aberto, setAberto] = useState<'p' | 'f' | 'o' | 'z' | null>(null);
+  const abrir = (k: 'p' | 'f' | 'o' | 'z') => setAberto((a) => (a === k ? null : k));
+  const campo = { p: 'pendente', f: 'ajustes', o: 'aprovado' } as const;
+  const titulos = { p: 'Aguardando o cliente aprovar', f: 'Pedidos de ajuste', o: 'Aprovados' } as const;
+  const doFiltro = aberto && aberto !== 'z' ? clients.filter((c) => c.counts[campo[aberto]] > 0).sort((a, b) => b.counts[campo[aberto]] - a.counts[campo[aberto]]) : [];
   const href = (m: string) => (m === now ? '/dashboard' : `/dashboard?mes=${m}`);
 
   return (
@@ -71,14 +77,29 @@ export function DashboardHome({ clients, recent, error, month, now }: { clients:
       </div>
 
       <div className="summary four">
-        <div className="sum dark"><div className="n">{tot.p}</div><div className="l">Aguardando clientes</div></div>
-        <div className="sum"><div className="n">{tot.f}</div><div className="l"><span className="status ajustes" style={{ padding: 0, background: 'none' }} />Pedidos de ajuste</div></div>
-        <div className="sum"><div className="n">{tot.o}</div><div className="l"><span className="status aprovado" style={{ padding: 0, background: 'none' }} />Aprovados</div></div>
-        <div className={`sum${zerados.length ? ' zero' : ''}`}><div className="n">{zerados.length}</div><div className="l">Sem conteúdo em {mes}</div></div>
+        <button type="button" aria-pressed={aberto === 'p'} onClick={() => abrir('p')} className={`sum dark clicavel${aberto === 'p' ? ' on' : ''}`}><div className="n">{tot.p}</div><div className="l">Aguardando clientes</div></button>
+        <button type="button" aria-pressed={aberto === 'f'} onClick={() => abrir('f')} className={`sum clicavel${aberto === 'f' ? ' on' : ''}`}><div className="n">{tot.f}</div><div className="l"><span className="status ajustes" style={{ padding: 0, background: 'none' }} />Pedidos de ajuste</div></button>
+        <button type="button" aria-pressed={aberto === 'o'} onClick={() => abrir('o')} className={`sum clicavel${aberto === 'o' ? ' on' : ''}`}><div className="n">{tot.o}</div><div className="l"><span className="status aprovado" style={{ padding: 0, background: 'none' }} />Aprovados</div></button>
+        <button type="button" onClick={() => document.getElementById('zerados')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className={`sum clicavel${zerados.length ? ' zero' : ''}`}><div className="n">{zerados.length}</div><div className="l">Sem conteúdo em {mes}</div></button>
       </div>
 
+      {aberto && aberto !== 'z' && (
+        <div className="card sum-lista" role="region" aria-label={titulos[aberto]}>
+          <div className="t"><b>{titulos[aberto]} · {mes}</b><button type="button" className="btn sm ghost" onClick={() => setAberto(null)}>Fechar</button></div>
+          {doFiltro.length ? (
+            <div className="zero-list">
+              {doFiltro.map((c) => (
+                <Link prefetch={false} key={c.id} href={`/dashboard/clientes/${c.id}`} className="zero-chip">
+                  <Mono name={c.name} logo={c.logo_url} className="alt-mono" />{c.name}<span className="sum-n">{c.counts[campo[aberto]]}</span>
+                </Link>
+              ))}
+            </div>
+          ) : <p className="small muted" style={{ margin: 0 }}>Nenhum cliente.</p>}
+        </div>
+      )}
+
       {zerados.length > 0 && (
-        <div className="card zero-alert" role="status">
+        <div className="card zero-alert" role="status" id="zerados">
           <div className="t"><Icon name="alert" /><b>Calendário zerado em {mes}</b></div>
           <p className="small" style={{ margin: '4px 0 10px' }}>
             {zerados.length === 1 ? 'Este cliente ainda não tem' : `Estes ${zerados.length} clientes ainda não têm`} nenhum conteúdo para {mes}:
