@@ -1904,3 +1904,15 @@ button.sum.dark.clicavel{color:#fff}
 .pcal-dia .m{font-size:11.5px;color:var(--muted)}
 .pcal-dia .st.ok{color:var(--ok)}.pcal-dia .st.wait{color:var(--wait)}.pcal-dia .st.fix{color:var(--fix)}
 .pcal-dia .go{font-size:11.5px;font-weight:600;padding:5px 12px;border-radius:999px;background:var(--ink);color:#fff;border:0;cursor:pointer}
+
+/* agenda de eventos do cliente na área de aprovação */
+.pagenda{padding:18px 16px;display:grid;gap:8px}
+.pagenda h3{font-size:18px}
+.pagenda .mes{display:inline-block;width:fit-content;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--brown);background:var(--sand-2);border-radius:999px;padding:3px 12px;margin-top:4px}
+.pagenda ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pagenda li{padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sand-3);font-size:13.5px}
+.pagenda .pergunta{display:grid;gap:6px;margin-top:6px;padding-top:12px;border-top:1px solid var(--line)}
+.pagenda .pergunta span{font-size:12.5px;color:var(--muted)}
+.pagenda textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;resize:vertical;background:var(--surface)}
+.pagenda .btn{justify-self:start}
+.pagenda .ok{display:flex;align-items:center;gap:6px;color:var(--ok);font-weight:500;margin:0}

@@ -11,6 +11,7 @@ import { Modal, Viewer, Wordmark, useUI } from '@/components/ui';
 import { Thread } from '@/components/thread';
 import { DatasImportantes } from './datas-importantes';
 import { CalendarioPosts } from './calendario';
+import { AgendaEventos } from './agenda-eventos';
 import { roundsUsed } from '@/lib/rounds';
 
 type Tab = 'todos' | PostStatus;
@@ -190,6 +191,8 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
             <div className="txt">{data.client.estrategia}</div>
           </details>
         )}
+        {/* agenda de eventos que a equipe está trabalhando (texto da equipe, por cliente) */}
+        {data.client.agenda && <AgendaEventos texto={data.client.agenda} token={token} supabase={supabase} askName={askName} />}
         {/* datas importantes do cliente: só a partir de janeiro (volta do recesso) */}
         {new Date().toISOString().slice(0, 10) >= '2027-01-01' && <DatasImportantes token={token} supabase={supabase} askName={askName} />}
         {data.client.collab_ig && (
