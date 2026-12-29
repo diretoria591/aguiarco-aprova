@@ -64,7 +64,8 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   // cada aviso respeita o horário de trabalho e o fuso de quem recebe (expediente.ts); aqui só o recorte grosso
   await run('adiados', () => enviarAdiados(admin, eq));
   // clientes: só depois da conversa com eles (WHATSAPP_CLIENTES=1)
-  if (whatsappClientes() && hm >= '04:00' && hm < '19:00') await run('aprovar', () => conteudoParaAprovar(admin));
+  // conteúdo novo: todos os clientes a partir de WHATSAPP_CLIENTES=1; antes disso, só os liberados (clients.whatsapp_liberado)
+  if (hm >= '04:00' && hm < '19:00') await run('aprovar', () => conteudoParaAprovar(admin));
   if (whatsappClientes() && hm >= '04:00' && hm < '19:00') await run('lembrete', () => lembretesAprovacao(admin, hoje, eq));
   if (hm >= '08:00') await run('agendar', () => naoAgendados(admin, hoje, eq));
   if (hm >= '08:00' && hoje.slice(0, 7) >= RADAR_DESDE) await run('radar', () => radarParado(admin, hoje, eq));
@@ -106,8 +107,8 @@ async function avisoRevelacao(admin: SupabaseClient, hoje: string, eq: Eq) {
 }
 
 /* ---------- Cliente: conteúdo novo para aprovar (um aviso por lote) ---------- */
-type Cli = { id: string; name: string; contact_name: string | null; whatsapp: string | null; access_token: string; situacao: string | null; strategist_id: string | null };
-const CLI = 'id, name, contact_name, whatsapp, access_token, situacao, strategist_id';
+type Cli = { id: string; name: string; contact_name: string | null; whatsapp: string | null; access_token: string; situacao: string | null; strategist_id: string | null; whatsapp_liberado?: boolean | null };
+const CLI = 'id, name, contact_name, whatsapp, access_token, situacao, strategist_id, whatsapp_liberado';
 const saudacao = (c: Cli) => firstName(c.contact_name) || c.name;
 const linkAprovar = (c: Cli) => `${site()}/aprovar/${c.access_token}`;
 
@@ -118,23 +119,26 @@ async function ultimoAviso(admin: SupabaseClient, clientId: string) {
   return (data ?? []) as { tipo: string; created_at: string }[];
 }
 
+/** Cliente que já pode receber WhatsApp: todos com WHATSAPP_CLIENTES=1, ou só os liberados um a um pela Kim. */
+const clienteLiberado = (c: Cli) => whatsappClientes() || !!c.whatsapp_liberado;
+
 async function conteudoParaAprovar(admin: SupabaseClient) {
   const { data } = await admin.from('posts').select(`id, client_id, sent_at, clients!inner(${CLI})`)
     .eq('status', 'pending').eq('is_roteiro', false).gte('sent_at', new Date(Date.now() - 7 * 86400e3).toISOString());
   const porCliente = new Map<string, { c: Cli; sent: string[] }>();
   for (const p of (data ?? []) as unknown as { client_id: string; sent_at: string; clients: Cli | Cli[] }[]) {
     const c = one(p.clients);
-    if (!c || c.situacao === 'pausado' || !c.whatsapp || !horaDoCliente(c.whatsapp)) continue;
+    if (!c || c.situacao === 'pausado' || !c.whatsapp || !clienteLiberado(c) || !horaDoCliente(c.whatsapp)) continue;
     const x = porCliente.get(c.id) ?? { c, sent: [] };
     x.sent.push(p.sent_at);
     porCliente.set(c.id, x);
   }
   const out: string[] = [];
-  const quieto = new Date(Date.now() - 45 * 60e3).toISOString();
+  const quieto = new Date(Date.now() - 40 * 60e3).toISOString();
   for (const { c, sent } of porCliente.values()) {
     const ult = (await ultimoAviso(admin, c.id))[0]?.created_at ?? '';
     const novos = sent.filter((s) => s > ult);
-    // só depois que a equipe terminou de subir o lote (45 min sem envio novo)
+    // só depois que a equipe terminou de subir o lote (40 min sem envio novo)
     if (!novos.length || novos.some((s) => s > quieto)) continue;
     const ultimoEnvio = novos.sort().at(-1)!;
     out.push(await enviarWhatsapp(admin, {
