@@ -39,18 +39,22 @@ export function emojiDe(texto: string, tipo: AndamentoRow['tipo']): { emoji: str
 
 /** Título para o cliente: sem "⚠️ Prioridade ·" e sem o nome dele na frente; o prefixo de marca (ex.: LIPEDEMAPRO) vira o subtítulo. */
 export function limparTitulo(titulo: string, cliente: string) {
-  let t = titulo.replace(/^\s*⚠️\s*/u, '').replace(/^prioridade\s*·\s*/i, '').trim();
-  const partes = t.split(/\s+·\s+/);
+  const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  // separa por "·" e "|" e tira o que é interno: prioridade, urgente, multa, recados "NÃO…", emojis de alerta
+  let partes = titulo.replace(/[⚠️🔴🟠🟡❗‼️]/gu, '').split(/\s+[·|]\s+|\s*\|\s*/).map((x) => x.trim()).filter(Boolean)
+    .filter((x) => !/^(prioridade|urgente)$/i.test(x) && !/sujeitos? a multa/i.test(x));
+  partes = partes.filter((x, i) => i === 0 || !/^n[aã]o\b/i.test(x));
   let marca = '';
   if (partes.length > 1) {
-    const cab = partes[0].trim();
-    const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    if (norm(cab) === norm(cliente)) t = partes.slice(1).join(' · ');
-    else if (/^[A-Z0-9®&\s]{3,}$/.test(cab)) { marca = cab; t = partes.slice(1).join(' · '); }
+    const cab = partes[0];
+    const cli = norm(cliente).replace(/^espaco\s+/, '');
+    const c = norm(cab).replace(/^espaco\s+/, '');
+    // nome do cliente (ou abreviado, ex.: "HI Saúde") na frente sai
+    if (c === cli || cli.startsWith(c) || c.startsWith(cli)) partes = partes.slice(1);
+    else if (/^[A-Z0-9®&\s]{3,}$/.test(cab)) { marca = cab; partes = partes.slice(1); }
   }
-  t = t.replace(/^\s*⚠️\s*/u, '').replace(/^prioridade\s*·\s*/i, '').trim();
-  // recado interno no fim do título (ex.: "· NÃO é calendário") não vai para o cliente
-  t = t.split(/\s+·\s+/).filter((x, i) => i === 0 || !/^n[aã]o\b/i.test(x)).join(' · ');
+  // parênteses com recado para a equipe (ex.: "(usar o mockup da Brenda)") saem
+  const t = (partes.join(' · ') || titulo).replace(/\s*\([^)]*\b(brenda|carol|duda|eduarda|renata|jo[aã]o|kim|kimberly|cintia|usar|pedir|interno)\b[^)]*\)/gi, '').trim();
   return { titulo: t.charAt(0).toUpperCase() + t.slice(1), marca };
 }
 
