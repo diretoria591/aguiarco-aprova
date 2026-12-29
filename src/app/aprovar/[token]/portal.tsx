@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchPortal, portalSupabase, rpcError, type PortalData } from '@/lib/portal';
 import { STATUS_CLASS, TYPES, countStatuses } from '@/lib/constants';
-import { currentMonth, fmtDate, fmtDay, monthLabel, monthName, sentMonth } from '@/lib/format';
+import { currentMonth, fmtDate, fmtDay, monthLabel, monthName, planMonth, sentMonth } from '@/lib/format';
 import { isVideoLike, materialsOf, splitMedia, type Material } from '@/lib/media';
 import type { Post, PostStatus } from '@/lib/types';
 import { Icon } from '@/components/icon';
@@ -47,6 +47,7 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
   });
   /** abas de tipo que o cliente já abriu (o número para de piscar) */
   const [opened, setOpened] = useState<Set<Kind>>(() => new Set([firstKind(monthPosts(initial.posts))]));
+  const [mesEscolhido, setMesEscolhido] = useState<string | null>(null);
   const [askingName, setAskingName] = useState<((v: string | null) => void) | null>(null);
   const myName = useRef('');
   const seen = useRef(new Set<string>());
@@ -69,8 +70,12 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
   }, []);
 
   // o cliente só vê o mês atual (+ o que ainda estiver pendente de meses anteriores)
-  const month = currentMonth();
-  const allPosts = monthPosts(data.posts);
+  // abas por mês de publicação (ex.: Dezembro / Janeiro) quando há conteúdo de mais de um mês
+  const base = monthPosts(data.posts);
+  const meses = Array.from(new Set(base.map(planMonth))).sort();
+  const mesPadrao = meses.find((k) => base.some((m) => planMonth(m) === k && m.status === 'pending')) ?? meses.find((k) => k >= currentMonth()) ?? meses[0] ?? currentMonth();
+  const month = mesEscolhido && meses.includes(mesEscolhido) ? mesEscolhido : mesPadrao;
+  const allPosts = meses.length > 1 ? base.filter((m) => planMonth(m) === month) : base;
   // feed e destaques separados só quando o mês tem os dois
   const hasBoth = allPosts.some((m) => kindOf(m) === 'destaque') && allPosts.some((m) => kindOf(m) === 'feed');
   const posts = hasBoth ? allPosts.filter((m) => kindOf(m) === kind) : allPosts;
@@ -82,6 +87,15 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
   const storyLabel = hasHl && hasStories ? 'Destaques e stories' : hasStories ? 'Stories' : 'Destaques';
   const storySub = storyLabel === 'Stories' ? 'Aparecem no perfil por 24h' : 'Stories fixos no perfil';
   const waiting = (k: Kind) => allPosts.filter((m) => kindOf(m) === k && m.status === 'pending').length;
+  function pickMes(k: string) {
+    if (k === month) return;
+    const doMes = base.filter((m) => planMonth(m) === k);
+    const fk = firstKind(doMes);
+    const both = doMes.some((m) => kindOf(m) === 'destaque') && doMes.some((m) => kindOf(m) === 'feed');
+    setMesEscolhido(k); setKind(fk); setOpened((o) => new Set(o).add(fk));
+    setTab(firstTab(both ? doMes.filter((m) => kindOf(m) === fk) : doMes));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   function pickKind(k: Kind) {
     if (k === kind) return;
     setKind(k);
@@ -133,7 +147,20 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
         <section className="phero">
           <p className="eyebrow">Seus conteúdos</p>
           <h1>Olá, <b>{name}</b></h1>
-          <span className="pmonth" suppressHydrationWarning>{monthLabel(month)}</span>
+          {meses.length > 1 ? (
+            <div className="pmeses" role="tablist" aria-label="Mês">
+              {meses.map((k) => {
+                const n = base.filter((m) => planMonth(m) === k && m.status === 'pending').length;
+                return (
+                  <button key={k} type="button" role="tab" aria-selected={month === k} className={`pmonth pmes${month === k ? ' on' : ''}`} onClick={() => pickMes(k)}>
+                    {monthLabel(k)}{n > 0 && <span className="n">{n}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <span className="pmonth" suppressHydrationWarning>{monthLabel(month)}</span>
+          )}
         </section>
         {toPublish > 0 && (
           <section className="card pprog" suppressHydrationWarning>
