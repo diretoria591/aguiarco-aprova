@@ -29,6 +29,7 @@ for (const m of Object.values(MODELOS)) {
       name: m.nome, language: 'pt_BR', category: 'UTILITY',
       components: [
         { type: 'BODY', text: m.texto, example: { body_text: [m.exemplo] } },
+        ...('rodape' in m && m.rodape ? [{ type: 'FOOTER', text: m.rodape }] : []),
         ...('botoes' in m && m.botoes?.length ? [{ type: 'BUTTONS', buttons: m.botoes.map((text) => ({ type: 'QUICK_REPLY', text })) }] : []),
       ],
     }),
