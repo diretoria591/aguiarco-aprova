@@ -38,6 +38,10 @@ export interface Client {
   contract_end?: string | null;
   contract_value?: string;
   contract_doc_url?: string;
+  /** Contrato para assinar (Autentique): link, quando foi enviado e quando foi assinado. */
+  contract_sign_url?: string | null;
+  contract_sent_at?: string | null;
+  contract_signed_at?: string | null;
   meta_posts_min?: number | null;
   meta_posts_max?: number | null;
   meta_videos_min?: number | null;

@@ -67,6 +67,7 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   // conteúdo novo: todos os clientes a partir de WHATSAPP_CLIENTES=1; antes disso, só os liberados (clients.whatsapp_liberado)
   if (hm >= '04:00' && hm < '19:00') await run('aprovar', () => conteudoParaAprovar(admin));
   if (whatsappClientes() && hm >= '04:00' && hm < '19:00') await run('lembrete', () => lembretesAprovacao(admin, hoje, eq));
+  await run('contrato', () => lembretesContrato(admin, hoje));
   if (hm >= '08:00') await run('agendar', () => naoAgendados(admin, hoje, eq));
   if (hm >= '08:00' && hoje.slice(0, 7) >= RADAR_DESDE) await run('radar', () => radarParado(admin, hoje, eq));
   // alterações do dia para a estrategista: desligado (pedido da Kim: quem decide quem faz é a Kim/João, não a estrategista)
@@ -175,6 +176,26 @@ async function lembretesAprovacao(admin: SupabaseClient, hoje: string, eq: Eq) {
         params: [saudacao(c), qtd, linkAprovar(c)],
       }));
     }
+  }
+  return out;
+}
+
+/* ---------- Cliente: contrato esperando assinatura (a cada 2 dias, no máximo 2 lembretes) ---------- */
+async function lembretesContrato(admin: SupabaseClient, hoje: string) {
+  const doisDias = new Date(Date.now() - 2 * 86400e3 + 30 * 60e3).toISOString();
+  const { data } = await admin.from('clients').select('id, name, contact_name, whatsapp, contract_sign_url, contract_sent_at, situacao')
+    .not('contract_sent_at', 'is', null).is('contract_signed_at', null).lte('contract_sent_at', doisDias);
+  const out: string[] = [];
+  for (const c of (data ?? []) as { id: string; name: string; contact_name: string | null; whatsapp: string | null; contract_sign_url: string | null; contract_sent_at: string; situacao: string | null }[]) {
+    if (c.situacao === 'pausado' || !c.whatsapp || !c.contract_sign_url || !horaDoCliente(c.whatsapp, '10:00')) continue;
+    const { data: env } = await admin.from('whatsapp_envios').select('created_at').eq('client_id', c.id)
+      .in('tipo', ['contrato_assinar', 'contrato_lembrete']).in('status', ['enviado', 'enviando']).gte('created_at', c.contract_sent_at).order('created_at', { ascending: false });
+    const lista = (env ?? []) as { created_at: string }[];
+    if (lista.length >= 3 || (lista[0] && lista[0].created_at > doisDias)) continue;
+    out.push(await enviarWhatsapp(admin, {
+      chave: `contrato-lembrete:${c.id}:${hoje}`, tipo: 'contrato_lembrete', modelo: 'contrato_lembrete', para: c.whatsapp, clientId: c.id,
+      params: [firstName(c.contact_name) || c.name, c.name, c.contract_sign_url],
+    }));
   }
   return out;
 }
