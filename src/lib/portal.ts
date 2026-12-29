@@ -3,7 +3,7 @@ import { createClient as createPlainClient, type SupabaseClient } from '@supabas
 import { supabaseEnv } from './supabase/env';
 import type { Post, PostVersion } from './types';
 
-export type PortalClient = { name: string; contact_name: string; logo_url: string | null; revision_limit: number; collab_ig?: string | null; estrategia?: string | null; avisoRecesso?: boolean };
+export type PortalClient = { name: string; contact_name: string; logo_url: string | null; revision_limit: number; collab_ig?: string | null; estrategia?: string | null; agenda?: string | null; avisoRecesso?: boolean };
 export type PortalData = { client: PortalClient; posts: Post[] };
 
 export const TOKEN_RE = /^[A-Za-z0-9_-]{32,128}$/;
@@ -20,7 +20,7 @@ export function portalSupabase(token: string): SupabaseClient {
 /** Lê os dados do cliente — RLS garante que só voltam os dados deste token. */
 export async function fetchPortal(supabase: SupabaseClient): Promise<PortalData | null> {
   const { data: client, error } = await supabase
-    .from('clients').select('id,name,contact_name,logo_url,revision_limit,collab_ig,estrategia_portal').maybeSingle();
+    .from('clients').select('id,name,contact_name,logo_url,revision_limit,collab_ig,estrategia_portal,agenda_portal').maybeSingle();
   if (error) throw error;
   if (!client) return null;
   const { data: posts, error: e2 } = await supabase
@@ -39,7 +39,7 @@ export async function fetchPortal(supabase: SupabaseClient): Promise<PortalData 
   const byPost = new Map<string, PostVersion[]>();
   for (const v of (vers ?? []) as PostVersion[]) byPost.set(v.post_id, [...(byPost.get(v.post_id) ?? []), v]);
   return {
-    client: { name: client.name, contact_name: client.contact_name, logo_url: client.logo_url, revision_limit: client.revision_limit ?? 2, collab_ig: client.collab_ig ?? null, estrategia: client.estrategia_portal ?? null, avisoRecesso: !PLANTAO_RECESSO.has(client.id) },
+    client: { name: client.name, contact_name: client.contact_name, logo_url: client.logo_url, revision_limit: client.revision_limit ?? 2, collab_ig: client.collab_ig ?? null, estrategia: client.estrategia_portal ?? null, agenda: client.agenda_portal ?? null, avisoRecesso: !PLANTAO_RECESSO.has(client.id) },
     posts: ((posts ?? []) as Post[]).map((p) => ({
       ...p,
       post_media: [...p.post_media].sort((a, b) => a.order_index - b.order_index),
