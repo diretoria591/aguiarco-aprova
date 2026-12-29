@@ -33,6 +33,11 @@ export const MODELOS = {
     texto: 'Oi, {{1}}! 🤍\n\nA equipe da Aguiar&Co enviou {{2}} para você aprovar.\n\nÉ só abrir o link e aprovar ou pedir ajustes: {{3}}\n\nQualquer dúvida, é só chamar a gente.',
     exemplo: ['Valéria', '6 conteúdos novos', 'https://aguiarco-aprova.vercel.app/aprovar/abc123'],
   },
+  cliente_aprovar_v3: {
+    nome: 'aprova_conteudo_para_aprovar_v3',
+    texto: 'Oi, {{1}}! 🤍\n\nA equipe da Aguiar&Co enviou {{2}} para você aprovar.\n\nÉ só abrir o link e aprovar ou pedir ajustes: {{3}}\n\n*Lembrando:* aprovações e alterações pedidas dentro da plataforma chegam automaticamente para toda a equipe. Pelo WhatsApp, o processo é mais lento e pode demorar mais.\n\nQualquer dúvida, é só chamar a gente.',
+    exemplo: ['Valéria', '6 conteúdos novos', 'https://aguiarco-aprova.vercel.app/aprovar/abc123'],
+  },
   cliente_lembrete: {
     nome: 'aprova_lembrete_aprovacao_v2',
     texto: 'Oi, {{1}}!\n\nPassando para lembrar que {{2}} esperando a sua aprovação.\n\nPara não atrasar as publicações, é só abrir: {{3}}\n\nObrigada! Equipe Aguiar&Co',
