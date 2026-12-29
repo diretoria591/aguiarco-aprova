@@ -5,7 +5,7 @@
  * Para cadastrar: scripts/whatsapp-modelos.mjs (lê este arquivo).
  */
 
-export type Modelo = { nome: string; texto: string; exemplo: string[]; /** botões de resposta rápida (o Aprova recebe o clique no webhook) */ botoes?: string[] };
+export type Modelo = { nome: string; texto: string; exemplo: string[]; /** botões de resposta rápida (o Aprova recebe o clique no webhook) */ botoes?: string[]; /** rodapé cinza da mensagem (até 60 caracteres) */ rodape?: string };
 
 export const MODELOS = {
   demanda_urgente: {
@@ -47,6 +47,38 @@ export const MODELOS = {
     nome: 'aprova_contrato_lembrete_v1',
     texto: 'Oi, {{1}}!\n\nPassando para lembrar que o contrato da *{{2}}* com a Aguiar&Co ainda está esperando a sua assinatura.\n\nPara não atrasar o início dos trabalhos, é só abrir: {{3}}\n\nObrigada! Equipe Aguiar&Co',
     exemplo: ['Valéria', 'Valéria Bichara Estética', 'https://app.zapsign.com.br/verificar/abc123'],
+  },
+  // clientes, com o rodapé "não responda" (pedido da Kim: clientes começaram a responder o número do Aprova)
+  cliente_aprovar_v4: {
+    nome: 'aprova_conteudo_para_aprovar_v4',
+    texto: 'Oi, {{1}}! 🤍\n\nA equipe da Aguiar&Co enviou {{2}} para você aprovar.\n\nÉ só abrir o link e aprovar ou pedir ajustes: {{3}}\n\n*Lembrando:* aprovações e alterações pedidas dentro da plataforma chegam automaticamente para toda a equipe. Pelo WhatsApp, o processo é mais lento e pode demorar mais.\n\nDúvidas? Fale com a gente no grupo ou no WhatsApp da agência.',
+    exemplo: ['Valéria', '6 conteúdos novos', 'https://aguiarco-aprova.vercel.app/aprovar/abc123'],
+    rodape: 'Aviso automático do Aprova. Não responda esta mensagem.',
+  },
+  cliente_lembrete_v3: {
+    nome: 'aprova_lembrete_aprovacao_v3',
+    texto: 'Oi, {{1}}!\n\nPassando para lembrar que {{2}} esperando a sua aprovação.\n\nPara não atrasar as publicações, é só abrir: {{3}}\n\nDúvidas? Fale com a gente no grupo ou no WhatsApp da agência.',
+    exemplo: ['Valéria', '4 conteúdos estão', 'https://aguiarco-aprova.vercel.app/aprovar/abc123'],
+    rodape: 'Aviso automático do Aprova. Não responda esta mensagem.',
+  },
+  agenda_confirmar_v3: {
+    nome: 'aprova_confirmar_agenda_v3',
+    texto: 'Oi, {{1}}! 🗓️\n\nPassando para confirmar {{2}} com a Aguiar&Co: *{{3}}*.\n\nOnde: {{4}}.\n\nToque em um dos botões abaixo para confirmar ou pedir outro horário.',
+    exemplo: ['Ana', 'a reunião mensal', 'sexta, 15/01 às 14h (horário de Brasília)', 'online, https://meet.google.com/abc-defg-hij'],
+    botoes: ['Confirmo', 'Preciso remarcar'],
+    rodape: 'Aviso automático do Aprova. Responda pelos botões.',
+  },
+  contrato_assinar_v2: {
+    nome: 'aprova_contrato_assinar_v2',
+    texto: 'Oi, {{1}}! 🤍\n\nO contrato da *{{2}}* com a Aguiar&Co está pronto para assinatura.\n\nÉ só abrir o link, conferir e assinar: {{3}}\n\nDúvidas? Fale com a gente no grupo ou no WhatsApp da agência.',
+    exemplo: ['Valéria', 'Valéria Bichara Estética', 'https://www.autentique.com.br/assinar/abc123'],
+    rodape: 'Aviso automático do Aprova. Não responda esta mensagem.',
+  },
+  contrato_lembrete_v2: {
+    nome: 'aprova_contrato_lembrete_v2',
+    texto: 'Oi, {{1}}!\n\nPassando para lembrar que o contrato da *{{2}}* com a Aguiar&Co ainda está esperando a sua assinatura.\n\nPara não atrasar o início dos trabalhos, é só abrir: {{3}}\n\nDúvidas? Fale com a gente no grupo ou no WhatsApp da agência.',
+    exemplo: ['Valéria', 'Valéria Bichara Estética', 'https://www.autentique.com.br/assinar/abc123'],
+    rodape: 'Aviso automático do Aprova. Não responda esta mensagem.',
   },
   cliente_lembrete: {
     nome: 'aprova_lembrete_aprovacao_v2',

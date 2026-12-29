@@ -172,6 +172,10 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
             <div className="bar"><i style={{ width: `${(cAll.aprovado / toPublish) * 100}%` }} /></div>
           </section>
         )}
+        {/* recesso da equipe (01 a 11/01): o que for aprovado nesse período não é agendado (exceto clientes com plantão) */}
+        {data.client.avisoRecesso && new Date().toISOString().slice(0, 10) <= '2027-01-11' && (
+          <div className="precado"><Icon name="alert" /><span><b>Recesso da equipe (01/01 a 11/01):</b> conteúdos aprovados a partir de 01/01 até 11/01 <b>não serão agendados</b> pela nossa equipe, porque estaremos em recesso. Para garantir a publicação, aprove até <b>31/12</b>.</span></div>
+        )}
         {/* estratégia por trás do calendário (texto da equipe, por cliente) */}
         {data.client.estrategia && (
           <details className="card pestrategia">
