@@ -20,7 +20,7 @@ export function dataCliente(due: string, dias = FOLGA_CLIENTE_DIAS_UTEIS) {
 }
 
 const MESES_TIPO: Record<string, string> = { roteiro: 'Roteiros', copy: 'Textos', legenda: 'Legendas', texto: 'Calendário de conteúdo', stories: 'Stories' };
-const FORMATO: Record<string, string> = { feed: 'Arte', carrossel: 'Carrossel', capa_reels: 'Capa de reels', story: 'Stories', video: 'Vídeo' };
+const FORMATO: Record<string, string> = { calendario: 'Calendário de conteúdo', feed: 'Arte', carrossel: 'Carrossel', capa_reels: 'Capa de reels', story: 'Stories', video: 'Vídeo' };
 
 /** Emoji e rótulo pelo que é (Kim gostou dos emojis na prévia). A ordem importa: o primeiro que bater vale. */
 const REGRAS: [RegExp, string, string][] = [
