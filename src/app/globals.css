@@ -1840,3 +1840,11 @@ h1>svg,h2>svg,h3>svg,p>svg,li>svg,span.small>svg,small>svg{width:1em;height:1em;
 /* aviso da Kim no topo (radar com aviso = true): some no "OK, li" */
 .aviso-kim { display: grid; gap: 8px; margin: 0 0 14px; padding: 14px 16px; border-radius: 12px; background: #fdecea; border: 1px solid #f1b9b3; border-left: 6px solid #c62828; color: #5f1414; font-size: 14.5px; line-height: 1.55; }
 .aviso-kim > b { color: #8e1b1b; font-size: 15.5px; }
+
+/* números do painel clicáveis */
+button.sum.clicavel{font:inherit;text-align:left;cursor:pointer;color:inherit;width:100%}
+button.sum.dark.clicavel{color:#fff}
+.sum.clicavel.on{outline:2px solid var(--ink);outline-offset:2px}
+.sum-lista{margin:0 0 20px;padding:16px 18px;display:grid;gap:10px}
+.sum-lista .t{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sum-n{font-size:12px;font-weight:600;background:var(--line);border-radius:999px;padding:1px 8px;margin-left:2px}
