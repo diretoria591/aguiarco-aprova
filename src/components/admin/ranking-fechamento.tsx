@@ -34,10 +34,10 @@ export function RankingFechamento({ name, id }: { name: string; id: string }) {
         <button type="button" className="recesso-x" onClick={fechar} aria-label="Fechar até amanhã" title="Fechar até amanhã">✕</button>
       </div>
       <ul className="recesso-lista">
-        <li>📅 <b>Fecha no último dia do mês:</b> a pontuação de dezembro vale até <b>31/12</b>. Só conta o que foi entregue e marcado como concluído pela Kim ou pelo João.</li>
+        <li>📅 <b>Fecha no último dia do mês:</b> a pontuação de dezembro vale até <b>31/12</b>.</li>
         <li>🎉 <b>Resultado dia 05/01:</b> sai a ganhadora de dezembro.</li>
         <li>🔄 <b>Janeiro começa do zero:</b> a partir de <b>{COMECA.slice(8, 10)}/01</b> já conta a pontuação do novo mês.</li>
-        {id === RENATA && <li>🌴 <b>Renata, você vai ser a única trabalhando no recesso.</b> Pode entregar normalmente as demandas (da Suzane e as outras) de 01/01 a 10/01. Os pontos dessas entregas vão aparecer na sua pontuação de janeiro quando a equipe voltar, no dia 11/01, porque só contam depois que a Kim ou o João marcam como concluído.</li>}
+        {id === RENATA && <li>🌴 <b>Renata, você vai ser a única trabalhando no recesso.</b> Pode entregar normalmente as demandas (da Suzane e as outras) de 01/01 a 10/01. Os pontos dessas entregas vão aparecer na sua pontuação de janeiro quando a equipe voltar, no dia 11/01.</li>}
       </ul>
       <Link prefetch={false} href="/dashboard/ranking" className="btn sm rk-fecha-btn">Ver o ranking e como funciona a pontuação</Link>
     </section>
