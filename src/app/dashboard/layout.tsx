@@ -21,7 +21,7 @@ import { loadBatePapo, loadCargaHoje, loadConcluidas, loadNaoLidas, loadParaResp
 import type { TeamRole } from '@/lib/types';
 import { loadNumerosNovos } from '@/lib/numeros-aviso';
 import { loadNovidades } from '@/lib/novidades-server';
-import { loadRankingAviso } from '@/lib/ranking-server';
+import { loadRankingAviso, loadRankingDica } from '@/lib/ranking-server';
 import { TOUR_ANTERIOR, TOUR_VERSAO, type TourInfo } from '@/components/admin/novidades-tour';
 import { loadFeedbacks } from '@/lib/feedback-server';
 import { agruparAgendar, loadRotina } from '@/lib/rotina-server';
@@ -149,6 +149,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const rankingIdsP = Promise.resolve(supabase.from('profiles').select('id').eq('ranking', true)
     .then((r) => ((r.data ?? []) as { id: string }[]).map((p) => p.id), () => [] as string[]));
   const conversasP = loadBatePapo(supabase, view.id).catch(() => []);
+  // dica do dia no aviso do fechamento do ranking (até o último dia do mês)
+  const rankingDicaP = rankingIdsP.then((ids) => (ids.includes(view.id) && todayYMD() <= '2026-12-31' ? loadRankingDica(supabase, view.id) : null)).catch(() => null);
   const [pontoTutorial, numerosNovos, lembretes, concluidas72, novidades0, conversas, responder, organizacao, rankingIds, radar, rankingAviso, bitrixAviso, tour, fotos, feedbacks, videosProntos, fbMensal, fbRevisar] = await Promise.all([
     // tutorial do Ponto: no primeiro acesso de quem bate ponto (não abre no "Ver como")
     view.id === real.id && !real.owner && real.sections.includes('ponto')
@@ -252,7 +254,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           tutorial: !!doer.does_changes && !doer.tutorial_demandas_at && view.id === real.id,
           days: doer.delivery_days ?? [1, 2, 3, 4, 5], hours: doer.delivery_hours ?? '',
         }}
-        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} concluidas72={concluidas72} rankingAviso={rankingAviso} radar={radar} responder={responder} organizacao={organizacao} rankingNav={rankingNav} premioRanking={premioRanking} bitrixAviso={bitrixAviso} tour={tour} videosProntos={videosProntos} fbMensal={fbMensal} fbRevisar={fbRevisar} boletos={boletos}
+        design={designCounts} plan={planCounts} pontoTutorial={pontoTutorial} numerosNovos={numerosNovos} feedbacks={feedbacks} novidades={novidades} concluidas72={concluidas72} rankingAviso={rankingAviso} radar={radar} responder={responder} organizacao={organizacao} rankingNav={rankingNav} premioRanking={premioRanking} rankingDica={await rankingDicaP} bitrixAviso={bitrixAviso} tour={tour} videosProntos={videosProntos} fbMensal={fbMensal} fbRevisar={fbRevisar} boletos={boletos}
         extra={{ subi: subiCounts, msgPediu: naoLidas.pediu, msgFaz: naoLidas.faz, perfilMinhas: perfilCounts.minhas, perfilConferir: perfilCounts.conferir, rotina: rotina.relatorios.length + agruparAgendar(rotina.agendar).length + tarefasN, reunioes: rascunhosN }}
         team={team?.map((t) => ({ id: t.id, name: t.name || 'Sem nome', role: t.role || 'team' })) ?? null}>{children}</AdminShell>
       </EsperaProvider>
