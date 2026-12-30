@@ -31,7 +31,7 @@ export async function enviarContrato(clientId: string, url: string): Promise<R> 
   revalidatePath(`/dashboard/clientes/${c.id}`);
   if (!c.whatsapp) return { ok: true, msg: 'Contrato salvo. Cliente sem WhatsApp cadastrado: mande o link por e-mail ou pelo grupo.' };
   const r = await enviarWhatsapp(db, {
-    chave: `contrato:${c.id}:${agora}`, tipo: 'contrato_assinar', modelo: 'contrato_assinar', para: c.whatsapp, clientId: c.id,
+    chave: `contrato:${c.id}:${agora}`, tipo: 'contrato_assinar', modelo: 'contrato_assinar_v2', para: c.whatsapp, clientId: c.id,
     params: [firstName(c.contact_name) || c.name, c.name, link],
   });
   return /enviado/.test(r) ? { ok: true, msg: 'Contrato enviado no WhatsApp do cliente' } : { ok: true, msg: `Contrato salvo, mas o WhatsApp não saiu (${r.split(': ').slice(1).join(': ')}). Mande o link pelo grupo.` };

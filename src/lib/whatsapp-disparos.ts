@@ -144,7 +144,7 @@ async function conteudoParaAprovar(admin: SupabaseClient) {
     if (!novos.length || novos.some((s) => s > quieto)) continue;
     const ultimoEnvio = novos.sort().at(-1)!;
     out.push(await enviarWhatsapp(admin, {
-      chave: `aprovar:${c.id}:${ultimoEnvio}`, tipo: 'cliente_aprovar', modelo: 'cliente_aprovar', para: c.whatsapp, clientId: c.id,
+      chave: `aprovar:${c.id}:${ultimoEnvio}`, tipo: 'cliente_aprovar', modelo: 'cliente_aprovar_v4', para: c.whatsapp, clientId: c.id,
       params: [saudacao(c), plural(novos.length, 'conteúdo novo', 'conteúdos novos'), linkAprovar(c)],
     }));
   }
@@ -173,7 +173,7 @@ async function lembretesAprovacao(admin: SupabaseClient, hoje: string, eq: Eq) {
     // no máximo 2 lembretes por lote; depois disso o cliente não é mais cobrado pelo WhatsApp
     if (lembretes < 2) {
       out.push(await enviarWhatsapp(admin, {
-        chave: `lembrete:${c.id}:${hoje}`, tipo: 'cliente_lembrete', modelo: 'cliente_lembrete', para: c.whatsapp, clientId: c.id,
+        chave: `lembrete:${c.id}:${hoje}`, tipo: 'cliente_lembrete', modelo: 'cliente_lembrete_v3', para: c.whatsapp, clientId: c.id,
         params: [saudacao(c), qtd, linkAprovar(c)],
       }));
     }
@@ -194,7 +194,7 @@ async function lembretesContrato(admin: SupabaseClient, hoje: string) {
     const lista = (env ?? []) as { created_at: string }[];
     if (lista.length >= 3 || (lista[0] && lista[0].created_at > doisDias)) continue;
     out.push(await enviarWhatsapp(admin, {
-      chave: `contrato-lembrete:${c.id}:${hoje}`, tipo: 'contrato_lembrete', modelo: 'contrato_lembrete', para: c.whatsapp, clientId: c.id,
+      chave: `contrato-lembrete:${c.id}:${hoje}`, tipo: 'contrato_lembrete', modelo: 'contrato_lembrete_v2', para: c.whatsapp, clientId: c.id,
       params: [firstName(c.contact_name) || c.name, c.name, c.contract_sign_url],
     }));
   }
