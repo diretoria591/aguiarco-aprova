@@ -169,7 +169,7 @@ export const MODELOS = {
   // Kim: o que a equipe entregou (a cada 2 horas, só quando tem entrega nova)
   entregas_resumo: {
     nome: 'aprova_entregas_resumo_v1',
-    texto: 'Oi, {{1}}! 📦\n\nResumo das entregas da equipe: {{2}}.\n\n{{3}}\n\nConfira no Aprova: {{4}}',
+    texto: 'Oi, {{1}}! 📦\n\nResumo das entregas da equipe: {{2}}.\n\n{{3}}\n\nConfira no Aprova: {{4}}\n\nQualquer coisa, me chame.',
     exemplo: ['Kim', '5 entregas desde as 10h00', '*Renata* (2): roteiro de Priscila Alves; copy de Teresa Mello · *Carol* (2): arte de Ellen Amadi; arte de VN Concept · *Duda* (1): Direcionar o material novo da semana', 'https://aguiarco-aprova.vercel.app/dashboard/demandas'],
     rodape: 'Aviso automático do Aprova, a cada 2 horas.',
   },
