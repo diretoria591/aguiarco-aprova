@@ -39,7 +39,7 @@ export function RankingFechamento({ name, id, dica = null }: { name: string; id:
         <li>📅 <b>Fecha no último dia do mês:</b> a pontuação de dezembro vale até <b>31/12</b>.</li>
         <li>🎉 <b>Resultado dia 05/01:</b> sai a ganhadora de dezembro.</li>
         <li>🔄 <b>Janeiro começa do zero:</b> a partir de <b>{COMECA.slice(8, 10)}/01</b> já conta a pontuação do novo mês.</li>
-        {id === RENATA && <li>🌴 <b>Renata, você vai ser a única trabalhando no recesso.</b> Pode entregar normalmente as demandas (da Suzane e as outras) de 01/01 a 10/01. Os pontos dessas entregas vão aparecer na sua pontuação de janeiro quando a equipe voltar, no dia 11/01.</li>}
+        {id === RENATA && <li>🌴 <b>Renata, você vai ser a única trabalhando no recesso.</b> No recesso (01/01 a 10/01) você trabalha só com a <b>Suzane</b>: pode entregar normalmente as demandas dela. Os pontos dessas entregas vão aparecer na sua pontuação de janeiro quando a equipe voltar, no dia 11/01.</li>}
       </ul>
       <Link prefetch={false} href="/dashboard/ranking" className="btn sm rk-fecha-btn">Ver o ranking e como funciona a pontuação</Link>
     </section>
