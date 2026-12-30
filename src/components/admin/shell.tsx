@@ -17,6 +17,7 @@ import { RankingBanner } from './ranking-banner';
 import { BitrixAviso } from './bitrix-aviso';
 import { NovidadesTour, type TourInfo } from './novidades-tour';
 import { PremioRevelacao } from './premio-revelacao';
+import { RankingFechamento } from './ranking-fechamento';
 import type { RankingAviso } from '@/lib/ranking-server';
 import type { Novidades } from '@/lib/novidades-server';
 import { PontoTutorial } from './ponto-tutorial';
@@ -288,6 +289,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
             <Link prefetch={false} className="btn sm" href="/dashboard/boletos">Ver boletos</Link>
           </div>
         )}
+        {premioRanking && <RankingFechamento name={firstName(me.viewingAs?.name ?? me.name)} />}
         <EsperaBanner name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
         <FeedbackMensalBanner items={fbMensal} name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
         {section !== 'radar' && <FeedbackRevisarBanner items={fbRevisar} name={firstName(me.name)} />}
