@@ -4,7 +4,7 @@ import { addMonths, currentMonth, todayYMD, ymdOf } from './format';
 import { writerName } from './pedidos-roteiro';
 import { nextWorkday } from './alteracoes';
 import { teamMail } from './team-mail';
-import { AGENDAR_FORA_DESDE, AVISO_DIAS, calcular, paraPassar, pts, type RankItem, type RankLinha, type RankPessoa } from './ranking';
+import { AGENDAR_FORA_DESDE, AVISO_DIAS, MIN_ENTREGAS, calcular, paraPassar, pts, type RankItem, type RankLinha, type RankPessoa } from './ranking';
 
 type Cli = { name: string } | { name: string }[] | null;
 const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
@@ -117,6 +117,29 @@ export async function loadRankingAviso(supabase: SupabaseClient, meId: string): 
     passaram,
     passar: pp ? { nome: pp.alvo.nome, k: pp.k, ultimo: pp.itens.length ? pp.itens[pp.itens.length - 1].due : null, titulos: pp.itens.slice(0, 3).map((i) => i.titulo) } : null,
     ordem, elegivel: eu.elegivel,
+  };
+}
+
+export type RankingDica = {
+  posicao: number; pontos: number; entregas: number; faltaMin: number; abertas: number;
+  frente: { nome: string; diff: number } | null;
+  passar: { nome: string; k: number; titulos: string[] } | null;
+};
+
+/** Dica do dia para quem disputa (aviso do fechamento do ranking): posição e quantas entregas faltam para passar quem está na frente. */
+export async function loadRankingDica(supabase: SupabaseClient, meId: string): Promise<RankingDica | null> {
+  const { pessoas, itens, mes } = await loadRanking(supabase);
+  if (!pessoas.some((p) => p.id === meId)) return null;
+  const hoje = todayYMD();
+  const linhas = calcular(pessoas, itens, mes, hoje);
+  const eu = linhas.find((l) => l.id === meId)!;
+  const frente = eu.posicao > 1 ? linhas[eu.posicao - 2] : null;
+  const pp = paraPassar(pessoas, itens, mes, hoje, meId);
+  const abertas = itens.filter((i) => i.profile_id === meId && !i.entregue && !i.conferir && i.due.slice(0, 7) === mes).length;
+  return {
+    posicao: eu.posicao, pontos: pts(eu.total), entregas: eu.entregas, faltaMin: Math.max(0, MIN_ENTREGAS - eu.entregas), abertas,
+    frente: frente ? { nome: frente.nome, diff: Math.max(1, pts(frente.total) - pts(eu.total)) } : null,
+    passar: pp ? { nome: pp.alvo.nome, k: pp.k, titulos: pp.itens.slice(0, 3).map((i) => i.titulo) } : null,
   };
 }
 

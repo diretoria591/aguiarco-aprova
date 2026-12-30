@@ -18,7 +18,7 @@ import { BitrixAviso } from './bitrix-aviso';
 import { NovidadesTour, type TourInfo } from './novidades-tour';
 import { PremioRevelacao } from './premio-revelacao';
 import { RankingFechamento } from './ranking-fechamento';
-import type { RankingAviso } from '@/lib/ranking-server';
+import type { RankingAviso, RankingDica } from '@/lib/ranking-server';
 import type { Novidades } from '@/lib/novidades-server';
 import { PontoTutorial } from './ponto-tutorial';
 import { addDays, dayLabel } from '@/lib/alteracoes';
@@ -77,7 +77,7 @@ export type ShellExtra = {
   reunioes?: number;
 } | null;
 
-export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], responder = [], organizacao = null, rankingNav = false, premioRanking = null, bitrixAviso = false, tour = null, concluidas72 = [], videosProntos = [], fbMensal = [], fbRevisar = [], boletos = null }: {
+export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = false, children, queueCount = 0, cobrarCount = 0, tasks = null, team = null, pautas = [], entregas = null, alt = null, feedback = null, design = null, plan = null, extra = null, pontoTutorial = false, numerosNovos = null, feedbacks = [], novidades = null, rankingAviso = null, radar = [], responder = [], organizacao = null, rankingNav = false, premioRanking = null, rankingDica = null, bitrixAviso = false, tour = null, concluidas72 = [], videosProntos = [], fbMensal = [], fbRevisar = [], boletos = null }: {
   lembretes?: { month: string; items: { title: string; theme: string }[] } | null;
   /** reuniões com sugestões de demanda esperando revisão */
   reunioes?: { id: string; titulo: string; n: number }[];
@@ -101,6 +101,8 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
   tour?: TourInfo | null;
   /** vê a revelação do prêmio do ranking (quem disputa, a dona e o João) */
   premioRanking?: 'dona' | 'ranking' | 'joao' | null;
+  /** dica do dia no aviso do fechamento do ranking */
+  rankingDica?: RankingDica | null;
   /** Kim e João: concluídas pela equipe nas últimas 72 horas (na página de entrada) */
   concluidas72?: Concluida72[];
   /** vídeos que a editora entregou e esperam esta pessoa (enviar ao cliente ou subir a alteração) */
@@ -289,7 +291,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
             <Link prefetch={false} className="btn sm" href="/dashboard/boletos">Ver boletos</Link>
           </div>
         )}
-        {premioRanking && <RankingFechamento name={firstName(me.viewingAs?.name ?? me.name)} id={me.viewingAs?.id ?? me.id} />}
+        {premioRanking && <RankingFechamento name={firstName(me.viewingAs?.name ?? me.name)} id={me.viewingAs?.id ?? me.id} dica={rankingDica} />}
         <EsperaBanner name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
         <FeedbackMensalBanner items={fbMensal} name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
         {section !== 'radar' && <FeedbackRevisarBanner items={fbRevisar} name={firstName(me.name)} />}

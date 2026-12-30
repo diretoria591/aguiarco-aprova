@@ -1962,3 +1962,5 @@ button.sum.dark.clicavel{color:#fff}
 /* ranking: como fecha o mês (no lugar da contagem do recesso) */
 .rk-fecha .recesso-lista{margin-top:10px}
 .rk-fecha-btn{margin-top:12px;background:#fff;color:#5A3F30;border-color:transparent;font-weight:600}
+.rk-dica{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.16);font-size:15px;line-height:1.45}
+.rk-dica b{font-weight:700}
