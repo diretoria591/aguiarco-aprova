@@ -20,10 +20,10 @@ export function RankingFechamento({ name, id, dica = null }: { name: string; id:
   useEffect(() => {
     const h = hojeSP();
     setHoje(h);
-    try { setFechado(localStorage.getItem('rk-fechamento-visto') === h); } catch { /* sem localStorage */ }
-  }, []);
+    try { setFechado(localStorage.getItem(`rk-fecha-visto:${id}`) === h); } catch { /* sem localStorage */ }
+  }, [id]);
   if (!hoje || fechado || hoje > RESULTADO) return null;
-  const fechar = () => { try { localStorage.setItem('rk-fechamento-visto', hoje); } catch { /* ok */ } setFechado(true); };
+  const fechar = () => { try { localStorage.setItem(`rk-fecha-visto:${id}`, hoje); } catch { /* ok */ } setFechado(true); };
   const titulo = hoje < FECHA ? 'o ranking de dezembro fecha amanhã!'
     : hoje === FECHA ? 'o ranking de dezembro fecha hoje!'
     : hoje < RESULTADO ? 'o ranking de dezembro fechou!'
