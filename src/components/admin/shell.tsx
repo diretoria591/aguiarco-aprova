@@ -15,7 +15,6 @@ import { Sino } from './novidades';
 import { FotoPerfil, useFotos } from './foto';
 import { RankingBanner } from './ranking-banner';
 import { BitrixAviso } from './bitrix-aviso';
-import { RecessoAviso } from './recesso-aviso';
 import { NovidadesTour, type TourInfo } from './novidades-tour';
 import { PremioRevelacao } from './premio-revelacao';
 import type { RankingAviso } from '@/lib/ranking-server';
@@ -281,7 +280,6 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
             <button className="btn sm line" onClick={() => viewAs('')}>Voltar para a minha visão</button>
           </div>
         )}
-        <RecessoAviso name={firstName(me.viewingAs?.name ?? me.name)} />
         <VideosProntos items={videosProntos} name={firstName(me.viewingAs?.name ?? me.name)} />
         {section !== 'boletos' && boletos && boletos.urgentes.length > 0 && (
           <div className="task-banner hello-banner" role="alert" style={{ borderLeftColor: '#B3261E' }}>
