@@ -4,12 +4,12 @@ import { addDays, worksOn } from './alteracoes';
 import { firstName, nowHM, todayYMD } from './format';
 import { diaSemana } from './rotinas';
 import { quemAgenda, toAgendadores } from './agenda-divisao';
-import { IMEDIATOS, INTERVALO_EQUIPE_MS, SO_NO_DIA, enviarGuardado, enviarWhatsapp, ultimaParaPessoa, whatsappClientes, whatsappLigado } from './whatsapp';
+import { CLIENTES_DESDE, IMEDIATOS, INTERVALO_EQUIPE_MS, SO_NO_DIA, enviarGuardado, enviarWhatsapp, numeroWa, ultimaParaPessoa, whatsappClientes, whatsappLigado } from './whatsapp';
 import { trabalhaNoDia } from './radar-penalidade';
 import { RADAR_DESDE } from './ranking';
 import { AUTO, type Projeto } from './projetos';
 import { ensureRotinas, loadPessoas } from './projetos-server';
-import { chegouHora, horaDoCliente, localDe, noExpediente } from './expediente';
+import { agoraEm, chegouHora, fusoDoNumero, horaDoCliente, localDe, noExpediente } from './expediente';
 import { loadParaRevisar } from './novidades-server';
 import { REVELACOES } from './premios';
 import { loadEquipeAbertas } from './demandas-server';
@@ -21,7 +21,8 @@ import { chaveNome } from './reunioes';
  * então nunca sai repetido. Sem número cadastrado, a pessoa simplesmente não recebe.
  *  - (sem atrasos nem resumo da semana pelo WhatsApp: a Kim prefere que o João confira no Aprova)
  *  - 10h (dias úteis): lembrete de aprovação para o cliente (2 dias sem aprovar, no máximo 2 lembretes)
- *  - 9h–19h (dias úteis): conteúdo novo para aprovar (um aviso por lote, 45 min depois do último envio)
+ *  - 10h, 13h e 16h no fuso do cliente (dias úteis): conteúdo novo para aprovar, tudo de uma vez e um aviso só por número
+ *  - 12/01/2027, 10h no fuso do cliente: boas-vindas do Gui (uma vez por número); depois os avisos ligam para todos
  *  - 15h (todo dia): post aprovado para hoje e ainda não agendado → quem agenda · radar aberto (a partir de jan/2027):
  *    "resolva até o fim do dia ou perde 5 pontos" (o desconto em si: radar-penalidade.ts)
  *  - (alterações pedidas hoje para a estrategista: desligado a pedido da Kim)
@@ -63,10 +64,11 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   };
   // cada aviso respeita o horário de trabalho e o fuso de quem recebe (expediente.ts); aqui só o recorte grosso
   await run('adiados', () => enviarAdiados(admin, eq));
-  // clientes: só depois da conversa com eles (WHATSAPP_CLIENTES=1)
-  // conteúdo novo: todos os clientes a partir de WHATSAPP_CLIENTES=1; antes disso, só os liberados (clients.whatsapp_liberado)
+  // clientes: todos a partir de 12/01/2027 (primeiro a boas-vindas do Gui, às 10h; os avisos de conteúdo começam
+  // no horário fixo seguinte); antes disso, só os liberados um a um (clients.whatsapp_liberado)
+  if (hm >= '04:00' && hm < '19:00') await run('boas-vindas', () => boasVindasClientes(admin));
   if (hm >= '04:00' && hm < '19:00') await run('aprovar', () => conteudoParaAprovar(admin));
-  if (whatsappClientes() && hm >= '04:00' && hm < '19:00') await run('lembrete', () => lembretesAprovacao(admin, hoje, eq));
+  if (whatsappClientes() && hm >= '04:00' && hm < '19:00') await run('lembrete', () => lembretesAprovacao(admin, hoje));
   await run('contrato', () => lembretesContrato(admin, hoje));
   if (hm >= '08:00') await run('agendar', () => naoAgendados(admin, hoje, eq));
   if (hm >= '08:00' && hoje.slice(0, 7) >= RADAR_DESDE) await run('radar', () => radarParado(admin, hoje, eq));
@@ -108,75 +110,134 @@ async function avisoRevelacao(admin: SupabaseClient, hoje: string, eq: Eq) {
   return out;
 }
 
-/* ---------- Cliente: conteúdo novo para aprovar (um aviso por lote) ---------- */
+/* ---------- Cliente: conteúdo novo para aprovar (horário fixo, um aviso por número) ---------- */
 type Cli = { id: string; name: string; contact_name: string | null; whatsapp: string | null; access_token: string; situacao: string | null; strategist_id: string | null; whatsapp_liberado?: boolean | null };
 const CLI = 'id, name, contact_name, whatsapp, access_token, situacao, strategist_id, whatsapp_liberado';
 const saudacao = (c: Cli) => firstName(c.contact_name) || c.name;
 const linkAprovar = (c: Cli) => `${site()}/aprovar/${c.access_token}`;
 
-/** Último aviso ao cliente (lote novo ou lembrete), sem contar os de teste. */
-async function ultimoAviso(admin: SupabaseClient, clientId: string) {
-  const { data } = await admin.from('whatsapp_envios').select('tipo, created_at').eq('client_id', clientId)
+/*
+ * Pedido da Kim: o cliente não recebe aviso a cada conteúdo que sobe. O Aprova só olha em horários fixos
+ * (10h, 13h e 16h no fuso do cliente; Europa no horário de lá) e manda tudo o que ficou pronto de uma vez.
+ * Quem aprova várias contas no mesmo número (ex.: a Vivi) recebe UM aviso, com um parágrafo e um link por conta.
+ */
+export const HORARIOS_CLIENTE = ['10:00', '13:00', '16:00'];
+/** Horário fixo em que estamos agora no fuso do cliente ("2027-01-12 13:00"), ou null fora dos dias úteis e depois das 19h. */
+function horarioFixo(w: string) {
+  const l = agoraEm(fusoDoNumero(w));
+  if (l.dow > 5 || l.hm >= '19:00') return null;
+  const h = HORARIOS_CLIENTE.filter((x) => l.hm >= x).at(-1);
+  return h ? `${l.ymd} ${h}` : null;
+}
+
+/** Últimos avisos de conteúdo (lote novo ou lembrete) para este número, sem contar os de teste. */
+async function ultimosAvisos(admin: SupabaseClient, numero: string) {
+  const { data } = await admin.from('whatsapp_envios').select('tipo, created_at').eq('para', numero)
     .in('tipo', ['cliente_aprovar', 'cliente_lembrete']).in('status', ['enviado', 'enviando']).order('created_at', { ascending: false }).limit(10);
   return (data ?? []) as { tipo: string; created_at: string }[];
 }
 
-/** Cliente que já pode receber WhatsApp: todos com WHATSAPP_CLIENTES=1, ou só os liberados um a um pela Kim. */
+/** Cliente que já pode receber WhatsApp: todos a partir de 12/01/2027 (ou WHATSAPP_CLIENTES=1), ou só os liberados um a um pela Kim. */
 const clienteLiberado = (c: Cli) => whatsappClientes() || !!c.whatsapp_liberado;
+
+type Conta = { c: Cli; n: number };
+/** Posts de cada número, separados por conta (só clientes ativos, com número e liberados). */
+function porNumero<T extends { clients: Cli | Cli[] }>(posts: T[], contar: (p: T) => boolean = () => true) {
+  const m = new Map<string, Map<string, Conta>>();
+  for (const p of posts) {
+    const c = one(p.clients);
+    const num = numeroWa(c?.whatsapp);
+    if (!c || !num || c.situacao === 'pausado' || !clienteLiberado(c) || !contar(p)) continue;
+    const contas = m.get(num) ?? new Map<string, Conta>();
+    contas.set(c.id, { c, n: (contas.get(c.id)?.n ?? 0) + 1 });
+    m.set(num, contas);
+  }
+  return m;
+}
+/** Saudação do número: o primeiro contato com nome cadastrado. */
+const saudacaoDe = (contas: Conta[]) => saudacao(contas.find((x) => firstName(x.c.contact_name))?.c ?? contas[0].c);
+/** Um parágrafo por conta: "Neu Professional (3 conteúdos): link". Mais de 4 contas: as extras vão juntas no último. */
+function paragrafos(contas: Conta[]) {
+  const l = contas.map(({ c, n }) => `${c.name} (${plural(n, 'conteúdo', 'conteúdos')}): ${linkAprovar(c)}`);
+  return l.length <= 4 ? l : [...l.slice(0, 3), l.slice(3).join(' · ')];
+}
+const modeloContas = (tipo: 'aprovar' | 'lembrete', k: number) => `cliente_${tipo}_contas${Math.min(Math.max(k, 2), 4) as 2 | 3 | 4}` as const;
+
+/** Boas-vindas do Gui já enviadas, por número (o aviso de conteúdo só começa 2 horas depois dela). */
+async function boasVindasEnviadas(admin: SupabaseClient) {
+  const { data } = await admin.from('whatsapp_envios').select('para, created_at').eq('tipo', 'cliente_boas_vindas').eq('status', 'enviado');
+  return new Map(((data ?? []) as { para: string; created_at: string }[]).map((x) => [x.para, x.created_at]));
+}
 
 async function conteudoParaAprovar(admin: SupabaseClient) {
   const { data } = await admin.from('posts').select(`id, client_id, sent_at, clients!inner(${CLI})`)
     .eq('status', 'pending').eq('is_roteiro', false).gte('sent_at', new Date(Date.now() - 7 * 86400e3).toISOString());
-  const porCliente = new Map<string, { c: Cli; sent: string[] }>();
-  for (const p of (data ?? []) as unknown as { client_id: string; sent_at: string; clients: Cli | Cli[] }[]) {
-    const c = one(p.clients);
-    if (!c || c.situacao === 'pausado' || !c.whatsapp || !clienteLiberado(c) || !horaDoCliente(c.whatsapp)) continue;
-    const x = porCliente.get(c.id) ?? { c, sent: [] };
-    x.sent.push(p.sent_at);
-    porCliente.set(c.id, x);
-  }
+  const posts = (data ?? []) as unknown as { sent_at: string; clients: Cli | Cli[] }[];
+  const bv = await boasVindasEnviadas(admin);
+  const duasHoras = new Date(Date.now() - 2 * 3600e3).toISOString();
   const out: string[] = [];
-  const quieto = new Date(Date.now() - 40 * 60e3).toISOString();
-  for (const { c, sent } of porCliente.values()) {
-    const ult = (await ultimoAviso(admin, c.id))[0]?.created_at ?? '';
-    const novos = sent.filter((s) => s > ult);
-    // só depois que a equipe terminou de subir o lote (40 min sem envio novo)
-    if (!novos.length || novos.some((s) => s > quieto)) continue;
-    const ultimoEnvio = novos.sort().at(-1)!;
-    out.push(await enviarWhatsapp(admin, {
-      chave: `aprovar:${c.id}:${ultimoEnvio}`, tipo: 'cliente_aprovar', modelo: 'cliente_aprovar_v4', para: c.whatsapp, clientId: c.id,
-      params: [saudacao(c), plural(novos.length, 'conteúdo novo', 'conteúdos novos'), linkAprovar(c)],
-    }));
+  const nums = new Set(posts.map((p) => numeroWa(one(p.clients)?.whatsapp)).filter((x): x is string => !!x));
+  for (const num of nums) {
+    const horario = horarioFixo(num);
+    if (!horario) continue;
+    const ult = (await ultimosAvisos(admin, num))[0]?.created_at ?? '';
+    // cliente que ainda não estava liberado: só depois da boas-vindas do Gui (e 2 horas depois dela)
+    const pronto = (c: Cli) => !!c.whatsapp_liberado || ((bv.get(num) ?? '9') <= duasHoras);
+    const contas = [...(porNumero(posts.filter((p) => numeroWa(one(p.clients)?.whatsapp) === num), (p) => p.sent_at > ult && pronto(one(p.clients)!)).get(num)?.values() ?? [])];
+    if (!contas.length) continue;
+    const total = contas.reduce((s, x) => s + x.n, 0);
+    const base = { chave: `aprovar:${num}:${horario}`, tipo: 'cliente_aprovar', para: num, clientId: contas[0].c.id };
+    out.push(await enviarWhatsapp(admin, contas.length === 1
+      ? { ...base, modelo: 'cliente_aprovar_v4', params: [saudacaoDe(contas), plural(total, 'conteúdo novo', 'conteúdos novos'), linkAprovar(contas[0].c)] }
+      : { ...base, modelo: modeloContas('aprovar', contas.length), params: [saudacaoDe(contas), plural(total, 'conteúdo novo', 'conteúdos novos'), ...paragrafos(contas)] }));
   }
   return out;
 }
 
-/* ---------- Cliente: lembrete de aprovação (2 dias, no máximo 2) ---------- */
-async function lembretesAprovacao(admin: SupabaseClient, hoje: string, eq: Eq) {
+/* ---------- Cliente: lembrete de aprovação (2 dias, no máximo 2; um por número) ---------- */
+async function lembretesAprovacao(admin: SupabaseClient, hoje: string) {
   const doisDias = new Date(Date.now() - 2 * 86400e3 + 30 * 60e3).toISOString();
   const { data } = await admin.from('posts').select(`id, client_id, sent_at, clients!inner(${CLI})`)
     .eq('status', 'pending').eq('is_roteiro', false).lte('sent_at', doisDias);
-  const porCliente = new Map<string, { c: Cli; n: number }>();
-  for (const p of (data ?? []) as unknown as { clients: Cli | Cli[] }[]) {
-    const c = one(p.clients);
-    if (!c || c.situacao === 'pausado' || !c.whatsapp || !horaDoCliente(c.whatsapp, '10:00')) continue;
-    porCliente.set(c.id, { c, n: (porCliente.get(c.id)?.n ?? 0) + 1 });
-  }
+  const grupos = porNumero((data ?? []) as unknown as { clients: Cli | Cli[] }[]);
   const out: string[] = [];
-  for (const { c, n } of porCliente.values()) {
-    const avisos = await ultimoAviso(admin, c.id);
+  for (const [num, m] of grupos) {
+    if (!horaDoCliente(num, '10:00')) continue;
+    const avisos = await ultimosAvisos(admin, num);
     if (!avisos.length) continue; // nunca recebeu o aviso pelo WhatsApp (conteúdo de antes): não cobra
     if (avisos[0].created_at > doisDias) continue; // falou com o cliente há menos de 2 dias
     const iLote = avisos.findIndex((a) => a.tipo === 'cliente_aprovar');
     const lembretes = iLote < 0 ? avisos.length : iLote;
-    const qtd = n === 1 ? '1 conteúdo está' : `${n} conteúdos estão`;
     // no máximo 2 lembretes por lote; depois disso o cliente não é mais cobrado pelo WhatsApp
-    if (lembretes < 2) {
-      out.push(await enviarWhatsapp(admin, {
-        chave: `lembrete:${c.id}:${hoje}`, tipo: 'cliente_lembrete', modelo: 'cliente_lembrete_v3', para: c.whatsapp, clientId: c.id,
-        params: [saudacao(c), qtd, linkAprovar(c)],
-      }));
-    }
+    if (lembretes >= 2) continue;
+    const contas = [...m.values()];
+    const total = contas.reduce((s, x) => s + x.n, 0);
+    const qtd = total === 1 ? '1 conteúdo está' : `${total} conteúdos estão`;
+    const base = { chave: `lembrete:${num}:${hoje}`, tipo: 'cliente_lembrete', para: num, clientId: contas[0].c.id };
+    out.push(await enviarWhatsapp(admin, contas.length === 1
+      ? { ...base, modelo: 'cliente_lembrete_v3', params: [saudacaoDe(contas), qtd, linkAprovar(contas[0].c)] }
+      : { ...base, modelo: modeloContas('lembrete', contas.length), params: [saudacaoDe(contas), qtd, ...paragrafos(contas)] }));
+  }
+  return out;
+}
+
+/* ---------- Cliente: boas-vindas do Gui (12/01/2027, 10h no fuso do cliente, uma vez por número) ---------- */
+async function boasVindasClientes(admin: SupabaseClient) {
+  if (todayYMD() < CLIENTES_DESDE) return [];
+  const { data } = await admin.from('clients').select(CLI).not('whatsapp', 'is', null);
+  const porNum = new Map<string, Cli[]>();
+  for (const c of (data ?? []) as Cli[]) {
+    const num = numeroWa(c.whatsapp);
+    if (!num || c.situacao === 'pausado') continue;
+    porNum.set(num, [...(porNum.get(num) ?? []), c]);
+  }
+  const out: string[] = [];
+  for (const [num, cs] of porNum) {
+    if (agoraEm(fusoDoNumero(num)).ymd < CLIENTES_DESDE || !horaDoCliente(num, '10:00')) continue;
+    out.push(await enviarWhatsapp(admin, {
+      chave: `boas-vindas:${num}`, tipo: 'cliente_boas_vindas', modelo: 'cliente_boas_vindas', para: num, clientId: cs[0].id,
+      params: [saudacaoDe(cs.map((c) => ({ c, n: 0 }))), 'sua conta com a Aguiar&Co'],
+    }));
   }
   return out;
 }
