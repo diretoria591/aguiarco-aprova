@@ -1940,15 +1940,15 @@ button.sum.dark.clicavel{color:#fff}
 @keyframes pmesborda{0%,100%{box-shadow:0 0 0 0 rgba(30,127,69,.45)}50%{box-shadow:0 0 0 5px rgba(30,127,69,0)}}
 @media (prefers-reduced-motion:reduce){.pmes.alerta,.pmes .n.alerta{animation:none}}
 
-/* cliente manda datas e avisos para o calendário (todos os clientes) */
-.ppedido{padding:16px;display:grid;gap:10px;border:1.5px solid var(--sand);background:linear-gradient(180deg,var(--sand-3),var(--surface))}
+/* cliente manda datas e avisos para o calendário (todos os clientes) — caixa marrom (pedido da Kim) */
+.ppedido{padding:16px;display:grid;gap:10px;border:0;background:linear-gradient(160deg,#8A6650,#6B4D3B);color:#fff}
 .ppedido .topo{display:flex;gap:12px;align-items:flex-start}
 .ppedido .topo>div{display:grid;gap:3px}
-.ppedido .topo b{font-size:15px;font-weight:600}
-.ppedido .topo span{font-size:12.5px;color:var(--ink-2)}
-.ppedido .ic{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--sand-2);color:var(--brown)}
-.ppedido textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;resize:vertical;background:var(--surface)}
-.ppedido .btn{justify-self:start}
+.ppedido .topo b{font-size:15px;font-weight:600;color:#fff}
+.ppedido .topo span{font-size:12.5px;color:rgba(255,255,255,.85)}
+.ppedido .ic{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.16);color:#fff}
+.ppedido textarea{width:100%;border:0;border-radius:10px;padding:9px 11px;resize:vertical;background:#fff;color:var(--ink)}
+.ppedido .btn{justify-self:start;background:#F3EAE3;color:#4A3427;border-color:transparent;font-weight:600}
 .ppedido .ok{display:grid;gap:8px}
-.ppedido .ok p{display:flex;align-items:center;gap:6px;color:var(--ok);font-weight:500;margin:0}
+.ppedido .ok p{display:flex;align-items:center;gap:6px;color:#fff;font-weight:500;margin:0}
 .ppedido .ok .btn{justify-self:start}
