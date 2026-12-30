@@ -338,6 +338,13 @@ function PedidoFeitoCard({ p, today }: { p: PedidoRoteiro; today: string }) {
             : pronto(p) ? <span className="status aprovado">{p.status === 'enviado' ? 'Enviado' : 'Concluído'}{p.done_at || p.delivered_at ? ` ${fmtDate(p.done_at ?? p.delivered_at)}` : ''}</span>
             : <DueStatus p={p} today={today} />}
         </div>
+        {/* direcionamento que foi passado (pedido da Kim: quem pediu precisa ver o que mandou) */}
+        {p.back_note && !entregue && <div className="alt-back"><b>Ajuste pedido:</b> <Linkify text={p.back_note} /></div>}
+        {materialEhLink(p.material) && <div className="alt-ask"><b>Material:</b> <Linkify text={p.material} /></div>}
+        {p.links && <div className="alt-ask" style={{ whiteSpace: 'pre-wrap' }}><b>Material e links:</b> <Linkify text={p.links} /></div>}
+        {p.briefing && (entregue
+          ? <details className="alt-ask"><summary style={{ cursor: 'pointer' }}><b>Direcionamento enviado</b></summary><div style={{ whiteSpace: 'pre-wrap', marginTop: 6 }}><Linkify text={p.briefing} /></div></details>
+          : <div className="alt-ask" style={{ whiteSpace: 'pre-wrap' }}><b>Direcionamento:</b> <Linkify text={p.briefing} /></div>)}
         {entregue && p.entrega_note && <div className="alt-hand"><b>{p.assignee_name}:</b> {p.entrega_note}</div>}
         {entregue && p.doc_url && <div className="small"><a href={p.doc_url} target="_blank" rel="noopener noreferrer"><Icon name="link" /> Abrir documento</a></div>}
         {entregue && itens.map((it, i) => (
