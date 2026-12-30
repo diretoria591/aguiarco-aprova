@@ -1958,3 +1958,7 @@ button.sum.dark.clicavel{color:#fff}
 /* quadro no celular: nada pode alargar a coluna além da tela (selos longos quebram linha) */
 .quadro-col,.quadro-card{min-width:0}
 .quadro-card .espera-selo,.quadro-card .eu-selo,.quadro-card .ultima-selo,.quadro-card .atraso-selo{white-space:normal;max-width:100%}
+
+/* ranking: como fecha o mês (no lugar da contagem do recesso) */
+.rk-fecha .recesso-lista{margin-top:10px}
+.rk-fecha-btn{margin-top:12px;background:#fff;color:#5A3F30;border-color:transparent;font-weight:600}
