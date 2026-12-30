@@ -1932,3 +1932,10 @@ button.sum.dark.clicavel{color:#fff}
 .pand .tx .st{justify-self:start;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--color-fix-bg,#FDE8D7);color:var(--color-fix,#C2560C)}
 .pand .dt{text-align:right;flex:none;display:grid}.pand .dt b{font-size:14px;font-weight:600}.pand .dt span{font-size:11px;color:var(--muted)}
 .pand .foot{font-size:12px;color:var(--muted);margin:14px 0 0;line-height:1.5}
+
+/* outro mês com conteúdo esperando aprovação: verde piscando para o cliente ver (pedido da Kim) */
+.pmes.alerta{border-color:var(--ok);color:var(--ok);animation:pmesborda 1.2s ease-in-out infinite}
+.pmes .n.alerta{background:var(--ok);color:#fff;font-weight:700;animation:pmespisca 1.2s ease-in-out infinite}
+@keyframes pmespisca{50%{opacity:.35}}
+@keyframes pmesborda{0%,100%{box-shadow:0 0 0 0 rgba(30,127,69,.45)}50%{box-shadow:0 0 0 5px rgba(30,127,69,0)}}
+@media (prefers-reduced-motion:reduce){.pmes.alerta,.pmes .n.alerta{animation:none}}

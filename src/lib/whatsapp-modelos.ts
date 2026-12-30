@@ -49,6 +49,12 @@ export const MODELOS = {
     exemplo: ['Valéria', 'Valéria Bichara Estética', 'https://app.zapsign.com.br/verificar/abc123'],
   },
   // clientes, com o rodapé "não responda" (pedido da Kim: clientes começaram a responder o número do Aprova)
+  cliente_boas_vindas: {
+    nome: 'aprova_assistente_boas_vindas_v1',
+    texto: 'Oi, {{1}}! 🤍\n\nEu sou o Gui, o assistente virtual da Aguiar&Co.\n\nA partir de agora, é por este número que você vai receber os avisos da {{2}}:\n\n✔️ Conteúdos novos para aprovar no Aprova\n✔️ Captações de conteúdo agendadas\n✔️ Lembretes de reunião\n✔️ Lembretes quando precisarmos de uma resposta sua\n\nSalve este contato para não perder nenhum aviso.\n\nDúvidas? Fale com a gente no grupo ou no WhatsApp da agência.',
+    exemplo: ['Valéria', 'sua conta com a Aguiar&Co'],
+    rodape: 'Aviso automático do Aprova. Não responda esta mensagem.',
+  },
   cliente_aprovar_v4: {
     nome: 'aprova_conteudo_para_aprovar_v4',
     texto: 'Oi, {{1}}! 🤍\n\nA equipe da Aguiar&Co enviou {{2}} para você aprovar.\n\nÉ só abrir o link e aprovar ou pedir ajustes: {{3}}\n\n*Lembrando:* aprovações e alterações pedidas dentro da plataforma chegam automaticamente para toda a equipe. Pelo WhatsApp, o processo é mais lento e pode demorar mais.\n\nDúvidas? Fale com a gente no grupo ou no WhatsApp da agência.',

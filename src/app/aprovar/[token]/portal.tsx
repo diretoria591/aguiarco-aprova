@@ -163,8 +163,8 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
               {meses.map((k) => {
                 const n = base.filter((m) => planMonth(m) === k && m.status === 'pending').length;
                 return (
-                  <button key={k} type="button" role="tab" aria-selected={month === k} className={`pmonth pmes${month === k ? ' on' : ''}`} onClick={() => pickMes(k)}>
-                    {monthLabel(k)}{n > 0 && <span className="n">{n}</span>}
+                  <button key={k} type="button" role="tab" aria-selected={month === k} className={`pmonth pmes${month === k ? ' on' : n > 0 ? ' alerta' : ''}`} onClick={() => pickMes(k)}>
+                    {monthLabel(k)}{n > 0 && <span className={`n${month !== k ? ' alerta' : ''}`}>{n}</span>}
                   </button>
                 );
               })}
