@@ -289,7 +289,7 @@ export function AdminShell({ lembretes = null, reunioes = [], reunioesNav = fals
             <Link prefetch={false} className="btn sm" href="/dashboard/boletos">Ver boletos</Link>
           </div>
         )}
-        {premioRanking && <RankingFechamento name={firstName(me.viewingAs?.name ?? me.name)} />}
+        {premioRanking && <RankingFechamento name={firstName(me.viewingAs?.name ?? me.name)} id={me.viewingAs?.id ?? me.id} />}
         <EsperaBanner name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
         <FeedbackMensalBanner items={fbMensal} name={firstName(me.viewingAs?.name ?? me.name)} viewing={!!me.viewingAs} />
         {section !== 'radar' && <FeedbackRevisarBanner items={fbRevisar} name={firstName(me.name)} />}
