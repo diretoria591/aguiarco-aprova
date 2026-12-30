@@ -138,7 +138,7 @@ export async function dispararAgenda(admin: SupabaseClient) {
       if (!c.whatsapp) out.push(`agenda: ${c.name} sem WhatsApp`);
       else {
         const r = await enviarWhatsapp(admin, {
-          chave: `agenda:confirmar:${ev.id}:${ev.inicio}`, tipo: 'agenda_confirmar', modelo: 'agenda_confirmar', para: c.whatsapp, clientId: c.id,
+          chave: `agenda:confirmar:${ev.id}:${ev.inicio}`, tipo: 'agenda_confirmar', modelo: 'agenda_confirmar_v3', para: c.whatsapp, clientId: c.id,
           params: [firstName(c.contact_name || c.name), TIPO_NOME[ev.tipo], quando(ev.inicio, c.whatsapp), onde(ev)],
           payloads: [`agenda:confirmo:${ev.id}`, `agenda:remarcar:${ev.id}`],
         });
