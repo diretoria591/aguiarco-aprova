@@ -1916,3 +1916,19 @@ button.sum.dark.clicavel{color:#fff}
 .pagenda textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;resize:vertical;background:var(--surface)}
 .pagenda .btn{justify-self:start}
 .pagenda .ok{display:flex;align-items:center;gap:6px;color:var(--ok);font-weight:500;margin:0}
+
+/* área de aprovação: Em andamento */
+.pand-btn{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;margin:0 0 14px;border-radius:var(--r);border:1.5px solid var(--sand);background:var(--sand-3);font:inherit;color:var(--brown);text-align:left;cursor:pointer}
+.pand-btn .ic{width:38px;height:38px;border-radius:50%;background:var(--brown);display:grid;place-items:center;font-size:18px;flex:none}
+.pand-btn .tx{display:grid;min-width:0}.pand-btn .tx b{font-size:15px}.pand-btn .tx span{font-size:12.5px;color:var(--muted)}
+.pand-btn .go{margin-left:auto;background:var(--brown);color:#fff;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;flex:none}
+.pand{padding:18px;margin:0 0 16px;scroll-margin-top:80px}
+.pand h2{margin:0 0 4px;font-size:20px;font-weight:500}.pand .sub{margin:0 0 6px;font-size:13px;color:var(--muted);line-height:1.5}
+.pand .grp{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 4px;font-weight:600}
+.pand .item{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line-2)}
+.pand .grp+.item{border-top:0}
+.pand .emo{width:36px;height:36px;border-radius:10px;background:var(--sand-2);display:grid;place-items:center;font-size:16px;flex:none}
+.pand .tx{flex:1;min-width:0;display:grid;gap:2px}.pand .tx b{font-size:14px;font-weight:500;line-height:1.35}.pand .tx span{font-size:12px;color:var(--muted)}
+.pand .tx .st{justify-self:start;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--color-fix-bg,#FDE8D7);color:var(--color-fix,#C2560C)}
+.pand .dt{text-align:right;flex:none;display:grid}.pand .dt b{font-size:14px;font-weight:600}.pand .dt span{font-size:11px;color:var(--muted)}
+.pand .foot{font-size:12px;color:var(--muted);margin:14px 0 0;line-height:1.5}

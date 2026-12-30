@@ -12,6 +12,7 @@ import { Thread } from '@/components/thread';
 import { DatasImportantes } from './datas-importantes';
 import { CalendarioPosts } from './calendario';
 import { AgendaEventos } from './agenda-eventos';
+import { BotaoAndamento, EmAndamento, useAndamento } from './em-andamento';
 import { roundsUsed } from '@/lib/rounds';
 
 type Tab = 'todos' | PostStatus;
@@ -50,6 +51,8 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
   /** abas de tipo que o cliente já abriu (o número para de piscar) */
   const [opened, setOpened] = useState<Set<Kind>>(() => new Set([firstKind(monthPosts(initial.posts))]));
   const [mesEscolhido, setMesEscolhido] = useState<string | null>(null);
+  // "Em andamento": o que a equipe está preparando (prazo interno + 3 dias úteis)
+  const andamento = useAndamento(token, supabase, initial.client.name, !!initial.client.calendarios);
   const [askingName, setAskingName] = useState<((v: string | null) => void) | null>(null);
   const myName = useRef('');
   const seen = useRef(new Set<string>());
@@ -180,6 +183,7 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
             <div className="bar"><i style={{ width: `${(cAll.aprovado / toPublish) * 100}%` }} /></div>
           </section>
         )}
+        <BotaoAndamento itens={andamento} />
         {/* recesso da equipe (01 a 11/01): o que for aprovado nesse período não é agendado (exceto clientes com plantão) */}
         {data.client.avisoRecesso && new Date().toISOString().slice(0, 10) <= '2027-01-11' && (
           <div className="precado"><Icon name="alert" /><span><b>Recesso da equipe (01/01 a 11/01):</b> conteúdos aprovados a partir de 01/01 até 11/01 <b>não serão agendados</b> pela nossa equipe, porque estaremos em recesso. Para garantir a publicação, aprove até <b>31/12</b>.</span></div>
@@ -257,8 +261,9 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
         {allPosts.length > 0 && (
           <FeedbackBox token={token} supabase={supabase} askName={askName} />
         )}
+        <EmAndamento itens={andamento} />
         {/* calendário do mês com os dias de post (pedido da Kim): sempre no fim da página */}
-        <CalendarioPosts posts={data.posts} mesInicial={month} podeVer={(m) => base.some((x) => x.id === m.id)} onVer={verPost} />
+        {data.client.calendarios && <CalendarioPosts posts={data.posts} mesInicial={month} podeVer={(m) => base.some((x) => x.id === m.id)} onVer={verPost} />}
         <footer className="pfoot">
           <Wordmark />
           <div>Inovação através da criatividade.</div>
