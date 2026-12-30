@@ -61,6 +61,43 @@ export const MODELOS = {
     exemplo: ['Valéria', '6 conteúdos novos', 'https://aguiarco-aprova.vercel.app/aprovar/abc123'],
     rodape: 'Aviso automático do Aprova. Não responda esta mensagem.',
   },
+  // mesmo número com várias contas (ex.: a Vivi): um aviso só, um parágrafo por conta (2, 3 ou 4 contas)
+  cliente_aprovar_contas2: {
+    nome: 'aprova_conteudo_contas2_v1',
+    texto: 'Oi, {{1}}! 🤍\n\nA equipe da Aguiar&Co enviou {{2}} para você aprovar.\n\nÉ só abrir o link de cada conta e aprovar ou pedir ajustes:\n\n{{3}}\n\n{{4}}\n\n*Lembrando:* aprovações e alterações pedidas dentro da plataforma chegam automaticamente para toda a equipe. Pelo WhatsApp, o processo é mais lento e pode demorar mais.\n\nDúvidas? Fale com a gente no grupo ou no WhatsApp da agência.',
+    exemplo: ['Vivi', '7 conteúdos novos', 'Neu Professional (3 conteúdos): https://aguiarco-aprova.vercel.app/aprovar/abc123', 'VN Concept (2 conteúdos): https://aguiarco-aprova.vercel.app/aprovar/def456'],
+    rodape: 'Aviso automático do Aprova. Não responda esta mensagem.',
+  },
+  cliente_lembrete_contas2: {
+    nome: 'aprova_lembrete_contas2_v1',
+    texto: 'Oi, {{1}}!\n\nPassando para lembrar que {{2}} esperando a sua aprovação.\n\nPara não atrasar as publicações, é só abrir o link de cada conta:\n\n{{3}}\n\n{{4}}\n\nDúvidas? Fale com a gente no grupo ou no WhatsApp da agência.',
+    exemplo: ['Vivi', '5 conteúdos estão', 'Neu Professional (3 conteúdos): https://aguiarco-aprova.vercel.app/aprovar/abc123', 'VN Concept (2 conteúdos): https://aguiarco-aprova.vercel.app/aprovar/def456'],
+    rodape: 'Aviso automático do Aprova. Não responda esta mensagem.',
+  },
+  cliente_aprovar_contas3: {
+    nome: 'aprova_conteudo_contas3_v1',
+    texto: 'Oi, {{1}}! 🤍\n\nA equipe da Aguiar&Co enviou {{2}} para você aprovar.\n\nÉ só abrir o link de cada conta e aprovar ou pedir ajustes:\n\n{{3}}\n\n{{4}}\n\n{{5}}\n\n*Lembrando:* aprovações e alterações pedidas dentro da plataforma chegam automaticamente para toda a equipe. Pelo WhatsApp, o processo é mais lento e pode demorar mais.\n\nDúvidas? Fale com a gente no grupo ou no WhatsApp da agência.',
+    exemplo: ['Vivi', '7 conteúdos novos', 'Neu Professional (3 conteúdos): https://aguiarco-aprova.vercel.app/aprovar/abc123', 'VN Concept (2 conteúdos): https://aguiarco-aprova.vercel.app/aprovar/def456', 'Mega Hair (1 conteúdo): https://aguiarco-aprova.vercel.app/aprovar/ghi789'],
+    rodape: 'Aviso automático do Aprova. Não responda esta mensagem.',
+  },
+  cliente_lembrete_contas3: {
+    nome: 'aprova_lembrete_contas3_v1',
+    texto: 'Oi, {{1}}!\n\nPassando para lembrar que {{2}} esperando a sua aprovação.\n\nPara não atrasar as publicações, é só abrir o link de cada conta:\n\n{{3}}\n\n{{4}}\n\n{{5}}\n\nDúvidas? Fale com a gente no grupo ou no WhatsApp da agência.',
+    exemplo: ['Vivi', '5 conteúdos estão', 'Neu Professional (3 conteúdos): https://aguiarco-aprova.vercel.app/aprovar/abc123', 'VN Concept (2 conteúdos): https://aguiarco-aprova.vercel.app/aprovar/def456', 'Mega Hair (1 conteúdo): https://aguiarco-aprova.vercel.app/aprovar/ghi789'],
+    rodape: 'Aviso automático do Aprova. Não responda esta mensagem.',
+  },
+  cliente_aprovar_contas4: {
+    nome: 'aprova_conteudo_contas4_v1',
+    texto: 'Oi, {{1}}! 🤍\n\nA equipe da Aguiar&Co enviou {{2}} para você aprovar.\n\nÉ só abrir o link de cada conta e aprovar ou pedir ajustes:\n\n{{3}}\n\n{{4}}\n\n{{5}}\n\n{{6}}\n\n*Lembrando:* aprovações e alterações pedidas dentro da plataforma chegam automaticamente para toda a equipe. Pelo WhatsApp, o processo é mais lento e pode demorar mais.\n\nDúvidas? Fale com a gente no grupo ou no WhatsApp da agência.',
+    exemplo: ['Vivi', '7 conteúdos novos', 'Neu Professional (3 conteúdos): https://aguiarco-aprova.vercel.app/aprovar/abc123', 'VN Concept (2 conteúdos): https://aguiarco-aprova.vercel.app/aprovar/def456', 'Mega Hair (1 conteúdo): https://aguiarco-aprova.vercel.app/aprovar/ghi789', 'Viviane Neu (1 conteúdo): https://aguiarco-aprova.vercel.app/aprovar/jkl012'],
+    rodape: 'Aviso automático do Aprova. Não responda esta mensagem.',
+  },
+  cliente_lembrete_contas4: {
+    nome: 'aprova_lembrete_contas4_v1',
+    texto: 'Oi, {{1}}!\n\nPassando para lembrar que {{2}} esperando a sua aprovação.\n\nPara não atrasar as publicações, é só abrir o link de cada conta:\n\n{{3}}\n\n{{4}}\n\n{{5}}\n\n{{6}}\n\nDúvidas? Fale com a gente no grupo ou no WhatsApp da agência.',
+    exemplo: ['Vivi', '5 conteúdos estão', 'Neu Professional (3 conteúdos): https://aguiarco-aprova.vercel.app/aprovar/abc123', 'VN Concept (2 conteúdos): https://aguiarco-aprova.vercel.app/aprovar/def456', 'Mega Hair (1 conteúdo): https://aguiarco-aprova.vercel.app/aprovar/ghi789', 'Viviane Neu (1 conteúdo): https://aguiarco-aprova.vercel.app/aprovar/jkl012'],
+    rodape: 'Aviso automático do Aprova. Não responda esta mensagem.',
+  },
   cliente_lembrete_v3: {
     nome: 'aprova_lembrete_aprovacao_v3',
     texto: 'Oi, {{1}}!\n\nPassando para lembrar que {{2}} esperando a sua aprovação.\n\nPara não atrasar as publicações, é só abrir: {{3}}\n\nDúvidas? Fale com a gente no grupo ou no WhatsApp da agência.',

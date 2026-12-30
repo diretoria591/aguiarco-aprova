@@ -2,7 +2,7 @@ import { numeroWa } from './whatsapp';
 
 /*
  * Horário de trabalho e fuso de cada pessoa (e de cada cliente), para o WhatsApp só chegar no expediente.
- *  - Fuso: pelo DDI do WhatsApp (+351 → Portugal); o resto, horário de Brasília.
+ *  - Fuso: pelo DDI do WhatsApp (+351 Portugal, +34 Espanha, +31 Holanda, +44 Reino Unido); o resto, horário de Brasília.
  *  - Horário: o campo "Horário" da página Equipe (ex.: "13h às 19h"); vazio = 9h às 19h.
  *  - Dias: os dias de trabalho da página Equipe (1 = segunda … 7 = domingo).
  */
@@ -15,6 +15,9 @@ const hhmm = (h: string, m?: string) => `${String(Math.min(+h, 24)).padStart(2, 
 export function fusoDoNumero(w: string | null | undefined) {
   const n = numeroWa(w) ?? '';
   if (n.startsWith('351')) return 'Europe/Lisbon';
+  if (n.startsWith('34')) return 'Europe/Madrid';
+  if (n.startsWith('31')) return 'Europe/Amsterdam';
+  if (n.startsWith('44')) return 'Europe/London';
   return 'America/Sao_Paulo';
 }
 

@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { MODELOS, type ModeloKey } from './whatsapp-modelos';
+import { todayYMD } from './format';
 
 /*
  * Envio pelo WhatsApp do Aprova (API oficial da Meta, "Cloud API").
@@ -18,10 +19,11 @@ export function whatsappLigado() {
   return !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID && (process.env.WHATSAPP_ATIVO === '1' || process.env.WHATSAPP_TESTE_PARA));
 }
 /**
- * Mensagens para clientes (conteúdo para aprovar, lembrete, confirmação de reunião): desligadas até a Kim
- * conversar com os clientes (jan/2027). Para ligar: WHATSAPP_CLIENTES=1 na Vercel. Até lá, só avisos internos.
+ * Mensagens para clientes (conteúdo para aprovar, lembrete, confirmação de reunião): ligam sozinhas em
+ * 12/01/2027 (pedido da Kim), no mesmo dia da boas-vindas do Gui. Antes disso, só com WHATSAPP_CLIENTES=1 na Vercel.
  */
-export const whatsappClientes = () => process.env.WHATSAPP_CLIENTES === '1';
+export const CLIENTES_DESDE = '2027-01-12';
+export const whatsappClientes = () => process.env.WHATSAPP_CLIENTES === '1' || todayYMD() >= CLIENTES_DESDE;
 const modoTeste = () => (process.env.WHATSAPP_TESTE_PARA ?? '').trim();
 /** Em teste as mensagens vão para o número de teste: os e-mails continuam saindo. */
 export const whatsappEmTeste = () => !!modoTeste();
