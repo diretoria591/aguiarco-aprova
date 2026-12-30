@@ -16,6 +16,7 @@ export function PedidoCalendario({ token, supabase, askName }: {
   const [texto, setTexto] = useState('');
   const [busy, setBusy] = useState(false);
   const [enviado, setEnviado] = useState(false);
+  const [aberto, setAberto] = useState(false);
 
   async function enviar() {
     const body = texto.trim();
@@ -30,25 +31,23 @@ export function PedidoCalendario({ token, supabase, askName }: {
   }
 
   return (
-    <section className="card ppedido">
-      <div className="topo">
+    <details className="card ppedido" open={aberto} onToggle={(e) => setAberto((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary>
         <span className="ic"><Icon name="calendar" /></span>
-        <div>
-          <b>Tem alguma data ou aviso para o seu calendário?</b>
-          <span>Aniversário, evento, viagem, lançamento, promoção, algo que você quer que a gente fale... Mande por aqui: é mais rápido que o WhatsApp e já entra em produção com toda a equipe.</span>
-        </div>
-      </div>
+        <span className="txt"><b>Tem alguma data ou aviso para o calendário?</b><span>Mande por aqui, já entra em produção.</span></span>
+        <span className="abrir">{aberto ? 'Fechar' : 'Enviar'}</span>
+      </summary>
       {enviado ? (
         <div className="ok">
-          <p><Icon name="check" />Recebemos! A equipe já vai incluir no seu calendário.</p>
+          <p><Icon name="check" />Recebemos! A equipe já vai incluir.</p>
           <button type="button" className="btn line sm" onClick={() => setEnviado(false)}>Mandar outro</button>
         </div>
       ) : (
-        <>
-          <textarea rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: 15/01 é meu aniversário e queria um post sobre isso" />
+        <div className="form">
+          <textarea rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: 15/01 é meu aniversário, queria um post sobre isso" />
           <button type="button" className="btn sm" disabled={busy} onClick={enviar}>{busy ? 'Enviando…' : 'Enviar para a equipe'}</button>
-        </>
+        </div>
       )}
-    </section>
+    </details>
   );
 }

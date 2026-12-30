@@ -1940,15 +1940,17 @@ button.sum.dark.clicavel{color:#fff}
 @keyframes pmesborda{0%,100%{box-shadow:0 0 0 0 rgba(30,127,69,.45)}50%{box-shadow:0 0 0 5px rgba(30,127,69,0)}}
 @media (prefers-reduced-motion:reduce){.pmes.alerta,.pmes .n.alerta{animation:none}}
 
-/* cliente manda datas e avisos para o calendário (todos os clientes) — caixa marrom (pedido da Kim) */
-.ppedido{padding:16px;display:grid;gap:10px;border:0;background:linear-gradient(160deg,#8A6650,#6B4D3B);color:#fff}
-.ppedido .topo{display:flex;gap:12px;align-items:flex-start}
-.ppedido .topo>div{display:grid;gap:3px}
-.ppedido .topo b{font-size:15px;font-weight:600;color:#fff}
-.ppedido .topo span{font-size:12.5px;color:rgba(255,255,255,.85)}
-.ppedido .ic{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.16);color:#fff}
-.ppedido textarea{width:100%;border:0;border-radius:10px;padding:9px 11px;resize:vertical;background:#fff;color:var(--ink)}
+/* cliente manda datas e avisos para o calendário (todos os clientes) — faixa marrom compacta que abre ao tocar */
+.ppedido{padding:12px 14px;margin-bottom:14px;border:0;background:linear-gradient(160deg,#8A6650,#6B4D3B);color:#fff}
+.ppedido summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer}
+.ppedido summary::-webkit-details-marker{display:none}
+.ppedido .txt{flex:1;min-width:0;display:grid;gap:1px}
+.ppedido .txt b{font-size:13.5px;font-weight:600;color:#fff;line-height:1.3}
+.ppedido .txt span{font-size:11.5px;color:rgba(255,255,255,.8)}
+.ppedido .ic{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;background:rgba(255,255,255,.16);color:#fff}
+.ppedido .ic svg{width:17px;height:17px}
+.ppedido .abrir{flex:none;font-size:12px;font-weight:600;padding:5px 12px;border-radius:999px;background:#F3EAE3;color:#4A3427}
+.ppedido .form,.ppedido .ok{display:grid;gap:8px;margin-top:10px}
+.ppedido textarea{width:100%;border:0;border-radius:10px;padding:8px 10px;resize:vertical;background:#fff;color:var(--ink);font-size:13.5px}
 .ppedido .btn{justify-self:start;background:#F3EAE3;color:#4A3427;border-color:transparent;font-weight:600}
-.ppedido .ok{display:grid;gap:8px}
 .ppedido .ok p{display:flex;align-items:center;gap:6px;color:#fff;font-weight:500;margin:0}
-.ppedido .ok .btn{justify-self:start}
