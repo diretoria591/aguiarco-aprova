@@ -76,6 +76,7 @@ export async function dispararWhatsapp(admin: SupabaseClient) {
   if (hm >= '06:00') await run('emails', () => emailsSemResposta(admin, hoje, eq));
   await run('tarefas', () => tarefasDeProjeto(admin, hoje, eq));
   await run('revisar', () => revisarEntregas(admin, eq));
+  await run('entregas', () => resumoEntregasKim(admin, eq));
   await run('segunda', () => clienteComFuso(admin, hoje, eq));
   await run('ponto', () => lembretePonto(admin, eq));
   await run('fixos', () => lembretesFixos(admin, eq));
@@ -716,4 +717,54 @@ async function reunioesEquipe(admin: SupabaseClient, hoje: string, hm: string, e
     }
   }
   return out;
+}
+
+/* ---------- Kim: resumo das entregas da equipe (a cada 2 horas, pedido da Kim) ---------- */
+const KIM_ID = 'd940e415-6a93-45ef-8f85-232e8f4bf2c4';
+export const HORARIOS_ENTREGAS = ['10:00', '12:00', '14:00', '16:00', '18:00'];
+const TIPO_TXT: Record<string, string> = { roteiro: 'roteiro', copy: 'copy', legenda: 'legenda', texto: 'texto', stories: 'stories' };
+async function resumoEntregasKim(admin: SupabaseClient, eq: Eq) {
+  const kim = eq.ps.find((p) => p.id === KIM_ID);
+  if (!kim?.whatsapp) return ['entregas: Kim sem WhatsApp'];
+  const l = agoraEm(fusoDoNumero(kim.whatsapp));
+  if (l.dow > 5) return [];
+  const h = HORARIOS_ENTREGAS.filter((x) => l.hm >= x).at(-1);
+  if (!h || l.hm >= '20:00') return [];
+  // desde o último resumo (no máximo 3 dias para trás)
+  const { data: ult } = await admin.from('whatsapp_envios').select('created_at').eq('tipo', 'entregas_resumo').eq('profile_id', KIM_ID)
+    .in('status', ['enviado', 'enviando']).order('created_at', { ascending: false }).limit(1);
+  const desde = (ult as { created_at: string }[] | null)?.[0]?.created_at ?? new Date(Date.now() - 2 * 3600e3).toISOString();
+  type Cli = { name: string } | { name: string }[] | null;
+  const [tar, des, rot, alt, per, pla] = await Promise.all([
+    admin.from('tarefas').select('titulo, profile_id, assignee_name, clients(name)').gt('delivered_at', desde),
+    admin.from('design_pedidos').select('nome, profile_id, designer_name, clients(name)').gt('delivered_at', desde),
+    admin.from('roteiro_pedidos').select('tipo, nome, profile_id, assignee_name, clients(name)').gt('delivered_at', desde),
+    admin.from('alteracao_etapas').select('name, profile_id, alteracoes(clients(name))').gt('done_at', desde),
+    admin.from('perfil_pedidos').select('nome, profile_id, assignee_name, clients(name)').gt('delivered_at', desde),
+    admin.from('planejamentos').select('nome, profile_id, assignee_name, clients(name)').gt('delivered_at', desde),
+  ]);
+  const cli = (c: Cli) => one(c)?.name ?? '';
+  const porPessoa = new Map<string, string[]>();
+  const add = (pid: string | null, quem: string | null, oque: string) => {
+    if (pid === KIM_ID) return;
+    const p = eq.ps.find((x) => x.id === pid);
+    const n = p ? nome(p) : firstName(quem || '') || 'Equipe';
+    porPessoa.set(n, [...(porPessoa.get(n) ?? []), oque.replace(/\s+/g, ' ').trim()]);
+  };
+  const curto = (s: string) => (s.length > 70 ? `${s.slice(0, 67)}…` : s);
+  for (const r of (tar.data ?? []) as unknown as { titulo: string; profile_id: string | null; assignee_name: string | null; clients: Cli }[]) add(r.profile_id, r.assignee_name, curto(r.titulo));
+  for (const r of (des.data ?? []) as unknown as { nome: string | null; profile_id: string | null; designer_name: string | null; clients: Cli }[]) add(r.profile_id, r.designer_name, curto(`arte de ${cli(r.clients)}${r.nome ? ` (${r.nome})` : ''}`));
+  for (const r of (rot.data ?? []) as unknown as { tipo: string; nome: string | null; profile_id: string | null; assignee_name: string | null; clients: Cli }[]) add(r.profile_id, r.assignee_name, curto(`${TIPO_TXT[r.tipo] ?? r.tipo} de ${cli(r.clients)}${r.nome ? ` (${r.nome})` : ''}`));
+  for (const r of (alt.data ?? []) as unknown as { name: string | null; profile_id: string | null; alteracoes: { clients: Cli } | { clients: Cli }[] | null }[]) add(r.profile_id, r.name, `alteração de ${cli(one(r.alteracoes)?.clients ?? null)}`);
+  for (const r of (per.data ?? []) as unknown as { nome: string | null; profile_id: string | null; assignee_name: string | null; clients: Cli }[]) add(r.profile_id, r.assignee_name, `perfil de ${cli(r.clients)}`);
+  for (const r of (pla.data ?? []) as unknown as { nome: string | null; profile_id: string | null; assignee_name: string | null; clients: Cli }[]) add(r.profile_id, r.assignee_name, `planejamento de ${cli(r.clients)}`);
+  if (!porPessoa.size) return [];
+  const total = [...porPessoa.values()].reduce((s, x) => s + x.length, 0);
+  let lista = [...porPessoa].sort((a, b) => b[1].length - a[1].length).map(([n, xs]) => `*${n}* (${xs.length}): ${xs.join('; ')}`).join(' · ');
+  if (lista.length > 880) lista = `${lista.slice(0, 860)}… (veja o resto no Aprova)`;
+  const hora = (iso: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: fusoDoNumero(kim.whatsapp), hour: '2-digit', minute: '2-digit' }).format(new Date(iso)).replace(':', 'h');
+  return [await enviarWhatsapp(admin, {
+    chave: `entregas:${KIM_ID}:${l.ymd} ${h}`, tipo: 'entregas_resumo', modelo: 'entregas_resumo', para: kim.whatsapp, profileId: KIM_ID,
+    params: [nome(kim), `${plural(total, 'entrega', 'entregas')} desde as ${hora(desde)}`, lista, `${site()}/dashboard/demandas`],
+  })];
 }

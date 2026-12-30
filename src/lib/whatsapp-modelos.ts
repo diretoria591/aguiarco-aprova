@@ -166,6 +166,13 @@ export const MODELOS = {
     texto: 'Oi, {{1}}!\n\nA partir de agora é *obrigatório* marcar toda reunião mensal e toda captação na agenda compartilhada *Clientes* do Google, com o título "Reunião mensal · Nome do cliente" ou "Captação · Nome do cliente".\n\n*Importante:* aceite o convite da agenda Clientes que chegou no seu e-mail. Sem aceitar, ela não aparece no seu Google Agenda.\n\n*Por quê:* o Aprova só reconhece esse formato. Com ele, o cliente confirma pelo WhatsApp 3 dias antes, a Kim e o João são avisados se ele pedir para remarcar ou não responder, e quem participa recebe um lembrete 1 dia antes.\n\n*Como:* online, adicione o Google Meet. Presencial, coloque o endereço no Local. Convide quem da equipe vai participar.\n\nO passo a passo completo está no seu e-mail. Acompanhe tudo no Aprova: {{2}}\n\nAviso da Aguiar&Co.',
     exemplo: ['João', 'https://aguiarco-aprova.vercel.app/dashboard/agenda'],
   },
+  // Kim: o que a equipe entregou (a cada 2 horas, só quando tem entrega nova)
+  entregas_resumo: {
+    nome: 'aprova_entregas_resumo_v1',
+    texto: 'Oi, {{1}}! 📦\n\nResumo das entregas da equipe: {{2}}.\n\n{{3}}\n\nConfira no Aprova: {{4}}\n\nQualquer coisa, me chame.',
+    exemplo: ['Kim', '5 entregas desde as 10h00', '*Renata* (2): roteiro de Priscila Alves; copy de Teresa Mello · *Carol* (2): arte de Ellen Amadi; arte de VN Concept · *Duda* (1): Direcionar o material novo da semana', 'https://aguiarco-aprova.vercel.app/dashboard/demandas'],
+    rodape: 'Aviso automático do Aprova, a cada 2 horas.',
+  },
   revisar_entregas: {
     nome: 'aprova_revisar_entregas_v2',
     texto: 'Oi, {{1}}! 👀\n\nRevisão das entregas, {{2}}.\n\n*{{3}}* esperando a sua revisão antes de ir para o cliente.\n\nA mais antiga: {{4}}.\n\nRevise no Aprova: {{5}}\n\nAviso automático do Aprova, enviado às 8h e às 17h enquanto houver entrega para revisar.',
