@@ -10,7 +10,7 @@ import { EnviarLegenda, PedirTexto, type PedirClient } from '@/components/admin/
 import { fmtDate, monthName, todayYMD } from '@/lib/format';
 import { NOME_PAIS } from '@/lib/datas-sazonais';
 import { dayLabel } from '@/lib/alteracoes';
-import { TIPOS, filledItems, materialEhLink, pedidoTitle, periodoLabel, roteiroAutonomo, soDoc, tipoOf, type PedidoRoteiro, type Writer } from '@/lib/pedidos-roteiro';
+import { TIPOS, filledItems, materialEhLink, pedidoTitle, perguntaLegenda, periodoLabel, roteiroAutonomo, soDoc, tipoOf, type PedidoRoteiro, type Writer } from '@/lib/pedidos-roteiro';
 import { DesignCard, DesignStatusTag, EnviarDesign } from '@/components/admin/design-ui';
 import { DemandaCompacta } from '@/components/admin/demanda-compacta';
 import { antesDoRecesso, diasAtraso, sujeitoMulta } from '@/lib/recesso';
@@ -194,6 +194,9 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
   const [doc, setDoc] = useState(p.doc_url ?? '');
   const [note, setNote] = useState(p.entrega_note ?? '');
   const [busy, setBusy] = useState(false);
+  // calendário (a partir de fev/2027): escreveu as legendas? Se não, a legenda vai para a Duda
+  const pergunta = perguntaLegenda(p);
+  const [legendas0, setLegendas0] = useState<'' | 'sim' | 'nao'>('');
   // direcionamento de stories: só o link do Google Doc
   const doc0 = soDoc(p.tipo);
   // depois de entregar: mandar para design e/ou para legenda (ao mesmo tempo; a legenda fica pronta antes da arte)
@@ -207,10 +210,10 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
 
   async function save(deliver: boolean) {
     setBusy(true);
-    const r = await savePedido({ id: p.id, itens, docUrl: doc, note, deliver });
+    const r = await savePedido({ id: p.id, itens, docUrl: doc, note, deliver, semLegenda: deliver && pergunta && legendas0 === 'nao' });
     setBusy(false);
     if (!r.ok) return toast(r.error, 'err');
-    toast(deliver ? (roteiroAutonomo(p) && !p.peer ? 'Roteiro entregue. Agora envie para o cliente.' : `Entregue para ${backTo}`) : 'Rascunho salvo');
+    toast(deliver ? (roteiroAutonomo(p) && !p.peer ? 'Roteiro entregue. Agora envie para o cliente.' : `Entregue para ${backTo}${pergunta && legendas0 === 'nao' ? '. As legendas foram para a Duda' : ''}`) : 'Rascunho salvo');
     if (r.warning) toast(r.warning, 'err');
     if (deliver) setOpen(false);
     router.refresh();
@@ -283,8 +286,17 @@ function EscreverCard({ p, today, meId, design, ligadas = [], writers = [] }: { 
             <div className="field" style={{ marginBottom: 0 }}><label>Recado para {p.peer ? p.created_by_name || 'quem pediu' : 'a revisão'} (opcional)</label>
               <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
             </div>
+            {pergunta && (
+              <div className="field" style={{ marginBottom: 0 }}><label>Você escreveu as legendas de todos os posts no documento?</label>
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <button type="button" className={`btn sm${legendas0 === 'sim' ? '' : ' line'}`} onClick={() => setLegendas0('sim')}>Sim, todas estão escritas</button>
+                  <button type="button" className={`btn sm${legendas0 === 'nao' ? '' : ' line'}`} onClick={() => setLegendas0('nao')}>Não, as legendas vão para a Duda</button>
+                </div>
+                <span className="hint">Se faltar legenda, o Aprova cria na hora a demanda de legendas para a Duda, no dia mais leve dela.</span>
+              </div>
+            )}
             <div className="row">
-              <button className="btn" disabled={busy || !doc.trim()} onClick={() => save(true)}><Icon name="send" />Marcar como entregue</button>
+              <button className="btn" disabled={busy || !doc.trim() || (pergunta && !legendas0)} onClick={() => save(true)}><Icon name="send" />Marcar como entregue</button>
               <button className="btn ghost" onClick={() => setOpen(false)}>Fechar</button>
             </div>
             <p className="small muted" style={{ margin: 0 }}>Ao entregar, vai para {backTo}{p.peer ? '' : ' antes de chegar ao cliente'}, com aviso por e-mail.</p>

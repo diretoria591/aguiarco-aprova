@@ -9,7 +9,9 @@ import { enfileirarEmail } from '@/lib/email-fila';
 import { currentViewer } from '@/lib/auth';
 import { sendResendEmail } from '@/lib/ideias-email';
 import { desviarDoEmail } from '@/lib/aviso-equipe';
-import { checkCarga } from '@/lib/carga-server';
+import { checkCarga, loadCarga } from '@/lib/carga-server';
+import { diaCheio, naDia } from '@/lib/carga';
+import { perguntaLegenda } from '@/lib/pedidos-roteiro';
 import { dayLabel, nextWorkday, worksOn } from '@/lib/alteracoes';
 import { currentMonth, firstName, monthLabel, todayYMD } from '@/lib/format';
 import {
@@ -263,7 +265,47 @@ async function soltarArte(supabase: Supa, p: PedidoRoteiro, d: DepoisDesign, by:
 }
 
 /** Quem escreve salva o rascunho ou entrega (avisa quem pediu por e-mail). */
-export async function savePedido(input: { id: string; itens: RoteiroItem[]; docUrl: string; note: string; deliver: boolean }): Promise<Result> {
+/**
+ * Calendário entregue sem legenda: demanda de legenda para a Duda, no dia mais leve dela entre os próximos
+ * 5 dias de trabalho (e antes da arte, se a arte já tem prazo). Devolve um aviso quando não dá.
+ */
+async function legendaParaDuda(supabase: Supa, cur: PedidoRoteiro, doc: string, quem: string): Promise<string | undefined> {
+  const { data: d } = await supabase.from('profiles').select('id, name, nickname, delivery_days').or('nickname.ilike.duda,name.ilike.eduarda%').limit(1).maybeSingle();
+  const duda = d as { id: string; name: string; nickname: string | null; delivery_days: number[] | null } | null;
+  if (!duda) return 'Não encontrei a Duda no Aprova para pedir as legendas. Avise a Kim.';
+  if (duda.id === cur.profile_id) return undefined; // a própria Duda fez o calendário
+  const { data: ja } = await supabase.from('roteiro_pedidos').select('id').eq('origem_id', cur.id).eq('tipo', 'legenda').neq('status', 'cancelado').limit(1);
+  if (ja?.length) return undefined;
+  const dias = duda.delivery_days?.length ? duda.delivery_days : [1, 2, 3, 4, 5];
+  const antes = await prazoArte(supabase, cur.id);
+  const carga = await loadCarga(supabase, [duda.id]);
+  const opcoes: string[] = [];
+  for (let x = nextWorkday(dias, todayYMD()); opcoes.length < 5; x = nextWorkday(dias, x)) {
+    if (antes && x >= antes) break;
+    opcoes.push(x);
+  }
+  const livres = opcoes.filter((x) => !diaCheio(carga, duda.id, x));
+  // o dia mais leve (empate: o mais cedo), para a Duda não ficar sobrecarregada
+  const leve = (xs: string[]) => [...xs].sort((a, b) => naDia(carga, duda.id, a) - naDia(carga, duda.id, b) || a.localeCompare(b))[0];
+  // a legenda vem SEMPRE antes da arte (pedido da Kim): sem dia livre antes dela, entra como urgente no dia mais leve antes da arte
+  const urgente = !livres.length && opcoes.length > 0;
+  const due = leve(livres) ?? leve(opcoes);
+  if (!due) return `A Duda não tem dia livre antes da arte${antes ? ` (${dayLabel(antes)})` : ''} para as legendas de ${cur.clients?.name ?? 'o cliente'}. Avise a Kim.`;
+  const cli = cur.clients?.name ?? 'o cliente';
+  const nome = (cur.nome || '').replace(/^⚠️\s*Prioridade\s*·\s*/u, '').replace(/^Calendário de conteúdo/i, 'Legendas do calendário').trim();
+  const r = await createPedido({
+    nome: `${nome || 'Legendas do calendário'} (${cli})`.slice(0, 200), tipo: 'legenda', clientId: cur.client_id, profileId: duda.id, quantidade: 1, refMonth: cur.ref_month, due,
+    briefing: [
+      `Oi, Duda! ${quem} entregou o calendário de conteúdo de ${cli} sem as legendas. As legendas ficam com você.`,
+      'O que fazer: escreva a legenda de cada post direto no documento do calendário (link no material), embaixo de cada "Legenda:". Leia o grupo da cliente antes, para seguir o que ela pediu, e use o texto da arte e o material de cada post como base. Legenda com CTA e hashtags.',
+      'Quando terminar todas, entregue aqui no Aprova.',
+    ].join('\n\n'),
+    material: doc.slice(0, 200), origemId: cur.id, urgente,
+  });
+  return r.ok ? r.warning : `Não deu para pedir as legendas para a Duda: ${r.error}`;
+}
+
+export async function savePedido(input: { id: string; itens: RoteiroItem[]; docUrl: string; note: string; deliver: boolean; /** calendário: os posts foram entregues sem legenda */ semLegenda?: boolean }): Promise<Result> {
   const u = await me();
   if (!u) return { ok: false, error: 'Faça login de novo.' };
   const itens = (input.itens ?? []).slice(0, 60).map((i) => ({ title: String(i.title ?? '').slice(0, 200), content: String(i.content ?? '').slice(0, 20000) }));
@@ -292,6 +334,8 @@ export async function savePedido(input: { id: string; itens: RoteiroItem[]; docU
     if (error) throw error;
     let warning = input.deliver ? await notifyRequester(supabase, { ...cur, ...values }) : undefined;
     if (esteira) warning = (await soltarArte(supabase, { ...cur, doc_url: doc }, esteira, u.name)) ?? warning;
+    // calendário sem legenda: a legenda vai para a Duda
+    if (input.deliver && input.semLegenda && perguntaLegenda(cur)) warning = (await legendaParaDuda(supabase, cur, doc, u.name)) ?? warning;
     refresh();
     if (!input.deliver) return { ok: true, warning };
     // roteiro autônomo (a partir de janeiro): quem escreveu envia direto para o cliente, do jeito que o cliente recebe
