@@ -150,3 +150,9 @@ export function pedidoTitle(p: Pick<PedidoRoteiro, 'tipo' | 'quantidade' | 'ref_
 }
 
 export type HistoricoItem = { tipo: 'ajuste' | 'entrega'; quem: string; texto: string; em: string | null };
+
+/** Calendários de conteúdo a partir deste mês: entregue sem legenda, a legenda vira demanda da Duda (pedido da Kim, 31/12). */
+export const LEGENDA_DUDA_DESDE = '2027-02';
+/** Na entrega do calendário, o Aprova pergunta se as legendas foram escritas. */
+export const perguntaLegenda = (p: { nome?: string | null; tipo?: string | null; ref_month?: string | null; due_date?: string | null }) =>
+  tipoOf(p.tipo) === 'texto' && /calend[aá]rio/i.test(p.nome ?? '') && (p.ref_month || p.due_date?.slice(0, 7) || '') >= LEGENDA_DUDA_DESDE;
