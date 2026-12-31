@@ -99,6 +99,8 @@ export async function loadRankingAviso(supabase: SupabaseClient, meId: string): 
   const { pessoas, itens, mes } = await loadRanking(supabase);
   if (!pessoas.some((p) => p.id === meId)) return null;
   const hoje = todayYMD();
+  // pedido da Kim: no último dia do mês não dá mais para virar o ranking, então o aviso de posição/pontos não aparece
+  if (hoje === fimDoMes(mes)) return null;
   const linhas = calcular(pessoas, itens, mes, hoje);
   const eu = linhas.find((l) => l.id === meId)!;
   const ordem = linhas.map((l) => l.id);
@@ -135,6 +137,8 @@ export async function loadRankingDica(supabase: SupabaseClient, meId: string): P
   const { pessoas, itens, mes } = await loadRanking(supabase);
   if (!pessoas.some((p) => p.id === meId)) return null;
   const hoje = todayYMD();
+  // pedido da Kim: no último dia do mês não dá mais para virar o ranking, então o aviso de posição/pontos não aparece
+  if (hoje === fimDoMes(mes)) return null;
   const linhas = calcular(pessoas, itens, mes, hoje);
   const eu = linhas.find((l) => l.id === meId)!;
   const frente = eu.posicao > 1 ? linhas[eu.posicao - 2] : null;
