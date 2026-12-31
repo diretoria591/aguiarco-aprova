@@ -11,7 +11,7 @@ import { ClientePill } from '@/components/admin/filtros-demanda';
 import { addDays, dayLabel } from '@/lib/alteracoes';
 import { fmtDate } from '@/lib/format';
 import Link from 'next/link';
-import { PONTOS } from '@/lib/ranking';
+import { PESOS_DESDE, PONTOS, PONTOS_PESO } from '@/lib/ranking';
 import { FEITO_DIAS, type QuadroCard } from '@/lib/quadro';
 import { ehEuropa, type CoresClientes } from '@/lib/cliente-cor';
 import { Avatar } from '@/components/admin/foto';
@@ -219,14 +219,18 @@ export function Quadro({ cards, rows = [], today, cores, equipe = true, meId, vi
               {col.key === 'hoje' && list.length > 0 && (
                 <div className="quadro-hoje-msg">
                   <b>⏰ Não deixe para amanhã o que vence hoje!</b>
-                  <span>Entregando hoje, cada demanda vale <b>+{PONTOS.noDia} pontos</b> no ranking (e mais <b>+{PONTOS.semRetrabalho}</b> se não voltar para ajuste). Se atrasar, você <b>perde {Math.abs(PONTOS.atrasada)} pontos</b>.</span>
+                  {today.slice(0, 7) >= PESOS_DESDE
+                    ? <span>Entregando hoje, cada demanda vale de <b>+{PONTOS_PESO.pequena.noDia} a +{PONTOS_PESO.grande.noDia} pontos</b> no ranking, conforme o tamanho (e mais um bônus se não voltar para ajuste). Se atrasar, você <b>perde pontos</b>.</span>
+                    : <span>Entregando hoje, cada demanda vale <b>+{PONTOS.noDia} pontos</b> no ranking (e mais <b>+{PONTOS.semRetrabalho}</b> se não voltar para ajuste). Se atrasar, você <b>perde {Math.abs(PONTOS.atrasada)} pontos</b>.</span>}
                   <Link prefetch={false} href="/dashboard/ranking" className="quadro-bonus-link">Confira na aba Ranking quais demandas pontuam →</Link>
                 </div>
               )}
               {col.key === 'amanha' && list.length > 0 && (
                 <div className="quadro-bonus-msg">
                   <b>🚀 Quer subir no ranking?</b>
-                  <span>Entregou as demandas de hoje? Adiante uma destas: cada demanda entregue <b>antes do prazo</b> vale <b>+{PONTOS.antes} pontos</b> no ranking, e mais <b>+{PONTOS.semRetrabalho}</b> se não voltar para ajuste. </span>
+                  {today.slice(0, 7) >= PESOS_DESDE
+                    ? <span>Entregou as demandas de hoje? Adiante uma destas: entregue <b>antes do prazo</b>, cada demanda vale de <b>+{PONTOS_PESO.pequena.antes} a +{PONTOS_PESO.grande.antes} pontos</b> no ranking, conforme o tamanho. </span>
+                    : <span>Entregou as demandas de hoje? Adiante uma destas: cada demanda entregue <b>antes do prazo</b> vale <b>+{PONTOS.antes} pontos</b> no ranking, e mais <b>+{PONTOS.semRetrabalho}</b> se não voltar para ajuste. </span>}
                   <Link prefetch={false} href="/dashboard/ranking" className="quadro-bonus-link">Confira na aba Ranking quais demandas pontuam →</Link>
                 </div>
               )}

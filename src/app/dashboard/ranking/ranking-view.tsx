@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { MIN_ENTREGAS, PONTOS, pts, valor, type Detalhe, type DetalheSit, type RankLinha } from '@/lib/ranking';
+import { MIN_ENTREGAS, PESOS_DESDE, PESO_LABEL, PONTOS, PONTOS_PESO, pts, unidades, valor, type Detalhe, type DetalheSit, type RankLinha } from '@/lib/ranking';
 import { dayLabel } from '@/lib/alteracoes';
 import { RankingLive } from './ranking-live';
 import { Avatar } from '@/components/admin/foto';
@@ -75,11 +75,11 @@ export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, a
                   {linhas.map((l) => (
                     <tr key={l.id} className={l.id === meId ? 'eu' : undefined}>
                       <td data-l="Pessoa"><button type="button" className="linklike" onClick={() => setAberto(l.id)}><b>{l.nome}</b></button><div className="small muted">{l.entregas} concluída{l.entregas === 1 ? '' : 's'}</div></td>
-                      <td data-l="Antes do prazo"><b className={l.antes ? 'rk-mais' : 'muted'}>{l.antes}</b><div className="small muted">+{l.antes * PONTOS.antes}</div></td>
-                      <td data-l="No dia"><b className={l.noDia ? 'rk-mais' : 'muted'}>{l.noDia}</b><div className="small muted">+{l.noDia * PONTOS.noDia}</div></td>
-                      <td data-l="Atrasadas"><b className={l.atrasadas ? 'rk-menos' : 'muted'}>{l.atrasadas}</b><div className="small muted">{l.atrasadas ? `−${l.atrasadas * -PONTOS.atrasada}` : '0'}</div></td>
-                      <td data-l="Sem retrabalho"><b className={l.semRetrabalho ? 'rk-mais' : 'muted'}>{l.semRetrabalho}</b><div className="small muted">+{l.semRetrabalho * PONTOS.semRetrabalho}</div></td>
-                      <td data-l="Radar parado"><b className={l.radar ? 'rk-menos' : 'muted'}>{l.radar}</b><div className="small muted">{l.radar ? `−${l.radar * -PONTOS.radar}` : '0'}</div></td>
+                      <td data-l="Antes do prazo"><b className={l.antes ? 'rk-mais' : 'muted'}>{l.antes}</b><div className="small muted">+{l.pAntes}</div></td>
+                      <td data-l="No dia"><b className={l.noDia ? 'rk-mais' : 'muted'}>{l.noDia}</b><div className="small muted">+{l.pNoDia}</div></td>
+                      <td data-l="Atrasadas"><b className={l.atrasadas ? 'rk-menos' : 'muted'}>{l.atrasadas}</b><div className="small muted">{l.pAtrasadas ? `−${-l.pAtrasadas}` : '0'}</div></td>
+                      <td data-l="Sem retrabalho"><b className={l.semRetrabalho ? 'rk-mais' : 'muted'}>{l.semRetrabalho}</b><div className="small muted">+{l.pSemRetrabalho}</div></td>
+                      <td data-l="Radar parado"><b className={l.radar ? 'rk-menos' : 'muted'}>{l.radar}</b><div className="small muted">{l.pRadar ? `−${-l.pRadar}` : '0'}</div></td>
                       <td data-l="Total"><b style={{ fontSize: 16 }}>{pts(l.total)}</b></td>
                     </tr>
                   ))}
@@ -91,8 +91,14 @@ export function RankingView({ linhas, detalhes, mes, mesNome, atual, proxNome, a
         <details className="rk-como-funciona">
           <summary>Como funciona a pontuação?</summary>
         <div className="rk-regras">
+          {mes >= PESOS_DESDE ? (<>
+            <div><b>📏 Cada demanda vale pelo tamanho</b>{(['pequena', 'media', 'grande'] as const).map((k) => (
+              <span key={k} style={{ display: 'block' }}><b style={{ display: 'inline' }}>{PESO_LABEL[k]}:</b> antes do prazo +{PONTOS_PESO[k].antes} · no dia +{PONTOS_PESO[k].noDia} · atrasada {PONTOS_PESO[k].atrasada} · sem retrabalho +{PONTOS_PESO[k].semRetrabalho} a mais</span>))}</div>
+            <div><b>🧩 O que é cada tamanho</b><b style={{ display: 'inline' }}>Pequena:</b> legenda, copy, texto, arte de story, capa de reels, alteração, ajuste de perfil. <b style={{ display: 'inline' }}>Média:</b> roteiro, arte de feed, carrossel, direcionamento de stories, edição de vídeo, relatório. <b style={{ display: 'inline' }}>Grande:</b> calendário de conteúdo (design e copy), identidade visual, site ou landing page, planejamento. Pedido com várias unidades conta por unidade (4 roteiros = 4). Tarefa vale o tamanho escolhido por quem criou (sem escolha, média). O total do mês nunca fica abaixo de zero.</div>
+          </>) : (<>
           <div><b>⚡ Antes do prazo: +{PONTOS.antes}</b>Entregou antes do dia do prazo. <b>✅ No dia do prazo: +{PONTOS.noDia}</b>Entregou no dia.</div>
           <div><b>⏰ Atrasada: {PONTOS.atrasada}</b>Entregou depois do prazo. <b>✨ Sem retrabalho: +{PONTOS.semRetrabalho} a mais</b>Não voltou para ajuste. O total do mês nunca fica abaixo de zero.</div>
+          </>)}
           <div><b>📡 Radar parado: {PONTOS.radar}</b>A partir de janeiro, cada dia útil em que um aviso do radar fica à mostra sem você marcar &quot;Tô ciente&quot; ou &quot;Resolvido&quot;.</div>
           <div><b>🚫 Não conta</b>Só pontua o que foi entregue e <i>marcado como concluído</i> pela Kim ou pelo João. O que ainda não foi entregue, ou ainda não foi conferido, não conta.</div>
         </div>
@@ -152,18 +158,18 @@ function ComoFez({ l, itens, meId, onClose }: { l: RankLinha; itens: Detalhe[]; 
         <button type="button" className="btn line sm" onClick={onClose}>Fechar</button>
       </div>
       <div className="rk-contas">
-        <div><span className="small muted">Antes do prazo</span><b>{l.antes} × {PONTOS.antes} = +{l.antes * PONTOS.antes}</b></div>
-        <div><span className="small muted">No dia do prazo</span><b>{l.noDia} × {PONTOS.noDia} = +{l.noDia * PONTOS.noDia}</b></div>
-        <div><span className="small muted">Atrasadas</span><b>{l.atrasadas} × ({PONTOS.atrasada}) = {l.atrasadas ? `−${l.atrasadas * -PONTOS.atrasada}` : '0'}</b></div>
-        <div><span className="small muted">Sem retrabalho</span><b>{l.semRetrabalho} × {PONTOS.semRetrabalho} = +{l.semRetrabalho * PONTOS.semRetrabalho}</b></div>
-        {l.radar > 0 && <div><span className="small muted">Radar parado</span><b>{l.radar} × ({PONTOS.radar}) = −{l.radar * -PONTOS.radar}</b></div>}
-        <div><span className="small muted">Total</span><b>{pts(l.total)} ponto{l.total === 1 ? '' : 's'}</b>{l.antes * PONTOS.antes + l.noDia * PONTOS.noDia + l.semRetrabalho * PONTOS.semRetrabalho < l.atrasadas * -PONTOS.atrasada + l.radar * -PONTOS.radar && <span className="small muted">o total não fica abaixo de zero</span>}</div>
+        <div><span className="small muted">Antes do prazo</span><b>{l.antes} demanda{l.antes === 1 ? '' : 's'} = +{l.pAntes}</b></div>
+        <div><span className="small muted">No dia do prazo</span><b>{l.noDia} demanda{l.noDia === 1 ? '' : 's'} = +{l.pNoDia}</b></div>
+        <div><span className="small muted">Atrasadas</span><b>{l.atrasadas} demanda{l.atrasadas === 1 ? '' : 's'} = {l.pAtrasadas ? `−${-l.pAtrasadas}` : '0'}</b></div>
+        <div><span className="small muted">Sem retrabalho</span><b>{l.semRetrabalho} demanda{l.semRetrabalho === 1 ? '' : 's'} = +{l.pSemRetrabalho}</b></div>
+        {l.radar > 0 && <div><span className="small muted">Radar parado</span><b>{l.radar} × ({PONTOS.radar}) = −{-l.pRadar}</b></div>}
+        <div><span className="small muted">Total</span><b>{pts(l.total)} ponto{l.total === 1 ? '' : 's'}</b>{l.pAntes + l.pNoDia + l.pSemRetrabalho + l.pAtrasadas + l.pRadar < 0 && <span className="small muted">o total não fica abaixo de zero</span>}</div>
       </div>
       {!itens.length ? <p className="small muted" style={{ margin: 0 }}>Nenhuma demanda entregue e concluída ainda neste mês.</p> : (
         <ul className="rk-itens">
           {itens.map((i) => (
             <li key={i.id}>
-              <span className="rk-it-t">{i.titulo}{i.retrabalho ? <span className="small muted"> · voltou para ajuste</span> : <span className="small muted"> · sem retrabalho</span>}</span>
+              <span className="rk-it-t">{i.titulo}{i.due.slice(0, 7) >= PESOS_DESDE && i.peso ? <span className="small muted"> · {PESO_LABEL[i.peso].toLowerCase()}{unidades(i.due.slice(0, 7), i) > 1 ? ` · ${unidades(i.due.slice(0, 7), i)} unidades` : ''}</span> : null}{i.retrabalho ? <span className="small muted"> · voltou para ajuste</span> : <span className="small muted"> · sem retrabalho</span>}</span>
               <span className="small muted" suppressHydrationWarning>prazo {dayLabel(i.due)}{i.prazo ? ` · recebeu atrasada, valeu até ${dayLabel(i.prazo)}` : ''}{i.entregue ? ` · entregue ${dayLabel(i.entregue)}` : ''}</span>
               <span className={`status ${SIT[i.sit].cls}`}>{SIT[i.sit].label} · {valor(i) > 0 ? '+' : ''}{valor(i)}</span>
             </li>
