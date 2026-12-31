@@ -35,6 +35,8 @@ Clientes: `select id, name from clients where name ilike '%termo%'`.
 
 **TikTok: sempre 1 vídeo por dia.** Pedido para subir/agendar/postar vários vídeos no TikTok vira uma `tarefa` por vídeo, uma em cada dia de trabalho da pessoa (seguidos, sem pular dia útil, sem fim de semana e feriado), com título `Cliente · Postar no TikTok o vídeo N de T` e o link do vídeo em `link`. Nunca dois vídeos do mesmo cliente no mesmo dia. Enquanto a conta do cliente não tiver o registro comercial no TikTok (pede o comprovante de CNPJ da Receita), a postagem é manual.
 
+**Tamanho (ranking, a partir de jan/2027):** `tarefas`, `design_pedidos` e `roteiro_pedidos` têm a coluna `peso` (`pequena`/`media`/`grande`). Sem valor, o Aprova deduz: grande pelo nome (calendário de conteúdo, identidade visual, site, landing page, LP, planejamento); artes só de story/capa de reels são pequenas, as outras médias; roteiro e stories médios, copy/legenda/texto pequenos; tarefa sem tamanho conta como média. Preencha `peso` quando a dedução não bater (ex.: tarefa pequena como "responder cliente" → `pequena`; identidade visual com outro nome → `grande`). Pontos: pequena 5/3/−2, média 10/6/−4, grande 20/12/−8 (antes/no dia/atrasada), sem retrabalho +1/+2/+4, por unidade do pedido.
+
 Quando a demanda mistura coisas (ex.: legenda + capa), prefira uma `tarefa` única com tudo descrito, a menos que a Kim peça separado.
 
 ## Escolher o dia (carga)

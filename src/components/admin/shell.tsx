@@ -1,5 +1,6 @@
 'use client';
 
+import { PONTOS } from '@/lib/ranking';
 import { EsperaBanner } from '@/components/admin/espera';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -847,6 +848,9 @@ function RadarLista({ items, name, viewing, busy, erro, marcar }: { items: Radar
             </li>
           ))}
         </ul>
+        <div className="small" style={{ marginTop: 10, padding: '8px 10px', borderRadius: 8, background: 'var(--color-late-bg, #FDE3E1)', color: 'var(--color-late, #C62828)' }}>
+          <b>⏰ Não deixe o radar parado:</b> cada dia útil em que um aviso fica aqui sem você tocar em &quot;Tô ciente&quot; ou no botão de resolvido tira <b>{-PONTOS.radar} pontos</b> do ranking. <b>5 dias parado = −{-PONTOS.radar * 5} pontos.</b>
+        </div>
         {viewing && <small className="muted">Você está vendo como outra pessoa: só ela marca.</small>}
         {erro && <small style={{ color: 'var(--late)' }}>{erro}</small>}
       </span>
