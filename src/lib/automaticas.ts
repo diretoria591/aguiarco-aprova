@@ -165,7 +165,7 @@ export function nomeAuto(b: Pick<BriefingInfo, 'tipo' | 'ref_month' | 'periodo_i
 /** "Atenção para não ter retrabalho": o que o cliente pediu de alteração ou reprovou no último mês. */
 export function atencaoPedidos(cliente: string, pedidos: string[]) {
   return [
-    `⚠️ Atenção para não ter retrabalho: no último mês, ${cliente} pediu estas alterações ou reprovou estes conteúdos. Leve isso em conta agora, para não repetir o mesmo erro:`,
+    `⚠️ Atenção para não ter retrabalho: no último mês, ${cliente} pediu estas mudanças no texto (copy) ou reprovou estes conteúdos. Leve isso em conta agora, para não repetir o mesmo erro:`,
     ...pedidos.map((p) => `• ${p}`),
   ].join('\n');
 }

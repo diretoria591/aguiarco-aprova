@@ -128,7 +128,10 @@ export async function pedidosDoCliente(supabase: SupabaseClient, clientIds: stri
   for (const r of rows) {
     const l = out.get(r.post.client_id) ?? [];
     if (l.length >= 8) continue;
-    const txt = corta(r.content.replace(/^Reprovado:\s*/i, ''), 180);
+    // quem recebe escreve o texto: entra só o que o cliente pediu de copy (o visual fica com o design)
+    const so = soCopy(r.content.replace(/^Reprovado:\s*/i, ''));
+    if (!so && r.kind !== 'rejection') continue;
+    const txt = corta(so || r.content.replace(/^Reprovado:\s*/i, ''), 220);
     l.push(`${corta(r.post.title || 'Post', 60)} → ${r.kind === 'rejection' ? `Reprovado: ${txt}` : txt}${site ? ` ${site}/dashboard/post/${r.post_id}` : ''}`);
     out.set(r.post.client_id, l);
   }
@@ -144,4 +147,23 @@ export async function gerarAutomaticas(supabase: SupabaseClient) {
   const out: { ciclo: string; n: number }[] = [];
   for (const c of (data ?? []) as AutoCiclo[]) out.push({ ciclo: `${c.ref_month} ${c.periodo_ini}`, n: await criarCiclo(supabase, c, hoje) });
   return out;
+}
+
+/* Palavras que indicam pedido de texto (copy) ou de visual (design/edição). */
+const COPY = /\b(texto|copy|legenda|frase|palavra|escrev|chamada|cta|t[íi]tulo|mensagem|comunica|narrativ|tom\b|falar|fala\b|dizer|diga|termo|express|idioma|espanhol|portugu[êe]s|ingl[êe]s|tradu|revis|ortogra|erro de digita|hashtag|emoji|bandeira|caixa alta|mai[úu]scul|cidade|data|informa|conte[úu]do|tema|assunto|objetivo|perfil|roteiro|gancho|descri|b[ôo]nus|oferta|venda|inscri|nunca|n[ãa]o (vamos|podemos|quero) (falar|usar|colocar|dizer))/i;
+/** quando o trecho também fala de visual, só entra se o pedido for claramente de texto */
+const COPY_FORTE = /\b(texto|testo|copy|legenda|frase|chamada|cta|t[íi]tulo|mensagem|comunica|escrev|narrativ|descri|idioma|espanhol|portugu[êe]s|tradu|ortogra)/i;
+const VISUAL = /\b(foto|imagem|imagens|cor\b|cores|verde|amarelo|preto|brilho|fonte|tipografia|logo|selo|layout|design|arte\b|l[âa]mina|enquadra|recort|m[úu]sica|trilha|edi[çc][ãa]o|cena|corte|transi|v[íi]deo|capa|filtro|contraste|tamanho|destaque visual|alinhamento|margem|assinatura)/i;
+
+/** Do comentário do cliente, só os trechos sobre o texto (copy). Vazio quando o pedido é só visual. */
+export function soCopy(content: string): string {
+  const partes = content.split(/\n+|(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9✅⚠️📌🎁*•-])|\s(?=\d+[.)]\s)|\s[*•]\s/).map((x) => x.replace(/^[\s*•\-✅⚠️📌🎁0-9.)️⃣]+/u, '').trim()).filter(Boolean);
+  const todoVisual = VISUAL.test(content);
+  const fica = partes.filter((x) => {
+    const c = COPY.test(x); const v = VISUAL.test(x);
+    if (c) return !v || COPY_FORTE.test(x);
+    // frase neutra: só entra quando o comentário inteiro não fala de visual
+    return !v && !todoVisual && x.length > 12;
+  });
+  return fica.join(' · ').replace(/\s+/g, ' ').trim();
 }
