@@ -149,12 +149,7 @@ export function Portal({ token, initial }: { token: string; initial: PortalData 
 
   return (
     <>
-      <header className="ptop">
-        <div className="in">
-          <span className="brand"><Wordmark /></span>
-          <div className="client">Área de aprovação<b>{data.client.name}</b></div>
-        </div>
-      </header>
+      <PortalTopo client={data.client} />
       <main className="pmain">
         <section className="phero">
           <p className="eyebrow">Seus conteúdos</p>
@@ -316,12 +311,7 @@ export function PortalUnico({ token, initial, postId, preview = false }: { token
   const outros = monthPosts(data.posts).filter((x) => x.id !== postId && x.status === 'pending').length;
   return (
     <>
-      <header className="ptop">
-        <div className="in">
-          <span className="brand"><Wordmark /></span>
-          <div className="client">Área de aprovação<b>{data.client.name}</b></div>
-        </div>
-      </header>
+      <PortalTopo client={data.client} />
       <main className="pmain">
         <section className="phero">
           <p className="eyebrow">Conteúdo para você</p>
@@ -758,5 +748,18 @@ function FeedbackBox({ token, supabase, askName }: {
         placeholder="Ex.: Gostei muito dos reels de bastidores. Quero mais conteúdos mostrando os resultados das clientes." aria-label="Seu feedback para a equipe" />
       <button className="btn" disabled={busy || !text.trim()} onClick={send}><Icon name="send" />{busy ? 'Enviando…' : 'Enviar feedback'}</button>
     </section>
+  );
+}
+
+/** Topo da área de aprovação. Com cor de destaque (ex.: Lipedema Pro), a faixa fica na cor, para a cliente não confundir com a outra área dela. */
+function PortalTopo({ client }: { client: PortalData['client'] }) {
+  const cor = client.cor;
+  return (
+    <header className="ptop" style={cor ? { background: cor, color: '#fff', borderBottomColor: cor } : undefined}>
+      <div className="in">
+        <span className="brand" style={cor ? { filter: 'brightness(0) invert(1)' } : undefined}><Wordmark /></span>
+        <div className="client" style={cor ? { color: 'rgba(255,255,255,.85)' } : undefined}>Área de aprovação<b style={cor ? { color: '#fff' } : undefined}>{cor ? `🟢 ${client.name}` : client.name}</b></div>
+      </div>
+    </header>
   );
 }
