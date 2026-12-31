@@ -100,7 +100,7 @@ export function DemandasHub({ aba, abas, reviewer, meId, today, children, fazer,
       </div>
       {aba !== 'nova' && aba !== 'pedi' && aba !== 'fazer' && <BuscaDemandas today={today} reviewer={reviewer} cores={cores} />}
       {ABAS[aba].hint && aba !== 'fazer' && <p className="muted small" style={{ margin: '-8px 0 14px' }}>
-        {aba === 'quadro' && !reviewer ? 'Suas demandas pelo prazo: vencido, vence hoje, amanhã e até a próxima semana. Clique no cartão para abrir.' : ABAS[aba].hint}
+        {aba === 'quadro' && !reviewer ? 'Suas demandas dos próximos 5 dias, pelo prazo. As dos dias seguintes vão aparecendo aqui conforme a data chega. Clique no cartão para abrir.' : ABAS[aba].hint}
       </p>}
 
       {aba === 'fazer' && fazer && (
