@@ -109,8 +109,20 @@ export async function loadQuadro(supabase: SupabaseClient, me: string, reviewer:
   // demandas da rotina (relatório do mês e agendar), que abrem pelo quadro
   cards.push(...await rotinaCards(supabase, reviewer ? null : me, today));
   // Kim e João veem a equipe toda; as outras pessoas, só as demandas delas (o que fazem)
-  return reviewer ? cards : cards.filter((c) => c.quemId === me);
+  if (reviewer) return cards;
+  // pedido da Kim: demanda muito para frente gera ansiedade. A equipe só vê o que vence nos próximos
+  // JANELA_DIAS dias; o resto continua existindo e vai aparecendo conforme a data chega
+  const limite = somaDias(today, JANELA_DIAS);
+  return cards.filter((c) => c.quemId === me && !((c.col === 'afazer' || c.col === 'fazendo') && c.due && c.due > limite));
 }
+
+/** Quantos dias à frente a equipe enxerga no quadro (Kim e João veem tudo). */
+export const JANELA_DIAS = 5;
+const somaDias = (ymd: string, n: number) => {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
 
 /** Relatórios do mês e posts para agendar de cada pessoa (só = uma pessoa; null = a equipe toda). */
 async function rotinaCards(supabase: SupabaseClient, so: string | null, today: string): Promise<QuadroCard[]> {
